@@ -43,7 +43,12 @@ def build_animated_usd(
     fps: int = 30,
 ) -> dict[str, Any]:
     """Create a clean single-env animated USD scene for Isaac Sim 6.0.1 RTX rendering."""
-    from pxr import Gf, PhysxSchema, Sdf, Usd, UsdGeom, UsdLux, UsdPhysics, UsdShade
+    from pxr import Gf, Sdf, Usd, UsdGeom, UsdLux, UsdPhysics, UsdShade
+
+    try:
+        from pxr import PhysxSchema
+    except ImportError:
+        PhysxSchema = None
 
     data = np.load(trace_npz, allow_pickle=True)
     times_s = data["times_s"]
@@ -80,8 +85,12 @@ def build_animated_usd(
             UsdPhysics.CollisionAPI(prim).CreateCollisionEnabledAttr(False)
         if prim.IsA(UsdPhysics.Joint):
             UsdPhysics.Joint(prim).CreateJointEnabledAttr(False)
-        if prim.HasAPI(PhysxSchema.PhysxArticulationAPI):
+        if PhysxSchema is not None and prim.HasAPI(PhysxSchema.PhysxArticulationAPI):
             PhysxSchema.PhysxArticulationAPI(prim).CreateArticulationEnabledAttr(False)
+        elif prim.HasAttribute("physxArticulation:articulationEnabled"):
+            prim.GetAttribute("physxArticulation:articulationEnabled").Set(False)
+        elif prim.HasAPI(UsdPhysics.ArticulationRootAPI):
+            prim.CreateAttribute("physxArticulation:articulationEnabled", Sdf.ValueTypeNames.Bool).Set(False)
 
     # Locate each rigid body prim inside /World/envs/env_0/Robot (including Go2/*, Piper/*, MountPlate, Racket).
     robot_root = stage.GetPrimAtPath("/World/envs/env_0/Robot")

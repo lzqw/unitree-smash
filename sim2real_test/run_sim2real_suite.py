@@ -268,7 +268,23 @@ def main() -> None:
         joint_limits_18x2 = env.robot.data.joint_pos_limits[0, joint_ids].detach().cpu().numpy().copy()
         default_joint_pos_18 = env.robot.data.default_joint_pos[0, joint_ids].detach().cpu().numpy().copy()
         body_names = list(env.robot.body_names)
-        base_body_id = env.robot.find_bodies("base")[0][0]
+        base_body_id = env.robot.find_bodies("^base$")[0][0]
+
+        # Resolve exact foot collider shape ranges so friction mismatch perturbs ONLY foot-ground contact,
+        # never the racket string collision material.
+        foot_shape_ranges: list[tuple[int, int]] = []
+        try:
+            shapes_per_body = []
+            for link_path in env.robot.root_physx_view.link_paths[0]:
+                lview = env.robot._physics_sim_view.create_rigid_body_view(link_path)
+                shapes_per_body.append(int(lview.max_shapes))
+            if sum(shapes_per_body) == int(env.robot.root_physx_view.max_shapes):
+                for fid in env.foot_ids:
+                    s0 = sum(shapes_per_body[: int(fid)])
+                    s1 = s0 + shapes_per_body[int(fid)]
+                    foot_shape_ranges.append((s0, s1))
+        except Exception:
+            foot_shape_ranges = []
 
         runtime = Sim2RealPolicyRuntime(bundle, num_envs=lanes, attach_g07_executor=False)
 
@@ -296,9 +312,13 @@ def main() -> None:
 
             materials = base_materials.clone()
             if profile.foot_friction_scale != 1.0:
-                # columns 0, 1 are static_friction, dynamic_friction
-                materials[..., 0] = (materials[..., 0] * profile.foot_friction_scale).clamp(0.1, 2.0)
-                materials[..., 1] = (materials[..., 1] * profile.foot_friction_scale).clamp(0.1, 2.0)
+                if foot_shape_ranges:
+                    for s0, s1 in foot_shape_ranges:
+                        materials[:, s0:s1, 0] = (materials[:, s0:s1, 0] * profile.foot_friction_scale).clamp(0.1, 2.0)
+                        materials[:, s0:s1, 1] = (materials[:, s0:s1, 1] * profile.foot_friction_scale).clamp(0.1, 2.0)
+                else:
+                    materials[..., 0] = (materials[..., 0] * profile.foot_friction_scale).clamp(0.1, 2.0)
+                    materials[..., 1] = (materials[..., 1] * profile.foot_friction_scale).clamp(0.1, 2.0)
             env.robot.root_physx_view.set_material_properties(materials, all_env_ids_cpu)
 
             # Configure deterministic reset noise matching the profile.
@@ -420,12 +440,12 @@ def main() -> None:
                                 active_push, signs * float(profile.landing_push_force_n), 0.0
                             )
                             env.robot.set_external_force_and_torque(
-                                forces, zero_torques, body_ids=[base_body_id]
+                                forces, zero_torques, body_ids=[base_body_id], is_global=True
                             )
                             push_remaining_ticks = (push_remaining_ticks - 1).clamp_min(0)
                         else:
                             env.robot.set_external_force_and_torque(
-                                zero_forces, zero_torques, body_ids=[base_body_id]
+                                zero_forces, zero_torques, body_ids=[base_body_id], is_global=True
                             )
 
                     # Capture state at control boundary BEFORE step (so tick 799 is pre-reset!)
@@ -454,7 +474,7 @@ def main() -> None:
                         rec_q_target[tick] = env._sm_joint_targets.cpu().numpy()
 
             # Clear any external push wrenches after profile finishes.
-            env.robot.set_external_force_and_torque(zero_forces, zero_torques, body_ids=[base_body_id])
+            env.robot.set_external_force_and_torque(zero_forces, zero_torques, body_ids=[base_body_id], is_global=True)
             env.sim2real_perturbed_policy_obs = None
 
             # Collect native terminal episode records written on tick 799 timeout reset.
