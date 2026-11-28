@@ -76,14 +76,42 @@ def query_nvidia_smi() -> tuple[float, float, float]:
     return parts[0], parts[1], parts[2]
 
 
+def query_gpu_compute_pids() -> dict[int, float]:
+    """Return mapping of PID -> GPU memory (MiB) for active CUDA/compute processes."""
+    output = subprocess.check_output(
+        [
+            "nvidia-smi",
+            "-i",
+            "0",
+            "--query-compute-apps=pid,used_gpu_memory",
+            "--format=csv,noheader,nounits",
+        ],
+        text=True,
+        timeout=10,
+    ).strip()
+    result: dict[int, float] = {}
+    for line in output.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        parts = [p.strip() for p in line.split(",")]
+        if len(parts) >= 2 and parts[0].isdigit():
+            try:
+                result[int(parts[0])] = float(parts[1])
+            except ValueError:
+                pass
+    return result
+
+
 def find_preceding_jobs(
     *,
     patterns: tuple[str, ...] = PRECEDING_JOB_PATTERNS,
     exclude_pids: set[int] | None = None,
 ) -> list[dict[str, Any]]:
-    """Inspect running OS processes for preceding training/evaluation jobs."""
+    """Inspect running OS processes and GPU compute PIDs for preceding training/evaluation jobs."""
     excluded = set(exclude_pids or set())
     excluded.add(os.getpid())
+    gpu_pids = query_gpu_compute_pids()
     output = subprocess.check_output(
         ["ps", "-eo", "pid=,pcpu=,pmem=,etime=,args="],
         text=True,
@@ -101,12 +129,14 @@ def find_preceding_jobs(
         if pid in excluded:
             continue
         cmd = parts[4]
-        if any(pat in cmd for pat in patterns):
+        is_isaac_gpu = (pid in gpu_pids) and ("env_isaaclab" in cmd or "env_isaacsim" in cmd or "isaacsim" in cmd)
+        if is_isaac_gpu or any(pat in cmd for pat in patterns):
             hits.append(
                 {
                     "pid": pid,
                     "cpu_pct": float(parts[1]),
                     "mem_pct": float(parts[2]),
+                    "gpu_mem_mib": gpu_pids.get(pid, 0.0),
                     "etime": parts[3],
                     "cmd": cmd[:220],
                 }
