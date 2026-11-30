@@ -56,6 +56,15 @@ from sim2real_test.hardware_contract import (
     piper_sdk_to_quad_arm,
     quad_arm_to_piper_sdk,
 )
+from sim2real_test.intercept_planner import (
+    DEFAULT_INTERCEPT_TARGET_XYZ,
+    DEFAULT_LEAD_TIME_S,
+    InterceptTriggerScheduler,
+    InterceptUdpReceiver,
+    ShuttleDragConfig,
+    ShuttlecockTrajectoryPredictor,
+    solve_safe_overhead_strike,
+)
 from sim2real_test.safe_motion_controller import (
     DEFAULT_QUAD_LIMITS_18X2,
     DEFAULT_QUAD_Q18_RAD,
@@ -106,10 +115,19 @@ def run_dry_run(
     *,
     duration_s: float = 4.5,
     output_json: Path | None = None,
+    intercept_target_xyz: tuple[float, float, float] | None = None,
 ) -> dict[str, Any]:
     """Execute a complete 100 Hz offline dry-run verifying packet encoding, limits, and E-stop."""
     stage_cfg = get_commissioning_stages()[stage_name]
     ctrl = SafeMotionFlowController(stage_cfg, num_envs=1, device="cpu")
+    intercept_plan_dict: dict[str, Any] | None = None
+    if intercept_target_xyz is not None or stage_name == "stage4_triggered_intercept":
+        tgt = DEFAULT_INTERCEPT_TARGET_XYZ if intercept_target_xyz is None else tuple(float(v) for v in intercept_target_xyz)
+        plan = solve_safe_overhead_strike(tgt)
+        if plan.feasible:
+            ctrl.apply_arm_targets_deg(plan.q_ready_deg, plan.q_ready_deg, plan.q_smash_deg)
+            ctrl.reset()
+        intercept_plan_dict = plan.to_dict()
     guard = RealRobotSafetyGuard(SafetyGuardConfig())
 
     n_ticks = int(round(duration_s / CONTROL_DT_S))
@@ -183,6 +201,8 @@ def run_dry_run(
         "safety_warnings_total": safety_warnings_total,
         "sample_packets": packets_sample,
     }
+    if intercept_plan_dict is not None:
+        summary["intercept_plan"] = intercept_plan_dict
     if output_json is not None:
         output_json.parent.mkdir(parents=True, exist_ok=True)
         output_json.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n")
@@ -391,6 +411,8 @@ class TerminalEstopListener:
             return "keyboard_estop:CTRL_C"
         if b"\r" in data or b"\n" in data:
             return "key:ENTER"
+        if b"t" in data or b"T" in data:
+            return "key:TRIGGER"
         return None
 
     def poll_estop_reason(self) -> str | None:
@@ -424,6 +446,30 @@ def _check_remote_sit_down(lowstate_msg: Any) -> bool:
     return bool(btn["L2"] and btn["A"])
 
 
+def _check_remote_trigger(lowstate_msg: Any) -> str | None:
+    """Return trigger label when Go2 remote R1 or L1+A is pressed (without E-stop)."""
+    if lowstate_msg is None:
+        return None
+    wr = getattr(lowstate_msg, "wireless_remote", None)
+    if check_go2_wireless_remote_estop(wr) is not None:
+        return None
+    btn = parse_go2_wireless_remote(wr)
+    if btn["R1"]:
+        return "remote_trigger:R1"
+    if btn["L1"] and btn["A"]:
+        return "remote_trigger:L1+A"
+    return None
+
+
+def _parse_target_xyz(text: str | None) -> tuple[float, float, float]:
+    if not text:
+        return DEFAULT_INTERCEPT_TARGET_XYZ
+    parts = [float(s.strip()) for s in str(text).split(",")]
+    if len(parts) != 3 or not all(math.isfinite(v) for v in parts):
+        raise ValueError(f"Expected 3 finite comma-separated floats x,y,z, got {text!r}")
+    return (parts[0], parts[1], parts[2])
+
+
 def _save_live_telemetry(
     log_dir: Path | None,
     *,
@@ -431,6 +477,7 @@ def _save_live_telemetry(
     records: list[dict[str, Any]],
     outcome: str,
     error_reason: str | None,
+    extra_summary: dict[str, Any] | None = None,
 ) -> Path | None:
     """Persist 100 Hz live telemetry to compressed .npz + human-readable _summary.json."""
     if log_dir is None or not records:
@@ -452,8 +499,7 @@ def _save_live_telemetry(
     track_err_deg = np.array([r["track_err_deg"] for r in records], dtype=np.float64)
     phases = np.array([r["phase"] for r in records], dtype="<U24")
 
-    np.savez_compressed(
-        npz_path,
+    npz_kwargs: dict[str, Any] = dict(
         sim_t=sim_t,
         wall_t=wall_t,
         grav=grav,
@@ -465,8 +511,14 @@ def _save_live_telemetry(
         track_err_deg=track_err_deg,
         phases=phases,
     )
-    summary = {
-        "schema": "quadsmash-real-robot-live-telemetry-v1",
+    if "tau_est" in records[0]:
+        npz_kwargs["tau_est"] = np.array([r["tau_est"] for r in records], dtype=np.float64)
+    if "foot_force" in records[0]:
+        npz_kwargs["foot_force"] = np.array([r["foot_force"] for r in records], dtype=np.float64)
+
+    np.savez_compressed(npz_path, **npz_kwargs)
+    summary: dict[str, Any] = {
+        "schema": "quadsmash-real-robot-live-telemetry-v2",
         "timestamp": ts,
         "stage": stage_name,
         "outcome": outcome,
@@ -480,6 +532,13 @@ def _save_live_telemetry(
         "motor_temp_end_max_c": round(float(temps[-1].max()), 1),
         "npz_file": str(npz_path),
     }
+    if "tau_est" in npz_kwargs:
+        summary["max_go2_tau_est_nm"] = round(float(np.abs(npz_kwargs["tau_est"]).max()), 2)
+    if "foot_force" in npz_kwargs:
+        ff_sum = npz_kwargs["foot_force"].sum(axis=-1)
+        summary["foot_force_sum_min_max"] = [round(float(ff_sum.min()), 1), round(float(ff_sum.max()), 1)]
+    if extra_summary:
+        summary.update(extra_summary)
     json_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n")
     return json_path
 
@@ -907,9 +966,17 @@ def run_live_hardware(
         age = time.monotonic() - float(latest_state["ts"])
         q_sdk = np.array([msg.motor_state[i].q for i in range(12)], dtype=np.float64)
         dq_sdk = np.array([msg.motor_state[i].dq for i in range(12)], dtype=np.float64)
+        tau_sdk = np.array([float(getattr(msg.motor_state[i], "tau_est", 0.0)) for i in range(12)], dtype=np.float64)
         temps = np.array([msg.motor_state[i].temperature for i in range(12)], dtype=np.float64)
+        raw_ff = getattr(msg, "foot_force", None)
+        foot_force = (
+            np.array([float(raw_ff[i]) for i in range(4)], dtype=np.float64)
+            if raw_ff is not None and len(raw_ff) >= 4
+            else np.zeros(4, dtype=np.float64)
+        )
         q_leg = go2_sdk_to_quad_legs(q_sdk)
         dq_leg = go2_sdk_to_quad_legs(dq_sdk)
+        tau_leg = go2_sdk_to_quad_legs(tau_sdk)
         quat = np.array(msg.imu_state.quaternion[:4], dtype=np.float64)
         gyro = np.array(msg.imu_state.gyroscope[:3], dtype=np.float64)
         grav = _quat_wxyz_to_projected_gravity(quat)
@@ -922,7 +989,16 @@ def run_live_hardware(
         else:
             q_arm = DEFAULT_QUAD_Q18_RAD[12:].copy()
         dq_arm = np.zeros(6, dtype=np.float64)
-        return age, grav, gyro, np.concatenate((q_leg, q_arm)), np.concatenate((dq_leg, dq_arm)), temps
+        return (
+            age,
+            grav,
+            gyro,
+            np.concatenate((q_leg, q_arm)),
+            np.concatenate((dq_leg, dq_arm)),
+            temps,
+            tau_leg,
+            foot_force,
+        )
 
     signal_estop_reasons: list[str] = []
     prev_sigterm = signal.getsignal(signal.SIGTERM)
@@ -937,7 +1013,7 @@ def run_live_hardware(
     run_error: str | None = None
     t_wall0 = time.monotonic()
 
-    def _record_tick(phase: str, sim_t: float, grav, gyro, q_meas, q_cmd, temps, verdict) -> None:
+    def _record_tick(phase: str, sim_t: float, grav, gyro, q_meas, q_cmd, temps, verdict, tau_est, foot_force) -> None:
         telemetry_records.append(
             {
                 "phase": phase,
@@ -948,6 +1024,8 @@ def run_live_hardware(
                 "q_meas": np.asarray(q_meas, dtype=np.float64).copy(),
                 "q_cmd": np.asarray(q_cmd, dtype=np.float64).copy(),
                 "temps": np.asarray(temps, dtype=np.float64).copy(),
+                "tau_est": np.asarray(tau_est, dtype=np.float64).copy(),
+                "foot_force": np.asarray(foot_force, dtype=np.float64).copy(),
                 "tilt_deg": float(verdict.tilt_deg),
                 "track_err_deg": float(verdict.max_tracking_err_deg),
             }
@@ -960,8 +1038,8 @@ def run_live_hardware(
 
     try:
         with TerminalEstopListener() as kbd:
-            # Step 1: Smooth ramp from measured posture to ready stand (with gentle Kp 40->25 taper)
-            age, grav, gyro, q0, dq0, temps = _read_robot_state()
+            # Step 1: Smooth ramp from measured posture to ready stand (with gentle Kp 60->target_kp taper)
+            age, grav, gyro, q0, dq0, temps, tau_est, foot_force = _read_robot_state()
             q_target_init = DEFAULT_QUAD_Q18_RAD.copy()
             if stage_cfg.enable_swing:
                 q_target_init[12:] = np.deg2rad(stage_cfg.arm_ready_deg)
@@ -984,7 +1062,7 @@ def run_live_hardware(
                 u_pos = min(1.0, frac / 0.75)
                 u_pos = u_pos * u_pos * (3.0 - 2.0 * u_pos)
                 q_interp = q0 + u_pos * (q_target_init - q0)
-                age, grav, gyro, q_meas, _, temps = _read_robot_state()
+                age, grav, gyro, q_meas, _, temps, tau_est, foot_force = _read_robot_state()
                 manual_estop = _poll_manual_estop(
                     kbd=kbd,
                     lowstate_msg=latest_state["msg"],
@@ -998,7 +1076,9 @@ def run_live_hardware(
                     state_age_s=age,
                     external_estop_reason=manual_estop,
                 )
-                _record_tick("PRE_STAND", -(n_pre - k) * CONTROL_DT_S, grav, gyro, q_meas, q_interp, temps, v)
+                _record_tick(
+                    "PRE_STAND", -(n_pre - k) * CONTROL_DT_S, grav, gyro, q_meas, q_interp, temps, v, tau_est, foot_force
+                )
                 if not v.safe:
                     raise RuntimeError(f"E-STOP during pre-position: {v.reason}")
 
@@ -1038,7 +1118,7 @@ def run_live_hardware(
             t_start = time.monotonic()
             for tick in range(n_ticks):
                 sim_t = tick * CONTROL_DT_S
-                age, grav, gyro, q_meas, dq_meas, temps = _read_robot_state()
+                age, grav, gyro, q_meas, dq_meas, temps, tau_est, foot_force = _read_robot_state()
                 manual_estop = _poll_manual_estop(
                     kbd=kbd,
                     lowstate_msg=latest_state["msg"],
@@ -1060,7 +1140,7 @@ def run_live_hardware(
                     check_tracking_err=(not in_dynamic_jump),
                     external_estop_reason=manual_estop,
                 )
-                _record_tick(pkt.phase_name, sim_t, grav, gyro, q_meas, q_cmd, temps, v)
+                _record_tick(pkt.phase_name, sim_t, grav, gyro, q_meas, q_cmd, temps, v, tau_est, foot_force)
                 if not v.safe:
                     raise RuntimeError(f"E-STOP at t={sim_t:.2f}s: {v.reason}")
                 prev_q = q_cmd.copy()
@@ -1095,7 +1175,7 @@ def run_live_hardware(
                 t_hold0 = time.monotonic()
                 while True:
                     hold_t = duration_s + hold_tick * CONTROL_DT_S
-                    age, grav, gyro, q_meas, dq_meas, temps = _read_robot_state()
+                    age, grav, gyro, q_meas, dq_meas, temps, tau_est, foot_force = _read_robot_state()
                     evt = kbd.poll_key_event()
                     if evt == "key:ENTER" or _check_remote_sit_down(latest_state["msg"]):
                         print("[LIVE] Sit-down requested! Gently lowering Go2 to lying posture...", flush=True)
@@ -1121,7 +1201,7 @@ def run_live_hardware(
                         airborne=False,
                         external_estop_reason=manual_estop,
                     )
-                    _record_tick("POST_HOLD", hold_t, grav, gyro, q_meas, q_cmd, temps, v)
+                    _record_tick("POST_HOLD", hold_t, grav, gyro, q_meas, q_cmd, temps, v, tau_est, foot_force)
                     if not v.safe:
                         raise RuntimeError(f"E-STOP during post-motion hold: {v.reason}")
                     prev_q = q_cmd.copy()
@@ -1152,7 +1232,7 @@ def run_live_hardware(
                     frac = (s_idx + 1) / n_sit
                     u = frac * frac * (3.0 - 2.0 * frac)
                     q_sit = q_sit_start + u * (q_sit_end - q_sit_start)
-                    age, grav, gyro, q_meas, _, temps = _read_robot_state()
+                    age, grav, gyro, q_meas, _, temps, tau_est, foot_force = _read_robot_state()
                     manual_estop = _poll_manual_estop(
                         kbd=kbd,
                         lowstate_msg=latest_state["msg"],
@@ -1168,7 +1248,9 @@ def run_live_hardware(
                         airborne=False,
                         external_estop_reason=manual_estop,
                     )
-                    _record_tick("SIT_DOWN", duration_s + s_idx * CONTROL_DT_S, grav, gyro, q_meas, q_sit, temps, v)
+                    _record_tick(
+                        "SIT_DOWN", duration_s + s_idx * CONTROL_DT_S, grav, gyro, q_meas, q_sit, temps, v, tau_est, foot_force
+                    )
                     if not v.safe:
                         raise RuntimeError(f"E-STOP during gentle sit-down: {v.reason}")
 
@@ -1218,12 +1300,748 @@ def run_live_hardware(
             print(f"[LIVE] Saved telemetry log: {saved_summary}", flush=True)
 
 
+def run_intercept_hardware(
+    stage_name: str = "stage4_triggered_intercept",
+    *,
+    go2_iface: str,
+    piper_can: str | None,
+    duration_s: float = 4.2,
+    pre_move_s: float = 4.0,
+    sit_down_s: float = 2.5,
+    hold_after_motion: bool = True,
+    release_high_level: bool = False,
+    log_dir: Path | None = None,
+    intercept_target_xyz: tuple[float, float, float] = DEFAULT_INTERCEPT_TARGET_XYZ,
+    udp_port: int = 15555,
+    lead_time_s: float = DEFAULT_LEAD_TIME_S,
+    auto_trigger_s: float | None = None,
+    max_shots: int = 1,
+    drag_vterm: float = 6.8,
+) -> None:
+    """Route B1: 100 Hz Externally-Triggered & 3D Target-Adaptive Overhead Interception Runner.
+
+    Built directly on top of the real-robot-verified Stage 3 zero-fall controller (`dded4f01`),
+    adding:
+      - Calm upright `ARMED_WAIT` holding Go2 vertical-coupled stand while pre-aiming PiPER `J1`
+        at gentle 35% speed (<= 1.2 rad/s) BEFORE takeoff (zero airborne yaw/roll kick!).
+      - Multi-source non-blocking triggers:
+          * Keyboard `t` / `T`
+          * Go2 wireless remote `R1` or `L1+A`
+          * UDP JSON on `0.0.0.0:<udp_port>` (`trigger`, `pre_aim`, `ball_state`, `cancel`, `estop`)
+          * Optional `--auto-trigger-s` timer for repeatable hands-free testing
+      - RK4 aerodynamic shuttlecock drag trajectory predictor + lead-time countdown (`lead_time_s`).
+      - All Stage 3 multi-channel E-stop invariants + full v2 telemetry (`tau_est`, `foot_force`).
+    """
+    from unitree_sdk2py.comm.motion_switcher.motion_switcher_client import MotionSwitcherClient
+    from unitree_sdk2py.core.channel import ChannelPublisher, ChannelSubscriber
+    from unitree_sdk2py.idl.default import unitree_go_msg_dds__LowCmd_
+    from unitree_sdk2py.idl.unitree_go.msg.dds_ import LowCmd_, LowState_
+    from unitree_sdk2py.utils.crc import CRC
+
+    stage_cfg = get_commissioning_stages()[stage_name]
+    ctrl = SafeMotionFlowController(stage_cfg, num_envs=1, device="cpu", start_from_ready_arm=True)
+    guard = RealRobotSafetyGuard(SafetyGuardConfig())
+    crc = CRC()
+
+    predictor = ShuttlecockTrajectoryPredictor(ShuttleDragConfig.from_terminal_velocity(float(drag_vterm)))
+    scheduler = InterceptTriggerScheduler(
+        lead_time_s=float(lead_time_s),
+        default_target_xyz=intercept_target_xyz,
+        predictor=predictor,
+    )
+    init_plan = scheduler.state.arm_plan
+    if init_plan is None or not init_plan.feasible:
+        print(
+            f"[INTERCEPT][WARN] Initial target {intercept_target_xyz} infeasible; falling back to {DEFAULT_INTERCEPT_TARGET_XYZ}.",
+            flush=True,
+        )
+        intercept_target_xyz = DEFAULT_INTERCEPT_TARGET_XYZ
+        scheduler = InterceptTriggerScheduler(
+            lead_time_s=float(lead_time_s),
+            default_target_xyz=intercept_target_xyz,
+            predictor=predictor,
+        )
+        init_plan = scheduler.state.arm_plan
+    assert init_plan is not None
+    ctrl.apply_arm_targets_deg(init_plan.q_ready_deg, init_plan.q_ready_deg, init_plan.q_smash_deg)
+    ctrl.reset()
+
+    _init_go2_dds_channel(go2_iface)
+
+    switcher = MotionSwitcherClient()
+    switcher.SetTimeout(2.0)
+    switcher.Init()
+    code, res = switcher.CheckMode()
+    active_mode = res.get("name", "") if (code == 0 and isinstance(res, dict)) else None
+    if active_mode is None:
+        raise RuntimeError(f"Failed to query Go2 MotionSwitcherClient.CheckMode() (code={code})")
+    if active_mode:
+        if not release_high_level:
+            raise RuntimeError(
+                f"Go2 high-level mode {active_mode!r} is still active! Re-run with --release-high-level "
+                "after attaching the overhead tether and laying Go2 down safely."
+            )
+        print(f"[INTERCEPT] Releasing active Go2 high-level mode {active_mode!r}...", flush=True)
+        rc, _ = switcher.ReleaseMode()
+        if rc != 0:
+            raise RuntimeError(f"MotionSwitcherClient.ReleaseMode() failed with code={rc}")
+        time.sleep(0.5)
+        code2, res2 = switcher.CheckMode()
+        rem_mode = res2.get("name", "") if (code2 == 0 and isinstance(res2, dict)) else "unknown"
+        if rem_mode:
+            raise RuntimeError(f"Go2 high-level mode still active after ReleaseMode(): {rem_mode!r}")
+
+    pub = ChannelPublisher("rt/lowcmd", LowCmd_)
+    pub.Init()
+
+    latest_state: dict[str, Any] = {"msg": None, "ts": 0.0}
+
+    def _on_lowstate(msg: LowState_) -> None:
+        latest_state["msg"] = msg
+        latest_state["ts"] = time.monotonic()
+
+    sub = ChannelSubscriber("rt/lowstate", LowState_)
+    sub.Init(_on_lowstate, 10)
+
+    piper = None
+    last_piper_mdeg: list[int] | None = None
+    if piper_can:
+        from piper_sdk import C_PiperInterface_V2
+
+        piper = C_PiperInterface_V2(piper_can)
+        piper.ConnectPort()
+        time.sleep(0.20)
+        _enable_piper_and_wait(piper, timeout_s=3.0)
+        piper.MotionCtrl_2(0x01, 0x01, 15, 0x00)
+
+    def _send_go2_damping_and_hold_piper(seconds: float = 0.6) -> list[int] | None:
+        hold_mdeg = _lock_piper_current_position(piper, fallback_mdeg=last_piper_mdeg, speed_pct=15)
+        t_end = time.monotonic() + seconds
+        while time.monotonic() < t_end:
+            cmd = _make_go2_lowcmd(
+                unitree_go_msg_dds__LowCmd_,
+                crc,
+                q_sdk_12=None,
+                kp_12=None,
+                kd_12=None,
+                damping_kd=float(guard.cfg.damping_kd_go2),
+            )
+            pub.Write(cmd)
+            if piper is not None and hold_mdeg is not None:
+                try:
+                    piper.JointCtrl(*hold_mdeg)
+                except Exception:
+                    pass
+            time.sleep(CONTROL_DT_S)
+        return hold_mdeg
+
+    print(f"[INTERCEPT] Waiting for Go2 rt/lowstate on {go2_iface}...", flush=True)
+    t_wait = time.monotonic() + 3.0
+    while latest_state["msg"] is None and time.monotonic() < t_wait:
+        time.sleep(0.01)
+    if latest_state["msg"] is None:
+        raise TimeoutError(f"No Go2 rt/lowstate received on interface {go2_iface!r} within 3.0s")
+
+    def _read_robot_state():
+        msg = latest_state["msg"]
+        age = time.monotonic() - float(latest_state["ts"])
+        q_sdk = np.array([msg.motor_state[i].q for i in range(12)], dtype=np.float64)
+        dq_sdk = np.array([msg.motor_state[i].dq for i in range(12)], dtype=np.float64)
+        tau_sdk = np.array([float(getattr(msg.motor_state[i], "tau_est", 0.0)) for i in range(12)], dtype=np.float64)
+        temps = np.array([msg.motor_state[i].temperature for i in range(12)], dtype=np.float64)
+        raw_ff = getattr(msg, "foot_force", None)
+        foot_force = (
+            np.array([float(raw_ff[i]) for i in range(4)], dtype=np.float64)
+            if raw_ff is not None and len(raw_ff) >= 4
+            else np.zeros(4, dtype=np.float64)
+        )
+        q_leg = go2_sdk_to_quad_legs(q_sdk)
+        dq_leg = go2_sdk_to_quad_legs(dq_sdk)
+        tau_leg = go2_sdk_to_quad_legs(tau_sdk)
+        quat = np.array(msg.imu_state.quaternion[:4], dtype=np.float64)
+        gyro = np.array(msg.imu_state.gyroscope[:3], dtype=np.float64)
+        grav = _quat_wxyz_to_projected_gravity(quat)
+        if piper is not None:
+            jm = piper.GetArmJointMsgs().joint_state
+            q_arm_sdk = np.deg2rad(
+                np.array([jm.joint_1, jm.joint_2, jm.joint_3, jm.joint_4, jm.joint_5, jm.joint_6], dtype=np.float64) * 1e-3
+            )
+            q_arm = piper_sdk_to_quad_arm(q_arm_sdk)
+        else:
+            q_arm = DEFAULT_QUAD_Q18_RAD[12:].copy()
+        dq_arm = np.zeros(6, dtype=np.float64)
+        return (
+            age,
+            grav,
+            gyro,
+            np.concatenate((q_leg, q_arm)),
+            np.concatenate((dq_leg, dq_arm)),
+            temps,
+            tau_leg,
+            foot_force,
+        )
+
+    signal_estop_reasons: list[str] = []
+    prev_sigterm = signal.getsignal(signal.SIGTERM)
+
+    def _on_sigterm(signum, frame) -> None:
+        signal_estop_reasons.append("signal_estop:SIGTERM")
+
+    signal.signal(signal.SIGTERM, _on_sigterm)
+
+    telemetry_records: list[dict[str, Any]] = []
+    shots_executed: list[dict[str, Any]] = []
+    run_outcome = "unknown"
+    run_error: str | None = None
+    t_wall0 = time.monotonic()
+
+    def _record_tick(phase: str, sim_t: float, grav, gyro, q_meas, q_cmd, temps, verdict, tau_est, foot_force) -> None:
+        telemetry_records.append(
+            {
+                "phase": phase,
+                "sim_t": float(sim_t),
+                "wall_t": float(time.monotonic() - t_wall0),
+                "grav": np.asarray(grav, dtype=np.float64).copy(),
+                "gyro": np.asarray(gyro, dtype=np.float64).copy(),
+                "q_meas": np.asarray(q_meas, dtype=np.float64).copy(),
+                "q_cmd": np.asarray(q_cmd, dtype=np.float64).copy(),
+                "temps": np.asarray(temps, dtype=np.float64).copy(),
+                "tau_est": np.asarray(tau_est, dtype=np.float64).copy(),
+                "foot_force": np.asarray(foot_force, dtype=np.float64).copy(),
+                "tilt_deg": float(verdict.tilt_deg),
+                "track_err_deg": float(verdict.max_tracking_err_deg),
+            }
+        )
+
+    udp = InterceptUdpReceiver("0.0.0.0", int(udp_port))
+    bound_port = udp.open()
+    print(
+        f"[INTERCEPT] Route B1 armed | UDP JSON listening on 0.0.0.0:{bound_port} | "
+        f"default_target={intercept_target_xyz} | lead_time={lead_time_s:.2f}s | max_shots={max_shots}",
+        flush=True,
+    )
+    print(
+        "[INTERCEPT] E-STOP ARMED: Go2 Remote [L2+B | L1+L2 | Start] | Keyboard [SPACE | ESC | Ctrl+C] | "
+        "UDP {'cmd':'estop'} | Auto SafetyGuard",
+        flush=True,
+    )
+
+    try:
+        with TerminalEstopListener() as kbd:
+            # Step 1: Smooth stand-up ramp into pre-aimed ready pose
+            age, grav, gyro, q0, dq0, temps, tau_est, foot_force = _read_robot_state()
+            q_target_init = DEFAULT_QUAD_Q18_RAD.copy()
+            if stage_cfg.enable_swing:
+                q_target_init[12:] = np.deg2rad(init_plan.q_ready_deg)
+            else:
+                q_target_init[12:] = q0[12:].copy()
+
+            target_kp = float(stage_cfg.leg_kp)
+            target_kd = float(stage_cfg.leg_kd)
+            print(
+                f"[INTERCEPT] Stage={stage_name} | Smoothly standing Go2"
+                f"{' (+PiPER pre-aimed)' if (piper is not None and stage_cfg.enable_swing) else ''} "
+                f"over {pre_move_s:.1f}s (Kp 60->{target_kp:.0f}, Kd 3.0->{target_kd:.1f})...",
+                flush=True,
+            )
+            n_pre = max(1, int(round(pre_move_s / CONTROL_DT_S)))
+            t_pre0 = time.monotonic()
+            for k in range(n_pre):
+                frac = (k + 1) / n_pre
+                u_pos = min(1.0, frac / 0.75)
+                u_pos = u_pos * u_pos * (3.0 - 2.0 * u_pos)
+                q_interp = q0 + u_pos * (q_target_init - q0)
+                age, grav, gyro, q_meas, _, temps, tau_est, foot_force = _read_robot_state()
+                udp_estop = None
+                for m in udp.poll_messages():
+                    if str(m.get("cmd") or m.get("type") or "").strip().lower() == "estop":
+                        udp_estop = f"udp_estop:{m.get('reason', 'remote')}"
+                manual_estop = udp_estop or _poll_manual_estop(
+                    kbd=kbd,
+                    lowstate_msg=latest_state["msg"],
+                    signal_reasons=signal_estop_reasons,
+                )
+                v = guard.check(
+                    gravity_b=grav,
+                    q_meas_18=q_meas,
+                    q_cmd_18=q_interp,
+                    motor_temps_12=temps,
+                    state_age_s=age,
+                    external_estop_reason=manual_estop,
+                )
+                _record_tick(
+                    "PRE_STAND", -(n_pre - k) * CONTROL_DT_S, grav, gyro, q_meas, q_interp, temps, v, tau_est, foot_force
+                )
+                if not v.safe:
+                    raise RuntimeError(f"E-STOP during pre-position: {v.reason}")
+
+                taper = max(0.0, min(1.0, (frac - 0.75) / 0.25))
+                taper = taper * taper * (3.0 - 2.0 * taper)
+                kp_stand = 60.0 + (target_kp - 60.0) * taper
+                kd_stand = 3.0 + (target_kd - 3.0) * taper
+
+                pkt = build_hardware_packet(
+                    k, k * CONTROL_DT_S, q_interp, joint_limits_18x2=DEFAULT_QUAD_LIMITS_18X2, phase_name="PRE_STAND"
+                )
+                cmd = _make_go2_lowcmd(
+                    unitree_go_msg_dds__LowCmd_,
+                    crc,
+                    q_sdk_12=pkt.go2_q_sdk_rad,
+                    kp_12=[kp_stand] * 12,
+                    kd_12=[kd_stand] * 12,
+                )
+                pub.Write(cmd)
+                if piper is not None:
+                    last_piper_mdeg = list(pkt.piper_q_sdk_mdeg)
+                    piper.MotionCtrl_2(0x01, 0x01, 35, 0x00)
+                    piper.JointCtrl(*pkt.piper_q_sdk_mdeg)
+                rem = (t_pre0 + (k + 1) * CONTROL_DT_S) - time.monotonic()
+                if rem > 0:
+                    time.sleep(rem)
+
+            # Step 2: Armed Trigger Loop -> Synchronized Target-Adaptive Jump+Swing -> Recovery
+            shot_duration_s = max(float(duration_s), 4.2)
+            swing_speed_pct = int(getattr(stage_cfg, "piper_swing_speed_pct", 100))
+            prev_q = q_target_init.copy()
+            last_q_cmd = q_target_init.copy()
+            pre_aim_arm_rad = q_target_init[12:].copy()
+            pre_aim_max_step_rad = 1.20 * CONTROL_DT_S  # gentle <=1.2 rad/s pre-aiming while standing
+            global_tick = 0
+            shots_done = 0
+            abort_to_sit = False
+
+            while shots_done < max(1, int(max_shots)) and not abort_to_sit:
+                stand_sim_t = 0.70 if shots_done == 0 else shot_duration_s
+                print(
+                    f"[INTERCEPT] Shot {shots_done + 1}/{max_shots} ARMED_WAIT | "
+                    f"Trigger: [t/T] or Remote [R1 / L1+A] or UDP :{bound_port}"
+                    f"{f' or auto in {auto_trigger_s:.1f}s' if auto_trigger_s is not None else ''} | "
+                    "Sit-down: [ENTER / L2+A]",
+                    flush=True,
+                )
+                t_armed0 = time.monotonic()
+                arm_wait_tick = 0
+                prev_remote_trig = False
+                launched = False
+
+                while True:
+                    now = time.monotonic()
+                    age, grav, gyro, q_meas, dq_meas, temps, tau_est, foot_force = _read_robot_state()
+
+                    evt = kbd.poll_key_event()
+                    kbd_estop = evt if (evt is not None and evt.startswith("keyboard_estop:")) else None
+                    udp_estop: str | None = None
+
+                    for m in udp.poll_messages():
+                        cmd_name = str(m.get("cmd") or m.get("type") or "").strip().lower()
+                        try:
+                            if cmd_name == "estop":
+                                udp_estop = f"udp_estop:{m.get('reason', 'remote')}"
+                            elif cmd_name == "cancel":
+                                scheduler.cancel_pending()
+                                print("[INTERCEPT] UDP cancel received -> back to ARMED_WAIT.", flush=True)
+                            elif cmd_name == "pre_aim" and "target_xyz" in m:
+                                tgt = tuple(float(x) for x in m["target_xyz"][:3])
+                                plan = scheduler.handle_pre_aim(tgt)
+                                print(
+                                    f"[INTERCEPT] UDP pre_aim target={tgt} feasible={plan.feasible} "
+                                    f"J1_hit={plan.q_hit_deg[0]:+.1f}deg J1_smash={plan.q_smash_deg[0]:+.1f}deg "
+                                    f"miss={plan.position_error_m * 100:.1f}cm",
+                                    flush=True,
+                                )
+                            elif cmd_name == "trigger":
+                                tgt = tuple(float(x) for x in m["target_xyz"][:3]) if "target_xyz" in m else None
+                                lead = float(m.get("lead_s", 0.0))
+                                st = scheduler.handle_manual_trigger(now, source="udp_trigger", lead_s=lead, target_xyz=tgt)
+                                print(
+                                    f"[INTERCEPT] UDP trigger mode={st.mode} lead={lead:.2f}s "
+                                    f"target={st.arm_plan.target_xyz_w if st.arm_plan else None}",
+                                    flush=True,
+                                )
+                            elif cmd_name == "ball_state" and "pos" in m:
+                                pred = scheduler.handle_ball_state(
+                                    now,
+                                    pos_xyz=m["pos"],
+                                    vel_xyz=m.get("vel"),
+                                    stamp_s=m.get("t", m.get("stamp")),
+                                    source="udp_ball",
+                                )
+                                if pred is not None and pred.reachable and pred.arm_plan is not None:
+                                    print(
+                                        f"[INTERCEPT] UDP ball predicted hit={pred.hit_xyz_w} "
+                                        f"in dt={pred.dt_to_hit_s:.3f}s -> mode={scheduler.state.mode} "
+                                        f"J1_smash={pred.arm_plan.q_smash_deg[0]:+.1f}deg",
+                                        flush=True,
+                                    )
+                        except Exception as parse_exc:
+                            print(f"[INTERCEPT][WARN] Ignored malformed UDP packet {m!r}: {parse_exc}", flush=True)
+
+                    manual_estop = (
+                        udp_estop
+                        or (signal_estop_reasons[0] if signal_estop_reasons else None)
+                        or kbd_estop
+                        or _poll_manual_estop(kbd=None, lowstate_msg=latest_state["msg"])
+                    )
+                    if manual_estop is not None:
+                        raise RuntimeError(f"E-STOP during ARMED_WAIT: {manual_estop}")
+
+                    if evt == "key:ENTER" or _check_remote_sit_down(latest_state["msg"]):
+                        print("[INTERCEPT] Sit-down requested during ARMED_WAIT. Lowering Go2 gently...", flush=True)
+                        abort_to_sit = True
+                        break
+
+                    if evt == "key:TRIGGER":
+                        scheduler.handle_manual_trigger(now, source="key:TRIGGER", lead_s=0.0)
+                    rem_trig = _check_remote_trigger(latest_state["msg"])
+                    if rem_trig is not None and not prev_remote_trig:
+                        scheduler.handle_manual_trigger(now, source=rem_trig, lead_s=0.0)
+                    prev_remote_trig = rem_trig is not None
+
+                    if (
+                        auto_trigger_s is not None
+                        and scheduler.state.mode == "ARMED_WAIT"
+                        and (now - t_armed0) >= float(auto_trigger_s)
+                    ):
+                        scheduler.handle_manual_trigger(now, source=f"auto_timer:{auto_trigger_s:.2f}s", lead_s=0.0)
+
+                    if scheduler.poll_launch(now):
+                        launched = True
+                        break
+
+                    # Smoothly slew pre-aimed PiPER ready pose while Go2 holds calm upright stand
+                    cur_plan = scheduler.state.arm_plan or init_plan
+                    if stage_cfg.enable_swing:
+                        des_ready_rad = np.clip(
+                            np.deg2rad(cur_plan.q_ready_deg), ctrl._np_arm_lo, ctrl._np_arm_hi
+                        )
+                        pre_aim_arm_rad = np.clip(
+                            pre_aim_arm_rad + np.clip(des_ready_rad - pre_aim_arm_rad, -pre_aim_max_step_rad, pre_aim_max_step_rad),
+                            ctrl._np_arm_lo,
+                            ctrl._np_arm_hi,
+                        )
+                        pre_aim_deg = tuple(float(x) for x in np.rad2deg(pre_aim_arm_rad))
+                        ctrl.apply_arm_targets_deg(pre_aim_deg, pre_aim_deg, cur_plan.q_smash_deg)
+                        ctrl.sync_arm_cmd_rad(pre_aim_arm_rad)
+
+                    obs = build_onboard_obs_1x794(
+                        gyro_b=gyro, gravity_b=grav, q_quad_18=q_meas, dq_quad_18=dq_meas, sim_t=stand_sim_t
+                    )
+                    pkt, q_cmd = ctrl.step_hardware_packet(global_tick, stand_sim_t, obs, prev_target_q_18=prev_q)
+                    if not stage_cfg.enable_swing:
+                        q_cmd[12:] = q_target_init[12:]
+                    v = guard.check(
+                        gravity_b=grav,
+                        q_meas_18=q_meas,
+                        q_cmd_18=q_cmd,
+                        motor_temps_12=temps,
+                        state_age_s=age,
+                        airborne=False,
+                        external_estop_reason=None,
+                    )
+                    _record_tick(
+                        scheduler.state.mode,
+                        stand_sim_t,
+                        grav,
+                        gyro,
+                        q_meas,
+                        q_cmd,
+                        temps,
+                        v,
+                        tau_est,
+                        foot_force,
+                    )
+                    if not v.safe:
+                        raise RuntimeError(f"E-STOP during {scheduler.state.mode}: {v.reason}")
+                    prev_q = q_cmd.copy()
+                    last_q_cmd = q_cmd.copy()
+
+                    cmd = _make_go2_lowcmd(
+                        unitree_go_msg_dds__LowCmd_,
+                        crc,
+                        q_sdk_12=pkt.go2_q_sdk_rad,
+                        kp_12=pkt.go2_kp,
+                        kd_12=pkt.go2_kd,
+                    )
+                    pub.Write(cmd)
+                    if piper is not None and stage_cfg.enable_swing:
+                        last_piper_mdeg = list(pkt.piper_q_sdk_mdeg)
+                        piper.MotionCtrl_2(0x01, 0x01, 35, 0x00)
+                        piper.JointCtrl(*pkt.piper_q_sdk_mdeg)
+
+                    arm_wait_tick += 1
+                    global_tick += 1
+                    rem = (t_armed0 + arm_wait_tick * CONTROL_DT_S) - time.monotonic()
+                    if rem > 0:
+                        time.sleep(rem)
+
+                if not launched or abort_to_sit:
+                    break
+
+                # Phase B: Execute synchronized Jump -> Target-Adaptive Overhead Smash -> Calm Upright Recovery
+                active_plan = scheduler.state.arm_plan or init_plan
+                ctrl.apply_arm_targets_deg(active_plan.q_ready_deg, active_plan.q_ready_deg, active_plan.q_smash_deg)
+                ctrl.reset_integrators()
+                ctrl.sync_arm_cmd_rad(last_q_cmd[12:])
+                print(
+                    f"[INTERCEPT] >>> LAUNCHING SHOT {shots_done + 1}/{max_shots} "
+                    f"(source={scheduler.state.trigger_source}) | target={active_plan.target_xyz_w} | "
+                    f"J1={active_plan.q_ready_deg[0]:+.1f}deg | ready={active_plan.q_ready_deg} -> "
+                    f"smash={active_plan.q_smash_deg}",
+                    flush=True,
+                )
+                if piper is not None and stage_cfg.enable_swing:
+                    piper.MotionCtrl_2(0x01, 0x01, swing_speed_pct, 0x00)
+
+                t_shot_start_sim = float(ctrl.t_crouch0_s)
+                n_shot_ticks = max(1, int(round((shot_duration_s - t_shot_start_sim) / CONTROL_DT_S)))
+                t_shot_wall0 = time.monotonic()
+                for s_tick in range(n_shot_ticks):
+                    sim_t = t_shot_start_sim + s_tick * CONTROL_DT_S
+                    age, grav, gyro, q_meas, dq_meas, temps, tau_est, foot_force = _read_robot_state()
+                    udp_estop = None
+                    for m in udp.poll_messages():
+                        if str(m.get("cmd") or m.get("type") or "").strip().lower() == "estop":
+                            udp_estop = f"udp_estop:{m.get('reason', 'remote')}"
+                    manual_estop = udp_estop or _poll_manual_estop(
+                        kbd=kbd,
+                        lowstate_msg=latest_state["msg"],
+                        signal_reasons=signal_estop_reasons,
+                    )
+                    obs = build_onboard_obs_1x794(
+                        gyro_b=gyro, gravity_b=grav, q_quad_18=q_meas, dq_quad_18=dq_meas, sim_t=sim_t
+                    )
+                    pkt, q_cmd = ctrl.step_hardware_packet(global_tick, sim_t, obs, prev_target_q_18=prev_q)
+                    if not stage_cfg.enable_swing:
+                        q_cmd[12:] = q_target_init[12:]
+                    airborne = stage_cfg.enable_jump and (ctrl.t_takeoff_s <= sim_t <= ctrl.t_takeoff_s + 0.35)
+                    in_dynamic_jump = stage_cfg.enable_jump and (ctrl.t_crouch0_s <= sim_t <= ctrl.t_takeoff_s + 0.55)
+                    v = guard.check(
+                        gravity_b=grav,
+                        q_meas_18=q_meas,
+                        q_cmd_18=q_cmd,
+                        motor_temps_12=temps,
+                        state_age_s=age,
+                        airborne=airborne,
+                        check_tracking_err=(not in_dynamic_jump),
+                        external_estop_reason=manual_estop,
+                    )
+                    _record_tick(pkt.phase_name, sim_t, grav, gyro, q_meas, q_cmd, temps, v, tau_est, foot_force)
+                    if not v.safe:
+                        raise RuntimeError(f"E-STOP during shot {shots_done + 1} at t={sim_t:.2f}s: {v.reason}")
+                    prev_q = q_cmd.copy()
+                    last_q_cmd = q_cmd.copy()
+
+                    cmd = _make_go2_lowcmd(
+                        unitree_go_msg_dds__LowCmd_,
+                        crc,
+                        q_sdk_12=pkt.go2_q_sdk_rad,
+                        kp_12=pkt.go2_kp,
+                        kd_12=pkt.go2_kd,
+                    )
+                    pub.Write(cmd)
+                    if piper is not None and stage_cfg.enable_swing:
+                        last_piper_mdeg = list(pkt.piper_q_sdk_mdeg)
+                        piper.MotionCtrl_2(0x01, 0x01, swing_speed_pct, 0x00)
+                        piper.JointCtrl(*pkt.piper_q_sdk_mdeg)
+
+                    global_tick += 1
+                    rem = (t_shot_wall0 + (s_tick + 1) * CONTROL_DT_S) - time.monotonic()
+                    if rem > 0:
+                        time.sleep(rem)
+
+                pre_aim_arm_rad = last_q_cmd[12:].copy()
+                shots_executed.append(
+                    {
+                        "shot_index": shots_done + 1,
+                        "trigger_source": scheduler.state.trigger_source,
+                        "arm_plan": active_plan.to_dict(),
+                    }
+                )
+                shots_done += 1
+                scheduler.reset_for_next_shot()
+                print(f"[INTERCEPT] Shot {shots_done}/{max_shots} completed & recovered upright!", flush=True)
+
+            # Step 3: Post-session calm upright hold until ENTER / L2+A
+            if (not abort_to_sit) and hold_after_motion and kbd.enabled:
+                print(
+                    "[INTERCEPT] All shots complete! Holding calm upright stance.\n"
+                    "            Press ENTER (or Go2 Remote L2+A) to gently lie down, or SPACE / L2+B / Ctrl+C for E-STOP.",
+                    flush=True,
+                )
+                hold_tick = 0
+                t_hold0 = time.monotonic()
+                while True:
+                    hold_t = shot_duration_s + hold_tick * CONTROL_DT_S
+                    age, grav, gyro, q_meas, dq_meas, temps, tau_est, foot_force = _read_robot_state()
+                    evt = kbd.poll_key_event()
+                    if evt == "key:ENTER" or _check_remote_sit_down(latest_state["msg"]):
+                        print("[INTERCEPT] Sit-down requested! Gently lowering Go2 to lying posture...", flush=True)
+                        break
+                    udp_estop = None
+                    for m in udp.poll_messages():
+                        if str(m.get("cmd") or m.get("type") or "").strip().lower() == "estop":
+                            udp_estop = f"udp_estop:{m.get('reason', 'remote')}"
+                    kbd_estop = evt if (evt is not None and evt.startswith("keyboard_estop:")) else None
+                    manual_estop = (
+                        udp_estop
+                        or (signal_estop_reasons[0] if signal_estop_reasons else None)
+                        or kbd_estop
+                        or _poll_manual_estop(kbd=None, lowstate_msg=latest_state["msg"])
+                    )
+                    obs = build_onboard_obs_1x794(
+                        gyro_b=gyro, gravity_b=grav, q_quad_18=q_meas, dq_quad_18=dq_meas, sim_t=shot_duration_s
+                    )
+                    pkt, q_cmd = ctrl.step_hardware_packet(
+                        global_tick, shot_duration_s, obs, prev_target_q_18=prev_q
+                    )
+                    if not stage_cfg.enable_swing:
+                        q_cmd[12:] = q_target_init[12:]
+                    v = guard.check(
+                        gravity_b=grav,
+                        q_meas_18=q_meas,
+                        q_cmd_18=q_cmd,
+                        motor_temps_12=temps,
+                        state_age_s=age,
+                        airborne=False,
+                        external_estop_reason=manual_estop,
+                    )
+                    _record_tick("POST_HOLD", hold_t, grav, gyro, q_meas, q_cmd, temps, v, tau_est, foot_force)
+                    if not v.safe:
+                        raise RuntimeError(f"E-STOP during post-motion hold: {v.reason}")
+                    prev_q = q_cmd.copy()
+                    last_q_cmd = q_cmd.copy()
+
+                    cmd = _make_go2_lowcmd(
+                        unitree_go_msg_dds__LowCmd_,
+                        crc,
+                        q_sdk_12=pkt.go2_q_sdk_rad,
+                        kp_12=pkt.go2_kp,
+                        kd_12=pkt.go2_kd,
+                    )
+                    pub.Write(cmd)
+                    hold_tick += 1
+                    global_tick += 1
+                    rem = (t_hold0 + hold_tick * CONTROL_DT_S) - time.monotonic()
+                    if rem > 0:
+                        time.sleep(rem)
+
+            # Step 4: Gentle controlled sit-down before damping
+            if sit_down_s > 0.0:
+                print(f"[INTERCEPT] Lowering Go2 gently to lying posture over {sit_down_s:.1f}s...", flush=True)
+                q_sit_start = last_q_cmd.copy()
+                q_sit_end = last_q_cmd.copy()
+                q_sit_end[:12] = GO2_LIE_DOWN_Q12_QUAD
+                n_sit = max(1, int(round(sit_down_s / CONTROL_DT_S)))
+                t_sit0 = time.monotonic()
+                for s_idx in range(n_sit):
+                    frac = (s_idx + 1) / n_sit
+                    u = frac * frac * (3.0 - 2.0 * frac)
+                    q_sit = q_sit_start + u * (q_sit_end - q_sit_start)
+                    age, grav, gyro, q_meas, _, temps, tau_est, foot_force = _read_robot_state()
+                    udp_estop = None
+                    for m in udp.poll_messages():
+                        if str(m.get("cmd") or m.get("type") or "").strip().lower() == "estop":
+                            udp_estop = f"udp_estop:{m.get('reason', 'remote')}"
+                    manual_estop = udp_estop or _poll_manual_estop(
+                        kbd=kbd,
+                        lowstate_msg=latest_state["msg"],
+                        signal_reasons=signal_estop_reasons,
+                    )
+                    v = guard.check(
+                        gravity_b=grav,
+                        q_meas_18=q_meas,
+                        q_cmd_18=q_meas,
+                        motor_temps_12=temps,
+                        state_age_s=age,
+                        airborne=False,
+                        external_estop_reason=manual_estop,
+                    )
+                    _record_tick(
+                        "SIT_DOWN",
+                        shot_duration_s + s_idx * CONTROL_DT_S,
+                        grav,
+                        gyro,
+                        q_meas,
+                        q_sit,
+                        temps,
+                        v,
+                        tau_est,
+                        foot_force,
+                    )
+                    if not v.safe:
+                        raise RuntimeError(f"E-STOP during gentle sit-down: {v.reason}")
+
+                    kp_sit = target_kp + (10.0 - target_kp) * u
+                    kd_sit = target_kd + (1.5 - target_kd) * u
+                    pkt = build_hardware_packet(
+                        s_idx, s_idx * CONTROL_DT_S, q_sit, joint_limits_18x2=DEFAULT_QUAD_LIMITS_18X2, phase_name="SIT_DOWN"
+                    )
+                    cmd = _make_go2_lowcmd(
+                        unitree_go_msg_dds__LowCmd_,
+                        crc,
+                        q_sdk_12=pkt.go2_q_sdk_rad,
+                        kp_12=[kp_sit] * 12,
+                        kd_12=[kd_sit] * 12,
+                    )
+                    pub.Write(cmd)
+                    rem = (t_sit0 + (s_idx + 1) * CONTROL_DT_S) - time.monotonic()
+                    if rem > 0:
+                        time.sleep(rem)
+
+            run_outcome = "completed_clean"
+            print("[INTERCEPT] Session & gentle sit-down completed cleanly! Transitioning to safe damping.", flush=True)
+    except KeyboardInterrupt:
+        run_outcome = "operator_keyboard_interrupt"
+        run_error = "KeyboardInterrupt"
+        raise
+    except Exception as exc:
+        run_outcome = "estop_or_error"
+        run_error = str(exc)
+        raise
+    finally:
+        udp.close()
+        signal.signal(signal.SIGTERM, prev_sigterm)
+        hold_mdeg = _send_go2_damping_and_hold_piper(0.6)
+        if hold_mdeg is not None:
+            hold_deg = [round(v * 1e-3, 2) for v in hold_mdeg]
+            print(f"[INTERCEPT] Go2 damping shutdown complete | PiPER actively locked at {hold_deg} deg.", flush=True)
+        else:
+            print("[INTERCEPT] Go2 damping shutdown complete.", flush=True)
+        saved_summary = _save_live_telemetry(
+            log_dir,
+            stage_name=f"{stage_name}_intercept",
+            records=telemetry_records,
+            outcome=run_outcome,
+            error_reason=run_error,
+            extra_summary={
+                "mode": "intercept",
+                "udp_port": int(bound_port),
+                "lead_time_s": float(lead_time_s),
+                "drag_vterm": float(drag_vterm),
+                "default_target_xyz": list(intercept_target_xyz),
+                "shots_executed": shots_executed,
+            },
+        )
+        if saved_summary is not None:
+            print(f"[INTERCEPT] Saved telemetry log: {saved_summary}", flush=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mode", choices=("dry-run", "probe", "live", "estop", "piper-test"), default="dry-run")
+    parser.add_argument(
+        "--mode",
+        choices=("dry-run", "probe", "live", "intercept", "estop", "piper-test"),
+        default="dry-run",
+    )
     parser.add_argument(
         "--stage",
-        choices=("stage0_stand_only", "stage1_arm_only", "stage2_gentle_hop", "stage3_full_motion"),
+        choices=(
+            "stage0_stand_only",
+            "stage1_arm_only",
+            "stage2_gentle_hop",
+            "stage3_full_motion",
+            "stage4_triggered_intercept",
+        ),
         default="stage3_full_motion",
     )
     parser.add_argument("--duration-s", type=float, default=4.5)
@@ -1245,6 +2063,31 @@ def main() -> None:
     parser.add_argument("--go2-iface", default="eth0", help="Network interface for Unitree Go2 SDK2 DDS.")
     parser.add_argument("--piper-can", default=None, help="CAN interface for AgileX PiPER (e.g. can0).")
     parser.add_argument(
+        "--intercept-target",
+        default=None,
+        help="3D intercept target x,y,z (m) in robot launch-origin world frame (default: 0.32,0.0,1.24).",
+    )
+    parser.add_argument("--udp-port", type=int, default=15555, help="UDP JSON port for --mode intercept.")
+    parser.add_argument(
+        "--lead-time-s",
+        type=float,
+        default=DEFAULT_LEAD_TIME_S,
+        help="Lead time (s) from jump launch to airborne racket strike for --mode intercept.",
+    )
+    parser.add_argument(
+        "--auto-trigger-s",
+        type=float,
+        default=None,
+        help="Optional automatic trigger delay (s) in ARMED_WAIT for hands-free repeatability testing.",
+    )
+    parser.add_argument("--max-shots", type=int, default=1, help="Number of triggered shots in one --mode intercept session.")
+    parser.add_argument(
+        "--drag-vterm",
+        type=float,
+        default=6.8,
+        help="Shuttlecock terminal velocity (m/s) for RK4 aerodynamic drag prediction (real feather ~6.8).",
+    )
+    parser.add_argument(
         "--release-high-level",
         action="store_true",
         help="Explicitly call MotionSwitcherClient.ReleaseMode() if Go2 high-level sport mode is active.",
@@ -1257,17 +2100,32 @@ def main() -> None:
     parser.add_argument(
         "--i-understand-hardware-risk",
         action="store_true",
-        help="Required confirmation flag to allow --mode live / --mode piper-test physical robot actuation.",
+        help="Required confirmation flag to allow --mode live / intercept / piper-test physical robot actuation.",
     )
     args = parser.parse_args()
 
     if args.mode == "dry-run":
-        summary = run_dry_run(args.stage, duration_s=args.duration_s, output_json=args.output)
+        tgt = _parse_target_xyz(args.intercept_target) if (args.intercept_target or args.stage == "stage4_triggered_intercept") else None
+        summary = run_dry_run(
+            args.stage,
+            duration_s=args.duration_s,
+            output_json=args.output,
+            intercept_target_xyz=tgt,
+        )
+        plan_note = ""
+        if "intercept_plan" in summary:
+            ip = summary["intercept_plan"]
+            plan_note = (
+                f" | target={ip['target_xyz_w']} feasible={ip['feasible']} "
+                f"J1_hit={ip['q_hit_deg'][0]:+.1f}deg J1_smash={ip['q_smash_deg'][0]:+.1f}deg "
+                f"miss={ip['position_error_m'] * 100:.1f}cm"
+            )
         print(
             f"[DRY-RUN PASS] stage={args.stage} | ticks={summary['ticks']} | "
             f"p99={summary['loop_latency_ms']['p99']:.3f}ms (<10ms: {summary['loop_latency_ms']['realtime_100hz_ok']}) | "
             f"max_arm_slew={summary['max_commanded_arm_slew_rad_s']:.2f}rad/s "
-            f"(<=3.14: {summary['arm_slew_within_piper_spec']}) | guard_tripped={summary['safety_guard_tripped']}",
+            f"(<=3.14: {summary['arm_slew_within_piper_spec']}) | guard_tripped={summary['safety_guard_tripped']}"
+            f"{plan_note}",
             flush=True,
         )
         return
@@ -1303,6 +2161,32 @@ def main() -> None:
             piper_can=args.piper_can,
             move_s=args.duration_s,
             hold_after=(not args.no_hold_after_motion),
+        )
+        return
+
+    if args.mode == "intercept":
+        if not args.i_understand_hardware_risk:
+            raise SystemExit(
+                "Refusing to run --mode intercept without --i-understand-hardware-risk. "
+                "First run --mode dry-run --stage stage4_triggered_intercept and attach the overhead safety tether."
+            )
+        stage_for_intercept = "stage4_triggered_intercept" if args.stage == "stage3_full_motion" else args.stage
+        run_intercept_hardware(
+            stage_for_intercept,
+            go2_iface=args.go2_iface,
+            piper_can=args.piper_can,
+            duration_s=args.duration_s,
+            pre_move_s=args.pre_move_s,
+            sit_down_s=args.sit_down_s,
+            hold_after_motion=(not args.no_hold_after_motion),
+            release_high_level=bool(args.release_high_level),
+            log_dir=args.log_dir,
+            intercept_target_xyz=_parse_target_xyz(args.intercept_target),
+            udp_port=int(args.udp_port),
+            lead_time_s=float(args.lead_time_s),
+            auto_trigger_s=args.auto_trigger_s,
+            max_shots=int(args.max_shots),
+            drag_vterm=float(args.drag_vterm),
         )
         return
 

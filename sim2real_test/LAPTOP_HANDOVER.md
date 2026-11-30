@@ -167,3 +167,61 @@
      - 腾空最大低头仅 **`-11.5°` / `-11.0°`**（最大倾角 `11.9°` / `11.2°`），横滚 `< 3.5°`；
      - `J2/J3/J5` 在 `t=1.20~1.60s` 腾空期同步完成 >90% 满幅挥拍；
      - 着陆缓冲最大倾角仅 **`10.0°` / `9.0°`**，稳态恢复倾角 **`1.2°` / `0.7°`**（俯仰 `-0.2° ~ +0.2°`），最高温全程 **`44.0°C`**。
+
+---
+
+## 9. 路线 B1：外部触发 + 三维目标自适应高空拦截（`stage4_triggered_intercept`）
+
+在 2026-11-30 真机验收底座（`dded4f01`）之上，已升级上线 **路线 B1**，无需重训模型，全程纯 NumPy 100 Hz 运行（实测单步 p99 `< 0.4 ms`），为后续接入固定球靶、发球机、视觉/动捕球流做好统一接口。
+
+### 9.1 新增核心模块与遥测升级
+- **`sim2real_test/intercept_planner.py`**：
+  - `full_racket_forward_numpy()`：纯 NumPy 精确正向运动学（与 `FullRacketGeometryV4` 误差 `< 1e-4 m`，零 SciPy/PyTorch/URDF 依赖）；
+  - `solve_safe_overhead_strike()`：有界碰撞安全 IK（求解 `J1/J2/J3/J5`，锁死 `J4=J6=0`），采用 **PhysX 实测验证的“居中对称起备 (`J1_ready=0°, J2_ready=52°`) + 腾空同步偏航挥拍 (`J1_smash ∈ [-38°, +38°]`)”**，彻底消除带偏航起跳时的侧翻横滚（腾空横滚从 `29°` 降至 `0.1°`），并保持 PiPER 峰值力矩严格低于真机包络（`0.89x < 1.0x`）；
+  - `ShuttlecockTrajectoryPredictor`：RK4 二次空气阻力羽毛球轨迹预测（支持真球 `v_term=6.8 m/s` 及纯位置差分估速）+ 轻量 EMA 抗噪滤波；
+  - `InterceptTriggerScheduler` + `InterceptUdpReceiver`：支持高度自适应提前量倒计时（默认基准 `lead_time_s=0.55 s`，高球自动提前至 `~0.42 s`、低球延后至 `~0.63 s`）与非阻塞 UDP JSON 监听（默认 `0.0.0.0:15555`）。
+- **`sim2real_test/real_robot_test_runner.py`**：
+  - 新增 `--mode intercept` 与 `--stage stage4_triggered_intercept`（也支持 `--stage stage1_arm_only` 原地站立测试外部触发挥拍）；
+  - **四路外部触发**：键盘 `t`/`T`、Go2 遥控器 `R1` 或 `L1+A`、UDP JSON（`trigger` / `pre_aim` / `ball_state` / `cancel` / `estop`，兼容 `cmd` 或 `type` 字段）、可选定时触发 `--auto-trigger-s`；
+  - **v2 遥测升级**：`live` 与 `intercept` 模式均自动记录 Go2 12 路 `tau_est`（关节估算力矩）与 4 路 `foot_force`（足端接触力传感器，精确标定真机腾空/落地时刻）。
+- **`sim2real_test/send_intercept_trigger.py`** & **`sim2real_test/run_stage4_intercept.sh`**：UDP 触发/模拟气动来球发送工具与一键真机运行脚本。
+
+### 9.2 工作站 PhysX 仿真验收结果（500 Hz + 2000 Hz，共 36 路）
+使用真机校准 PD 参数（`Kp=35, Kd=1.0`）在 `quadsmash_full_racket_v4_r3.usd` 上测试 6 类三维目标（中 `(0.32,0,1.24)`、左 `(0.30,+0.16,1.24)`、右 `(0.30,-0.16,1.24)`、高 `(0.26,0,1.38)`、低 `(0.38,0,1.08)`、高斜 `(0.26,+0.14,1.32)`）× `nominal` 与 `real_combined_sim2real` 全域压测：
+- **零摔倒率**：**36/36 (100.0%)**（500 Hz 24/24 + 2000 Hz 12/12）；
+- **硬件安全包络零报警**：**36/36 (100.0%)**（PiPER 最大力矩比 `0.88x–0.89x < 1.0x`）；
+- **姿态稳定度**：全工况最差着陆后倾角仅 **`3.2°–3.8°`**，终态恢复倾角均值 **`0.6°`**；
+- **三维目标与动态来球精度**：`high_138cm` 3D 空间误差低至 `0.3–1.1 cm`，`real_combined_sim2real` 下动态气动来球 4D 拍心距 `4.5–13.7 cm`（覆盖 11.65 cm 球拍网面半轴 + 3.2 cm 球头半径）。
+
+### 9.3 笔记本真机上机推荐顺序（路线 B1，务必全程挂松弛保护绳）
+1. **离线 Dry-Run 自检**（零动作）：
+   ```bash
+   cd ~/quadsmash_real_test
+   PYTHONPATH=. .venv/bin/python sim2real_test/real_robot_test_runner.py \
+     --mode dry-run --stage stage4_triggered_intercept --intercept-target 0.30,0.16,1.24
+   ```
+2. **原地站立外部触发验证（先不起跳！验证按键/遥控/UDP 触发与 J1 左右挥拍净空）**：
+   ```bash
+   ./sim2real_test/run_stage4_intercept.sh --stage stage1_arm_only --max-shots 2
+   ```
+   - 站稳进入 `ARMED_WAIT` 后，按键盘 `t` 或 Go2 遥控 `R1`（或另一终端发 UDP）触发挥拍；按 `ENTER`（或 `L2+A`）温和缓趴。
+3. **完整起跳 + 外部触发 + 三维目标自适应拦截（Stage 4）**：
+   ```bash
+   # 手动/遥控/UDP 触发（默认单发，可加 --max-shots 2 连续两发）
+   ./sim2real_test/run_stage4_intercept.sh --intercept-target 0.32,0.0,1.24
+   ```
+4. **另一终端测试 UDP JSON 触发或模拟气动羽毛球流**（可直接对接后续发球机/相机节点）：
+   ```bash
+   # 立即触发左上方目标 (y=+0.16m)
+   .venv/bin/python sim2real_test/send_intercept_trigger.py --mode trigger --target 0.30,0.16,1.24
+
+   # 倒计时 1.20s 同步发球机到达目标
+   .venv/bin/python sim2real_test/send_intercept_trigger.py --mode trigger --lead-s 1.20 --target 0.30,-0.16,1.24
+
+   # 发送模拟气动羽毛球 50 Hz 轨迹流（验证 RK4 预测与自动倒计时起跳）
+   .venv/bin/python sim2real_test/send_intercept_trigger.py --mode sim-ball --target 0.30,0.14,1.26 --flight-s 1.0
+
+   # 远程软件急停
+   .venv/bin/python sim2real_test/send_intercept_trigger.py --mode estop
+   ```
+

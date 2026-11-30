@@ -13,9 +13,13 @@
 
 ```text
 sim2real_test/
-├── safe_motion_controller.py  # 真机无球零摔倒动作流控制器（复用 G04 精英参数、0g 高位挥拍、板载 PI+D 稳态保持、软件 E-stop 守护）
+├── safe_motion_controller.py  # 真机无球零摔倒动作流控制器（Stage 0/1/2/3/4、0g 高位挥拍、板载垂直联动 PI+D、软件 E-stop 守护）
+├── intercept_planner.py       # 路线 B1：纯 NumPy 球拍 FK、有界碰撞安全 3D 拦截 IK、RK4 气动羽毛球预测器、提前量调度器与 UDP JSON 接收器
+├── send_intercept_trigger.py  # 路线 B1 UDP JSON 外部触发 / 预瞄 / 模拟气动来球流 / 远程急停发送工具
 ├── run_safe_motion_suite.py   # 无球安全动作流 4 级 Sim-to-Real 压测 + 100 Hz CPU 延迟基准 + 报告/USD/遥测导出
-├── real_robot_test_runner.py  # 真机三阶段联调运行器（--mode dry-run / --mode live，支持 Go2 SDK2 + PiPER S-V1.9-0 + 阻尼保护）
+├── run_intercept_suite.py     # 路线 B1 跨 6 类 3D 目标 + 气动来球 PhysX 验证套件（500 Hz / 2000 Hz）
+├── real_robot_test_runner.py  # 真机分阶段联调运行器（dry-run / probe / live / intercept / estop / piper-test，含 v2 tau_est/foot_force 遥测）
+├── run_stage4_intercept.sh    # 笔记本一键启动路线 B1 外部触发 + 3D 拦截脚本
 ├── checkpoint_registry.py     # 自动发现并 SHA256 校验既有预训练权重与测试工况（零训练）
 ├── hardware_contract.py       # Unitree Go2 SDK2 (FR/FL/RR/RL 12轴) 与 AgileX PiPER S-V1.9-0 (6轴零偏) 映射、打包与安全限幅审计
 ├── domain_gap.py              # 4 级 Sim-to-Real 现实差距压力工况（传感噪声、10ms 延迟、摩擦/质量/PD 偏移、落地侧推）

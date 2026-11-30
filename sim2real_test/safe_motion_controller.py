@@ -265,6 +265,38 @@ def get_commissioning_stages() -> dict[str, SafeMotionStageConfig]:
             leg_kd=1.0,
             push_calf_bias_scale=1.15,
         ),
+        "stage4_triggered_intercept": SafeMotionStageConfig(
+            stage_name="stage4_triggered_intercept",
+            label_zh="阶段4：外部触发 + 3D 目标点自适应空中拦截挥拍 (路线 B1)",
+            description=(
+                "Built on the real-robot-verified Stage 3 zero-fall jump-recovery base (Kp=35, Kd=1.0): "
+                "holds symmetric spine-centered armed stance (J1=0, J2=52) during crouch & vertical takeoff "
+                "(<0.2 deg airborne roll), then sweeps J1/J2/J3/J5 unidirectionally through the 3D target."
+            ),
+            enable_jump=True,
+            enable_swing=True,
+            crouch_scale=0.80,
+            extend_thigh=0.78,
+            extend_calf=0.90,
+            push_time_s=0.158,
+            front_bias=-0.28,
+            catch_front_bias=-0.138,
+            settle_front_bias=0.0,
+            settle_t0_s=1.48,
+            settle_dur_s=0.45,
+            arm_ready_deg=(0.0, 52.0, -138.0, 0.0, -48.0, 0.0),
+            arm_peak_deg=(0.0, 52.0, -138.0, 0.0, -48.0, 0.0),
+            arm_smash_deg=(0.0, 86.0, -100.0, 0.0, -24.0, 0.0),
+            arm_max_speed_rad_s=2.65,
+            swing_start_offset_s=-0.06,
+            swing_peak_dur_s=0.01,
+            swing_smash_dur_s=0.25,
+            piper_swing_speed_pct=100,
+            retract_delay_s=0.55,
+            leg_kp=35.0,
+            leg_kd=1.0,
+            push_calf_bias_scale=1.15,
+        ),
     }
 
 
@@ -488,6 +520,37 @@ class SafeMotionFlowController:
         else:
             self.device = "cpu"
         self.reset()
+
+    def apply_arm_targets_deg(
+        self,
+        arm_ready_deg: tuple[float, ...] | list[float] | np.ndarray,
+        arm_peak_deg: tuple[float, ...] | list[float] | np.ndarray,
+        arm_smash_deg: tuple[float, ...] | list[float] | np.ndarray,
+    ) -> None:
+        """Dynamically update PiPER ready/peak/smash poses (deg) for Route B1 target-adaptive strikes."""
+        self._np_q_ready_arm = np.clip(np.deg2rad(arm_ready_deg), self._np_arm_lo, self._np_arm_hi)
+        self._np_q_peak_arm = np.clip(np.deg2rad(arm_peak_deg), self._np_arm_lo, self._np_arm_hi)
+        self._np_q_smash_arm = np.clip(np.deg2rad(arm_smash_deg), self._np_arm_lo, self._np_arm_hi)
+        if torch is not None:
+            self.q_ready_arm = torch.as_tensor(self._np_q_ready_arm, dtype=torch.float32, device=self.device).clone()
+            self.q_peak_arm = torch.as_tensor(self._np_q_peak_arm, dtype=torch.float32, device=self.device).clone()
+            self.q_smash_arm = torch.as_tensor(self._np_q_smash_arm, dtype=torch.float32, device=self.device).clone()
+
+    def sync_arm_cmd_rad(self, q_arm_6_rad: np.ndarray | list[float]) -> None:
+        """Synchronize internal arm slew-limiter state with an external arm pose (zero-step handoff)."""
+        q_arm = np.clip(np.asarray(q_arm_6_rad, dtype=np.float64).reshape(6), self._np_arm_lo, self._np_arm_hi)
+        self._np_prev_arm_cmd = q_arm.copy()
+        if torch is not None:
+            t_arm = torch.as_tensor(q_arm, dtype=torch.float32, device=self.device)
+            self.prev_arm_cmd = t_arm[None].expand(self.num_envs, -1).clone()
+
+    def reset_integrators(self) -> None:
+        """Reset landing pitch/sag integrators before launching a new triggered shot."""
+        self._np_pitch_int = 0.0
+        self._np_sag_int = 0.0
+        if torch is not None:
+            self.pitch_int.zero_()
+            self.sag_int.zero_()
 
     def reset(self) -> None:
         init_arm_np = self._np_q_ready_arm if self.start_from_ready_arm else self._np_q_default_arm
