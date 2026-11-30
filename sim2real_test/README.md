@@ -1,6 +1,11 @@
 # QuadSmash (Go2 + PiPER + Racket) 真机 Sim-to-Real 测试工程
 
-本工程位于独立 Git Worktree（`unitree_smash_sim2real_test`，分支 `feat/sim2real-full-cycle-test`），**无需重新训练**，直接复用现有实验目录中的预训练权重，验证完整实验对象（**Unitree Go2 12-DoF 四足 + 标准 AgileX PiPER 6-DoF 机械臂 + 羽毛球拍**）执行 **“起跳 → 空中挥拍击球 → 落地缓冲与稳定恢复”** 全流程的真机 Sim-to-Real 迁移表现，并在 **Isaac Sim 6.0.1 有头模式（Headed GUI + RTX 视口）** 中可视化回放与录制效果视频。
+本工程位于独立 Git Worktree（`unitree_smash_sim2real_test`，分支 `feat/sim2real-full-cycle-test`），**无需重新训练**，直接复用既有实验目录中的预训练参数/权重，支持两套测试流水线：
+
+1. **真机无球安全动作流模式（推荐用于首次真机流程验收）**：不依赖视觉追球与击球触发，仅依靠板载 Go2 IMU + 12 路腿部编码器，验证 **“四足站立预备 → 下蹲起跳 → 空中高位挥拍 → 落地缓冲调平 → 直立平稳保持”** 整套动作流程，在 4 级 Sim-to-Real 现实差距压测下确保 **零摔倒、零硬件超限**，并提供 **三阶段真机联调脚本（Dry-Run / Live + 软件急停守护）**。
+2. **完整带球 Sim-to-Real 评估模式**：复用既有全周期强化学习权重（如 `ppo01_full_cycle`），评估含发球/空中扣杀击球/过网落点在内的完整链路。
+
+两套模式均支持通过 **Isaac Sim 6.0.1 有头模式（Headed GUI + RTX 视口）** 回放实测 28 刚体 PhysX 轨迹并录制带中文阶段 HUD 的 H.264 效果视频。
 
 ---
 
@@ -8,53 +13,101 @@
 
 ```text
 sim2real_test/
-├── checkpoint_registry.py     # 自动发现并 SHA256 校验现有预训练权重与测试工况（零训练）
-├── hardware_contract.py       # Unitree Go2 SDK2 (12轴) 与 AgileX PiPER S-V1.9-0 (6轴零偏) 映射、打包与安全限幅审计
-├── domain_gap.py              # 4 级 Sim-to-Real 现实差距压力工况（传感噪声、10ms 延迟、摩擦/质量/PD 偏移、落地扰动）与阶段划分
-├── policy_runtime.py          # 100 Hz 因果部署推理封装（Approach/Recovery 权重组合、因果恢复门控、CPU/CUDA 实时延迟基准）
-├── gpu_queue_guard.py         # GPU 队末排队守护（检查 nvidia-smi 利用率/显存、前置任务进程、锁文件与外部队列）
-├── run_sim2real_suite.py      # Isaac Lab 5.1 PhysX 全流程物理评估 + 真机数据包 Dry-Run + 动画 USD 与遥测导出
-├── record_headed_isaac_sim.py # Isaac Sim 6.0.1 有头模式 (headless=False) RTX 视口播放与 H.264 效果视频录制
-├── run_pipeline.sh            # 一键全流程入口脚本（单测 → GPU 队末排队 → PhysX 压测 → 有头 GUI 录屏）
-└── tests/                     # 纯 CPU 单元测试与硬件契约回归套件
+├── safe_motion_controller.py  # 真机无球零摔倒动作流控制器（复用 G04 精英参数、0g 高位挥拍、板载 PI+D 稳态保持、软件 E-stop 守护）
+├── run_safe_motion_suite.py   # 无球安全动作流 4 级 Sim-to-Real 压测 + 100 Hz CPU 延迟基准 + 报告/USD/遥测导出
+├── real_robot_test_runner.py  # 真机三阶段联调运行器（--mode dry-run / --mode live，支持 Go2 SDK2 + PiPER S-V1.9-0 + 阻尼保护）
+├── checkpoint_registry.py     # 自动发现并 SHA256 校验既有预训练权重与测试工况（零训练）
+├── hardware_contract.py       # Unitree Go2 SDK2 (FR/FL/RR/RL 12轴) 与 AgileX PiPER S-V1.9-0 (6轴零偏) 映射、打包与安全限幅审计
+├── domain_gap.py              # 4 级 Sim-to-Real 现实差距压力工况（传感噪声、10ms 延迟、摩擦/质量/PD 偏移、落地侧推）
+├── policy_runtime.py          # 100 Hz 因果部署推理封装（带球全周期权重组合与延迟基准）
+├── gpu_queue_guard.py         # GPU 队末排队守护（检查 nvidia-smi、前置进程、锁文件）
+├── run_sim2real_suite.py      # 带球全周期 Isaac Lab PhysX 压测 + 动画 USD 与遥测导出
+├── record_headed_isaac_sim.py # Isaac Sim 6.0.1 有头模式 (headless=False) RTX 视口播放与 H.264 效果视频录制（自动适配无球/带球场景）
+├── run_pipeline.sh            # 带球全周期一键流水线入口
+└── tests/                     # 纯 CPU 单元测试与硬件/安全契约回归套件
 ```
 
 ## 为什么采用 Isaac Lab 5.1 (PhysX) + Isaac Sim 6.0.1 (有头 RTX) 双阶段架构？
 
 本机搭载 **RTX 5080 (Blackwell, sm_120)** 与 **595 系列驱动**：
-- `env_isaaclab`（Isaac Sim 5.1.0 + Isaac Lab 0.47.2）负责无头 GPU PhysX 16 kHz 高精度物理仿真与策略闭环（Sim 5.1 的 RTX SceneDB 在 Blackwell + 595 驱动上开窗会触发已知启动崩溃）；
-- `env_isaacsim_gui`（Isaac Sim 6.0.1）修复了 Blackwell RTX 崩溃，用于真正打开 **有头 Isaac Sim GUI 窗口（`headless=False`）**，加载精确记录的 28 刚体 + 羽毛球 + 球网 + 球场 USD 场景，实时播放完整动作并直接从 RTX 视口采集 H.264 视频（不插值、不伪造轨迹）。
+- `env_isaaclab`（Isaac Sim 5.1.0 + Isaac Lab 0.47.2）负责无头 GPU PhysX 高精度物理仿真与策略闭环（Sim 5.1 的 RTX SceneDB 在 Blackwell + 595 驱动上开窗会触发已知启动崩溃）；
+- `env_isaacsim_gui`（Isaac Sim 6.0.1）修复了 Blackwell RTX 崩溃，用于真正打开 **有头 Isaac Sim GUI 窗口（`headless=False`）**，加载精确记录的 28 刚体 USD 场景，实时播放完整动作并直接从 RTX 视口采集 H.264 视频（不插值、不伪造轨迹）。
 
-## 快速使用
+---
 
-### 1. 仅运行纯 CPU 单元测试与硬件契约校验（0% GPU 占用）
+## 快速使用（真机无球安全动作流模式）
+
+### 1. 运行全部纯 CPU 单元测试（0% GPU 占用）
 ```bash
 cd /home/autodrive/LZQW/unitree_smash_sim2real_test
 PYTHONPATH=. /home/autodrive/Isaac/env_isaaclab/bin/python -m pytest -v sim2real_test/tests
 ```
 
-### 2. 检查当前 GPU 排队状态
+### 2. 运行无球零摔倒 4 级 Sim-to-Real PhysX 压测（低显存友好，不干扰 Approach 进程）
 ```bash
-PYTHONPATH=. /home/autodrive/Isaac/env_isaaclab/bin/python -m sim2real_test.gpu_queue_guard
+cd /home/autodrive/LZQW/unitree_smash_sim2real_test
+OMNI_KIT_ACCEPT_EULA=YES PRIVACY_CONSENT=0 \
+QUADSMASH_G07_EXECUTION_ROOT=/home/autodrive/LZQW/unitree_smash \
+XDG_CACHE_HOME=/home/autodrive/Isaac/cache \
+XDG_DATA_HOME=/home/autodrive/Isaac/tmp/sim2real_isolated/data \
+XDG_CONFIG_HOME=/home/autodrive/Isaac/tmp/sim2real_isolated/config \
+TMPDIR=/home/autodrive/Isaac/tmp/sim2real_isolated/tmp \
+PYTHONPATH=. nice -n 10 /home/autodrive/Isaac/env_isaaclab/bin/python \
+  sim2real_test/run_safe_motion_suite.py \
+  --stage stage3_full_motion \
+  --trials-per-profile 16 \
+  --physics-dt 0.002 \
+  --output sim2real_runs/20261128_safe_motion_nofall \
+  --headless --kit_args=--renderer/multiGpu/enabled=false
 ```
 
-### 3. 一键排在队末运行全流程（PhysX 压测 + 有头 Isaac Sim 6 录屏）
+### 3. 打开 Isaac Sim 6.0.1 有头模式录制效果视频
 ```bash
-bash sim2real_test/run_pipeline.sh
+cd /home/autodrive/LZQW/unitree_smash_sim2real_test
+unset EGL_PLATFORM
+OMNI_KIT_ACCEPT_EULA=YES PRIVACY_CONSENT=0 \
+DISPLAY=:0 \
+XDG_CACHE_HOME=/home/autodrive/Isaac/cache \
+XDG_DATA_HOME=/home/autodrive/Isaac/tmp/sim2real_isolated/data \
+XDG_CONFIG_HOME=/home/autodrive/Isaac/tmp/sim2real_isolated/config \
+TMPDIR=/home/autodrive/Isaac/tmp/sim2real_isolated/tmp \
+PYTHONPATH=. nice -n 10 /home/autodrive/Isaac/env_isaacsim_gui/bin/python \
+  sim2real_test/record_headed_isaac_sim.py \
+  --manifest sim2real_runs/20261128_safe_motion_nofall/recording_manifest.json \
+  --output-dir sim2real_runs/20261128_safe_motion_nofall/video \
+  --profiles nominal,real_sensors_latency,real_combined_sim2real \
+  --keep-open-s 2.0
 ```
 
-可选环境变量：
-- `PRESET=ppo01_full_cycle`（默认）或 `dyna_weaktail_mod`、`dyna_weaktail_plus_h8d`、`v14a_plus_ppo01_recovery`、`native_g07_frozen`
-- `NUM_CASES=8`（低显存友好，单进程小批量）
-- `WAIT_GPU=1`（默认等待队末 GPU 闲置后执行）
-- `KEEP_OPEN_S=3.0`（录完后保持有头窗口可见的秒数）
+### 4. 真机三阶段安全联调流程（强烈建议按 Stage 1 → 2 → 3 顺序上机）
 
-## Sim-to-Real 评估维度
+#### 先离线 Dry-Run 检查 100 Hz 指令包、Go2 SDK2 映射与 PiPER `S-V1.9-0` 零偏
+```bash
+PYTHONPATH=. /home/autodrive/Isaac/env_isaaclab/bin/python sim2real_test/real_robot_test_runner.py \
+  --mode dry-run --stage stage1_arm_only
+PYTHONPATH=. /home/autodrive/Isaac/env_isaaclab/bin/python sim2real_test/real_robot_test_runner.py \
+  --mode dry-run --stage stage2_gentle_hop
+PYTHONPATH=. /home/autodrive/Isaac/env_isaaclab/bin/python sim2real_test/real_robot_test_runner.py \
+  --mode dry-run --stage stage3_full_motion
+```
 
-1. **实时部署算力**：单机器人 100 Hz 推理延迟（CPU / CUDA P50、P95、P99 vs `10.0 ms` 预算）。
-2. **全流程三阶段闭环**：
-   - **起跳阶段**：离地时刻、最大高度、质心净升高、四足全离地滞空时长；
-   - **空中挥拍阶段**：拍头速度、合格空中拍线触球、出球速度、过网余量、目标区落点；
-   - **落地恢复阶段**：因果恢复门控切换、首次着地、零机身触地判定、严格/放松连续稳定恢复时长、终态机身倾角与 `Complete5`。
-3. **四级现实差距工况**：`nominal` → `real_sensors_latency`（IMU/编码器/球追踪噪声 + 10 ms 延迟）→ `real_dynamics_mismatch`（摩擦下降、+4% 质量、PD 刚度/阻尼漂移、95% 执行器出力、落地侧向冲量）→ `real_combined_sim2real`（综合真机扰动）。
-4. **真机硬件安全审计**：Unitree Go2 12 电机 SDK2 序映射与 `23.5 Nm` 饱和度审计；AgileX PiPER 固件 `S-V1.9-0` 零偏转换（`q_sdk = q_model - [0, +2°, -2°, 0, 0, 0]`）、mdeg CAN 帧打包与真机力矩/速度包络风险标记。
+#### 真机实测（务必挂松弛保护绳 + 备好物理急停遥控，使用 `env_sdk`）
+```bash
+# 阶段 1：Go2 原地站立 + PiPER 高位挥拍验证（核对零偏与机身净空）
+PYTHONPATH=. /home/autodrive/Isaac/env_sdk/bin/python sim2real_test/real_robot_test_runner.py \
+  --mode live --stage stage1_arm_only --iface eth0 --can can0 --i-understand-hardware-risk
+
+# 阶段 2：低幅缓冲小跳 + 高位挥拍 + 落地恢复
+PYTHONPATH=. /home/autodrive/Isaac/env_sdk/bin/python sim2real_test/real_robot_test_runner.py \
+  --mode live --stage stage2_gentle_hop --iface eth0 --can can0 --i-understand-hardware-risk
+
+# 阶段 3：完整起跳-空中高位挥拍-落地直立恢复
+PYTHONPATH=. /home/autodrive/Isaac/env_sdk/bin/python sim2real_test/real_robot_test_runner.py \
+  --mode live --stage stage3_full_motion --iface eth0 --can can0 --i-understand-hardware-risk
+```
+
+## 真机硬件契约与安全守护摘要
+
+- **Unitree Go2 12 电机 SDK2 序**：自动从模型顺序（`FL, FR, RL, RR` hip/thigh/calf）转换为真机 `LowCmd` 电机顺序（`FR 0..2, FL 3..5, RR 6..8, RL 9..11`），含 `CRC().Crc(msg)` 校验；力矩上限 `23.5 Nm`，稳态站立持力 `< 15 Nm`。
+- **AgileX PiPER 固件 `S-V1.9-0` 零偏**：自动应用 `q_sdk = q_model - [0, +2°, -2°, 0, 0, 0]` 与 `0.001 deg` 整型 `JointCtrl` 打包；全程处于真机力矩包络 `[30, 32, 25, 12, 12, 8] Nm` 与速度上限 `[3.14, 3.14, 3.14, 3.92, 3.92, 3.92] rad/s` 内部。
+- **在线软件安全守护（`RealRobotSafetyGuard`）**：实时检查机身倾角（站立 `>35°` / 腾空 `>55°`）、电机温度（`≥65°C`）、状态超时（`>100 ms`）、站立跟踪偏差（`>28°`）与 `NaN/Inf`；一旦触发或按下 `Ctrl+C`，立即对 Go2 发送纯阻尼停机保护（`kp=0, kd=2.0`）并保持 PiPER 原位锁定。

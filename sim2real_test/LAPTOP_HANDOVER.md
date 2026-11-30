@@ -1,0 +1,136 @@
+# QuadSmash (Unitree Go2 + AgileX PiPER + Racket) 真机测试交接文档
+
+> **给笔记本端 Antigravity 的说明**：本交接文档用于让你在 `lzqw-Inspiron-7591` 上无缝接管 **Unitree Go2 (12-DoF) + AgileX PiPER (6-DoF) + 羽毛球拍** 的真机实测联调工作。请先完整阅读本文件再执行任何硬件相关操作。
+
+---
+
+## 1. 任务目标与当前定位
+
+- **核心目标**：在不重新训练策略、不依赖外部视觉追球、不考核击球成功率的前提下，在真实 **Go2 + PiPER + 球拍** 实验平台上安全完成完整动作流程验证：
+  **四足站立预备 → 下蹲蓄力与起跳 → 空中高位挥拍 → 落地缓冲调平 → 稳定直立保持（全程不摔倒、不超硬件包络）**。
+- **双机分工**：
+  - **训练/仿真工作站（`autodrive` 主机，Ubuntu 24.04.4 + RTX 5080）**：存放完整 `unitree_smash` 仓库、Isaac Lab 5.1 物理压测报告、Isaac Sim 6.0.1 有头模式 RTX 效果视频（均已验证完成）。
+  - **当前真机笔记本（`lzqw-Inspiron-7591`，Ubuntu 24.04.4）**：部署目录为 **`~/quadsmash_real_test`**，已通过有线网卡直连 Unitree Go2、通过 USB-CAN 直连 AgileX PiPER，运行**零 PyTorch 依赖的纯 NumPy 100 Hz 真机控制器**。
+- **当前进度**：
+  - 仿真 500 Hz（64 回合）+ 2000 Hz（32 回合）双步长压测已完成：**96/96 (100%) 零摔倒、96/96 (100%) 硬件安全包络零报警**。
+  - 笔记本环境、Go2 网口、PiPER `can0`、Python `.venv`、单元测试、三阶段 Dry-Run 及双端只读诊断（`./run_probe.sh`）均已验证通过。
+  - **尚未执行任何真机电机上电/运动指令**——等待 Go2 后髋电机降温并由现场人员挂好保护绳后，进入分阶段真机实测。
+
+---
+
+## 2. 本机硬件、网络与软件环境现状（已实测验证）
+
+| 项目 | 当前配置 / 实测状态 | 备注 |
+|---|---|---|
+| 操作系统 | Ubuntu 24.04.4 LTS (`7.0.0-44-generic`) | Python 3.12.3 |
+| 项目目录 | `~/quadsmash_real_test` | 完全自包含，无需工作站路径或 Isaac Sim |
+| Python 虚拟环境 | `~/quadsmash_real_test/.venv` | 纯 NumPy 后端，**无需 PyTorch** |
+| Go2 网卡 | `enx9c69d36ff46a`（ASIX AX88179 USB 千兆网卡） | NM 配置名 `"Wired connection 1"`，静态 IP `192.168.123.99/24`，`ipv4.never-default yes`（已持久化，不抢占 `wlo1` Wi-Fi） |
+| Go2 IP | 主控 `192.168.123.161`（`1.4 ms`），Orin `192.168.123.18`（`3.0 ms`） | Ping 0 丢包，`rt/lowstate` 正常接收 |
+| Go2 SDK | `unitree_sdk2py 1.0.1` + `cyclonedds 0.10.2` | C 库位于 `~/quadsmash_real_test/cyclonedds_0102/lib`，已通过 RPATH 绑定到 `_clayer` / `_idlpy`，**无需手动设 `LD_LIBRARY_PATH`** |
+| PiPER CAN | `can0`（`candleLight` USB-CAN，`gs_usb`，`1d50:606f`） | `1000000 bps` (1 Mbps)，`piper_sdk` (`C_PiperInterface_V2`)，200 Hz 实时反馈 |
+| 最近一次只读探针（2026-11-30 18:56） | Go2 电量 `89% (31.93V)`，卧姿（倾角 `5.73°`），高层模式 `mcf`；PiPER `NORMAL / STANDBY / Error 0`，`q_sdk=[-3.02°, -1.99°, +1.95°, -3.29°, +22.13°, -71.98°]` | **注意：探针时 `RR_hip`/`RL_hip` 温度为 `79°C`（从 `83°C` 降温中），上电前务必用 `./run_probe.sh` 确认已降至 `< 60°C`** |
+
+---
+
+## 3. 目录结构与现成脚本（`~/quadsmash_real_test`）
+
+```text
+~/quadsmash_real_test/
+├── HANDOVER.md                    # 本交接文档
+├── .venv/                         # Python 3.12 独立虚拟环境 (numpy, pytest, cyclonedds 0.10.2, unitree_sdk2py, piper_sdk, python-can)
+├── cyclonedds_0102/               # 预编译的 Ubuntu 24.04 x86_64 libddsc 0.10.2 + libcycloneddsidl 0.10.2
+├── unitree_sdk2_python/           # 可编辑安装的 unitree_sdk2py 1.0.1（已去除 <Tracing> XML）
+├── bringup_can0.sh                # 重启或重插 USB-CAN 后一键拉起 can0 (1 Mbps)
+├── run_probe.sh                   # 纯只读 Go2 + PiPER 实时诊断（输出 last_probe.json，零运动下发）
+├── run_dry_run.sh                 # 离线 100 Hz 三阶段 Dry-Run 校验（零运动下发）
+├── run_stage1_live.sh             # 真机 Stage 1：原地站立 + PiPER 高位挥拍
+├── run_stage2_live.sh             # 真机 Stage 2：低幅缓冲小跳 + 高位挥拍 + 恢复
+├── run_stage3_live.sh             # 真机 Stage 3：完整起跳 - 空中高位挥拍 - 落地直立恢复
+├── last_probe.json                # 最近一次只读探针输出
+└── sim2real_test/
+    ├── weights/g04_elite_metrics.json  # 冻结的 G04 精英 14 维起跳恢复参数 (SHA256 b3bbe99960fcdf80..., 零训练)
+    ├── hardware_contract.py            # Go2 SDK2 12 轴序映射、PiPER S-V1.9-0 零偏映射、限幅与数据包打包
+    ├── safe_motion_controller.py       # 100 Hz 控制器 (支持 PyTorch 与纯 NumPy 双后端，误差 <1e-4 rad) + RealRobotSafetyGuard
+    ├── real_robot_test_runner.py       # 真机运行主程序 (--mode dry-run / probe / live)
+    ├── setup_laptop.sh                 # 综合体检脚本
+    └── tests/                          # 纯 CPU 单元测试 (10 项全过, 0.68s)
+```
+
+---
+
+## 4. 控制架构与已验证的物理参数（改动前必读）
+
+控制器位于 `sim2real_test/safe_motion_controller.py`，**100% 仅使用板载传感器**（Go2 IMU `gyro_b`/`gravity_b` + Go2 12 轴腿部编码器 + 时钟 `sim_t`），不读取任何球信息或外部动捕：
+
+1. **复用预训练基础参数**：加载 `sim2real_test/weights/g04_elite_metrics.json`（G04 演化的 14 维参数，`crouch_time=0.248s`, `tuck_time=0.144s` 等），并在其上叠加经 500 Hz 与 2000 Hz 双步长验证的真机稳态参数。
+2. **关键物理配平（切勿随意改符号）**：
+   - **`front_bias = -0.12`（负号很关键）**：因 5 kg PiPER 机械臂安装在 Go2 前半部，在 `teacher_action` 中 `front_thigh += bias`、`rear_thigh -= bias` 且蹬伸为负值，故**负 `front_bias` 加强前腿托举、削弱后腿推力**，可将空中低头角从 `+40°` 压平并彻底消除 2 kHz 下的前翻/后仰悬崖。改为正值会加剧低头导致摔倒！
+   - **`t = 0.800s` 的 `5e-4 s` 过渡桥**：在 `sim_t=0.80s` 处通过 `obs_filt[775] = sim_t - 5e-4` 产生确定性的 1 拍（10 ms）中立位过渡，避免从预站立直接阶跃切入深蹲引起足端减载弹跳。
+   - **落地后纯板载稳态保持**：
+     - 死区抗塌腰高度 PI（基于 4 条小腿编码器均值 `target_calf_off = +0.01`，只在下沉 `sag_err > 0` 时抬升）；
+     - 俯仰 PI+D + 髋关节横滚阻尼 `(-roll_kp * gy - roll_kd * wx) * [1, -1, 1, -1]`；
+     - `t = 2.25s..2.90s` 平滑衰减动态落地增益至安静持力（`calm_damp=0.015`, `calm_roll_kp=-0.35`, `calm_pitch_fb=-0.38`），消除 10 ms 延迟下的站立微晃，Go2 稳态腿力矩仅 `~10–13 Nm`。
+3. **PiPER 无碰撞空中高位挥拍轨迹（矢状面 `J1=J4=J6=0`，避免滚转/偏航扰动）**：
+   - `arm_ready_deg = (0, 73, -148, 0, -50, 0)`：紧收于 Go2 质心正上方，大幅缩短 3g 起跳瞬间的 J2 力臂；
+   - 腾空 0g 窗口（`t_takeoff + 0.03s` 起）执行 `ready → peak (0, 44, -134, 0, -50, 0) → smash (0, 92, -96, 0, -22, 0)`，限速 `arm_max_speed_rad_s = 2.05 rad/s`（低于 PiPER `3.14 rad/s` 规格上限）；
+   - 经 `PiperGeometry.forward()` 运动学核验，全程球拍位于 `z >= +0.80 m` 机身正上方无自碰撞，仿真峰值力矩为 PiPER 真实包络 `[30, 32, 25, 12, 12, 8] Nm` 的 `0.80x–0.90x`。
+4. **仿真压测基准（作为真机对照参考）**：
+   - **500 Hz (64 回合，4 级 Sim-to-Real 扰动)**：零摔倒 `64/64 (100%)`，严格零机身触地 `62/64 (96.9%)`，硬件零报警 `64/64`，最差落地后倾角 `15.2°`，标称/综合真机终态倾角 `0.5° / 0.9°`，峰值跳高 `0.39–0.46 m`，滞空 `0.19–0.24 s`。
+   - **2000 Hz (32 回合交叉验证)**：零摔倒 `32/32 (100%)`，严格零机身触地 `29/32 (90.6%)`，起跳与硬件零报警 `32/32`，最差倾角 `19.3°`。
+
+---
+
+## 5. 硬件契约与绝对安全红线（不可违背）
+
+1. **Go2 SDK2 协议契约（`hardware_contract.py` + `real_robot_test_runner.py`）**：
+   - 模型顺序为 `FL, FR, RL, RR`（先 4 hip，再 4 thigh，再 4 calf）；Go2 SDK2 顺序为 `FR(0-2), FL(3-5), RR(6-8), RL(9-11)`（每腿 `[hip, thigh, calf]`）。已由 `quad_legs_to_go2_sdk` / `go2_sdk_to_quad_legs` 严格转换并通过单测。
+   - `LowCmd_` 的 `motor_cmd[12..19]` 必须填 `mode=0x01, q=2.146e9 (PosStopF), dq=16000.0 (VelStopF), kp=kd=tau=0`；阻尼停机时 `0..11` 填 `q=2.146e9, dq=0, kp=0, kd=2.0, tau=0`；每帧必须重新计算 `cmd.crc = crc.Crc(cmd)`。
+   - 发布 `rt/lowcmd` 前必须经 `MotionSwitcherClient.CheckMode()` 确认高层模式（如 `mcf`）已释放，**绝不可与高层运控并发抢控制权**。
+2. **PiPER `S-V1.9-0` 固件契约**：
+   - 坐标换算：`q_sdk = q_model - [0, +2°, -2°, 0, 0, 0]`，`JointCtrl` 单位为 `0.001 deg` 整数（`mdeg`）。
+   - **严禁发送任何机械臂重新标零（zero calibration）指令**；上述偏移纯属软件坐标映射，且实机探针已通过静置角 `J2=-1.99°, J3=+1.95°` 印证无误。
+3. **在线软件安全守护（`RealRobotSafetyGuard`）**：
+   - 实时监测：站立倾角 `> 35°` / 腾空倾角 `> 55°`、任意 Go2 电机温度 `>= 65°C`、状态延迟 `> 0.10 s`、站立腿部跟踪误差 `> 28°`、任意 `NaN/Inf`。
+   - 一旦触发或 `Ctrl+C`，`finally` 块立即向 Go2 发送 `0.6 s` 纯阻尼保护指令并保持 PiPER 当前位姿不失能跌落。
+
+---
+
+## 6. 已踩并已彻底解决的坑（切勿回退！）
+
+1. **禁止安装 apt `cyclonedds-dev` / `libddsc0t64`**：Ubuntu 24.04 apt 自带 `0.10.4` 会与 `cyclonedds_0102` (`0.10.2`) 混载导致 `Topic` 初始化报 `DDS_RETCODE_PRECONDITION_NOT_MET`。本机已卸载 apt 版并把 `_clayer`、`_idlpy` RPATH 锁死在 `~/quadsmash_real_test/cyclonedds_0102/lib`。
+2. **禁止恢复 `unitree_sdk2py/core/channel_config.py` 中的 `<Tracing>` 块**：Ubuntu 24.04 开启 `_FORTIFY_SOURCE` 后，多 IPv6 网卡环境下 `<Tracing><Verbosity>config</Verbosity><OutputFile>/tmp/cdds.LOG</OutputFile></Tracing>` 会直接触发 `*** buffer overflow detected ***` 崩溃。现已在 `channel_config.py` 与 `real_robot_test_runner.py` 双重剥离。
+3. **禁止给 `enx9c69d36ff46a` 设置默认网关**：必须保持 `ipv4.never-default yes`，否则笔记本 Wi-Fi 上网与 SSH 会断。
+4. **无需在本机安装 PyTorch**：纯 NumPy 后端单步 P99 仅 `0.27–0.32 ms`（100 Hz 预算 10 ms 的 1/30），且零依赖冲突。
+
+---
+
+## 7. 给笔记本端 Antigravity 的实机联调建议（下一步该怎么做）
+
+在执行任何 `--mode live` 前，务必与现场操作员逐项确认：
+
+1. **第一步：检查降温与连接（纯只读）**
+   ```bash
+   cd ~/quadsmash_real_test
+   ./bringup_can0.sh   # 仅在重启或重插 USB-CAN 后需要
+   ./run_probe.sh
+   ```
+   确认：Go2 `motor_temp_min_max_c` 最高温 `< 60°C`（此前 `RR_hip`/`RL_hip` 为 `79°C`）、电量充足、PiPER `status == "connected"`。
+
+2. **第二步：上机前可优先优化的两处现场体验细节（建议与用户确认后再改）**
+   - **卧姿起身平滑度**：当前 Go2 处于卧姿（`thigh ≈ 1.27 rad, calf ≈ -2.85 rad`），而 `real_robot_test_runner.py` 的 `pre_move_s` 默认 `2.0 s` 且同时拉起 Go2（`Kp=25`）与 PiPER 到就绪位。负载 20.7 kg 从卧姿直接起身时，建议先检查：
+     - (a) 将起身与臂预定位拆成更温和的两步（先慢速 `3.5–4.0 s` 站稳，或调高起身阶段 `Kp` 如 `35→25` 渐变，或先由遥控器在保护绳下站好再切入），避免 `2.0 s` 内跟踪误差触发 `leg_tracking_error > 28°` E-stop；
+     - (b) 动作结束后目前会在 `4.5 s` 结束立即切纯阻尼（`kp=0, kd=2.0`），若现场无人托住保护绳，Go2 会直接软塌趴地。建议在 `real_robot_test_runner.py` 增加动作后**保持站立等待操作员按回车或 `Ctrl+C` 再缓蹲下趴**的逻辑，实机体验会安全得多！
+   - **真机遥测落盘**：在 `run_live_hardware` 中将每拍 `sim_t, grav, gyro, q_meas, q_cmd, temps, guard_reason` 保存为 `.npz`/`.json` 日志，方便每次实测后分析实机起跳高度、倾角与电机温升，按需微调参数。
+
+3. **第三步：严格按梯队上机（全程必须挂松弛保护绳 + 备好物理急停遥控）**
+   - **0.5 阶段（强烈建议）**：先单独测 PiPER 慢速走到 `arm_ready_deg` 确认转向、零偏与球拍不碰 Go2 机身；再单独测 Go2 不起跳温和起身与站稳（`PIPER_CAN=""`）。
+   - **Stage 1（`./run_stage1_live.sh`）**：Go2 原地稳站 + PiPER 完整高位挥拍，核对动态挥拍反作用力下 Go2 稳定性与净空。
+   - **Stage 2（`./run_stage2_live.sh`）**：低幅缓冲小跳 + 高位挥拍 + 稳定恢复，确认 4 足离地与着陆阻尼。
+   - **Stage 3（`./run_stage3_live.sh`）**：完整起跳 - 空中高位挥拍 - 落地直立恢复。
+
+4. **现场微调旋钮速查（`sim2real_test/safe_motion_controller.py` → `SafeMotionStageConfig`）**
+   - 跳得偏低 / 偏高：微调 `extend_thigh`（默认 `0.82`）、`extend_calf`（默认 `0.96`）、`push_time_s`（默认 `0.163`）。
+   - 空中前倾（低头）/ 后仰（抬头）：微调 `front_bias`（默认 `-0.12`；**更负 = 前腿更用力/减少低头**，更正 = 后腿更用力/减少后仰）。
+   - 落地后站高偏矮：增大 `kp_sag` / `ki_sag` 或微调 `settle_rec_posture`（更负站更高）。
+   - 落地后稳态发抖：降低 `calm_damp` / `calm_pitch_fb` / `calm_roll_kp` 或调小 `vel_lpf_alpha`（增强低通滤波）。

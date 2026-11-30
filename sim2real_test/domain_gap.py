@@ -305,18 +305,45 @@ def classify_episode_phases(
     body_fall = np.asarray(body_ground_seen, dtype=bool)
 
     n = len(t)
-    # Find takeoff (first all-feet-off-ground after rally launch)
-    airborne = (feet == 0) & (t >= launch_time_s - 0.1)
-    takeoff_idx = int(np.argmax(airborne)) if airborne.any() else -1
     hit_idx = int(np.argmax(hit)) if hit.any() else -1
     gate_idx = int(np.argmax(rec_gate)) if rec_gate.any() else -1
 
-    # Landing: first foot contact after airborne takeoff (or after hit)
+    # Anchor jump takeoff & landing around the main jump/smash window (not an early run-up trot step).
+    post_launch = np.where(t >= launch_time_s - 0.1)[0]
+    if hit_idx >= 0:
+        anchor_idx = hit_idx
+    elif len(post_launch) > 0:
+        # Peak height during the active jump window (t in [2.0, 4.0]s if available)
+        win = np.where((t >= launch_time_s) & (t <= launch_time_s + 2.0))[0]
+        cand = win if len(win) > 0 else post_launch
+        anchor_idx = int(cand[int(np.argmax(z[cand]))])
+    else:
+        anchor_idx = int(np.argmax(z)) if n else -1
+
+    airborne = (feet == 0) & (t >= launch_time_s - 0.1)
+    takeoff_idx = -1
+    if anchor_idx >= 0:
+        # Walk back from anchor (or nearest airborne tick near anchor) to find start of main flight.
+        search_start = max(0, anchor_idx - 60)
+        search_end = min(n, anchor_idx + 20)
+        air_near = np.where(airborne[search_start:search_end])[0] + search_start
+        if len(air_near) > 0:
+            # Find the contiguous airborne run closest to (or containing) anchor_idx
+            seed_air = int(air_near[int(np.argmin(np.abs(air_near - anchor_idx)))])
+            t0 = seed_air
+            while t0 > 0 and airborne[t0 - 1]:
+                t0 -= 1
+            takeoff_idx = t0
+        elif airborne.any():
+            takeoff_idx = int(np.argmax(airborne))
+
+    # Landing: first foot contact strictly after the main airborne smash/apex.
     landing_idx = -1
     if takeoff_idx >= 0:
-        after_takeoff = (np.arange(n) > takeoff_idx) & (feet > 0)
-        if after_takeoff.any():
-            landing_idx = int(np.argmax(after_takeoff))
+        land_search_from = max(takeoff_idx, hit_idx if hit_idx >= 0 else anchor_idx)
+        after_main = (np.arange(n) > land_search_from) & (feet > 0)
+        if after_main.any():
+            landing_idx = int(np.argmax(after_main))
 
     labels_en: list[str] = []
     labels_zh: list[str] = []
