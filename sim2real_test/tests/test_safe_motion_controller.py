@@ -11,8 +11,18 @@ except ImportError:
     torch = None
 
 from sim2real_test.hardware_contract import PIPER_REAL_VEL_LIMIT_RAD_S
-from sim2real_test.real_robot_test_runner import build_onboard_obs_1x794, run_dry_run
+from sim2real_test.real_robot_test_runner import (
+    GO2_LIE_DOWN_Q12_QUAD,
+    TerminalEstopListener,
+    _check_remote_sit_down,
+    _lock_piper_current_position,
+    _poll_manual_estop,
+    _save_live_telemetry,
+    build_onboard_obs_1x794,
+    run_dry_run,
+)
 from sim2real_test.safe_motion_controller import (
+    DEFAULT_QUAD_LIMITS_18X2,
     DEFAULT_QUAD_Q18_RAD,
     RealRobotSafetyGuard,
     SafeMotionFlowController,
@@ -145,3 +155,102 @@ def test_pure_numpy_backend_matches_torch_exact():
                 q_t, _ = c_torch.step(obs, t)
                 max_diff = max(max_diff, float(np.max(np.abs(q_t[0].numpy() - q_n))))
         assert max_diff < 1e-4, f"Stage {sname} torch vs numpy diverged: {max_diff}"
+
+
+def test_external_estop_latches_guard_and_polls_remote_and_piper_lock():
+    from types import SimpleNamespace
+
+    q0 = DEFAULT_QUAD_Q18_RAD.copy()
+    g = RealRobotSafetyGuard(SafetyGuardConfig())
+
+    v = g.check(
+        gravity_b=np.array([0.0, 0.0, -1.0]),
+        q_meas_18=q0,
+        q_cmd_18=q0,
+        external_estop_reason="remote_estop:L2+B",
+    )
+    assert v.safe is False
+    assert v.reason == "remote_estop:L2+B"
+    assert g.tripped is True
+
+    with TerminalEstopListener(stream=SimpleNamespace(isatty=lambda: False)) as kbd:
+        assert kbd.enabled is False
+        assert kbd.poll_estop_reason() is None
+
+        raw = bytearray(40)
+        raw[2] = 1 << 5
+        raw[3] = 1 << 1
+        msg = SimpleNamespace(wireless_remote=raw)
+        assert _poll_manual_estop(kbd=kbd, lowstate_msg=msg) == "remote_estop:L2+B"
+        assert _poll_manual_estop(kbd=kbd, lowstate_msg=msg, signal_reasons=["signal_estop:SIGTERM"]) == "signal_estop:SIGTERM"
+
+    calls: list[tuple] = []
+
+    class _FakePiper:
+        def GetArmJointMsgs(self):
+            return SimpleNamespace(
+                time_stamp=123.4,
+                joint_state=SimpleNamespace(
+                    joint_1=-3020, joint_2=71000, joint_3=-146000, joint_4=0, joint_5=-50000, joint_6=0
+                ),
+            )
+
+        def MotionCtrl_2(self, *args):
+            calls.append(("MotionCtrl_2", args))
+
+        def JointCtrl(self, *args):
+            calls.append(("JointCtrl", args))
+
+    hold = _lock_piper_current_position(_FakePiper(), speed_pct=15)
+    assert hold == [-3020, 71000, -146000, 0, -50000, 0]
+    assert calls[0] == ("MotionCtrl_2", (0x01, 0x01, 15, 0x00))
+    assert calls[1] == ("JointCtrl", (-3020, 71000, -146000, 0, -50000, 0))
+
+
+def test_stage0_stand_only_lie_down_limits_and_telemetry_save(tmp_path):
+    from types import SimpleNamespace
+    import json
+
+    summary = run_dry_run("stage0_stand_only", duration_s=2.0)
+    assert summary["safety_guard_tripped"] is False
+    assert summary["loop_latency_ms"]["realtime_100hz_ok"] is True
+
+    # Lying-down target must sit cleanly inside Go2 joint limits
+    assert np.all(GO2_LIE_DOWN_Q12_QUAD >= DEFAULT_QUAD_LIMITS_18X2[:12, 0])
+    assert np.all(GO2_LIE_DOWN_Q12_QUAD <= DEFAULT_QUAD_LIMITS_18X2[:12, 1])
+
+    # Remote L2+A triggers gentle sit-down only when no E-stop combo is active
+    raw_sit = bytearray(40)
+    raw_sit[2] = 1 << 5  # L2
+    raw_sit[3] = 1 << 0  # A
+    assert _check_remote_sit_down(SimpleNamespace(wireless_remote=raw_sit)) is True
+    raw_sit[3] |= 1 << 1  # also B -> L2+B E-stop takes priority
+    assert _check_remote_sit_down(SimpleNamespace(wireless_remote=raw_sit)) is False
+
+    # Telemetry persistence saves both .npz and _summary.json
+    recs = [
+        {
+            "phase": "PRE_STAND",
+            "sim_t": -0.01,
+            "wall_t": 0.0,
+            "grav": np.array([0.0, 0.0, -1.0]),
+            "gyro": np.zeros(3),
+            "q_meas": DEFAULT_QUAD_Q18_RAD.copy(),
+            "q_cmd": DEFAULT_QUAD_Q18_RAD.copy(),
+            "temps": np.full(12, 42.0),
+            "tilt_deg": 1.2,
+            "track_err_deg": 2.5,
+        }
+    ]
+    out_json = _save_live_telemetry(
+        tmp_path,
+        stage_name="stage0_stand_only",
+        records=recs,
+        outcome="completed_clean",
+        error_reason=None,
+    )
+    assert out_json is not None and out_json.is_file()
+    meta = json.loads(out_json.read_text())
+    assert meta["samples"] == 1
+    assert meta["outcome"] == "completed_clean"
+    assert (tmp_path / out_json.name.replace("_summary.json", ".npz")).is_file()

@@ -134,3 +134,36 @@
    - 空中前倾（低头）/ 后仰（抬头）：微调 `front_bias`（默认 `-0.12`；**更负 = 前腿更用力/减少低头**，更正 = 后腿更用力/减少后仰）。
    - 落地后站高偏矮：增大 `kp_sag` / `ki_sag` 或微调 `settle_rec_posture`（更负站更高）。
    - 落地后稳态发抖：降低 `calm_damp` / `calm_pitch_fb` / `calm_roll_kp` 或调小 `vel_lpf_alpha`（增强低通滤波）。
+
+---
+
+## 8. 2026-11-30 真机全流程验收记录与实测固化改动
+
+2026-11-30 晚在真实 **Unitree Go2 + AgileX PiPER + 羽毛球拍** 实验平台上，按 **阶段 0.5A → 0.5B → Stage 1 → Stage 2 → Stage 3** 完整梯队完成真机联调与验收，全部 100 Hz 逐拍遥测日志已保存于 `live_logs/`。
+
+### 8.1 新增安全急停与实机交互能力
+- **多通道急停**（`hardware_contract.py` + `safe_motion_controller.py` + `real_robot_test_runner.py`）：
+  - **Go2 无线遥控器急停**：100 Hz 解析 `LowState_.wireless_remote`，按下 `L2+B`、`L1+L2` 或 `Start` 在 10 ms 内立即触发软急停；
+  - **终端单键急停**：`TerminalEstopListener`（`cbreak` 非阻塞监听），按 `SPACE` / `ESC` / `Ctrl+C` 或收到 `SIGTERM` 立即急停；
+  - **PiPER 急停主动原地锁位**：急停或退出时立即读取实测关节角并以 `15%` 速度持续下发 `JointCtrl(q_meas)` 原地锁死（不失能不砸落），同时 Go2 发送 `0.6s` 纯阻尼保护；
+  - **独立急停脚本**：`./emergency_stop.sh`（先向运行中的 `--mode live` 发 `SIGINT`，再执行 `--mode estop` 强制 Go2 阻尼并锁住 PiPER，支持 `--piper-hard-estop`）。
+- **实机起落体验与遥测**：
+  - `PRE_STAND` 默认 `4.0s`（前 `3.0s` 用 `Kp=60, Kd=3.0` 稳步站齐，后 `1.0s` 平滑过渡至各阶段 `leg_kp / leg_kd`），PiPER 通过 `_enable_piper_and_wait()` 确认 6 轴全部使能后每拍同步下发 `MotionCtrl_2 + JointCtrl`；
+  - 动作完成后保持平稳站立，等待操作员按 `ENTER`（或 Go2 遥控 `L2+A`）执行 `2.5s` 温和缓趴，再切纯阻尼；
+  - 每次 `--mode live` 无条件落盘 `live_logs/<timestamp>_<stage>.npz` 与 `_summary.json`；
+  - 新增单部件校验脚本：`./run_stage0a_piper_only.sh`（仅低速测 PiPER）与 `./run_stage0b_go2_stand.sh`（仅测 Go2 起身/稳站/缓趴）。
+
+### 8.2 真机校准后的核心参数与验收数据
+1. **实机发现并解决的关键物理问题**：
+   - 20.7 kg 真实负重下 `Kp=25` 偏软，升级为 **`Kp=35, Kd=1.0`** 并校准站立跟踪误差守护阈值为 `45°`（起跳动态窗口内放行瞬时推力偏置、保留倾角/温控/超时/手动急停全守护）；
+   - 原站立俯仰项 `dp` 仅调大腿导致后脚前滑坐塌，升级为 **大腿 `±dp` + 小腿 `∓2·dp` 纯垂直联动调平**（Stage 1/2/3 稳态倾角均降至 `0.7°~1.5°`）；
+   - 起跳蹬伸阶段开启 **小腿推力前偏联动（`push_calf_bias_scale=1.15`, `front_bias=-0.28`）** 消除后小腿超前踢蹬导致的空中 `-32°` 低头；
+   - Stage 3 采用 **预引拍单向挥拍**（`arm_ready_deg = arm_peak_deg = (0, 50, -140, 0, -50, 0) → arm_smash_deg = (0, 92, -96, 0, -22, 0)`，`swing_start_offset_s=-0.18s`，`piper_swing_speed_pct=100`，`arm_max_speed_rad_s=3.10 rad/s`），消除 `J2` 折返与固件滞后，实现腾空期三轴同步挥拍。
+2. **最终验收遥测摘要（`live_logs/`）**：
+   - **Stage 0.5B（`20261130_201537`）**：温和起身 + 稳站（角速度 RMS `0.017 rad/s`）+ 缓趴，`completed_clean`，最高温 `55°C`。
+   - **Stage 1（`20261130_202311`）**：原地稳站 + 完整高位挥拍，挥拍最大倾角 `6.6°`，稳态俯仰 `+0.2°`（倾角 `1.5°`），`completed_clean`，最高温 `54°C → 53°C`。
+   - **Stage 2（`20261130_203924`）**：低幅小跳 + 高位挥拍 + 落地恢复，空中低头 `-23.5°`，落地 `0.30s` 拉平至 `+1.6°`，`POST_HOLD` 倾角 `1.4°`，`completed_clean`，最高温 `47°C`。
+   - **Stage 3 最终连续两次复现（`20261130_205236` & `20261130_205525`）**：
+     - 腾空最大低头仅 **`-11.5°` / `-11.0°`**（最大倾角 `11.9°` / `11.2°`），横滚 `< 3.5°`；
+     - `J2/J3/J5` 在 `t=1.20~1.60s` 腾空期同步完成 >90% 满幅挥拍；
+     - 着陆缓冲最大倾角仅 **`10.0°` / `9.0°`**，稳态恢复倾角 **`1.2°` / `0.7°`**（俯仰 `-0.2° ~ +0.2°`），最高温全程 **`44.0°C`**。

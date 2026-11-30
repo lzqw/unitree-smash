@@ -173,16 +173,36 @@ class SafeMotionStageConfig:
     arm_peak_deg: tuple[float, ...] = (0.0, 44.0, -134.0, 0.0, -50.0, 0.0)
     arm_smash_deg: tuple[float, ...] = (0.0, 92.0, -96.0, 0.0, -22.0, 0.0)
     arm_max_speed_rad_s: float = 2.05
+    # Swing start offset relative to t_takeoff_s (default +0.03s in sim; negative leads hardware lag)
+    swing_start_offset_s: float = 0.03
+    swing_peak_dur_s: float = 0.16
+    swing_smash_dur_s: float = 0.34
+    piper_swing_speed_pct: int = 80
     retract_delay_s: float = 0.85
     retract_dur_s: float = 1.35
+    # Go2 low-level PD gains (sim default 25/0.5; non-jump standing stages can use stiffer 35/1.0)
+    leg_kp: float = 25.0
+    leg_kd: float = 0.5
+    # Optional calf push-bias coupling (multiplies front_bias on calves during push: front -bias, rear +bias)
+    push_calf_bias_scale: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
 def get_commissioning_stages() -> dict[str, SafeMotionStageConfig]:
-    """Return the 3-stage real-robot commissioning ladder."""
+    """Return the real-robot commissioning ladder (Stage 0.5B + Stage 1/2/3)."""
     return {
+        "stage0_stand_only": SafeMotionStageConfig(
+            stage_name="stage0_stand_only",
+            label_zh="阶段0.5B：Go2 温和起身与原地稳站验证 (不起跳、不挥拍)",
+            description="Go2 stands up gently and holds calm 4-foot upright stance while PiPER stays stationary.",
+            enable_jump=False,
+            enable_swing=False,
+            arm_max_speed_rad_s=0.80,
+            leg_kp=35.0,
+            leg_kd=1.0,
+        ),
         "stage1_arm_only": SafeMotionStageConfig(
             stage_name="stage1_arm_only",
             label_zh="阶段1：原地站立 + 机械臂高位挥拍验证 (不起跳)",
@@ -190,6 +210,8 @@ def get_commissioning_stages() -> dict[str, SafeMotionStageConfig]:
             enable_jump=False,
             enable_swing=True,
             arm_max_speed_rad_s=1.80,
+            leg_kp=35.0,
+            leg_kd=1.0,
         ),
         "stage2_gentle_hop": SafeMotionStageConfig(
             stage_name="stage2_gentle_hop",
@@ -197,22 +219,51 @@ def get_commissioning_stages() -> dict[str, SafeMotionStageConfig]:
             description="Reduced-impulse vertical hop with overhead swing and full upright landing stabilization.",
             enable_jump=True,
             enable_swing=True,
-            crouch_scale=0.76,
-            extend_thigh=0.72,
-            extend_calf=0.86,
-            push_time_s=0.155,
-            front_bias=-0.10,
-            arm_max_speed_rad_s=1.95,
+            crouch_scale=0.72,
+            extend_thigh=0.65,
+            extend_calf=0.78,
+            push_time_s=0.145,
+            front_bias=-0.20,
+            catch_front_bias=-0.138,
+            settle_front_bias=0.0,
+            settle_t0_s=1.45,
+            settle_dur_s=0.45,
+            arm_smash_deg=(0.0, 86.0, -100.0, 0.0, -24.0, 0.0),
+            arm_max_speed_rad_s=2.05,
+            leg_kp=35.0,
+            leg_kd=1.0,
+            push_calf_bias_scale=1.0,
         ),
         "stage3_full_motion": SafeMotionStageConfig(
             stage_name="stage3_full_motion",
             label_zh="阶段3：完整起跳-空中高位挥拍-落地直立恢复 (真机推荐)",
             description=(
-                "Verified CHAMP1 full motion flow: vertical jump (z=0.40-0.47m, air=0.20-0.27s), "
-                "0g sky-high 97-deg overhead badminton swing (<0.93x real PiPER torque), and calm 4-foot upright recovery."
+                "Verified CHAMP1 full motion flow calibrated on real Go2+PiPER: vertical jump, "
+                "0g sky-high unidirectional overhead badminton swing synchronized with jump apex, and calm 4-foot upright recovery."
             ),
             enable_jump=True,
             enable_swing=True,
+            crouch_scale=0.80,
+            extend_thigh=0.78,
+            extend_calf=0.90,
+            push_time_s=0.158,
+            front_bias=-0.28,
+            catch_front_bias=-0.138,
+            settle_front_bias=0.0,
+            settle_t0_s=1.48,
+            settle_dur_s=0.45,
+            arm_ready_deg=(0.0, 50.0, -140.0, 0.0, -50.0, 0.0),
+            arm_peak_deg=(0.0, 50.0, -140.0, 0.0, -50.0, 0.0),
+            arm_smash_deg=(0.0, 92.0, -96.0, 0.0, -22.0, 0.0),
+            arm_max_speed_rad_s=3.10,
+            swing_start_offset_s=-0.18,
+            swing_peak_dur_s=0.01,
+            swing_smash_dur_s=0.22,
+            piper_swing_speed_pct=100,
+            retract_delay_s=0.55,
+            leg_kp=35.0,
+            leg_kd=1.0,
+            push_calf_bias_scale=1.15,
         ),
     }
 
@@ -259,7 +310,7 @@ class SafetyGuardConfig:
     max_tilt_airborne_deg: float = 55.0
     max_motor_temp_c: float = 65.0
     max_state_age_s: float = 0.10
-    max_tracking_error_stand_deg: float = 28.0
+    max_tracking_error_stand_deg: float = 45.0
     damping_kd_go2: float = 2.0
 
 
@@ -285,6 +336,10 @@ class RealRobotSafetyGuard:
         self.tripped = False
         self.trip_reason = ""
 
+    def trip_external(self, reason: str, *, state_age_s: float = 0.0) -> SafetyGuardVerdict:
+        """Immediately latch an external/operator emergency stop (remote, keyboard, signal)."""
+        return self._trip(str(reason), 0.0, 0.0, float(state_age_s), 0.0)
+
     def check(
         self,
         *,
@@ -294,9 +349,13 @@ class RealRobotSafetyGuard:
         motor_temps_12: np.ndarray | None = None,
         state_age_s: float = 0.0,
         airborne: bool = False,
+        check_tracking_err: bool = True,
+        external_estop_reason: str | None = None,
     ) -> SafetyGuardVerdict:
         if self.tripped:
             return SafetyGuardVerdict(False, self.trip_reason, 0.0, 0.0, state_age_s, 0.0)
+        if external_estop_reason:
+            return self.trip_external(external_estop_reason, state_age_s=state_age_s)
 
         g = np.asarray(gravity_b, dtype=np.float64).reshape(3)
         qm = np.asarray(q_meas_18, dtype=np.float64).reshape(18)
@@ -318,7 +377,7 @@ class RealRobotSafetyGuard:
         tilt_lim = self.cfg.max_tilt_airborne_deg if airborne else self.cfg.max_tilt_stand_deg
         if tilt_deg > tilt_lim:
             return self._trip(f"excessive_tilt:{tilt_deg:.1f}deg>{tilt_lim:.0f}deg", tilt_deg, max_temp, state_age_s, track_err_deg)
-        if (not airborne) and track_err_deg > self.cfg.max_tracking_error_stand_deg:
+        if check_tracking_err and (not airborne) and track_err_deg > self.cfg.max_tracking_error_stand_deg:
             return self._trip(
                 f"leg_tracking_error:{track_err_deg:.1f}deg>{self.cfg.max_tracking_error_stand_deg:.0f}deg",
                 tilt_deg,
@@ -350,9 +409,11 @@ class SafeMotionFlowController:
         default_q18: Any = None,
         limits_18x2: Any = None,
         elite_path: Path | None = None,
+        start_from_ready_arm: bool = False,
     ):
         self.stage = stage_cfg
         self.num_envs = int(num_envs)
+        self.start_from_ready_arm = bool(start_from_ready_arm)
         elite_list, self.provenance = load_g04_elite_provenance(elite_path)
 
         np_params = np.asarray(elite_list, dtype=np.float64).copy()
@@ -429,7 +490,8 @@ class SafeMotionFlowController:
         self.reset()
 
     def reset(self) -> None:
-        self._np_prev_arm_cmd = self._np_q_default_arm.copy()
+        init_arm_np = self._np_q_ready_arm if self.start_from_ready_arm else self._np_q_default_arm
+        self._np_prev_arm_cmd = init_arm_np.copy()
         self._np_pitch_int = 0.0
         self._np_sag_int = 0.0
         self._np_filt_wx = 0.0
@@ -438,7 +500,8 @@ class SafeMotionFlowController:
         if torch is not None:
             n = self.num_envs
             d = self.device
-            self.prev_arm_cmd = self.q_default_arm[None].expand(n, -1).clone()
+            init_arm_t = self.q_ready_arm if self.start_from_ready_arm else self.q_default_arm
+            self.prev_arm_cmd = init_arm_t[None].expand(n, -1).clone()
             self.pitch_int = torch.zeros((n, 1), dtype=torch.float32, device=d)
             self.sag_int = torch.zeros((n, 1), dtype=torch.float32, device=d)
             self.filt_wx = torch.zeros((n, 1), dtype=torch.float32, device=d)
@@ -501,14 +564,17 @@ class SafeMotionFlowController:
             calf_off_mean = obs_policy[:, 17:21].mean(dim=1, keepdim=True)
             sag_err = (st.target_calf_off - calf_off_mean).clamp(0.0, 0.30)
             if sim_t >= 0.25:
-                self.pitch_int = (self.pitch_int + (-st.ki_pitch * gx) * dt_s).clamp(-0.18, 0.18)
+                self.pitch_int = (self.pitch_int + (-st.ki_pitch * gx) * dt_s).clamp(-0.25, 0.25)
                 self.sag_int = (self.sag_int + (st.ki_sag * sag_err) * dt_s).clamp(0.0, 0.16)
             sag_lift = (st.kp_sag * sag_err + self.sag_int) * u_ramp
             act[:, 4:8] = (st.settle_rec_posture * u_ramp - sag_lift).clamp(-1.0, 1.0)
             act[:, 8:12] = (-2.0 * st.settle_rec_posture * u_ramp + 2.0 * sag_lift).clamp(-1.0, 1.0)
             dp = st.settle_front_bias * u_ramp + st.calm_pitch_fb * gx + self.pitch_int - st.calm_pitch_d * self.filt_wy
+            # Couple thigh (+dp/-dp) with calf (-2*dp/+2*dp) for pure vertical pitch leveling (keeps feet planted!)
             act[:, 4:6] = (act[:, 4:6] + dp).clamp(-1.0, 1.0)
             act[:, 6:8] = (act[:, 6:8] - dp).clamp(-1.0, 1.0)
+            act[:, 8:10] = (act[:, 8:10] - 2.0 * dp).clamp(-1.0, 1.0)
+            act[:, 10:12] = (act[:, 10:12] + 2.0 * dp).clamp(-1.0, 1.0)
             act[:, :4] = ((st.calm_roll_kp * gy - st.calm_roll_kd * self.filt_wx) * self.side_sign).clamp(-1.0, 1.0)
             act[:, :12] = (act[:, :12] - st.calm_damp * self.filt_qd).clamp(-1.0, 1.0)
             q_legs = self.default_q18[None, :12] + 0.55 * act[:, :12]
@@ -529,16 +595,25 @@ class SafeMotionFlowController:
             p_cur[13] = st.catch_pitch_fb + (st.calm_pitch_fb - st.catch_pitch_fb) * u_calm
 
             act = teacher_action(obs_filt, p_cur[None, :].expand(n, -1))
+            if st.push_calf_bias_scale != 0.0 and (self.t_push0_s <= float(sim_t) - 5.0e-4 < self.t_takeoff_s):
+                cb = float(st.front_bias) * float(st.push_calf_bias_scale)
+                act[:, 8:10] = (act[:, 8:10] - cb).clamp(-1.0, 1.0)
+                act[:, 10:12] = (act[:, 10:12] + cb).clamp(-1.0, 1.0)
             if sim_t < self.t_crouch0_s:
                 u_pre = _smoothstep(sim_t / 0.30)
                 act[:, 4:8] = st.pre_stand_posture * u_pre
                 act[:, 8:12] = -2.0 * st.pre_stand_posture * u_pre
+                dp_pre = (st.calm_pitch_fb * gx - st.calm_pitch_d * self.filt_wy) * u_pre
+                act[:, 4:6] = (act[:, 4:6] + dp_pre).clamp(-1.0, 1.0)
+                act[:, 6:8] = (act[:, 6:8] - dp_pre).clamp(-1.0, 1.0)
+                act[:, 8:10] = (act[:, 8:10] - 2.0 * dp_pre).clamp(-1.0, 1.0)
+                act[:, 10:12] = (act[:, 10:12] + 2.0 * dp_pre).clamp(-1.0, 1.0)
                 act[:, :4] = (-0.50 * gy - 0.035 * self.filt_wx) * self.side_sign
             elif sim_t >= self.t_rec_s:
                 calf_off_mean = obs_policy[:, 17:21].mean(dim=1, keepdim=True)
                 sag_err = (st.target_calf_off - calf_off_mean).clamp(0.0, 0.30)
-                if sim_t >= 1.70:
-                    self.pitch_int = (self.pitch_int + (-st.ki_pitch * gx) * dt_s).clamp(-0.16, 0.16)
+                if sim_t >= st.settle_t0_s:
+                    self.pitch_int = (self.pitch_int + (-st.ki_pitch * gx) * dt_s).clamp(-0.22, 0.22)
                     self.sag_int = (self.sag_int + (st.ki_sag * sag_err) * dt_s).clamp(0.0, 0.14)
 
                 sag_lift = (st.kp_sag * sag_err + self.sag_int) * u_settle
@@ -549,6 +624,10 @@ class SafeMotionFlowController:
                 dp = self.pitch_int - cur_pd * self.filt_wy
                 act[:, 4:6] = (act[:, 4:6] + dp).clamp(-1.0, 1.0)
                 act[:, 6:8] = (act[:, 6:8] - dp).clamp(-1.0, 1.0)
+                if u_settle > 0.0:
+                    total_dp = p_cur[12] + p_cur[13] * gx + dp
+                    act[:, 8:10] = (act[:, 8:10] - 2.0 * total_dp * u_settle).clamp(-1.0, 1.0)
+                    act[:, 10:12] = (act[:, 10:12] + 2.0 * total_dp * u_settle).clamp(-1.0, 1.0)
 
                 cur_rkp = st.catch_roll_kp + (st.calm_roll_kp - st.catch_roll_kp) * u_calm
                 cur_rkd = st.catch_roll_kd + (st.calm_roll_kd - st.catch_roll_kd) * u_calm
@@ -562,21 +641,21 @@ class SafeMotionFlowController:
         if not st.enable_swing:
             raw_arm_1 = self.q_default_arm
         else:
-            t_sw0 = self.t_takeoff_s + 0.03
-            t_sw_peak = t_sw0 + 0.16
-            t_sw_smash = t_sw_peak + 0.34
-            t_ret0 = self.t_takeoff_s + st.retract_delay_s
+            t_sw0 = self.t_takeoff_s + float(st.swing_start_offset_s)
+            t_sw_peak = t_sw0 + float(st.swing_peak_dur_s)
+            t_sw_smash = t_sw_peak + float(st.swing_smash_dur_s)
+            t_ret0 = max(t_sw_smash + 0.15, self.t_takeoff_s + st.retract_delay_s)
             t_ret1 = t_ret0 + st.retract_dur_s
-            if sim_t < 0.12:
+            if (not self.start_from_ready_arm) and sim_t < 0.12:
                 raw_arm_1 = self.q_default_arm
-            elif sim_t < 0.72:
+            elif (not self.start_from_ready_arm) and sim_t < 0.72:
                 raw_arm_1 = torch.lerp(self.q_default_arm, self.q_ready_arm, _smoothstep((sim_t - 0.12) / 0.60))
             elif sim_t < t_sw0:
                 raw_arm_1 = self.q_ready_arm
             elif sim_t < t_sw_peak:
-                raw_arm_1 = torch.lerp(self.q_ready_arm, self.q_peak_arm, _smoothstep((sim_t - t_sw0) / 0.16))
+                raw_arm_1 = torch.lerp(self.q_ready_arm, self.q_peak_arm, _smoothstep((sim_t - t_sw0) / float(st.swing_peak_dur_s)))
             elif sim_t < t_sw_smash:
-                raw_arm_1 = torch.lerp(self.q_peak_arm, self.q_smash_arm, _smoothstep((sim_t - t_sw_peak) / 0.34))
+                raw_arm_1 = torch.lerp(self.q_peak_arm, self.q_smash_arm, _smoothstep((sim_t - t_sw_peak) / float(st.swing_smash_dur_s)))
             elif sim_t < t_ret0:
                 raw_arm_1 = self.q_smash_arm
             elif sim_t < t_ret1:
@@ -618,14 +697,17 @@ class SafeMotionFlowController:
             calf_off_mean = float(np.mean(obs[17:21]))
             sag_err = float(np.clip(st.target_calf_off - calf_off_mean, 0.0, 0.30))
             if sim_t >= 0.25:
-                self._np_pitch_int = float(np.clip(self._np_pitch_int + (-st.ki_pitch * gx) * dt_s, -0.18, 0.18))
+                self._np_pitch_int = float(np.clip(self._np_pitch_int + (-st.ki_pitch * gx) * dt_s, -0.25, 0.25))
                 self._np_sag_int = float(np.clip(self._np_sag_int + (st.ki_sag * sag_err) * dt_s, 0.0, 0.16))
             sag_lift = (st.kp_sag * sag_err + self._np_sag_int) * u_ramp
             act[4:8] = np.clip(st.settle_rec_posture * u_ramp - sag_lift, -1.0, 1.0)
             act[8:12] = np.clip(-2.0 * st.settle_rec_posture * u_ramp + 2.0 * sag_lift, -1.0, 1.0)
             dp = st.settle_front_bias * u_ramp + st.calm_pitch_fb * gx + self._np_pitch_int - st.calm_pitch_d * self._np_filt_wy
+            # Couple thigh (+dp/-dp) with calf (-2*dp/+2*dp) for pure vertical pitch leveling (keeps feet planted!)
             act[4:6] = np.clip(act[4:6] + dp, -1.0, 1.0)
             act[6:8] = np.clip(act[6:8] - dp, -1.0, 1.0)
+            act[8:10] = np.clip(act[8:10] - 2.0 * dp, -1.0, 1.0)
+            act[10:12] = np.clip(act[10:12] + 2.0 * dp, -1.0, 1.0)
             act[:4] = np.clip((st.calm_roll_kp * gy - st.calm_roll_kd * self._np_filt_wx) * side, -1.0, 1.0)
             act[:12] = np.clip(act[:12] - st.calm_damp * self._np_filt_qd, -1.0, 1.0)
             q_legs = self._np_default_q18[:12] + 0.55 * act[:12]
@@ -644,16 +726,25 @@ class SafeMotionFlowController:
             p_cur[13] = st.catch_pitch_fb + (st.calm_pitch_fb - st.catch_pitch_fb) * u_calm
 
             act = teacher_action_numpy(obs_filt, p_cur)
+            if st.push_calf_bias_scale != 0.0 and (self.t_push0_s <= float(sim_t) - 5.0e-4 < self.t_takeoff_s):
+                cb = float(st.front_bias) * float(st.push_calf_bias_scale)
+                act[8:10] = np.clip(act[8:10] - cb, -1.0, 1.0)
+                act[10:12] = np.clip(act[10:12] + cb, -1.0, 1.0)
             if sim_t < self.t_crouch0_s:
                 u_pre = _smoothstep(sim_t / 0.30)
                 act[4:8] = st.pre_stand_posture * u_pre
                 act[8:12] = -2.0 * st.pre_stand_posture * u_pre
+                dp_pre = (st.calm_pitch_fb * gx - st.calm_pitch_d * self._np_filt_wy) * u_pre
+                act[4:6] = np.clip(act[4:6] + dp_pre, -1.0, 1.0)
+                act[6:8] = np.clip(act[6:8] - dp_pre, -1.0, 1.0)
+                act[8:10] = np.clip(act[8:10] - 2.0 * dp_pre, -1.0, 1.0)
+                act[10:12] = np.clip(act[10:12] + 2.0 * dp_pre, -1.0, 1.0)
                 act[:4] = (-0.50 * gy - 0.035 * self._np_filt_wx) * side
             elif sim_t >= self.t_rec_s:
                 calf_off_mean = float(np.mean(obs[17:21]))
                 sag_err = float(np.clip(st.target_calf_off - calf_off_mean, 0.0, 0.30))
-                if sim_t >= 1.70:
-                    self._np_pitch_int = float(np.clip(self._np_pitch_int + (-st.ki_pitch * gx) * dt_s, -0.16, 0.16))
+                if sim_t >= st.settle_t0_s:
+                    self._np_pitch_int = float(np.clip(self._np_pitch_int + (-st.ki_pitch * gx) * dt_s, -0.22, 0.22))
                     self._np_sag_int = float(np.clip(self._np_sag_int + (st.ki_sag * sag_err) * dt_s, 0.0, 0.14))
 
                 sag_lift = (st.kp_sag * sag_err + self._np_sag_int) * u_settle
@@ -664,6 +755,10 @@ class SafeMotionFlowController:
                 dp = self._np_pitch_int - cur_pd * self._np_filt_wy
                 act[4:6] = np.clip(act[4:6] + dp, -1.0, 1.0)
                 act[6:8] = np.clip(act[6:8] - dp, -1.0, 1.0)
+                if u_settle > 0.0:
+                    total_dp = float(p_cur[12]) + float(p_cur[13]) * gx + dp
+                    act[8:10] = np.clip(act[8:10] - 2.0 * total_dp * u_settle, -1.0, 1.0)
+                    act[10:12] = np.clip(act[10:12] + 2.0 * total_dp * u_settle, -1.0, 1.0)
 
                 cur_rkp = st.catch_roll_kp + (st.calm_roll_kp - st.catch_roll_kp) * u_calm
                 cur_rkd = st.catch_roll_kd + (st.calm_roll_kd - st.catch_roll_kd) * u_calm
@@ -676,23 +771,23 @@ class SafeMotionFlowController:
         if not st.enable_swing:
             raw_arm = self._np_q_default_arm
         else:
-            t_sw0 = self.t_takeoff_s + 0.03
-            t_sw_peak = t_sw0 + 0.16
-            t_sw_smash = t_sw_peak + 0.34
-            t_ret0 = self.t_takeoff_s + st.retract_delay_s
+            t_sw0 = self.t_takeoff_s + float(st.swing_start_offset_s)
+            t_sw_peak = t_sw0 + float(st.swing_peak_dur_s)
+            t_sw_smash = t_sw_peak + float(st.swing_smash_dur_s)
+            t_ret0 = max(t_sw_smash + 0.15, self.t_takeoff_s + st.retract_delay_s)
             t_ret1 = t_ret0 + st.retract_dur_s
-            if sim_t < 0.12:
+            if (not self.start_from_ready_arm) and sim_t < 0.12:
                 raw_arm = self._np_q_default_arm
-            elif sim_t < 0.72:
+            elif (not self.start_from_ready_arm) and sim_t < 0.72:
                 u = _smoothstep((sim_t - 0.12) / 0.60)
                 raw_arm = self._np_q_default_arm + u * (self._np_q_ready_arm - self._np_q_default_arm)
             elif sim_t < t_sw0:
                 raw_arm = self._np_q_ready_arm
             elif sim_t < t_sw_peak:
-                u = _smoothstep((sim_t - t_sw0) / 0.16)
+                u = _smoothstep((sim_t - t_sw0) / float(st.swing_peak_dur_s))
                 raw_arm = self._np_q_ready_arm + u * (self._np_q_peak_arm - self._np_q_ready_arm)
             elif sim_t < t_sw_smash:
-                u = _smoothstep((sim_t - t_sw_peak) / 0.34)
+                u = _smoothstep((sim_t - t_sw_peak) / float(st.swing_smash_dur_s))
                 raw_arm = self._np_q_peak_arm + u * (self._np_q_smash_arm - self._np_q_peak_arm)
             elif sim_t < t_ret0:
                 raw_arm = self._np_q_smash_arm
@@ -737,6 +832,8 @@ class SafeMotionFlowController:
             recovery_gate_active=bool(sim_t >= self.t_rec_s),
             arm_max_slew_rad_s=float(self.stage.arm_max_speed_rad_s) + 0.5,
         )
+        packet.go2_kp = [float(self.stage.leg_kp)] * 12
+        packet.go2_kd = [float(self.stage.leg_kd)] * 12
         return packet, q18
 
 

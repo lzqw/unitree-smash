@@ -12,7 +12,9 @@ from sim2real_test.hardware_contract import (
     QUADSMASH_LEG_JOINTS,
     audit_hardware_feasibility,
     build_hardware_packet,
+    check_go2_wireless_remote_estop,
     go2_sdk_to_quad_legs,
+    parse_go2_wireless_remote,
     piper_sdk_to_quad_arm,
     quad_arm_to_piper_sdk,
     quad_legs_to_go2_sdk,
@@ -101,3 +103,34 @@ def test_hardware_feasibility_audit_flags_piper_excess():
     flagged = audit_hardware_feasibility(q, qd, tau_high, q, limits)
     assert not flagged["hardware_envelope_clean"]
     assert "piper_peak_torque_exceeds_real_envelope" in flagged["sim2real_risk_flags"]
+
+
+def test_go2_wireless_remote_estop_decoding():
+    assert check_go2_wireless_remote_estop(None) is None
+    assert check_go2_wireless_remote_estop([0, 0]) is None
+    raw_zero = bytearray(40)
+    assert check_go2_wireless_remote_estop(raw_zero) is None
+    assert all(not v for v in parse_go2_wireless_remote(raw_zero).values())
+
+    raw_l2_only = bytearray(40)
+    raw_l2_only[2] = 1 << 5
+    assert parse_go2_wireless_remote(raw_l2_only)["L2"] is True
+    assert check_go2_wireless_remote_estop(raw_l2_only) is None
+
+    raw_b_only = bytearray(40)
+    raw_b_only[3] = 1 << 1
+    assert parse_go2_wireless_remote(raw_b_only)["B"] is True
+    assert check_go2_wireless_remote_estop(raw_b_only) is None
+
+    raw_l2_b = bytearray(40)
+    raw_l2_b[2] = 1 << 5
+    raw_l2_b[3] = 1 << 1
+    assert check_go2_wireless_remote_estop(raw_l2_b) == "L2+B"
+
+    raw_l1_l2 = bytearray(40)
+    raw_l1_l2[2] = (1 << 1) | (1 << 5)
+    assert check_go2_wireless_remote_estop(raw_l1_l2) == "L1+L2"
+
+    raw_start = bytearray(40)
+    raw_start[2] = 1 << 2
+    assert check_go2_wireless_remote_estop(raw_start) == "Start"

@@ -97,6 +97,61 @@ PIPER_SIM_KD: np.ndarray = np.full(6, 4.0, dtype=np.float64)
 CONTROL_DT_S: float = 0.01  # 100 Hz policy loop
 
 
+def parse_go2_wireless_remote(wireless_remote: Any) -> dict[str, bool]:
+    """Decode Unitree Go2 `LowState_.wireless_remote` (40-byte payload) button states.
+
+    Matches `unitree_sdk2py` (`example/wireless_controller/wireless_controller.py` and
+    `unitree_sdk2py/utils/joystick.py`):
+      - byte[2] (data1): bit0=R1, bit1=L1, bit2=Start, bit3=Select, bit4=R2, bit5=L2, bit6=F1, bit7=F3
+      - byte[3] (data2): bit0=A,  bit1=B,  bit2=X,     bit3=Y,      bit4=Up, bit5=Right, bit6=Down, bit7=Left
+    """
+    if wireless_remote is None or len(wireless_remote) < 4:
+        return {
+            "R1": False, "L1": False, "Start": False, "Select": False,
+            "R2": False, "L2": False, "F1": False, "F3": False,
+            "A": False, "B": False, "X": False, "Y": False,
+            "Up": False, "Right": False, "Down": False, "Left": False,
+        }
+    d1 = int(wireless_remote[2]) & 0xFF
+    d2 = int(wireless_remote[3]) & 0xFF
+    return {
+        "R1": bool((d1 >> 0) & 1),
+        "L1": bool((d1 >> 1) & 1),
+        "Start": bool((d1 >> 2) & 1),
+        "Select": bool((d1 >> 3) & 1),
+        "R2": bool((d1 >> 4) & 1),
+        "L2": bool((d1 >> 5) & 1),
+        "F1": bool((d1 >> 6) & 1),
+        "F3": bool((d1 >> 7) & 1),
+        "A": bool((d2 >> 0) & 1),
+        "B": bool((d2 >> 1) & 1),
+        "X": bool((d2 >> 2) & 1),
+        "Y": bool((d2 >> 3) & 1),
+        "Up": bool((d2 >> 4) & 1),
+        "Right": bool((d2 >> 5) & 1),
+        "Down": bool((d2 >> 6) & 1),
+        "Left": bool((d2 >> 7) & 1),
+    }
+
+
+def check_go2_wireless_remote_estop(wireless_remote: Any) -> str | None:
+    """Return the triggered Go2 handheld remote E-stop combo name, or None if not pressed.
+
+    Supported emergency-stop triggers:
+      - `L2+B`: Standard Unitree Go2 damping combo
+      - `L1+L2`: Left shoulder dual-trigger grip
+      - `Start`: Single-button emergency stop
+    """
+    btn = parse_go2_wireless_remote(wireless_remote)
+    if btn["L2"] and btn["B"]:
+        return "L2+B"
+    if btn["L1"] and btn["L2"]:
+        return "L1+L2"
+    if btn["Start"]:
+        return "Start"
+    return None
+
+
 def quad_legs_to_go2_sdk(leg_vec: np.ndarray) -> np.ndarray:
     """Reorder a 12-D leg vector from QuadSmash order to Unitree Go2 SDK2 motor order."""
     arr = np.asarray(leg_vec, dtype=np.float64)
