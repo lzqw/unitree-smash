@@ -171,6 +171,18 @@ def _run_native(args, stop_request):
             return float((local[0, 1:] @ inward.T - boundary).min()) if local.isfinite().all() else None
 
         raw_ep0 = {row['env_id']: row for row in env.rally_records if row['episode_index'] == 0}
+        for ln in range(lanes):
+            if ln not in raw_ep0:
+                raw_ep0[ln] = dict(
+                    env_id=ln, episode_index=0, case_id=cases[ln]['case_id'],
+                    numerical_failures=0, had_contact=False, legal_initial_contact=False,
+                    ball_side_complete_except_recovery=False, landed_legal_court=False,
+                    landed_target=False, shuttle_net_contact=False, robot_net_fault=False,
+                    qualified_airborne_string_contact=False, frame_hit=False, string_hit=False,
+                    released=False, outgoing_velocity_mps=[float('nan')] * 3,
+                    first_landing_m=[float('nan')] * 3, crossed_net=False, net_margin_m=None,
+                    first_approach_contact_motion=None,
+                )
         import math as _math
         import numpy as _np
         results = []

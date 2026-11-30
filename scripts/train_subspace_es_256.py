@@ -47,24 +47,24 @@ def score_episode_es(row, raw_ep, is_pa: bool) -> float:
     lm = row['landing_margin_m']
     lm_t = max(-1.5, min(1.0, lm / 0.45)) if (qstr > 0 and lm is not None and math.isfinite(lm)) else -1.0
     nm = row['net_margin_m']
-    nm_t = max(-1.0, min(1.0, nm / 0.14)) if (qstr > 0 and nm is not None and math.isfinite(nm)) else -0.5
+    nm_t = max(-1.0, min(1.0, nm / 0.09)) if (qstr > 0 and nm is not None and math.isfinite(nm)) else -0.5
     ctr_pen = 0.0
     if qstr > 0:
         land = raw_ep.get('first_landing_m')
         if land and math.isfinite(land[0]) and math.isfinite(land[1]):
-            # Strong backline centering to keep lx safely <= 3.45m and |ly| <= 0.55m!
-            ctr_pen = -0.95 * max(0.0, land[0] - 3.45) - 0.85 * max(0.0, abs(land[1]) - 0.55)
+            # Strict backline centering to keep lx safely <= 3.30m and |ly| <= 0.50m!
+            ctr_pen = -1.95 * max(0.0, land[0] - 3.30) - 1.00 * max(0.0, abs(land[1]) - 0.50)
     base_f = (
-        6.00 * succ
-        + 1.60 * qstr
-        + 0.85 * sm_t
-        + 0.65 * spm_t
-        + 1.05 * lm_t
-        + 0.55 * nm_t
+        6.50 * succ
+        + 1.40 * qstr
+        + 0.80 * sm_t
+        + 0.95 * spm_t
+        + 1.15 * lm_t
+        + 0.50 * nm_t
         + ctr_pen
-        - 20.00 * rnet
+        - 25.00 * rnet
     )
-    return float(base_f * (1.35 if is_pa else 1.0))
+    return float(base_f * (1.50 if is_pa else 1.0))
 
 
 def summarize_chunk(rows_c, raw_c):
@@ -90,6 +90,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--basis-pt', type=Path, required=True)
     p.add_argument('--cases-spec', type=Path, required=True)
+    p.add_argument('--heldout-spec', type=Path, default=None, help='Optional 100%-disjoint 128-serve spec for unbiased VERIFY128!')
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--g07-execution-root', type=Path, required=True)
     p.add_argument('--es-steps', type=int, default=12)
@@ -340,10 +341,11 @@ def _run(args, stop_request):
         with log_path.open('a') as f:
             f.write(json.dumps(d) + '\n')
 
-    # === STAGE 0: Screen 8 strategic basin soups on 64 stratified serves (2 rollouts!) ===
+    # === STAGE 0: Screen strategic basin soups on 64 stratified serves ===
     panel64 = all_cases[:64]
     s0_results = []
-    for half in (0, 1):
+    n_s0_batches = max(1, len(stage0_soups) // 4)
+    for half in range(n_s0_batches):
         sub = stage0_soups[half * 4:(half + 1) * 4]
         t0 = time.perf_counter()
         stats = eval_candidates([item['w_exact'] for item in sub], panel64)
@@ -368,12 +370,12 @@ def _run(args, stop_request):
     save_ckpt(best_w, args.output / 'es_stage0_winner.pt', dict(stage='stage0', name=best_s0_item['name'], **best_s0_st))
 
     # Initial 128-serve baseline check of Stage-0 winner vs H8d (exact 128x2 paired check!)
-    panel128 = all_cases[:128]
+    panel128 = json.loads(args.heldout_spec.read_text())['cases'][:128] if args.heldout_spec else all_cases[:128]
     t_b = time.perf_counter()
     st_h8_128, st_s0_128 = eval_candidates([w_center_cpu, w0_base], panel128)
     print(f"[VERIFY128 INIT] ({time.perf_counter()-t_b:5.1f}s) "
-          f"H8d={st_h8_128['ok']:3d}/128 (A={st_h8_128['okA']}/{st_h8_128['nA']} B={st_h8_128['okB']}/{st_h8_128['nB']} fit={st_h8_128['fit']:+.3f} rnet={st_h8_128['rnet']}) | "
-          f"S0({best_s0_item['name']})={st_s0_128['ok']:3d}/128 (A={st_s0_128['okA']}/{st_s0_128['nA']} B={st_s0_128['okB']}/{st_s0_128['nB']} fit={st_s0_128['fit']:+.3f} rnet={st_s0_128['rnet']})", flush=True)
+          f"H8d={st_h8_128['ok']:3d}/128 (A={st_h8_128['okA']}/{st_h8_128['nA']} B={st_h8_128['okB']}/{st_h8_128['nB']} str={st_h8_128['str']} lob={st_h8_128['loob']} low={st_h8_128['low']} fit={st_h8_128['fit']:+.3f} rnet={st_h8_128['rnet']}) | "
+          f"S0({best_s0_item['name']})={st_s0_128['ok']:3d}/128 (A={st_s0_128['okA']}/{st_s0_128['nA']} B={st_s0_128['okB']}/{st_s0_128['nB']} str={st_s0_128['str']} lob={st_s0_128['loob']} low={st_s0_128['low']} fit={st_s0_128['fit']:+.3f} rnet={st_s0_128['rnet']})", flush=True)
     log_ev(dict(stage='verify128_init', h8d=st_h8_128, s0=st_s0_128))
     if st_s0_128['rnet'] == 0 and (st_s0_128['ok'], st_s0_128['fit']) >= (st_h8_128['ok'], st_h8_128['fit']):
         best_128 = st_s0_128
@@ -446,11 +448,11 @@ def _run(args, stop_request):
             t_v = time.perf_counter()
             st_best_v, st_curr_v = eval_candidates([best_w, w_curr], panel128)
             dt_v = time.perf_counter() - t_v
-            improved = (st_curr_v['rnet'] == 0) and ((st_curr_v['ok'], st_curr_v['fit']) > (st_best_v['ok'], st_best_v['fit']))
+            improved = (st_curr_v['rnet'] == 0) and (st_curr_v['okA'] >= st_best_v['okA'] - 1) and ((st_curr_v['ok'], st_curr_v['fit']) > (st_best_v['ok'], st_best_v['fit']))
             tag = 'PROMOTED!' if improved else 'kept_best'
             print(f"[VERIFY128 Step {step:02d}] ({dt_v:5.1f}s) "
-                  f"BEST={st_best_v['ok']:3d}/128 (A={st_best_v['okA']}/{st_best_v['nA']} B={st_best_v['okB']}/{st_best_v['nB']} str={st_best_v['str']} loob={st_best_v['loob']} fit={st_best_v['fit']:+.3f}) | "
-                  f"CURR={st_curr_v['ok']:3d}/128 (A={st_curr_v['okA']}/{st_curr_v['nA']} B={st_curr_v['okB']}/{st_curr_v['nB']} str={st_curr_v['str']} loob={st_curr_v['loob']} fit={st_curr_v['fit']:+.3f} rnet={st_curr_v['rnet']}) -> {tag}", flush=True)
+                  f"BEST={st_best_v['ok']:3d}/128 (A={st_best_v['okA']}/{st_best_v['nA']} B={st_best_v['okB']}/{st_best_v['nB']} str={st_best_v['str']} lob={st_best_v['loob']} low={st_best_v['low']} fit={st_best_v['fit']:+.3f}) | "
+                  f"CURR={st_curr_v['ok']:3d}/128 (A={st_curr_v['okA']}/{st_curr_v['nA']} B={st_curr_v['okB']}/{st_curr_v['nB']} str={st_curr_v['str']} lob={st_curr_v['loob']} low={st_curr_v['low']} fit={st_curr_v['fit']:+.3f} rnet={st_curr_v['rnet']}) -> {tag}", flush=True)
             log_ev(dict(stage='verify128', step=step, best=st_best_v, curr=st_curr_v, promoted=improved))
             save_ckpt(w_curr, args.output / f'es_step{step:02d}.pt', dict(step=step, **st_curr_v))
             if st_curr_v['rnet'] == 0:

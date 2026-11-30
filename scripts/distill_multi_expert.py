@@ -170,6 +170,9 @@ def main():
     parser.add_argument('--norm-obs-noise', type=float, default=0.018)
     parser.add_argument('--unsquash-ball', action='store_true',
                         help='Temporarily un-squash frozen normalizer ball_pos/ball_vel/elapsed columns during Adam and fold back into W0!')
+    parser.add_argument('--fresh-init', action='store_true',
+                        help='Re-initialize actor.approach weights from scratch (frees all 128->64 hidden units from FB basin!)')
+    parser.add_argument('--weight-decay', type=float, default=0.0)
     parser.add_argument('--epochs', type=int, default=220)
     parser.add_argument('--batch-size', type=int, default=1024)
     parser.add_argument('--lr', type=float, default=4.5e-4)
@@ -268,12 +271,20 @@ def main():
             p.requires_grad_(name in APPROACH_NAMES)
         trainable = [(n, p) for n, p in student.named_parameters() if p.requires_grad]
         anchor_dev = {n: anchor_cpu[n].to(device) for n, _ in trainable}
-        if args.unsquash_ball:
+        if args.fresh_init:
+            for name, p in trainable:
+                if name.endswith('.weight'):
+                    torch.nn.init.kaiming_normal_(p.data, nonlinearity='relu')
+                    if name == 'actor.approach.4.weight':
+                        p.data.mul_(0.1)
+                elif name.endswith('.bias'):
+                    p.data.zero_()
+        elif args.unsquash_ball:
             for name, p in trainable:
                 if name == 'actor.approach.0.weight':
                     p.data.div_(s_vec[None, :])
             anchor_dev['actor.approach.0.weight'] = anchor_dev['actor.approach.0.weight'] / s_vec[None, :]
-        opt = torch.optim.Adam([p for _, p in trainable], lr=args.lr)
+        opt = torch.optim.AdamW([p for _, p in trainable], lr=args.lr, weight_decay=args.weight_decay)
         sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.epochs, eta_min=args.lr * 0.04)
 
         N = len(trn['norm'])
