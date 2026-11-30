@@ -1,3 +1,50 @@
+# QuadSmash（Unitree Go2 + AgileX PiPER 羽毛球跳杀全链路最新方案完整代码）
+
+> **分支说明（`release/v26-complete-solution`，2026-11-30）**：本分支整合了当前最新方案的**完整纯代码实现**（仅包含 `.py` 源码、配置、测试与 README，不含 `.pt` 权重、图片、视频及评测输出文件），在无冲突合并 `exp/e1-v2-recovery-scale`、`exp/e1-v2-contact-diagnosis` 与 `feat/sim2real-full-cycle-test` 的基础上，补齐了 Approach 80%+（V6–V26）、Recovery 与端到端联合适配（V4b–V33）、Sim-to-Real 真机无球/带球安全测试套件以及 128-env 官方评测有头渲染录制脚本。
+
+## 最新方案代码结构总览
+
+| 模块 | 路径 | 核心内容 |
+|---|---|---|
+| 核心仿真与控制框架 | `quadsmash/`、`configs/`、`assets/` | Go2 + PiPER + 固定球拍 794D 观测 / 18D 动作三头残差架构（`base` + `recovery` + `approach`）、原生 PhysX 环境、世界模型与官方评分契约 |
+| Approach 80%+ 最优方案（V6–V26） | `scripts/train_optimal_v8_tubefortress_025.py`<br>`scripts/run_v23_clean_v8_wm_es.py`<br>`scripts/run_v26_gae_critic_ppo_wm_v8a.py`<br>`scripts/train_optimal_v6~v25*.py`、`scripts/run_v16~v25*.py` | 腿臂块对角零交叉物理隔离（`[0:24→0:12→legs]` 冻结 + `rnet=0`）、内生宽管 Sobolev 教师查询（`V8a`）、零锚定 3 成员世界模型 + 可微 RK4 弹道（`V23`）、40ms 分块对偶探索 + 组均值基线与时序残差 Critic GAE-PPO + 安全位置锁定外圈 WM 联合训练（`V26`） |
+| Recovery 与联合适配（V4b–V33） | `scripts/recovery_v26a/`<br>`scripts/recovery_v26a/colab_wm_v4b/` | 3 成员落地动力学世界模型 BPTT（`colab_wm_recovery_v2~v4.py`、`train_v5_antisawtooth_wm_bptt.py`、`train_v6_level5deg_wm_bptt.py`）、常驻真 PhysX 4-Way 对偶 GAE-Critic PPO + 在线 WM 安全梯度（`train_v26a_resident_recovery_ppo*.py`）、双阶段 WM+PPO 联合适配（`run_v30_coadapt_recovery_wm_ppo.py`）与 Approach/Strict 联合微调及筛选（`run_v27~v31*.py`、`screen_v29/v32/v33*.py`） |
+| 官方评测入口 | `scripts/evaluate_supermimic_v1.py`<br>`scripts/evaluate_supermimic_independent512.py` | 支持 `--research-fixed128`、`--independent-panel-batch 0~3`、`--approach-ball-only`、`--recovery-full-tail`、`--official-full-episode` 等原生 PhysX 评测模式 |
+| Sim-to-Real 真机测试与安全动作流 | `sim2real_test/`（详见 [sim2real_test/README.md](sim2real_test/README.md)） | 真机无球零摔倒安全动作流（`safe_motion_controller.py`、`run_safe_motion_suite.py`）、Go2 SDK2 + PiPER S-V1.9-0 三阶段联调运行器（`real_robot_test_runner.py`、`hardware_contract.py`）、4 级 Sim-to-Real 压测（`domain_gap.py`、`run_sim2real_suite.py`）、有头 Isaac Sim 6.0.1 RTX 录制器（`record_headed_isaac_sim.py`）与 CPU 回归测试（`sim2real_test/tests/`） |
+| 128-env 官方评测有头录制流水线 | `scripts/video_recording/` | 128-env 并行官方评测数据采集与录制（`record_official_eval_128env.py`、`capture_official_eval_128env.py`）、Isaac Sim 有头场景渲染（`render_headed_isaacsim_128env.py`）与最终 HUD 视频合成（`compose_final_video.py`） |
+
+## 关键入口命令速查
+
+```bash
+# 1. 运行 Sim-to-Real 纯 CPU 单元测试（0% GPU 占用）
+PYTHONPATH=. python -m pytest -v sim2real_test/tests
+
+# 2. Approach 80%+ 核心三阶段训练入口（V8a 基座 -> V23 零锚定 WM -> V26a 真 PhysX PPO+WM）
+PYTHONPATH=.:scripts python scripts/train_optimal_v8_tubefortress_025.py --help
+PYTHONPATH=.:scripts python scripts/run_v23_clean_v8_wm_es.py --help
+PYTHONPATH=.:scripts python scripts/run_v26_gae_critic_ppo_wm_v8a.py --help
+
+# 3. Recovery & 端到端联合适配训练入口（V5 WM-BPTT -> PPO Run02/03 -> V30 双阶段 WM+PPO）
+PYTHONPATH=.:scripts python scripts/recovery_v26a/train_v5_antisawtooth_wm_bptt.py --help
+PYTHONPATH=.:scripts python scripts/recovery_v26a/train_v26a_resident_recovery_ppo_v3_wm.py --help
+PYTHONPATH=.:scripts python scripts/recovery_v26a/run_v30_coadapt_recovery_wm_ppo.py --help
+
+# 4. 官方原生 PhysX 评测（FIXED128 / INDEPENDENT512，需指定本地权重路径）
+PYTHONPATH=.:scripts python scripts/evaluate_supermimic_v1.py \
+  --checkpoint <PATH_TO_CHECKPOINT.pt> \
+  --research-fixed128 --approach-ball-only --headless --seed 882072 \
+  --output <OUTPUT_DIR>
+
+PYTHONPATH=.:scripts python scripts/evaluate_supermimic_v1.py \
+  --checkpoint <PATH_TO_CHECKPOINT.pt> \
+  --research-fixed128 --recovery-full-tail --headless --seed 882072 \
+  --output <OUTPUT_DIR>
+```
+
+---
+
+## 历史进展记录（归档）
+
 # QuadSmash：Codex /goal 实施与训练任务包
 
 当前进展（2026-10-27T01:04:23.750617+00:00）：[新origin0残差15训练与独立原128例均已完成](reports/G07_full_racket_v4/origin0_residual15_completed_delivery_20261027/REPORT.md)。最终冻结策略为**0完整、0合格空中拍线、0合格恢复、NF0**；3次实际球拍接触全为拍框。训练中721回合的7次空中触球不能当作冻结成绩。新策略未超过原教师同协议4次空中触球，保留原教师作为当前实测较好来源，正式A/B各200及原50/70/85门槛未通过。
