@@ -1,0 +1,131 @@
+{
+  "schema": "quadsmash-real-robot-live-telemetry-v2",
+  "timestamp": "20261130_215053",
+  "stage": "stage1_arm_only_intercept",
+  "outcome": "completed_clean",
+  "error_reason": null,
+  "samples": 3332,
+  "wall_duration_s": 33.316,
+  "max_tilt_deg": 14.62,
+  "max_leg_tracking_err_deg": 36.68,
+  "motor_temp_start_max_c": 42.0,
+  "motor_temp_peak_c": 42.0,
+  "motor_temp_end_max_c": 42.0,
+  "npz_file": "/home/lzqw/quadsmash_real_test/live_logs/20261130_215053_stage1_arm_only_intercept.npz",
+  "max_go2_tau_est_nm": 30.54,
+  "foot_force_sum_min_max": [
+    40.0,
+    169.0
+  ],
+  "mode": "intercept",
+  "udp_port": 15555,
+  "lead_time_s": 0.55,
+  "drag_vterm": 6.8,
+  "default_target_xyz": [
+    0.3,
+    0.0,
+    1.24
+  ],
+  "shots_executed": [
+    {
+      "shot_index": 1,
+      "trigger_source": "key:TRIGGER",
+      "arm_plan": {
+        "feasible": true,
+        "target_xyz_w": [
+          0.3,
+          0.0,
+          1.24
+        ],
+        "achieved_xyz_w": [
+          0.2999,
+          -0.0,
+          1.2398
+        ],
+        "position_error_m": 0.0002,
+        "racket_normal_w": [
+          -0.0466,
+          0.0,
+          0.9989
+        ],
+        "q_ready_deg": [
+          0.0,
+          52.0,
+          -138.0,
+          0.0,
+          -48.0,
+          0.0
+        ],
+        "q_hit_deg": [
+          0.0,
+          69.96,
+          -122.87,
+          0.0,
+          -38.27,
+          0.0
+        ],
+        "q_smash_deg": [
+          0.0,
+          79.96,
+          -112.87,
+          0.0,
+          -30.27,
+          0.0
+        ],
+        "clearance_ok": true,
+        "solve_ms": 2.048,
+        "reason": "ok"
+      }
+    },
+    {
+      "shot_index": 2,
+      "trigger_source": "key:TRIGGER",
+      "arm_plan": {
+        "feasible": true,
+        "target_xyz_w": [
+          0.3,
+          0.0,
+          1.24
+        ],
+        "achieved_xyz_w": [
+          0.2999,
+          -0.0,
+          1.2398
+        ],
+        "position_error_m": 0.0002,
+        "racket_normal_w": [
+          -0.0466,
+          0.0,
+          0.9989
+        ],
+        "q_ready_deg": [
+          0.0,
+          52.0,
+          -138.0,
+          0.0,
+          -48.0,
+          0.0
+        ],
+        "q_hit_deg": [
+          0.0,
+          69.96,
+          -122.87,
+          0.0,
+          -38.27,
+          0.0
+        ],
+        "q_smash_deg": [
+          0.0,
+          79.96,
+          -112.87,
+          0.0,
+          -30.27,
+          0.0
+        ],
+        "clearance_ok": true,
+        "solve_ms": 1.692,
+        "reason": "ok"
+      }
+    }
+  ]
+}

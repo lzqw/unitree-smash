@@ -1,0 +1,181 @@
+{
+  "schema": "quadsmash-real-robot-live-telemetry-v2",
+  "timestamp": "20261130_215908",
+  "stage": "stage4_triggered_intercept_intercept",
+  "outcome": "completed_clean",
+  "error_reason": null,
+  "samples": 4794,
+  "wall_duration_s": 47.941,
+  "max_tilt_deg": 18.31,
+  "max_leg_tracking_err_deg": 75.47,
+  "motor_temp_start_max_c": 40.0,
+  "motor_temp_peak_c": 40.0,
+  "motor_temp_end_max_c": 40.0,
+  "npz_file": "/home/lzqw/quadsmash_real_test/live_logs/20261130_215908_stage4_triggered_intercept_intercept.npz",
+  "max_go2_tau_est_nm": 46.61,
+  "foot_force_sum_min_max": [
+    13.0,
+    611.0
+  ],
+  "mode": "intercept",
+  "udp_port": 15555,
+  "lead_time_s": 0.55,
+  "drag_vterm": 6.8,
+  "default_target_xyz": [
+    0.26,
+    0.0,
+    1.38
+  ],
+  "shots_executed": [
+    {
+      "shot_index": 1,
+      "trigger_source": "key:TRIGGER",
+      "arm_plan": {
+        "feasible": true,
+        "target_xyz_w": [
+          0.26,
+          0.0,
+          1.38
+        ],
+        "achieved_xyz_w": [
+          0.2599,
+          -0.0,
+          1.3797
+        ],
+        "position_error_m": 0.0004,
+        "racket_normal_w": [
+          -0.3522,
+          0.0,
+          0.9359
+        ],
+        "q_ready_deg": [
+          0.0,
+          52.0,
+          -142.64,
+          0.0,
+          -54.0,
+          0.0
+        ],
+        "q_hit_deg": [
+          -0.0,
+          78.33,
+          -134.64,
+          0.0,
+          -52.82,
+          0.0
+        ],
+        "q_smash_deg": [
+          -0.0,
+          88.0,
+          -118.0,
+          0.0,
+          -38.0,
+          0.0
+        ],
+        "clearance_ok": true,
+        "solve_ms": 2.177,
+        "reason": "ok"
+      }
+    },
+    {
+      "shot_index": 2,
+      "trigger_source": "udp_trigger",
+      "arm_plan": {
+        "feasible": true,
+        "target_xyz_w": [
+          0.38,
+          0.0,
+          1.08
+        ],
+        "achieved_xyz_w": [
+          0.3799,
+          -0.0,
+          1.0799
+        ],
+        "position_error_m": 0.0001,
+        "racket_normal_w": [
+          0.2426,
+          -0.0,
+          0.9701
+        ],
+        "q_ready_deg": [
+          0.0,
+          52.0,
+          -138.0,
+          0.0,
+          -48.0,
+          0.0
+        ],
+        "q_hit_deg": [
+          0.0,
+          73.33,
+          -115.38,
+          0.0,
+          -32.4,
+          0.0
+        ],
+        "q_smash_deg": [
+          0.0,
+          84.81,
+          -103.21,
+          0.0,
+          -24.01,
+          0.0
+        ],
+        "clearance_ok": true,
+        "solve_ms": 1.748,
+        "reason": "ok"
+      }
+    },
+    {
+      "shot_index": 3,
+      "trigger_source": "udp_ball",
+      "arm_plan": {
+        "feasible": true,
+        "target_xyz_w": [
+          0.2466,
+          0.1405,
+          1.2728
+        ],
+        "achieved_xyz_w": [
+          0.2465,
+          0.1405,
+          1.2724
+        ],
+        "position_error_m": 0.0005,
+        "racket_normal_w": [
+          -0.0978,
+          -0.0515,
+          0.9939
+        ],
+        "q_ready_deg": [
+          0.0,
+          52.0,
+          -138.0,
+          0.0,
+          -48.0,
+          0.0
+        ],
+        "q_hit_deg": [
+          18.01,
+          68.04,
+          -124.07,
+          0.0,
+          -38.56,
+          0.0
+        ],
+        "q_smash_deg": [
+          32.75,
+          78.04,
+          -114.07,
+          0.0,
+          -30.56,
+          0.0
+        ],
+        "clearance_ok": true,
+        "solve_ms": 1.757,
+        "reason": "ok"
+      }
+    }
+  ]
+}

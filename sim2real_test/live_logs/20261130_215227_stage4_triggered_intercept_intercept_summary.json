@@ -1,0 +1,81 @@
+{
+  "schema": "quadsmash-real-robot-live-telemetry-v2",
+  "timestamp": "20261130_215227",
+  "stage": "stage4_triggered_intercept_intercept",
+  "outcome": "completed_clean",
+  "error_reason": null,
+  "samples": 1490,
+  "wall_duration_s": 14.894,
+  "max_tilt_deg": 15.27,
+  "max_leg_tracking_err_deg": 67.09,
+  "motor_temp_start_max_c": 42.0,
+  "motor_temp_peak_c": 42.0,
+  "motor_temp_end_max_c": 42.0,
+  "npz_file": "/home/lzqw/quadsmash_real_test/live_logs/20261130_215227_stage4_triggered_intercept_intercept.npz",
+  "max_go2_tau_est_nm": 40.11,
+  "foot_force_sum_min_max": [
+    13.0,
+    581.0
+  ],
+  "mode": "intercept",
+  "udp_port": 15555,
+  "lead_time_s": 0.55,
+  "drag_vterm": 6.8,
+  "default_target_xyz": [
+    0.32,
+    0.0,
+    1.24
+  ],
+  "shots_executed": [
+    {
+      "shot_index": 1,
+      "trigger_source": "key:TRIGGER",
+      "arm_plan": {
+        "feasible": true,
+        "target_xyz_w": [
+          0.32,
+          0.0,
+          1.24
+        ],
+        "achieved_xyz_w": [
+          0.3199,
+          -0.0,
+          1.2398
+        ],
+        "position_error_m": 0.0002,
+        "racket_normal_w": [
+          -0.0524,
+          0.0,
+          0.9986
+        ],
+        "q_ready_deg": [
+          0.0,
+          52.0,
+          -138.0,
+          0.0,
+          -48.0,
+          0.0
+        ],
+        "q_hit_deg": [
+          0.0,
+          72.75,
+          -123.74,
+          0.0,
+          -40.51,
+          0.0
+        ],
+        "q_smash_deg": [
+          0.0,
+          83.92,
+          -113.74,
+          0.0,
+          -32.51,
+          0.0
+        ],
+        "clearance_ok": true,
+        "solve_ms": 2.086,
+        "reason": "ok"
+      }
+    }
+  ]
+}
