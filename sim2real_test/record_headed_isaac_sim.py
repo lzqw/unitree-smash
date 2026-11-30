@@ -21,11 +21,14 @@ import argparse
 import asyncio
 import ctypes
 import json
+import math
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import time
+import traceback
 from typing import Any
 
 import numpy as np
@@ -41,6 +44,7 @@ def build_animated_usd(
     out_usd: Path,
     *,
     fps: int = 30,
+    ball_free: bool = False,
 ) -> dict[str, Any]:
     """Create a clean single-env animated USD scene for Isaac Sim 6.0.1 RTX rendering."""
     from pxr import Gf, Sdf, Usd, UsdGeom, UsdLux, UsdPhysics, UsdShade
@@ -54,8 +58,8 @@ def build_animated_usd(
     times_s = data["times_s"]
     body_pos = data["body_pos_w"]  # (T, B, 3)
     body_quat = data["body_quat_w"]  # (T, B, 4) wxyz
-    shuttle_pos = data["shuttle_pos_w"]  # (T, 3)
-    shuttle_quat = data["shuttle_quat_w"]  # (T, 4) wxyz
+    shuttle_pos = data["shuttle_pos_w"] if "shuttle_pos_w" in data else None
+    shuttle_quat = data["shuttle_quat_w"] if "shuttle_quat_w" in data else None
     body_names = [str(x) for x in data["body_names"].tolist()]
 
     # Subsample 100 Hz telemetry to exact target FPS indices (nearest measured PhysX ticks).
@@ -121,20 +125,6 @@ def build_animated_usd(
             t_op.Set(Gf.Vec3d(float(p[0]), float(p[1]), float(p[2])), f_idx)
             q_op.Set(Gf.Quatd(float(q[0]), Gf.Vec3d(float(q[1]), float(q[2]), float(q[3]))), f_idx)
 
-    # Animate the shuttlecock + enlarge visual proxy slightly so a 2.5cm shuttle is clearly visible at 1080p!
-    shuttle_prim = stage.GetPrimAtPath("/World/envs/env_0/Shuttle")
-    if shuttle_prim.IsValid():
-        xform = UsdGeom.Xformable(shuttle_prim)
-        xform.ClearXformOpOrder()
-        xform.SetResetXformStack(True)
-        t_op = xform.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble, "sim2real")
-        q_op = xform.AddOrientOp(UsdGeom.XformOp.PrecisionDouble, "sim2real")
-        for f_idx, src_idx in enumerate(sample_indices):
-            p = shuttle_pos[src_idx]
-            q = shuttle_quat[src_idx]
-            t_op.Set(Gf.Vec3d(float(p[0]), float(p[1]), float(p[2])), f_idx)
-            q_op.Set(Gf.Quatd(float(q[0]), Gf.Vec3d(float(q[1]), float(q[2]), float(q[3]))), f_idx)
-
     def make_material(mat_path: str, rgb: tuple[float, float, float], roughness: float = 0.5, metallic: float = 0.0, emissive: tuple[float, float, float] | None = None):
         mat = UsdShade.Material.Define(stage, mat_path)
         shader = UsdShade.Shader.Define(stage, f"{mat_path}/Shader")
@@ -147,40 +137,6 @@ def build_animated_usd(
         mat.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(), "surface")
         return mat
 
-    # High-visibility bright neon-yellow badminton shuttle visual sphere following exact shuttle center.
-    mat_shuttle = make_material("/World/Looks/ShuttleGlow", (1.0, 0.92, 0.12), roughness=0.2, emissive=(0.45, 0.38, 0.02))
-    shuttle_vis = UsdGeom.Sphere.Define(stage, "/World/VisualShuttle")
-    shuttle_vis.CreateRadiusAttr(0.042)
-    UsdShade.MaterialBindingAPI(shuttle_vis).Bind(mat_shuttle)
-    sv_xform = UsdGeom.Xformable(shuttle_vis)
-    sv_t = sv_xform.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble, "vis")
-    for f_idx, src_idx in enumerate(sample_indices):
-        p = shuttle_pos[src_idx]
-        sv_t.Set(Gf.Vec3d(float(p[0]), float(p[1]), float(p[2])), f_idx)
-
-    # Trailing luminous trajectory points behind the shuttle (post-launch t >= 2.0s) so smash arc pops visually!
-    mat_trail = make_material("/World/Looks/ShuttleTrail", (1.0, 0.65, 0.08), roughness=0.3, emissive=(0.7, 0.35, 0.02))
-    trail = UsdGeom.Points.Define(stage, "/World/ShuttleTrail")
-    trail.CreateWidthsAttr()
-    trail.SetWidthsInterpolation(UsdGeom.Tokens.vertex)
-    UsdShade.MaterialBindingAPI(trail).Bind(mat_trail)
-    for f_idx, src_idx in enumerate(sample_indices):
-        if times_s[src_idx] < 2.0:
-            pts = [Gf.Vec3f(0.0, 0.0, -5.0)]
-            widths = [0.001]
-        else:
-            start_s = max(int(round(2.0 / dt)), src_idx - 70)
-            seg = shuttle_pos[start_s : src_idx + 1 : 2]
-            if len(seg) == 0:
-                pts = [Gf.Vec3f(0.0, 0.0, -5.0)]
-                widths = [0.001]
-            else:
-                pts = [Gf.Vec3f(float(x), float(y), float(z)) for x, y, z in seg]
-                widths = [0.018 + 0.014 * (k / max(1, len(pts) - 1)) for k in range(len(pts))]
-        trail.GetPointsAttr().Set(pts, f_idx)
-        trail.GetWidthsAttr().Set(widths, f_idx)
-
-    # Badminton court dark-green mat surface + opponent target landing zone overlay (x in [2.0, 4.0], y in [-1.0, 1.0]).
     mat_floor_outer = make_material("/World/Looks/ArenaFloor", (0.14, 0.17, 0.21), roughness=0.75)
     mat_court_green = make_material("/World/Looks/CourtGreen", (0.08, 0.36, 0.24), roughness=0.65)
     mat_target_zone = make_material("/World/Looks/TargetZone", (0.95, 0.65, 0.12), roughness=0.45, emissive=(0.15, 0.09, 0.01))
@@ -192,44 +148,135 @@ def build_animated_usd(
     if ground_prim.IsValid():
         UsdShade.MaterialBindingAPI(ground_prim).Bind(mat_floor_outer)
 
-    # Regulation court mat (13.4m x 6.1m centered at x=1.5, z=0.0005)
-    court_mat = UsdGeom.Cube.Define(stage, "/World/CourtMat")
-    court_mat.CreateSizeAttr(1.0)
-    cm_x = UsdGeom.Xformable(court_mat)
-    cm_x.AddTranslateOp().Set(Gf.Vec3d(1.5, 0.0, 0.0004))
-    cm_x.AddScaleOp().Set(Gf.Vec3d(13.8, 6.6, 0.0008))
-    UsdShade.MaterialBindingAPI(court_mat).Bind(mat_court_green)
+    if ball_free:
+        # Clean ball-free real-robot laboratory test arena centered at (0, 0)
+        for remove_path in ("/World/envs/env_0/Shuttle", "/World/envs/env_0/Court", "/World/envs/env_0/Net"):
+            if stage.GetPrimAtPath(remove_path).IsValid():
+                stage.RemovePrim(remove_path)
 
-    # Target landing box border & subtle fill in opponent half: x in [2.0, 4.0], y in [-1.0, 1.0]
-    for bname, pos, scl in [
-        ("TargetEdgeNear", (2.0, 0.0, 0.0025), (0.05, 2.05, 0.002)),
-        ("TargetEdgeFar", (4.0, 0.0, 0.0025), (0.05, 2.05, 0.002)),
-        ("TargetEdgeLeft", (3.0, -1.0, 0.0025), (2.05, 0.05, 0.002)),
-        ("TargetEdgeRight", (3.0, 1.0, 0.0025), (2.05, 0.05, 0.002)),
-    ]:
-        bar = UsdGeom.Cube.Define(stage, f"/World/{bname}")
-        bar.CreateSizeAttr(1.0)
-        bx = UsdGeom.Xformable(bar)
-        bx.AddTranslateOp().Set(Gf.Vec3d(*pos))
-        bx.AddScaleOp().Set(Gf.Vec3d(*scl))
-        UsdShade.MaterialBindingAPI(bar).Bind(mat_target_zone)
+        mat_safety_line = make_material("/World/Looks/SafetyLine", (0.96, 0.84, 0.22), roughness=0.42, emissive=(0.12, 0.09, 0.01))
+        mat_crosshair = make_material("/World/Looks/Crosshair", (0.86, 0.92, 0.96), roughness=0.45)
 
-    # Bind clean white/dark materials to court lines & net tape so RTX lighting looks crisp.
-    court_prim = stage.GetPrimAtPath("/World/envs/env_0/Court")
-    if court_prim.IsValid():
-        for p in Usd.PrimRange(court_prim):
-            if p.IsA(UsdGeom.Gprim):
-                UsdShade.MaterialBindingAPI(p).Bind(mat_line_white)
-    net_prim = stage.GetPrimAtPath("/World/envs/env_0/Net")
-    if net_prim.IsValid():
-        for p in Usd.PrimRange(net_prim):
-            if p.IsA(UsdGeom.Gprim):
-                if "tape" in p.GetName().lower():
-                    UsdShade.MaterialBindingAPI(p).Bind(mat_net_tape)
+        # 2.8m x 2.8m high-friction rubberized test pad centered on Go2 start origin
+        test_mat = UsdGeom.Cube.Define(stage, "/World/SafetyTestMat")
+        test_mat.CreateSizeAttr(1.0)
+        tm_x = UsdGeom.Xformable(test_mat)
+        tm_x.AddTranslateOp().Set(Gf.Vec3d(0.0, 0.0, 0.0004))
+        tm_x.AddScaleOp().Set(Gf.Vec3d(2.8, 2.8, 0.0008))
+        UsdShade.MaterialBindingAPI(test_mat).Bind(mat_court_green)
+
+        # 2.0m x 2.0m safety zone perimeter + center alignment crosshair
+        for bname, pos, scl, mat_b in [
+            ("SafetyEdgeFront", (1.0, 0.0, 0.0018), (0.04, 2.04, 0.0018), mat_safety_line),
+            ("SafetyEdgeBack", (-1.0, 0.0, 0.0018), (0.04, 2.04, 0.0018), mat_safety_line),
+            ("SafetyEdgeLeft", (0.0, 1.0, 0.0018), (2.04, 0.04, 0.0018), mat_safety_line),
+            ("SafetyEdgeRight", (0.0, -1.0, 0.0018), (2.04, 0.04, 0.0018), mat_safety_line),
+            ("CenterCrossX", (0.0, 0.0, 0.0018), (0.45, 0.022, 0.0018), mat_crosshair),
+            ("CenterCrossY", (0.0, 0.0, 0.0018), (0.022, 0.45, 0.0018), mat_crosshair),
+        ]:
+            bar = UsdGeom.Cube.Define(stage, f"/World/{bname}")
+            bar.CreateSizeAttr(1.0)
+            bx = UsdGeom.Xformable(bar)
+            bx.AddTranslateOp().Set(Gf.Vec3d(*pos))
+            bx.AddScaleOp().Set(Gf.Vec3d(*scl))
+            UsdShade.MaterialBindingAPI(bar).Bind(mat_b)
+
+        cam_specs = (
+            ("BroadcastCamera", (-1.85, -3.70, 1.38), (0.12, 0.0, 0.88), 18.5),
+            ("CloseProfileCamera", (0.15, -3.65, 1.15), (0.12, 0.0, 0.82), 18.5),
+        )
+    else:
+        # Animate the shuttlecock + enlarge visual proxy slightly so a 2.5cm shuttle is clearly visible at 1080p!
+        shuttle_prim = stage.GetPrimAtPath("/World/envs/env_0/Shuttle")
+        if shuttle_prim.IsValid() and shuttle_pos is not None and shuttle_quat is not None:
+            xform = UsdGeom.Xformable(shuttle_prim)
+            xform.ClearXformOpOrder()
+            xform.SetResetXformStack(True)
+            t_op = xform.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble, "sim2real")
+            q_op = xform.AddOrientOp(UsdGeom.XformOp.PrecisionDouble, "sim2real")
+            for f_idx, src_idx in enumerate(sample_indices):
+                p = shuttle_pos[src_idx]
+                q = shuttle_quat[src_idx]
+                t_op.Set(Gf.Vec3d(float(p[0]), float(p[1]), float(p[2])), f_idx)
+                q_op.Set(Gf.Quatd(float(q[0]), Gf.Vec3d(float(q[1]), float(q[2]), float(q[3]))), f_idx)
+
+        if shuttle_pos is not None:
+            # High-visibility bright neon-yellow badminton shuttle visual sphere following exact shuttle center.
+            mat_shuttle = make_material("/World/Looks/ShuttleGlow", (1.0, 0.92, 0.12), roughness=0.2, emissive=(0.45, 0.38, 0.02))
+            shuttle_vis = UsdGeom.Sphere.Define(stage, "/World/VisualShuttle")
+            shuttle_vis.CreateRadiusAttr(0.042)
+            UsdShade.MaterialBindingAPI(shuttle_vis).Bind(mat_shuttle)
+            sv_xform = UsdGeom.Xformable(shuttle_vis)
+            sv_t = sv_xform.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble, "vis")
+            for f_idx, src_idx in enumerate(sample_indices):
+                p = shuttle_pos[src_idx]
+                sv_t.Set(Gf.Vec3d(float(p[0]), float(p[1]), float(p[2])), f_idx)
+
+            # Trailing luminous trajectory points behind the shuttle (post-launch t >= 2.0s) so smash arc pops visually!
+            mat_trail = make_material("/World/Looks/ShuttleTrail", (1.0, 0.65, 0.08), roughness=0.3, emissive=(0.7, 0.35, 0.02))
+            trail = UsdGeom.Points.Define(stage, "/World/ShuttleTrail")
+            trail.CreateWidthsAttr()
+            trail.SetWidthsInterpolation(UsdGeom.Tokens.vertex)
+            UsdShade.MaterialBindingAPI(trail).Bind(mat_trail)
+            for f_idx, src_idx in enumerate(sample_indices):
+                if times_s[src_idx] < 2.0:
+                    pts = [Gf.Vec3f(0.0, 0.0, -5.0)]
+                    widths = [0.001]
                 else:
-                    UsdShade.MaterialBindingAPI(p).Bind(mat_net_band)
+                    start_s = max(int(round(2.0 / dt)), src_idx - 70)
+                    seg = shuttle_pos[start_s : src_idx + 1 : 2]
+                    if len(seg) == 0:
+                        pts = [Gf.Vec3f(0.0, 0.0, -5.0)]
+                        widths = [0.001]
+                    else:
+                        pts = [Gf.Vec3f(float(x), float(y), float(z)) for x, y, z in seg]
+                        widths = [0.018 + 0.014 * (k / max(1, len(pts) - 1)) for k in range(len(pts))]
+                trail.GetPointsAttr().Set(pts, f_idx)
+                trail.GetWidthsAttr().Set(widths, f_idx)
 
-    # Add realistic gymnasium lighting (Dome + Key Sun + Fill Light).
+        # Regulation court mat (13.4m x 6.1m centered at x=1.5, z=0.0005)
+        court_mat = UsdGeom.Cube.Define(stage, "/World/CourtMat")
+        court_mat.CreateSizeAttr(1.0)
+        cm_x = UsdGeom.Xformable(court_mat)
+        cm_x.AddTranslateOp().Set(Gf.Vec3d(1.5, 0.0, 0.0004))
+        cm_x.AddScaleOp().Set(Gf.Vec3d(13.8, 6.6, 0.0008))
+        UsdShade.MaterialBindingAPI(court_mat).Bind(mat_court_green)
+
+        # Target landing box border & subtle fill in opponent half: x in [2.0, 4.0], y in [-1.0, 1.0]
+        for bname, pos, scl in [
+            ("TargetEdgeNear", (2.0, 0.0, 0.0025), (0.05, 2.05, 0.002)),
+            ("TargetEdgeFar", (4.0, 0.0, 0.0025), (0.05, 2.05, 0.002)),
+            ("TargetEdgeLeft", (3.0, -1.0, 0.0025), (2.05, 0.05, 0.002)),
+            ("TargetEdgeRight", (3.0, 1.0, 0.0025), (2.05, 0.05, 0.002)),
+        ]:
+            bar = UsdGeom.Cube.Define(stage, f"/World/{bname}")
+            bar.CreateSizeAttr(1.0)
+            bx = UsdGeom.Xformable(bar)
+            bx.AddTranslateOp().Set(Gf.Vec3d(*pos))
+            bx.AddScaleOp().Set(Gf.Vec3d(*scl))
+            UsdShade.MaterialBindingAPI(bar).Bind(mat_target_zone)
+
+        # Bind clean white/dark materials to court lines & net tape so RTX lighting looks crisp.
+        court_prim = stage.GetPrimAtPath("/World/envs/env_0/Court")
+        if court_prim.IsValid():
+            for p in Usd.PrimRange(court_prim):
+                if p.IsA(UsdGeom.Gprim):
+                    UsdShade.MaterialBindingAPI(p).Bind(mat_line_white)
+        net_prim = stage.GetPrimAtPath("/World/envs/env_0/Net")
+        if net_prim.IsValid():
+            for p in Usd.PrimRange(net_prim):
+                if p.IsA(UsdGeom.Gprim):
+                    if "tape" in p.GetName().lower():
+                        UsdShade.MaterialBindingAPI(p).Bind(mat_net_tape)
+                    else:
+                        UsdShade.MaterialBindingAPI(p).Bind(mat_net_band)
+
+        cam_specs = (
+            ("BroadcastCamera", (-2.45, -4.55, 2.20), (1.15, 0.0, 1.08), 21.0),
+            ("CloseProfileCamera", (-0.15, -3.45, 1.25), (0.25, 0.0, 0.95), 24.0),
+        )
+
+    # Add realistic gymnasium / lab studio lighting (Dome + Key Sun).
     dome = UsdLux.DomeLight.Define(stage, "/World/ArenaDomeLight")
     dome.CreateIntensityAttr(550.0)
     dome.CreateColorAttr(Gf.Vec3f(0.92, 0.95, 1.0))
@@ -240,13 +287,8 @@ def build_animated_usd(
     sun.CreateColorAttr(Gf.Vec3f(1.0, 0.98, 0.94))
     UsdGeom.Xformable(sun).AddRotateXYZOp().Set(Gf.Vec3f(42.0, -28.0, 22.0))
 
-    # Define two camera rigs:
-    # 1) BroadcastCamera: wide 3/4 view showing Go2+PiPER jump, smash, net crossing & target landing
-    # 2) CloseProfileCamera: close side-3/4 follow camera focused directly on Go2+PiPER jump/swing/recovery
-    for cam_name, eye, target, focal in (
-        ("BroadcastCamera", (-2.15, -3.55, 2.05), (1.05, 0.0, 0.85), 24.0),
-        ("CloseProfileCamera", (-0.15, -2.15, 1.05), (0.05, 0.0, 0.55), 32.0),
-    ):
+    # Define two camera rigs: BroadcastCamera (wide 3/4) and CloseProfileCamera (slow-mo follow).
+    for cam_name, eye, target, focal in cam_specs:
         cam = UsdGeom.Camera.Define(stage, f"/World/{cam_name}")
         cam.CreateFocalLengthAttr(focal)
         cam.CreateClippingRangeAttr(Gf.Vec2f(0.05, 500.0))
@@ -293,6 +335,7 @@ def _draw_hud(
     badge_color: tuple[int, int, int],
     camera_tag: str,
     fonts: tuple,
+    footer_line: str = "Isaac Sim 6.0.1 Headed RTX | Measured PhysX Rollout (No Training / Pretrained Weights)",
 ):
     from PIL import ImageDraw
 
@@ -301,15 +344,15 @@ def _draw_hud(
     draw = ImageDraw.Draw(frame, "RGBA")
 
     # Top translucent banner
-    draw.rectangle((16, 14, w - 16, 110), fill=(12, 18, 28, 210), outline=(70, 130, 190, 180), width=2)
-    draw.text((34, 22), title_top, font=font_lg, fill=(255, 255, 255, 255))
-    draw.text((34, 68), subtitle, font=font_sm, fill=(205, 224, 244, 255))
+    draw.rectangle((16, 14, w - 16, 106), fill=(12, 18, 28, 210), outline=(70, 130, 190, 180), width=2)
+    draw.text((32, 22), title_top, font=font_lg, fill=(255, 255, 255, 255))
+    draw.text((32, 64), subtitle, font=font_sm, fill=(205, 224, 244, 255))
 
     # Top-right pass/mode badge
-    bx0 = w - 340
-    draw.rectangle((bx0, 24, w - 32, 98), fill=(*badge_color, 235), outline=(255, 255, 255, 190), width=2)
-    draw.text((bx0 + 16, 32), badge_text, font=font_md, fill=(255, 255, 255, 255))
-    draw.text((bx0 + 16, 68), camera_tag, font=font_sm, fill=(235, 245, 255, 255))
+    bx0 = w - 312
+    draw.rectangle((bx0, 22, w - 28, 96), fill=(*badge_color, 235), outline=(255, 255, 255, 190), width=2)
+    draw.text((bx0 + 16, 30), badge_text, font=font_md, fill=(255, 255, 255, 255))
+    draw.text((bx0 + 16, 66), camera_tag, font=font_sm, fill=(235, 245, 255, 255))
 
     # Phase pill color
     phase_colors = {
@@ -330,7 +373,7 @@ def _draw_hud(
     draw.text((466, h - 82), metrics_line, font=font_sm, fill=(236, 244, 252, 255))
     draw.text(
         (466, h - 48),
-        "Isaac Sim 6.0.1 Headed RTX | Measured PhysX Rollout (No Training / Pretrained Weights)",
+        footer_line,
         font=font_sm,
         fill=(152, 184, 216, 255),
     )
@@ -351,6 +394,7 @@ def main() -> None:
     args = parser.parse_args()
 
     manifest = json.loads(args.manifest.read_text())
+    ball_free = bool(manifest.get("ball_free", False)) or (manifest.get("mode") == "safe_motion_nofall")
     base_usd = Path(manifest["base_scene_usd"])
     if not base_usd.is_file():
         raise FileNotFoundError(f"Missing base_scene.usd: {base_usd}")
@@ -365,22 +409,9 @@ def main() -> None:
         if pname not in manifest["traces"]:
             raise KeyError(f"Profile {pname!r} not found in manifest traces: {sorted(manifest['traces'])}")
 
-    # Step 1: Build clean single-env animated USD files BEFORE opening Isaac Sim GUI viewport.
-    print(f"[ISAAC_GUI] Building animated USD stages for profiles={selected_profiles}...", flush=True)
-    built_scenes: dict[str, dict[str, Any]] = {}
-    for pname in selected_profiles:
-        trace_info = manifest["traces"][pname]
-        usd_out = out_dir / f"animated_{pname}.usd"
-        built_scenes[pname] = build_animated_usd(
-            base_usd,
-            Path(trace_info["trace_npz"]),
-            usd_out,
-            fps=args.fps,
-        )
-        print(f"[ISAAC_GUI] Prepared {usd_out} ({built_scenes[pname]['frames']} frames @ {args.fps} fps)", flush=True)
-
-    # Step 2: Launch Isaac Sim 6.0.1 in HEADED mode (`headless=False`)!
-    print(f"[ISAAC_GUI] Launching Isaac Sim 6.0.1 HEADED GUI (headless={args.headless}, DISPLAY={os.environ.get('DISPLAY')})...", flush=True)
+    # Step 1: Launch Isaac Sim 6.0.1 in HEADED mode (`headless=False`) BEFORE importing `pxr`!
+    # Importing standalone `pxr` prior to `SimulationApp` causes ABI symbol mismatch against Kit's pxr 25.11.
+    print(f"[ISAAC_GUI] Launching Isaac Sim 6.0.1 HEADED GUI (headless={args.headless}, ball_free={ball_free}, DISPLAY={os.environ.get('DISPLAY')})...", flush=True)
     from isaacsim import SimulationApp
 
     app = SimulationApp(
@@ -395,6 +426,21 @@ def main() -> None:
     )
 
     try:
+        # Step 2: Build clean single-env animated USD files using Kit's native `pxr` + `PhysxSchema`.
+        print(f"[ISAAC_GUI] Building animated USD stages for profiles={selected_profiles} (ball_free={ball_free})...", flush=True)
+        built_scenes: dict[str, dict[str, Any]] = {}
+        for pname in selected_profiles:
+            trace_info = manifest["traces"][pname]
+            usd_out = out_dir / f"animated_{pname}.usd"
+            built_scenes[pname] = build_animated_usd(
+                base_usd,
+                Path(trace_info["trace_npz"]),
+                usd_out,
+                fps=args.fps,
+                ball_free=ball_free,
+            )
+            print(f"[ISAAC_GUI] Prepared {usd_out} ({built_scenes[pname]['frames']} frames @ {args.fps} fps)", flush=True)
+
         import carb
         import omni.timeline
         import omni.usd
@@ -406,7 +452,7 @@ def main() -> None:
         settings.set("/app/viewport/grid/enabled", False)
         settings.set("/persistent/app/viewport/grid/visible", False)
 
-        fonts = (_load_font(28), _load_font(22), _load_font(18))
+        fonts = (_load_font(23), _load_font(21), _load_font(17))
 
         capsule_pointer = ctypes.pythonapi.PyCapsule_GetPointer
         capsule_pointer.restype = ctypes.c_void_p
@@ -420,17 +466,23 @@ def main() -> None:
             except TypeError:
                 raw = ctypes.string_at(capsule_pointer(buffer, None), buffer_size)
             arr = np.frombuffer(raw, dtype=np.uint8).reshape(height, width, 4)
-            captured_img["img"] = Image.fromarray(arr[:, :, :3].copy())
+            img_rgb = Image.fromarray(arr[:, :, :3].copy())
+            if img_rgb.size != (args.width, args.height):
+                img_rgb = img_rgb.resize((args.width, args.height), Image.Resampling.LANCZOS)
+            captured_img["img"] = img_rgb
 
-        def capture_frame(viewport) -> Image.Image:
+        def capture_frame(viewport, timeout_s: float = 180.0) -> Image.Image:
             captured_img["img"] = None
             cap = capture_viewport_to_buffer(viewport, on_buffer)
             task = asyncio.ensure_future(cap.wait_for_result())
-            deadline = time.monotonic() + 30.0
+            deadline = time.monotonic() + timeout_s
             while not task.done() or captured_img["img"] is None:
                 app.update()
                 if time.monotonic() > deadline:
-                    raise TimeoutError("Isaac Sim RTX viewport capture timed out")
+                    raise TimeoutError(
+                        f"Isaac Sim RTX viewport capture timed out after {timeout_s:.0f}s "
+                        f"(task_done={task.done()}, img_ready={captured_img['img'] is not None})"
+                    )
             task.result()
             return captured_img["img"]
 
@@ -493,37 +545,91 @@ def main() -> None:
             viewport.camera_path = Sdf.Path(camera_path)
             cam_xform = UsdGeom.Xformable(stage.GetPrimAtPath(camera_path))
             cam_op = cam_xform.GetOrderedXformOps()[0]
+            for _ in range(10):
+                app.update()
+
+            from sim2real_test.domain_gap import classify_episode_phases
 
             times_s = trace_data["times_s"]
             root_pos = trace_data["root_pos_w"]
             racket_spd = trace_data["racket_speed_mps"]
+            racket_z = trace_data["racket_z_m"] if "racket_z_m" in trace_data else root_pos[:, 2]
             foot_contact = trace_data["foot_contact"]
             tilt_deg = trace_data["tilt_deg"]
             joint_torque = trace_data["joint_torque"]
             rec_gate = trace_data["recovery_gate"]
-            labels_zh = [str(x) for x in trace_data["phase_labels_zh"].tolist()]
-            labels_en = [str(x) for x in trace_data["phase_labels_en"].tolist()]
+            if "phase_labels_zh" in trace_data and "phase_labels_en" in trace_data:
+                labels_zh = [str(x) for x in trace_data["phase_labels_zh"].tolist()]
+                labels_en = [str(x) for x in trace_data["phase_labels_en"].tolist()]
+            else:
+                phase_recalc = classify_episode_phases(
+                    times_s,
+                    root_pos[:, 2],
+                    foot_contact.sum(axis=-1),
+                    racket_spd,
+                    trace_data["had_contact"],
+                    rec_gate,
+                    trace_data["body_ground_seen"],
+                )
+                labels_zh = phase_recalc["frame_labels_zh"]
+                labels_en = phase_recalc["frame_labels_en"]
 
             summ = trace_meta["summary"]
-            badge_ok = bool(summ["complete5"])
-            badge_text = "COMPLETE5 PASS" if badge_ok else ("RECOVERY OK" if summ["relaxed_recovery"] else "STRESS TEST")
-            badge_color = (26, 148, 78) if badge_ok else ((26, 120, 185) if summ["relaxed_recovery"] else (186, 110, 22))
+            if ball_free:
+                zero_fall = bool(summ.get("zero_fall", False))
+                no_body = bool(summ.get("no_body_contact", False))
+                hw_clean = bool(summ.get("hardware_envelope_clean", True))
+                if zero_fall and no_body and hw_clean:
+                    badge_text = "ZERO-FALL PASS"
+                    badge_color = (26, 148, 78)
+                elif zero_fall:
+                    badge_text = "UPRIGHT OK"
+                    badge_color = (26, 120, 185)
+                else:
+                    badge_text = "STRESS TEST"
+                    badge_color = (186, 110, 22)
+            else:
+                badge_ok = bool(summ["complete5"])
+                badge_text = "COMPLETE5 PASS" if badge_ok else ("RECOVERY OK" if summ["relaxed_recovery"] else "STRESS TEST")
+                badge_color = (26, 148, 78) if badge_ok else ((26, 120, 185) if summ["relaxed_recovery"] else (186, 110, 22))
             preset_name = manifest["preset"]["name"]
+
+            def _finite_pos(val: Any, fallback: float) -> float:
+                try:
+                    fval = float(val)
+                except (TypeError, ValueError):
+                    return fallback
+                return fval if (math.isfinite(fval) and fval > 0.0) else fallback
 
             # Identify key moments for PNG snapshot verification
             key_targets: dict[str, int] = {}
             if save_keyframes_prefix:
                 n_sched = len(frame_schedule)
-                takeoff_t = float(summ.get("takeoff_time_s") or 2.58)
-                hit_t = float(summ.get("contact_time_s") or 2.70)
-                land_t = float(summ.get("landing_time_s") or 3.02)
-                for kname, target_t in (
-                    ("01_ready", 1.80),
-                    ("02_jump_takeoff", takeoff_t + 0.05),
-                    ("03_airborne_smash", hit_t),
-                    ("04_landing_absorb", land_t + 0.08),
-                    ("05_stable_recovery", min(7.4, land_t + 2.5)),
-                ):
+                if ball_free:
+                    takeoff_t = _finite_pos(summ.get("takeoff_time_s"), 1.24)
+                    hit_t = _finite_pos(summ.get("contact_time_s"), 1.38)
+                    land_t = _finite_pos(summ.get("landing_time_s"), 1.50)
+                    kf_specs = (
+                        ("01_ready", 0.55),
+                        ("02_jump_takeoff", takeoff_t + 0.04),
+                        ("03_airborne_smash", hit_t),
+                        ("04_landing_absorb", land_t + 0.12),
+                        ("05_stable_recovery", min(float(times_s[-1]) - 0.30, 3.85)),
+                    )
+                else:
+                    takeoff_t = _finite_pos(summ.get("takeoff_time_s"), 2.55)
+                    hit_t = _finite_pos(summ.get("contact_time_s"), 2.70)
+                    land_t = _finite_pos(summ.get("landing_time_s"), 3.02)
+                    if takeoff_t > hit_t:
+                        takeoff_t = max(2.20, hit_t - 0.14)
+                    kf_specs = (
+                        ("01_ready", 1.80),
+                        ("02_jump_takeoff", takeoff_t + 0.05),
+                        ("03_airborne_smash", hit_t),
+                        ("04_landing_absorb", land_t + 0.08),
+                        ("05_stable_recovery", min(7.4, land_t + 2.5)),
+                    )
+                for kname, target_t in kf_specs:
                     best_k = min(range(n_sched), key=lambda k: abs(float(times_s[sample_indices[frame_schedule[k]]]) - target_t))
                     key_targets[kname] = best_k
 
@@ -542,8 +648,12 @@ def main() -> None:
 
                 if follow_robot:
                     rp = root_pos[src_idx]
-                    eye = Gf.Vec3d(float(rp[0]) - 0.10, float(rp[1]) - 2.35, max(0.92, float(rp[2]) + 0.65))
-                    target = Gf.Vec3d(float(rp[0]) + 0.20, float(rp[1]), max(0.45, float(rp[2]) + 0.25))
+                    if ball_free:
+                        eye = Gf.Vec3d(float(rp[0]) + 0.15, float(rp[1]) - 3.65, max(1.12, float(rp[2]) + 0.65))
+                        target = Gf.Vec3d(float(rp[0]) + 0.12, float(rp[1]), max(0.82, float(rp[2]) + 0.50))
+                    else:
+                        eye = Gf.Vec3d(float(rp[0]) - 0.15, float(rp[1]) - 3.45, max(1.22, float(rp[2]) + 0.72))
+                        target = Gf.Vec3d(float(rp[0]) + 0.25, float(rp[1]), max(0.88, float(rp[2]) + 0.52))
                     cam_op.Set(Gf.Matrix4d().SetLookAt(eye, target, Gf.Vec3d(0.0, 0.0, 1.0)).GetInverse())
 
                 # Settle RTX viewport at exact USD pose
@@ -555,17 +665,39 @@ def main() -> None:
                 arm_tau = float(np.abs(joint_torque[src_idx, 12:]).max())
                 feet_n = int(foot_contact[src_idx].sum())
                 gate_str = "ON" if bool(rec_gate[src_idx]) else "OFF"
-                metrics_line = (
-                    f"t={times_s[src_idx]:4.2f}s | Z={root_pos[src_idx, 2]:.2f}m | "
-                    f"拍速={racket_spd[src_idx]:4.1f}m/s | 倾角={tilt_deg[src_idx]:4.1f}° | "
-                    f"着地足={feet_n}/4 | 腿/臂力矩={leg_tau:4.1f}/{arm_tau:4.1f}Nm | Gate={gate_str}"
-                )
-                title_top = f"QuadSmash Go2+PiPER 真机 Sim-to-Real 测试 — {trace_meta['label_zh']}"
-                subtitle = (
-                    f"预训练策略: {preset_name} | 案例: {trace_meta['case_id']} | "
-                    f"起跳升高 {summ['total_com_rise_m']:.2f}m | 出球 {summ['outgoing_speed_mps']:.2f}m/s | "
-                    f"严格恢复 {summ['strict_recovery_s']:.2f}s"
-                )
+                if ball_free:
+                    metrics_line = (
+                        f"t={times_s[src_idx]:4.2f}s | Z={root_pos[src_idx, 2]:.2f}m | 拍Z={racket_z[src_idx]:.2f}m | "
+                        f"拍速={racket_spd[src_idx]:3.1f}m/s | 倾角={tilt_deg[src_idx]:4.1f}° | "
+                        f"足={feet_n}/4 | 腿/臂={leg_tau:4.1f}/{arm_tau:4.1f}Nm"
+                    )
+                    title_top = f"QuadSmash Go2+PiPER 真机无球安全动作流 — {trace_meta['label_zh']}"
+                    subtitle = (
+                        f"零训练预训练参数 | {trace_meta['case_id']} | "
+                        f"峰高 {summ['peak_z_m']:.2f}m / 滞空 {summ['airborne_s']:.2f}s | "
+                        f"挥拍 {summ['arm_span_deg']:.0f}° / 拍高 {summ['racket_peak_z_m']:.2f}m | "
+                        f"终态倾角 {summ['end_tilt_deg']:.1f}°"
+                    )
+                    footer_line = "Isaac Sim 6.0.1 Headed RTX | Ball-Free Safe Motion Flow (Zero Training, Real Onboard Sensors Only)"
+                else:
+                    metrics_line = (
+                        f"t={times_s[src_idx]:4.2f}s | Z={root_pos[src_idx, 2]:.2f}m | "
+                        f"拍速={racket_spd[src_idx]:4.1f}m/s | 倾角={tilt_deg[src_idx]:4.1f}° | "
+                        f"着地足={feet_n}/4 | 腿/臂力矩={leg_tau:4.1f}/{arm_tau:4.1f}Nm | Gate={gate_str}"
+                    )
+                    title_top = f"QuadSmash Go2+PiPER 真机 Sim-to-Real 测试 — {trace_meta['label_zh']}"
+                    out_spd_val = summ.get("outgoing_speed_mps")
+                    out_spd_str = (
+                        f"{float(out_spd_val):.2f}m/s"
+                        if isinstance(out_spd_val, (int, float)) and math.isfinite(float(out_spd_val)) and float(out_spd_val) > 0
+                        else "未击中"
+                    )
+                    subtitle = (
+                        f"预训练策略: {preset_name} | 案例: {trace_meta['case_id']} | "
+                        f"起跳升高 {summ['total_com_rise_m']:.2f}m | 出球 {out_spd_str} | "
+                        f"严格恢复 {summ['strict_recovery_s']:.2f}s"
+                    )
+                    footer_line = "Isaac Sim 6.0.1 Headed RTX | Measured PhysX Rollout (No Training / Pretrained Weights)"
                 img = _draw_hud(
                     img,
                     title_top=title_top,
@@ -577,6 +709,7 @@ def main() -> None:
                     badge_color=badge_color,
                     camera_tag=camera_tag,
                     fonts=fonts,
+                    footer_line=footer_line,
                 )
                 raw_bytes = img.tobytes()
                 encoder_stdin.write(raw_bytes)
@@ -600,6 +733,7 @@ def main() -> None:
         video_manifest: dict[str, Any] = {
             "schema": "quadsmash-isaac-sim6-headed-video-v1",
             "isaac_sim_mode": "headless" if args.headless else "headed_gui_rtx",
+            "ball_free": ball_free,
             "display": os.environ.get("DISPLAY"),
             "resolution": [args.width, args.height],
             "fps": args.fps,
@@ -630,9 +764,12 @@ def main() -> None:
                 timeline = omni.timeline.get_timeline_interface()
                 timeline.pause()
 
-                # Trim inactive early standing (show t=1.2s..8.0s so jump->swing->recover is brisk and gripping!)
                 times_s = trace_data["times_s"]
-                start_f = next((i for i, si in enumerate(sample_indices) if times_s[si] >= 1.2), 0)
+                if ball_free:
+                    start_f = 0
+                else:
+                    # Trim inactive early standing (show t=1.2s..8.0s so jump->swing->recover is brisk and gripping!)
+                    start_f = next((i for i, si in enumerate(sample_indices) if times_s[si] >= 1.2), 0)
                 full_sched = list(range(start_f, n_frames))
 
                 # 1. Individual full-cycle Broadcast clip (1x real time)
@@ -659,7 +796,7 @@ def main() -> None:
                         frame_schedule=full_sched,
                         camera_path="/World/BroadcastCamera",
                         follow_robot=False,
-                        camera_tag="1.0x 球场全景视角",
+                        camera_tag="1.0x 实验室全景视角" if ball_free else "1.0x 球场全景视角",
                         encoder_stdin=tee,
                         save_keyframes_prefix=pname,
                     )
@@ -685,8 +822,9 @@ def main() -> None:
                 # 2. For the primary (first) profile, add a 0.33x Slow-Motion Close-Up Profile highlight
                 #    of Jump Takeoff -> Airborne Racket Smash -> Landing Shock Absorption!
                 if p_idx == 0:
-                    slo_start_f = next((i for i, si in enumerate(sample_indices) if times_s[si] >= 2.25), start_f)
-                    slo_end_f = next((i for i, si in enumerate(sample_indices) if times_s[si] >= 3.85), n_frames - 1)
+                    slo_t0, slo_t1 = (0.80, 2.30) if ball_free else (2.25, 3.85)
+                    slo_start_f = next((i for i, si in enumerate(sample_indices) if times_s[si] >= slo_t0), start_f)
+                    slo_end_f = next((i for i, si in enumerate(sample_indices) if times_s[si] >= slo_t1), n_frames - 1)
                     # Repeat each measured 30fps frame 3x -> 0.33x slow motion highlighting jump/swing/landing
                     slo_sched = [f for f in range(slo_start_f, slo_end_f + 1) for _ in range(3)]
                     slo_written = render_segment(
@@ -725,6 +863,11 @@ def main() -> None:
         }
         (out_dir / "video_manifest.json").write_text(json.dumps(video_manifest, indent=2, ensure_ascii=False) + "\n")
         print(f"[ISAAC_GUI] SUCCESS! Showcase video: {showcase_path} ({showcase_frames_total} frames, {showcase_path.stat().st_size / 1e6:.2f} MB)", flush=True)
+    except BaseException:
+        traceback.print_exc()
+        sys.stdout.flush()
+        sys.stderr.flush()
+        raise
     finally:
         app.close()
 

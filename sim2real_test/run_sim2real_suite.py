@@ -199,10 +199,18 @@ def main() -> None:
             case_ids=explicit_ids,
             max_cases=args.num_cases,
         )
-        lanes = len(cases)
-        print(f"[SIM2REAL] Panel={panel_name}, lanes={lanes}, cases={[c['case_id'] for c in cases]}", flush=True)
+        n_cases = len(cases)
+        n_profiles = len(profiles)
+        total_lanes = n_cases * n_profiles
+        cases_batched = [dict(c) for _ in profiles for c in cases]
+        print(
+            f"[SIM2REAL] Panel={panel_name}, cases_per_profile={n_cases}, "
+            f"profiles={n_profiles} -> single-pass batched lanes={total_lanes}, "
+            f"cases={[c['case_id'] for c in cases]}",
+            flush=True,
+        )
 
-        cfg = make_task_cfg(lanes, contract_eval, protocol, receipt, execution_root=preset.execution_root)
+        cfg = make_task_cfg(total_lanes, contract_eval, protocol, receipt, execution_root=preset.execution_root)
         cfg.seed = args.seed
         cfg.sim.device = args.physics_device
         validate_sweep_contract(cfg, contract_eval)
@@ -236,8 +244,8 @@ def main() -> None:
         torch.manual_seed(args.seed)
         env = Sim2RealTestEnv(
             cfg,
-            cases=cases,
-            reset_noise=zero_panel_reset_noise(lanes, args.seed),
+            cases=cases_batched,
+            reset_noise=zero_panel_reset_noise(total_lanes, args.seed),
             residual_policy_checkpoint=bundle.source_checkpoint,
             g07_execution_root=preset.execution_root,
             contact_flight_recovery=contract_eval["contact_flight_recovery"],
@@ -252,15 +260,15 @@ def main() -> None:
         omni.usd.get_context().get_stage().Flatten().Export(str(base_usd_path))
         print(f"[SIM2REAL] Exported base USD stage: {base_usd_path}", flush=True)
 
-        # Snapshot exact nominal PhysX actuator/mass/friction baselines so every profile starts cleanly.
+        # Snapshot exact nominal PhysX actuator/mass/friction baselines before applying per-profile dynamics.
         base_stiffness = env.robot.data.joint_stiffness.clone()
         base_damping = env.robot.data.joint_damping.clone()
         base_effort = env.robot.data.joint_effort_limits.clone()
         base_masses = env.robot.root_physx_view.get_masses().clone()
         base_inertias = env.robot.root_physx_view.get_inertias().clone()
         base_materials = env.robot.root_physx_view.get_material_properties().clone()
-        all_env_ids_cpu = torch.arange(lanes, dtype=torch.int32, device="cpu")
-        all_env_ids_dev = torch.arange(lanes, dtype=torch.long, device=env.device)
+        all_env_ids_cpu = torch.arange(total_lanes, dtype=torch.int32, device="cpu")
+        all_env_ids_dev = torch.arange(total_lanes, dtype=torch.long, device=env.device)
 
         joint_ids = list(env.joint_ids)
         leg_ids = joint_ids[:12]
@@ -286,65 +294,88 @@ def main() -> None:
         except Exception:
             foot_shape_ranges = []
 
-        runtime = Sim2RealPolicyRuntime(bundle, num_envs=lanes, attach_g07_executor=False)
+        runtime = Sim2RealPolicyRuntime(bundle, num_envs=total_lanes, attach_g07_executor=False)
 
-        def apply_dynamics_profile(profile) -> dict[str, Any]:
-            stiff = base_stiffness.clone()
-            damp = base_damping.clone()
-            eff = base_effort.clone()
-            stiff[:, leg_ids] *= profile.leg_kp_scale
-            damp[:, leg_ids] *= profile.leg_kd_scale
-            eff[:, leg_ids] *= profile.leg_effort_scale
-            stiff[:, arm_ids] *= profile.arm_kp_scale
-            damp[:, arm_ids] *= profile.arm_kd_scale
-            eff[:, arm_ids] *= profile.arm_effort_scale
-            env.robot.write_joint_stiffness_to_sim(stiff, env_ids=all_env_ids_dev)
-            env.robot.write_joint_damping_to_sim(damp, env_ids=all_env_ids_dev)
-            env.robot.write_joint_effort_limit_to_sim(eff, env_ids=all_env_ids_dev)
+        # Configure all requested profiles side-by-side in a single 800-tick PhysX pass (4x faster GPU runtime).
+        stiff = base_stiffness.clone()
+        damp = base_damping.clone()
+        eff = base_effort.clone()
+        masses = base_masses.clone()
+        inertias = base_inertias.clone()
+        materials = base_materials.clone()
+        per_profile_noises: list[dict[str, np.ndarray]] = []
+        applied_dyn_list: list[dict[str, Any]] = []
+        perturbers: list[Sim2RealSensorPerturber] = []
+        action_delays: list[LatencyDelayBuffer] = []
+        push_force_vec = torch.zeros(total_lanes, dtype=torch.float32, device=env.device)
+        push_ticks_vec = torch.ones(total_lanes, dtype=torch.long, device=env.device)
+        push_sign_vec = torch.ones(total_lanes, dtype=torch.float32, device=env.device)
 
-            masses = base_masses.clone()
-            inertias = base_inertias.clone()
+        for profile_idx, profile in enumerate(profiles):
+            sl = slice(profile_idx * n_cases, (profile_idx + 1) * n_cases)
+            stiff[sl, leg_ids] *= profile.leg_kp_scale
+            damp[sl, leg_ids] *= profile.leg_kd_scale
+            eff[sl, leg_ids] *= profile.leg_effort_scale
+            stiff[sl, arm_ids] *= profile.arm_kp_scale
+            damp[sl, arm_ids] *= profile.arm_kd_scale
+            eff[sl, arm_ids] *= profile.arm_effort_scale
             if profile.body_mass_scale != 1.0:
-                masses *= profile.body_mass_scale
-                inertias *= profile.body_mass_scale
-            env.robot.root_physx_view.set_masses(masses, all_env_ids_cpu)
-            env.robot.root_physx_view.set_inertias(inertias, all_env_ids_cpu)
-
-            materials = base_materials.clone()
+                masses[sl] *= profile.body_mass_scale
+                inertias[sl] *= profile.body_mass_scale
             if profile.foot_friction_scale != 1.0:
                 if foot_shape_ranges:
                     for s0, s1 in foot_shape_ranges:
-                        materials[:, s0:s1, 0] = (materials[:, s0:s1, 0] * profile.foot_friction_scale).clamp(0.1, 2.0)
-                        materials[:, s0:s1, 1] = (materials[:, s0:s1, 1] * profile.foot_friction_scale).clamp(0.1, 2.0)
+                        materials[sl, s0:s1, 0] = (materials[sl, s0:s1, 0] * profile.foot_friction_scale).clamp(0.1, 2.0)
+                        materials[sl, s0:s1, 1] = (materials[sl, s0:s1, 1] * profile.foot_friction_scale).clamp(0.1, 2.0)
                 else:
-                    materials[..., 0] = (materials[..., 0] * profile.foot_friction_scale).clamp(0.1, 2.0)
-                    materials[..., 1] = (materials[..., 1] * profile.foot_friction_scale).clamp(0.1, 2.0)
-            env.robot.root_physx_view.set_material_properties(materials, all_env_ids_cpu)
+                    materials[sl, ..., 0] = (materials[sl, ..., 0] * profile.foot_friction_scale).clamp(0.1, 2.0)
+                    materials[sl, ..., 1] = (materials[sl, ..., 1] * profile.foot_friction_scale).clamp(0.1, 2.0)
 
-            # Configure deterministic reset noise matching the profile.
             if profile.is_nominal() or (
                 profile.init_joint_pos_jitter_rad == 0.0
                 and profile.init_root_xy_jitter_m == 0.0
                 and profile.init_root_yaw_jitter_rad == 0.0
             ):
-                env.reset_noise = zero_panel_reset_noise(lanes, args.seed)
+                per_profile_noises.append(zero_panel_reset_noise(n_cases, args.seed))
             else:
                 amps = {name: 0.0 for name in NOISE_SHAPES}
                 amps["joint_position_rad"] = profile.init_joint_pos_jitter_rad
                 amps["root_xy_m"] = profile.init_root_xy_jitter_m
                 amps["root_yaw_rad"] = profile.init_root_yaw_jitter_rad
-                env.reset_noise = training_noise(lanes, amps, args.seed + 101)
+                per_profile_noises.append(training_noise(n_cases, amps, args.seed + 101))
 
-            return {
-                "leg_kp_effective": float(stiff[0, leg_ids[0]]),
-                "leg_kd_effective": float(damp[0, leg_ids[0]]),
-                "leg_effort_effective": float(eff[0, leg_ids[0]]),
-                "arm_kp_effective": float(stiff[0, arm_ids[0]]),
-                "arm_kd_effective": float(damp[0, arm_ids[0]]),
-                "arm_effort_effective": float(eff[0, arm_ids[0]]),
-                "total_robot_mass_kg": float(masses[0].sum()),
-                "foot_friction_scale": float(profile.foot_friction_scale),
-            }
+            perturbers.append(
+                Sim2RealSensorPerturber(profile, n_cases, env.device, seed=args.seed + 1000 * (profile_idx + 1))
+            )
+            action_delays.append(LatencyDelayBuffer(profile.action_delay_ticks))
+            push_force_vec[sl] = float(profile.landing_push_force_n)
+            push_ticks_vec[sl] = max(1, round(profile.landing_push_duration_s / contract_eval["control_dt_s"]))
+            push_sign_vec[sl] = torch.where((torch.arange(n_cases, device=env.device) % 2) == 0, 1.0, -1.0)
+
+            lane0 = profile_idx * n_cases
+            applied_dyn_list.append(
+                {
+                    "leg_kp_effective": float(stiff[lane0, leg_ids[0]]),
+                    "leg_kd_effective": float(damp[lane0, leg_ids[0]]),
+                    "leg_effort_effective": float(eff[lane0, leg_ids[0]]),
+                    "arm_kp_effective": float(stiff[lane0, arm_ids[0]]),
+                    "arm_kd_effective": float(damp[lane0, arm_ids[0]]),
+                    "arm_effort_effective": float(eff[lane0, arm_ids[0]]),
+                    "total_robot_mass_kg": float(masses[lane0].sum()),
+                    "foot_friction_scale": float(profile.foot_friction_scale),
+                }
+            )
+
+        env.robot.write_joint_stiffness_to_sim(stiff, env_ids=all_env_ids_dev)
+        env.robot.write_joint_damping_to_sim(damp, env_ids=all_env_ids_dev)
+        env.robot.write_joint_effort_limit_to_sim(eff, env_ids=all_env_ids_dev)
+        env.robot.root_physx_view.set_masses(masses, all_env_ids_cpu)
+        env.robot.root_physx_view.set_inertias(inertias, all_env_ids_cpu)
+        env.robot.root_physx_view.set_material_properties(materials, all_env_ids_cpu)
+        env.reset_noise = {
+            key: np.concatenate([d[key] for d in per_profile_noises], axis=0)
+            for key in per_profile_noises[0]
+        }
 
         profile_reports: list[dict[str, Any]] = []
         recording_manifest: dict[str, Any] = {
@@ -359,134 +390,155 @@ def main() -> None:
             "traces": {},
         }
 
-        for profile_idx, profile in enumerate(profiles):
-            t_prof_start = time.perf_counter()
-            print(f"\n[SIM2REAL] === Profile {profile_idx + 1}/{len(profiles)}: {profile.name} ({profile.label_zh}) ===", flush=True)
-            applied_dyn = apply_dynamics_profile(profile)
-            env.sim2real_perturbed_policy_obs = None
-            obs, _ = wrapper.reset()
-            if env._sm_residual_controller is not None:
-                env._sm_residual_controller.reset()
-            runtime.reset()
+        t_pass_start = time.perf_counter()
+        print(
+            f"\n[SIM2REAL] Running single-pass batched PhysX evaluation across "
+            f"{n_profiles} profiles ({[p.name for p in profiles]}) x {n_cases} cases = {total_lanes} lanes...",
+            flush=True,
+        )
+        env.sim2real_perturbed_policy_obs = None
+        obs, _ = wrapper.reset()
+        if env._sm_residual_controller is not None:
+            env._sm_residual_controller.reset()
+        runtime.reset()
 
-            perturber = Sim2RealSensorPerturber(
-                profile, lanes, env.device, seed=args.seed + 1000 * (profile_idx + 1)
-            )
-            action_delay = LatencyDelayBuffer(profile.action_delay_ticks)
+        record_start = len(env.rally_records)
+        max_ticks = min(int(args.max_ticks), round(contract_eval["episode_s"] / contract_eval["control_dt_s"]))
 
-            record_start = len(env.rally_records)
-            max_ticks = min(int(args.max_ticks), round(contract_eval["episode_s"] / contract_eval["control_dt_s"]))
+        # Preallocate CPU telemetry arrays for all lanes across the full episode.
+        T = max_ticks
+        n_bodies = len(body_names)
+        rec_times = np.zeros(T, dtype=np.float32)
+        rec_body_pos = np.zeros((T, total_lanes, n_bodies, 3), dtype=np.float32)
+        rec_body_quat = np.zeros((T, total_lanes, n_bodies, 4), dtype=np.float32)
+        rec_shuttle_pos = np.zeros((T, total_lanes, 3), dtype=np.float32)
+        rec_shuttle_quat = np.zeros((T, total_lanes, 4), dtype=np.float32)
+        rec_shuttle_vel = np.zeros((T, total_lanes, 3), dtype=np.float32)
+        rec_q = np.zeros((T, total_lanes, 18), dtype=np.float32)
+        rec_qd = np.zeros((T, total_lanes, 18), dtype=np.float32)
+        rec_tau = np.zeros((T, total_lanes, 18), dtype=np.float32)
+        rec_q_target = np.zeros((T, total_lanes, 18), dtype=np.float32)
+        rec_root_pos = np.zeros((T, total_lanes, 3), dtype=np.float32)
+        rec_root_quat = np.zeros((T, total_lanes, 4), dtype=np.float32)
+        rec_racket_vel = np.zeros((T, total_lanes, 3), dtype=np.float32)
+        rec_foot_contact = np.zeros((T, total_lanes, 4), dtype=np.bool_)
+        rec_had_contact = np.zeros((T, total_lanes), dtype=np.bool_)
+        rec_recovery_gate = np.zeros((T, total_lanes), dtype=np.bool_)
+        rec_body_ground = np.zeros((T, total_lanes), dtype=np.bool_)
+        rec_crossed_net = np.zeros((T, total_lanes), dtype=np.bool_)
+        rec_landed_target = np.zeros((T, total_lanes), dtype=np.bool_)
 
-            # Preallocate CPU telemetry arrays for all lanes across the full episode.
-            T = max_ticks
-            n_bodies = len(body_names)
-            rec_times = np.zeros(T, dtype=np.float32)
-            rec_body_pos = np.zeros((T, lanes, n_bodies, 3), dtype=np.float32)
-            rec_body_quat = np.zeros((T, lanes, n_bodies, 4), dtype=np.float32)
-            rec_shuttle_pos = np.zeros((T, lanes, 3), dtype=np.float32)
-            rec_shuttle_quat = np.zeros((T, lanes, 4), dtype=np.float32)
-            rec_shuttle_vel = np.zeros((T, lanes, 3), dtype=np.float32)
-            rec_q = np.zeros((T, lanes, 18), dtype=np.float32)
-            rec_qd = np.zeros((T, lanes, 18), dtype=np.float32)
-            rec_tau = np.zeros((T, lanes, 18), dtype=np.float32)
-            rec_q_target = np.zeros((T, lanes, 18), dtype=np.float32)
-            rec_root_pos = np.zeros((T, lanes, 3), dtype=np.float32)
-            rec_root_quat = np.zeros((T, lanes, 4), dtype=np.float32)
-            rec_racket_vel = np.zeros((T, lanes, 3), dtype=np.float32)
-            rec_foot_contact = np.zeros((T, lanes, 4), dtype=np.bool_)
-            rec_had_contact = np.zeros((T, lanes), dtype=np.bool_)
-            rec_recovery_gate = np.zeros((T, lanes), dtype=np.bool_)
-            rec_body_ground = np.zeros((T, lanes), dtype=np.bool_)
-            rec_crossed_net = np.zeros((T, lanes), dtype=np.bool_)
-            rec_landed_target = np.zeros((T, lanes), dtype=np.bool_)
+        push_remaining_ticks = torch.zeros(total_lanes, dtype=torch.long, device=env.device)
+        push_triggered = torch.zeros(total_lanes, dtype=torch.bool, device=env.device)
+        has_push_lane = push_force_vec > 0.0
+        any_push_enabled = bool(has_push_lane.any().item())
+        any_non_nominal = any(not p.is_nominal() for p in profiles)
+        zero_forces = torch.zeros((total_lanes, 1, 3), dtype=torch.float32, device=env.device)
+        zero_torques = torch.zeros((total_lanes, 1, 3), dtype=torch.float32, device=env.device)
 
-            # Track landing push trigger per lane
-            push_remaining_ticks = torch.zeros(lanes, dtype=torch.long, device=env.device)
-            push_triggered = torch.zeros(lanes, dtype=torch.bool, device=env.device)
-            push_ticks_total = max(1, round(profile.landing_push_duration_s / contract_eval["control_dt_s"]))
-            zero_forces = torch.zeros((lanes, 1, 3), dtype=torch.float32, device=env.device)
-            zero_torques = torch.zeros((lanes, 1, 3), dtype=torch.float32, device=env.device)
+        with torch.inference_mode():
+            for tick in range(max_ticks):
+                sim_time_s = float(tick * contract_eval["control_dt_s"])
+                clean_obs = obs["policy"]
+                if any_non_nominal:
+                    perturbed_obs = clean_obs.clone()
+                    for p_idx, profile in enumerate(profiles):
+                        if not profile.is_nominal():
+                            sl = slice(p_idx * n_cases, (p_idx + 1) * n_cases)
+                            perturbed_obs[sl] = perturbers[p_idx].perturb(clean_obs[sl])
+                    env.sim2real_perturbed_policy_obs = perturbed_obs
+                else:
+                    perturbed_obs = clean_obs
+                    env.sim2real_perturbed_policy_obs = None
 
-            with torch.inference_mode():
-                for tick in range(max_ticks):
-                    sim_time_s = float(tick * contract_eval["control_dt_s"])
-                    clean_obs = obs["policy"]
-                    perturbed_obs = perturber.perturb(clean_obs)
-                    env.sim2real_perturbed_policy_obs = None if profile.is_nominal() else perturbed_obs
+                residual_req = runtime.compute_residual_request(perturbed_obs, env.rally)
+                delayed_req = residual_req.clone()
+                for p_idx, profile in enumerate(profiles):
+                    if profile.action_delay_ticks > 0:
+                        sl = slice(p_idx * n_cases, (p_idx + 1) * n_cases)
+                        delayed_req[sl] = action_delays[p_idx].push_and_pop(residual_req[sl])
 
-                    residual_req = runtime.compute_residual_request(perturbed_obs, env.rally)
-                    delayed_req = action_delay.push_and_pop(residual_req)
-
-                    # Optional post-landing horizontal disturbance force simulating real uneven impact.
-                    if profile.landing_push_force_n > 0.0:
-                        just_landed = (
-                            env.rally.had_contact
-                            & env.rally.released
-                            & env.observed_foot_contact.any(1)
-                            & (~push_triggered)
-                            & (sim_time_s > 2.85)
+                # Optional post-landing horizontal disturbance force simulating real uneven impact.
+                if any_push_enabled:
+                    just_landed = (
+                        has_push_lane
+                        & env.rally.had_contact
+                        & env.rally.released
+                        & env.observed_foot_contact.any(1)
+                        & (~push_triggered)
+                        & (sim_time_s > 2.85)
+                    )
+                    if just_landed.any():
+                        push_triggered |= just_landed
+                        push_remaining_ticks[just_landed] = push_ticks_vec[just_landed]
+                    active_push = push_remaining_ticks > 0
+                    if active_push.any():
+                        forces = zero_forces.clone()
+                        forces[:, 0, 1] = torch.where(active_push, push_sign_vec * push_force_vec, 0.0)
+                        env.robot.set_external_force_and_torque(
+                            forces, zero_torques, body_ids=[base_body_id], is_global=True
                         )
-                        if just_landed.any():
-                            push_triggered |= just_landed
-                            push_remaining_ticks[just_landed] = push_ticks_total
-                        active_push = push_remaining_ticks > 0
-                        if active_push.any():
-                            forces = zero_forces.clone()
-                            # Alternate lateral +Y / -Y push across lanes for balanced testing
-                            signs = torch.where(
-                                (torch.arange(lanes, device=env.device) % 2) == 0, 1.0, -1.0
-                            )
-                            forces[:, 0, 1] = torch.where(
-                                active_push, signs * float(profile.landing_push_force_n), 0.0
-                            )
-                            env.robot.set_external_force_and_torque(
-                                forces, zero_torques, body_ids=[base_body_id], is_global=True
-                            )
-                            push_remaining_ticks = (push_remaining_ticks - 1).clamp_min(0)
-                        else:
-                            env.robot.set_external_force_and_torque(
-                                zero_forces, zero_torques, body_ids=[base_body_id], is_global=True
-                            )
+                        push_remaining_ticks = (push_remaining_ticks - 1).clamp_min(0)
+                    else:
+                        env.robot.set_external_force_and_torque(
+                            zero_forces, zero_torques, body_ids=[base_body_id], is_global=True
+                        )
 
-                    # Capture state at control boundary BEFORE step (so tick 799 is pre-reset!)
-                    d = env.robot.data
-                    rec_times[tick] = sim_time_s
-                    rec_body_pos[tick] = (d.body_link_pos_w - env.scene.env_origins[:, None, :]).cpu().numpy()
-                    rec_body_quat[tick] = d.body_link_quat_w.cpu().numpy()
-                    rec_shuttle_pos[tick] = (env.shuttle.data.root_pos_w - env.scene.env_origins).cpu().numpy()
-                    rec_shuttle_quat[tick] = env.shuttle.data.root_quat_w.cpu().numpy()
-                    rec_shuttle_vel[tick] = env.shuttle.data.root_lin_vel_w.cpu().numpy()
-                    rec_q[tick] = d.joint_pos[:, joint_ids].cpu().numpy()
-                    rec_qd[tick] = d.joint_vel[:, joint_ids].cpu().numpy()
-                    rec_tau[tick] = d.applied_torque[:, joint_ids].cpu().numpy()
-                    rec_root_pos[tick] = (d.root_link_pos_w - env.scene.env_origins).cpu().numpy()
-                    rec_root_quat[tick] = d.root_link_quat_w.cpu().numpy()
-                    rec_racket_vel[tick] = d.body_link_lin_vel_w[:, env.racket_body_id].cpu().numpy()
-                    rec_foot_contact[tick] = env.observed_foot_contact.cpu().numpy()
-                    rec_had_contact[tick] = env.rally.had_contact.cpu().numpy()
-                    rec_recovery_gate[tick] = (env.rally.had_contact & env.rally.released).cpu().numpy()
-                    rec_body_ground[tick] = env.body_ground_seen.cpu().numpy()
-                    rec_crossed_net[tick] = env.rally.crossed_net.cpu().numpy()
-                    rec_landed_target[tick] = env.rally.landed_target.cpu().numpy()
+                # Capture state at control boundary BEFORE step (so tick 799 is pre-reset!)
+                d = env.robot.data
+                rec_times[tick] = sim_time_s
+                rec_body_pos[tick] = (d.body_link_pos_w - env.scene.env_origins[:, None, :]).cpu().numpy()
+                rec_body_quat[tick] = d.body_link_quat_w.cpu().numpy()
+                rec_shuttle_pos[tick] = (env.shuttle.data.root_pos_w - env.scene.env_origins).cpu().numpy()
+                rec_shuttle_quat[tick] = env.shuttle.data.root_quat_w.cpu().numpy()
+                rec_shuttle_vel[tick] = env.shuttle.data.root_lin_vel_w.cpu().numpy()
+                rec_q[tick] = d.joint_pos[:, joint_ids].cpu().numpy()
+                rec_qd[tick] = d.joint_vel[:, joint_ids].cpu().numpy()
+                rec_tau[tick] = d.applied_torque[:, joint_ids].cpu().numpy()
+                rec_root_pos[tick] = (d.root_link_pos_w - env.scene.env_origins).cpu().numpy()
+                rec_root_quat[tick] = d.root_link_quat_w.cpu().numpy()
+                rec_racket_vel[tick] = d.body_link_lin_vel_w[:, env.racket_body_id].cpu().numpy()
+                rec_foot_contact[tick] = env.observed_foot_contact.cpu().numpy()
+                rec_had_contact[tick] = env.rally.had_contact.cpu().numpy()
+                rec_recovery_gate[tick] = (env.rally.had_contact & env.rally.released).cpu().numpy()
+                rec_body_ground[tick] = env.body_ground_seen.cpu().numpy()
+                rec_crossed_net[tick] = env.rally.crossed_net.cpu().numpy()
+                rec_landed_target[tick] = env.rally.landed_target.cpu().numpy()
 
-                    obs, _, _, _ = wrapper.step(delayed_req)
-                    if env._sm_joint_targets is not None:
-                        rec_q_target[tick] = env._sm_joint_targets.cpu().numpy()
+                obs, _, _, _ = wrapper.step(delayed_req)
+                if env._sm_joint_targets is not None:
+                    rec_q_target[tick] = env._sm_joint_targets.cpu().numpy()
 
-            # Clear any external push wrenches after profile finishes.
-            env.robot.set_external_force_and_torque(zero_forces, zero_torques, body_ids=[base_body_id], is_global=True)
-            env.sim2real_perturbed_policy_obs = None
+                if tick in (10, 50, 100, 200, 300, 400, 500, 600, 700, max_ticks - 1):
+                    elapsed = time.perf_counter() - t_pass_start
+                    rate = (tick + 1) / max(elapsed, 1e-6)
+                    eta = (max_ticks - tick - 1) / max(rate, 1e-6)
+                    print(
+                        f"[SIM2REAL] tick={tick + 1}/{max_ticks} | elapsed={elapsed:.1f}s | "
+                        f"eta={eta:.1f}s | hits={int(env.rally.had_contact.sum())}/{total_lanes} | "
+                        f"body_falls={int(env.body_ground_seen.sum())}/{total_lanes}",
+                        flush=True,
+                    )
 
-            # Collect native terminal episode records written on tick 799 timeout reset.
-            new_records = env.rally_records[record_start:]
-            by_env: dict[int, dict[str, Any]] = {}
-            for row in new_records:
-                eid = int(row["env_id"])
-                if eid not in by_env:
-                    by_env[eid] = row
+        # Clear any external push wrenches after pass finishes.
+        env.robot.set_external_force_and_torque(zero_forces, zero_torques, body_ids=[base_body_id], is_global=True)
+        env.sim2real_perturbed_policy_obs = None
+        total_pass_wall_s = round(time.perf_counter() - t_pass_start, 2)
 
+        # Collect native terminal episode records written on tick 799 timeout reset.
+        new_records = env.rally_records[record_start:]
+        by_env: dict[int, dict[str, Any]] = {}
+        for row in new_records:
+            eid = int(row["env_id"])
+            if eid not in by_env:
+                by_env[eid] = row
+
+        for profile_idx, profile in enumerate(profiles):
+            offset = profile_idx * n_cases
+            applied_dyn = applied_dyn_list[profile_idx]
             lane_summaries: list[dict[str, Any]] = []
-            for eid in range(lanes):
+            for local_eid in range(n_cases):
+                eid = offset + local_eid
                 row = by_env.get(eid, {})
                 jmp = row.get("jump") or {}
                 cfr = row.get("contact_flight_recovery") or {}
@@ -516,8 +568,9 @@ def main() -> None:
 
                 lane_summaries.append(
                     {
-                        "env_id": eid,
-                        "case_id": cases[eid]["case_id"],
+                        "env_id": local_eid,
+                        "global_env_id": eid,
+                        "case_id": cases[local_eid]["case_id"],
                         "flight_qualified": bool(jmp.get("qualified_jump_landed", False) or phase_info["phase_verdicts"]["jump_up"]),
                         "max_height_m": float(jmp.get("max_height_m", phase_info["peak_root_z_m"])),
                         "total_com_rise_m": float(jmp.get("total_com_rise_m", phase_info["peak_root_z_m"] - phase_info["initial_root_z_m"])),
@@ -552,8 +605,9 @@ def main() -> None:
                     }
                 )
 
-            best_eid = _select_showcase_lane(lane_summaries)
-            best_row = lane_summaries[best_eid]
+            best_local_eid = _select_showcase_lane(lane_summaries)
+            best_row = lane_summaries[best_local_eid]
+            best_global_eid = offset + best_local_eid
 
             # Verify real-robot hardware packet serialization across the winning rollout (dry-run).
             packet_clamps = 0
@@ -563,13 +617,13 @@ def main() -> None:
                 pkt = build_hardware_packet(
                     tick=tick,
                     time_s=float(rec_times[tick]),
-                    target_q_18=rec_q_target[tick, best_eid],
+                    target_q_18=rec_q_target[tick, best_global_eid],
                     joint_limits_18x2=joint_limits_18x2,
                     prev_target_q_18=prev_q,
-                    phase_name="RECOVERY" if rec_recovery_gate[tick, best_eid] else "APPROACH",
-                    recovery_gate_active=bool(rec_recovery_gate[tick, best_eid]),
+                    phase_name="RECOVERY" if rec_recovery_gate[tick, best_global_eid] else "APPROACH",
+                    recovery_gate_active=bool(rec_recovery_gate[tick, best_global_eid]),
                 )
-                prev_q = rec_q_target[tick, best_eid]
+                prev_q = rec_q_target[tick, best_global_eid]
                 if pkt.safety_clamped:
                     packet_clamps += 1
                 if tick in (0, 260, 270, 310, 799):
@@ -585,39 +639,39 @@ def main() -> None:
                     )
 
             # Save winning lane's full trajectory & telemetry for Isaac Sim 6.0.1 headed RTX rendering!
-            racket_spd_best = np.linalg.norm(rec_racket_vel[:, best_eid, :], axis=-1)
+            racket_spd_best = np.linalg.norm(rec_racket_vel[:, best_global_eid, :], axis=-1)
             phase_best = classify_episode_phases(
                 rec_times,
-                rec_root_pos[:, best_eid, 2],
-                rec_foot_contact[:, best_eid, :].sum(axis=-1),
+                rec_root_pos[:, best_global_eid, 2],
+                rec_foot_contact[:, best_global_eid, :].sum(axis=-1),
                 racket_spd_best,
-                rec_had_contact[:, best_eid],
-                rec_recovery_gate[:, best_eid],
-                rec_body_ground[:, best_eid],
+                rec_had_contact[:, best_global_eid],
+                rec_recovery_gate[:, best_global_eid],
+                rec_body_ground[:, best_global_eid],
             )
-            roll_best, pitch_best = _quat_to_roll_pitch_deg(rec_root_quat[:, best_eid, :])
+            roll_best, pitch_best = _quat_to_roll_pitch_deg(rec_root_quat[:, best_global_eid, :])
             tilt_best = np.maximum(np.abs(roll_best), np.abs(pitch_best)).astype(np.float32)
 
             trace_path = args.output / f"trace_{profile.name}.npz"
             np.savez_compressed(
                 trace_path,
                 times_s=rec_times,
-                body_pos_w=rec_body_pos[:, best_eid],
-                body_quat_w=rec_body_quat[:, best_eid],
-                shuttle_pos_w=rec_shuttle_pos[:, best_eid],
-                shuttle_quat_w=rec_shuttle_quat[:, best_eid],
-                shuttle_vel_w=rec_shuttle_vel[:, best_eid],
-                joint_pos=rec_q[:, best_eid],
-                joint_vel=rec_qd[:, best_eid],
-                joint_torque=rec_tau[:, best_eid],
-                joint_target=rec_q_target[:, best_eid],
-                root_pos_w=rec_root_pos[:, best_eid],
-                root_quat_w=rec_root_quat[:, best_eid],
+                body_pos_w=rec_body_pos[:, best_global_eid],
+                body_quat_w=rec_body_quat[:, best_global_eid],
+                shuttle_pos_w=rec_shuttle_pos[:, best_global_eid],
+                shuttle_quat_w=rec_shuttle_quat[:, best_global_eid],
+                shuttle_vel_w=rec_shuttle_vel[:, best_global_eid],
+                joint_pos=rec_q[:, best_global_eid],
+                joint_vel=rec_qd[:, best_global_eid],
+                joint_torque=rec_tau[:, best_global_eid],
+                joint_target=rec_q_target[:, best_global_eid],
+                root_pos_w=rec_root_pos[:, best_global_eid],
+                root_quat_w=rec_root_quat[:, best_global_eid],
                 racket_speed_mps=racket_spd_best.astype(np.float32),
-                foot_contact=rec_foot_contact[:, best_eid],
-                had_contact=rec_had_contact[:, best_eid],
-                recovery_gate=rec_recovery_gate[:, best_eid],
-                body_ground_seen=rec_body_ground[:, best_eid],
+                foot_contact=rec_foot_contact[:, best_global_eid],
+                had_contact=rec_had_contact[:, best_global_eid],
+                recovery_gate=rec_recovery_gate[:, best_global_eid],
+                body_ground_seen=rec_body_ground[:, best_global_eid],
                 tilt_deg=tilt_best,
                 phase_labels_zh=np.asarray(phase_best["frame_labels_zh"]),
                 phase_labels_en=np.asarray(phase_best["frame_labels_en"]),
@@ -625,7 +679,7 @@ def main() -> None:
             )
 
             agg = {
-                "num_cases": lanes,
+                "num_cases": n_cases,
                 "jump_qualified_count": sum(r["flight_qualified"] for r in lane_summaries),
                 "qualified_string_hit_count": sum(r["qualified_airborne_string_contact"] for r in lane_summaries),
                 "ball_side_complete_count": sum(r["ball_side_complete"] for r in lane_summaries),
@@ -639,16 +693,16 @@ def main() -> None:
                     np.mean([r["outgoing_speed_mps"] for r in lane_summaries if r["qualified_airborne_string_contact"]] or [0.0])
                 ),
                 "mean_native_return": float(np.mean([r["native_return"] for r in lane_summaries])),
-                "elapsed_wall_s": round(time.perf_counter() - t_prof_start, 2),
+                "elapsed_wall_s": total_pass_wall_s,
             }
 
             print(
-                f"[SIM2REAL] {profile.name}: jump={agg['jump_qualified_count']}/{lanes}, "
-                f"hit={agg['qualified_string_hit_count']}/{lanes}, "
-                f"ball_ok={agg['ball_side_complete_count']}/{lanes}, "
-                f"no_fall={agg['no_body_ground_count']}/{lanes}, "
-                f"strict_rec={agg['strict_recovery_count']}/{lanes}, "
-                f"complete5={agg['complete5_count']}/{lanes} | "
+                f"[SIM2REAL] {profile.name}: jump={agg['jump_qualified_count']}/{n_cases}, "
+                f"hit={agg['qualified_string_hit_count']}/{n_cases}, "
+                f"ball_ok={agg['ball_side_complete_count']}/{n_cases}, "
+                f"no_fall={agg['no_body_ground_count']}/{n_cases}, "
+                f"strict_rec={agg['strict_recovery_count']}/{n_cases}, "
+                f"complete5={agg['complete5_count']}/{n_cases} | "
                 f"showcase={best_row['case_id']} (complete5={best_row['complete5']}, strict_rec={best_row['strict_recovery_s']:.2f}s)",
                 flush=True,
             )
@@ -657,7 +711,7 @@ def main() -> None:
                 "profile": profile.to_dict(),
                 "effective_dynamics": applied_dyn,
                 "aggregate": agg,
-                "showcase_env_id": best_eid,
+                "showcase_env_id": best_local_eid,
                 "showcase_case_id": best_row["case_id"],
                 "showcase_summary": best_row,
                 "hardware_packet_dry_run": {
