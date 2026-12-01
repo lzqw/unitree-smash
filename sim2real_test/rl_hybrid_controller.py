@@ -81,6 +81,7 @@ class RLHybridConfig:
     anti_buckle_gain: float = 1.40        # Nose-down front-calf extension gain (rad per g_x rad)
     anti_buckle_max_rad: float = 0.38     # Max front-calf anti-buckle extension (rad)
     rl_push_front_calf_bias_rad: float = 0.0  # Optional push-window front-calf lead (+front, -0.55*rear) for real-robot balance
+    rl_push_ramp_s: float = 0.0               # Optional smooth push-onset filter (s) to prevent BMS 8-motor stall current spike
     airborne_guard_window_s: float = 0.60  # Guard airborne tilt relaxation window after takeoff
     dynamic_jump_window_s: float = 0.90    # Guard tracking-error relaxation window after takeoff
     # Optional Test Engineering 2 front-lead, encoder-gated & IMU-trimmed Go2 LowCmd feedforward torque (Nm).
@@ -157,109 +158,113 @@ def get_rl_hybrid_stages() -> dict[str, RLHybridConfig]:
         ),
         "stage7a_unleashed_safe": RLHybridConfig(
             stage_name="stage7a_unleashed_safe",
-            label_zh="阶段7A：测试工程2 解除人为限制安全高跳 (20.71 kg 满载 ~52 cm 离地)",
+            label_zh="阶段7A：测试工程2 解除人为限制安全高跳 (防BMS过流平滑前馈, 90%幅度)",
             description=(
-                "Test Engineering 2 Rung 1 (recommended first unleashed hardware jump): 100% V33d RL stroke "
-                "(Kp=50, Kd=0.45, 1.15x push warp) + mild front-lead encoder-gated Go2 feedforward torque "
-                "(+22/+15 Nm calf, -12/-3 Nm thigh, zero hard-stop bang) + zero-bounce parkour landing catch "
-                "(Kp=38, Kd=1.6) + calm 0g overhead PiPER smash (<0.85x real PiPER torque)."
+                "Test Engineering 2 Rung 1 (BMS-safe real-robot unleashed jump): 90% V33d RL stroke "
+                "(Kp=42, Kd=0.80, 45ms anti-stall push ramp) + staggered front-lead encoder-gated Go2 "
+                "feedforward torque (+12/+7 Nm calf, -6/-1 Nm thigh, 35ms front lead) + zero-bounce "
+                "landing catch + apex-synced 0g overhead PiPER smash."
             ),
-            rl_leg_scale=1.00,
-            push_speed_scale=1.15,
-            rl_leg_kp=50.0,
-            rl_leg_kd=0.45,
-            catch_leg_kp=38.0,
-            catch_leg_kd=1.6,
-            catch_hold_s=0.70,
-            catch_taper_s=0.45,
-            stand_leg_kp=35.0,
-            stand_leg_kd=1.0,
-            rl_handoff_ticks=73,
-            handoff_blend_s=0.14,
-            crouch_thigh_max_rad=1.64,
-            crouch_calf_min_rad=-2.42,
-            joint_limit_margin_rad=0.10,
-            imu_pitch_stab_gain=0.20,
-            imu_pitch_stab_max_rad=0.15,
-            imu_roll_stab_gain=0.25,
-            catch_damp=0.075,
-            catch_rec_posture=-0.27,
-            catch_front_bias=-0.16,
-            settle_offset_s=0.70,
-            calm_offset_s=1.15,
-            anti_buckle_window_s=0.90,
-            anti_buckle_gain=2.40,
-            anti_buckle_max_rad=0.52,
-            airborne_guard_window_s=0.78,
-            dynamic_jump_window_s=1.15,
-            ff_front_calf_nm=22.0,
-            ff_rear_calf_nm=15.0,
-            ff_front_thigh_nm=-12.0,
-            ff_rear_thigh_nm=-3.0,
-            ff_start_s=1.08,
-            ff_rear_delay_s=0.025,
-            ff_calf_cutoff_rad=-1.24,
-            ff_thigh_cutoff_rad=0.22,
-            arm_ready_deg=(0.0, 54.0, -140.0, 0.0, -48.0, 0.0),
-            arm_smash_deg=(0.0, 86.0, -82.0, 0.0, -10.0, 0.0),
-            arm_max_speed_rad_s=2.25,
-            swing_start_offset_ticks=47,
-            swing_dur_s=0.28,
-            retract_start_s=1.68,
-            retract_dur_s=1.15,
-        ),
-        "stage7b_limit_max": RLHybridConfig(
-            stage_name="stage7b_limit_max",
-            label_zh="阶段7B：测试工程2 20.71 kg 满载实机物理极限高跳 (~58-61 cm 离地 / 1.72 m 拍心)",
-            description=(
-                "Test Engineering 2 Rung 2 (20.71 kg Go2 EDU + PiPER physical ceiling): 100% V33d RL stroke "
-                "(Kp=56, Kd=0.40) + front-lead encoder-gated & bidirectional-IMU-trimmed Go2 feedforward torque "
-                "(+30/+20 Nm calf, -15/-2 Nm thigh, 35 ms front lead, strict >=0.02 rad stop margin) + "
-                "zero-bounce parkour landing catch (Kp=38, Kd=1.6) + calm 0g overhead PiPER smash (<0.95x)."
-            ),
-            rl_leg_scale=1.00,
+            rl_leg_scale=0.90,
             push_speed_scale=1.00,
-            rl_leg_kp=56.0,
-            rl_leg_kd=0.40,
+            rl_leg_kp=42.0,
+            rl_leg_kd=0.80,
             catch_leg_kp=38.0,
-            catch_leg_kd=1.6,
+            catch_leg_kd=1.4,
             catch_hold_s=0.70,
             catch_taper_s=0.45,
             stand_leg_kp=35.0,
             stand_leg_kd=1.0,
-            rl_handoff_ticks=73,
-            handoff_blend_s=0.14,
-            crouch_thigh_max_rad=1.64,
-            crouch_calf_min_rad=-2.42,
+            rl_handoff_ticks=68,
+            handoff_blend_s=0.12,
+            crouch_thigh_max_rad=1.55,
+            crouch_calf_min_rad=-2.30,
             joint_limit_margin_rad=0.10,
             imu_pitch_stab_gain=0.20,
             imu_pitch_stab_max_rad=0.15,
             imu_roll_stab_gain=0.25,
-            catch_damp=0.075,
-            catch_rec_posture=-0.26,
-            catch_front_bias=-0.16,
-            settle_offset_s=0.70,
-            calm_offset_s=1.15,
-            anti_buckle_window_s=0.90,
+            catch_damp=0.080,
+            catch_rec_posture=-0.14,
+            catch_front_bias=-0.145,
+            settle_offset_s=0.65,
+            calm_offset_s=1.10,
+            anti_buckle_window_s=0.95,
             anti_buckle_gain=2.40,
             anti_buckle_max_rad=0.52,
+            rl_push_front_calf_bias_rad=0.10,
+            rl_push_ramp_s=0.045,
             airborne_guard_window_s=0.78,
             dynamic_jump_window_s=1.15,
-            ff_front_calf_nm=30.0,
-            ff_rear_calf_nm=20.0,
-            ff_front_thigh_nm=-15.0,
-            ff_rear_thigh_nm=-2.0,
+            ff_front_calf_nm=12.0,
+            ff_rear_calf_nm=7.0,
+            ff_front_thigh_nm=-6.0,
+            ff_rear_thigh_nm=-1.0,
             ff_start_s=1.08,
             ff_rear_delay_s=0.035,
             ff_calf_cutoff_rad=-1.24,
             ff_thigh_cutoff_rad=0.22,
-            arm_ready_deg=(0.0, 54.0, -140.0, 0.0, -48.0, 0.0),
-            arm_smash_deg=(0.0, 86.0, -82.0, 0.0, -10.0, 0.0),
-            arm_max_speed_rad_s=2.25,
-            swing_start_offset_ticks=47,
-            swing_dur_s=0.28,
-            retract_start_s=1.68,
-            retract_dur_s=1.15,
+            arm_ready_deg=(0.0, 52.0, -138.0, 0.0, -48.0, 0.0),
+            arm_smash_deg=(0.0, 84.0, -96.0, 0.0, -20.0, 0.0),
+            arm_max_speed_rad_s=2.40,
+            swing_start_offset_ticks=36,
+            swing_dur_s=0.26,
+            retract_start_s=1.72,
+            retract_dur_s=0.95,
+        ),
+        "stage7b_limit_max": RLHybridConfig(
+            stage_name="stage7b_limit_max",
+            label_zh="阶段7B：测试工程2 20.71 kg 满载实机高跳上限 (防BMS过流平滑前馈, 96%幅度)",
+            description=(
+                "Test Engineering 2 Rung 2 (BMS-safe 20.71 kg real-robot ceiling): 96% V33d RL stroke "
+                "(Kp=46, Kd=0.70, 40ms anti-stall push ramp) + staggered front-lead encoder-gated & "
+                "bidirectional-IMU-trimmed Go2 feedforward torque (+16/+10 Nm calf, -8/-1.5 Nm thigh, "
+                "35ms front lead) + zero-bounce landing catch + apex-synced 0g overhead PiPER smash."
+            ),
+            rl_leg_scale=0.96,
+            push_speed_scale=1.00,
+            rl_leg_kp=46.0,
+            rl_leg_kd=0.70,
+            catch_leg_kp=38.0,
+            catch_leg_kd=1.5,
+            catch_hold_s=0.70,
+            catch_taper_s=0.45,
+            stand_leg_kp=35.0,
+            stand_leg_kd=1.0,
+            rl_handoff_ticks=70,
+            handoff_blend_s=0.12,
+            crouch_thigh_max_rad=1.60,
+            crouch_calf_min_rad=-2.36,
+            joint_limit_margin_rad=0.10,
+            imu_pitch_stab_gain=0.20,
+            imu_pitch_stab_max_rad=0.15,
+            imu_roll_stab_gain=0.25,
+            catch_damp=0.080,
+            catch_rec_posture=-0.16,
+            catch_front_bias=-0.15,
+            settle_offset_s=0.68,
+            calm_offset_s=1.15,
+            anti_buckle_window_s=0.95,
+            anti_buckle_gain=2.40,
+            anti_buckle_max_rad=0.52,
+            rl_push_front_calf_bias_rad=0.10,
+            rl_push_ramp_s=0.040,
+            airborne_guard_window_s=0.78,
+            dynamic_jump_window_s=1.15,
+            ff_front_calf_nm=16.0,
+            ff_rear_calf_nm=10.0,
+            ff_front_thigh_nm=-8.0,
+            ff_rear_thigh_nm=-1.5,
+            ff_start_s=1.08,
+            ff_rear_delay_s=0.035,
+            ff_calf_cutoff_rad=-1.24,
+            ff_thigh_cutoff_rad=0.22,
+            arm_ready_deg=(0.0, 52.0, -138.0, 0.0, -48.0, 0.0),
+            arm_smash_deg=(0.0, 84.0, -96.0, 0.0, -20.0, 0.0),
+            arm_max_speed_rad_s=2.40,
+            swing_start_offset_ticks=36,
+            swing_dur_s=0.26,
+            retract_start_s=1.75,
+            retract_dur_s=0.95,
         ),
     }
 
@@ -577,6 +582,11 @@ class RLV33dHybridController:
                 q_legs[8:10] += push_fb * u_fb
                 q_legs[10:12] -= 0.55 * push_fb * u_fb
             q_legs = np.clip(q_legs, self._leg_lo, self._leg_hi)
+            # Optional BMS anti-stall push-onset low-pass filter (prevents 80 deg single-tick locked-rotor current spike)
+            ramp_s = float(self.cfg.rl_push_ramp_s)
+            if ramp_s > 1e-4 and (self.t_crouch0_s + 0.24 <= sim_t <= self.t_takeoff_s):
+                alpha_p = min(1.0, dt_s / max(ramp_s * 0.45, dt_s))
+                q_legs = self._last_rl_leg_cmd + alpha_p * (q_legs - self._last_rl_leg_cmd)
             self._last_rl_leg_cmd = q_legs.copy()
             act = np.clip((q_legs - self._default_q18[:12]) / 0.55, -1.0, 1.0)
             act = np.concatenate((act, np.zeros(6, dtype=np.float64)))
