@@ -343,5 +343,59 @@ done
 ```
 - **急停保持完全一致**：Go2 遥控 `L2+B / L1+L2 / Start`、键盘 `SPACE / ESC / Ctrl+C`、`./emergency_stop.sh` 随时一键生效（纯阻尼停机时自动强制 `tau_ff = 0`）；完成后按 `ENTER` 或遥控 `L2+A` 温和缓趴。
 
+---
+
+## 12. 测试工程 3：现有仓库小范围移动 · 20.71 kg 满载纯机载传感 Sim-to-Real（`stage8a` / `stage8b`）
+
+**测试工程 3** 面向现有仓库的小范围场地移动能力（`Go2WalkTransfer` + 冻结 `go2_flat_baryn20251217/policy.pt`），在 **零训练**、**零动捕 / 零真值速度**、**纯 NumPy 无 PyTorch（100 Hz `p99 = 0.22 ms`）** 的真机约束下，完成 20.71 kg 满载 Go2 EDU + PiPER + 球拍在 `2.0 m × 2.0 m` 安全垫内的闭环小范围移动验证与有头 Isaac Sim 6.0.1 RTX 视频录制。
+
+### 12.1 核心工程实现（零训练，纯板载 IMU + 12 路编码器）
+- **冻结权重纯 NumPy 导出与校验**：将仓库既有冻结 50 Hz Go2 平地行走策略（`assets/vendor/go2_flat_baryn20251217/policy.pt`，SHA256 `b051375e83bd19d2...`）无损导出为 `sim2real_test/weights/go2_walk_baryn_mlp.npz`（与 TorchScript 最大绝对误差 `< 1.5e-6`，含 `G07/walk_close_high01` 与 `search_walk_netlocal02` 哈希溯源，`training_performed = False`）。
+- **零动捕机载腿部运动学测速与里程计（`RobustOnboardLegOdometry`）**：
+  - 针对 `baryn` 策略 48D 输入中 `[0:3]` 需要机体系线速度、而真机无动捕的现实差距，实现了与 `20.71 kg` USD 资产精确匹配（`0.00 mm` FK 误差、`4.46e-11` 解析雅可比误差）的四足解析运动学 + **成对速度共识 + Cauchy 离群抑制**滤波器，自动剔除摆动腿与轻擦地腿的异常速度尖峰；
+  - 在 Sim-to-Real 仿真中于进入控制器前**显式清零 `obs[:, 0:3]`** 验证零特权信息泄漏，实测全程机载测速均值误差仅 **`0.026–0.030 m/s`**（`~2.9 cm/s`）。
+- **100% 左右对称满载适配 + 质心居中 PiPER 携拍姿态 + 速度门控稳态驻停**：
+  - 通过 2000 Hz 硬地面复核精准标定出 500 Hz 与 2000 Hz 双重稳定的行走增益 **`Kp = 27.8, Kd = 0.72`**（`thigh_offset = +0.042 rad`, `roll_fb = -0.30`, `pitch_fb = +0.16`, `action_gain = 0.90`），弧线偏航保持微前进速度维持膝部净空；
+  - 机械臂居中折叠收拍至 **`(0°, 70°, -142°, 0°, -54°, 0°)`**，行走全程 PiPER 峰值力矩比仅 **`0.21x–0.25x`**（4 倍以上余量），并在目标到位、速度衰减至 `< 0.065 m/s` 后经 0.45 s 平滑过渡至 `Kp=35, Kd=1.0` 四足稳态驻停。
+
+### 12.2 48 车道（500 Hz + 2000 Hz）全量 Sim-to-Real 压测结果
+在精确 **`20.7100 kg`** `quadsmash_full_racket_v4_r3.usd` 上，强制施加真机 Go2 EDU + PiPER 物理上限与 4 级 Sim-to-Real 现实差距压测：
+
+| 验证模型（`sim2real_test/run_small_walk_suite.py`） | 阶段 | 零摔倒 | 零机身触地 | 2m 安全垫内 | 硬件洁净 | 目标终点 | 实测终点均值 (X, Y) | 终点误差 | 偏航峰值 | 最差倾角 | 终态速度 | 测速误差 | 腿峰值 Nm | PiPER 力矩比 |
+|---|---|---:|---:|---:|---:|---|---|---:|---:|---:|---:|---:|---:|---:|
+| **500 Hz 全 4 工况 × 4 试次 (32 车道)** | `stage8a_walk_approach_safe` | **16/16** | **16/16** | **16/16** | **16/16** | `(+0.85, 0.00) m` | `(+0.82, +0.02) m` | `4.1 cm` | `3.9°` | **`6.5°`** | `0.009 m/s` | `0.030 m/s` | `22.4` | **`0.24x`** |
+| **500 Hz 全 4 工况 × 4 试次 (32 车道)** | `stage8b_walk_omni_maneuver` | **16/16** | `15/16` | **16/16** | **16/16** | `(+0.84, +0.34) m` | `(+0.91, +0.36) m` | `8.1 cm` | `17.3°` | **`7.9°`** | `0.037 m/s` | `0.028 m/s` | `23.9` | **`0.25x`** |
+| **2000 Hz 高精度硬地面复核 (16 车道)** | `stage8a_walk_approach_safe` | **8/8** | **8/8** | **8/8** | **8/8** | `(+0.85, 0.00) m` | `(+0.83, +0.05) m` | `5.6 cm` | `3.8°` | **`5.6°`** | `0.005 m/s` | `0.026 m/s` | `21.3` | **`0.23x`** |
+| **2000 Hz 高精度硬地面复核 (16 车道)** | `stage8b_walk_omni_maneuver` | **8/8** | **8/8** | **8/8** | **8/8** | `(+0.84, +0.34) m` | `(+0.90, +0.36) m` | `6.3 cm` | `17.8°` | **`7.3°`** | `0.030 m/s` | `0.025 m/s` | `22.5` | **`0.23x`** |
+
+- **汇总结论**：跨 500 Hz 与 2000 Hz 全部 **48 车道**：**零摔倒 `48/48 (100.0%)`**、**2.0 m × 2.0 m 安全垫内 `48/48 (100.0%)`**、**硬件包络洁净 `48/48 (100.0%)`**、**2000 Hz 硬地面严格零触地 `16/16 (100.0%)`**（500 Hz `31/32`），全关节最小限位余量 **`+0.249..+0.266 rad`**。
+
+### 12.3 Isaac Sim 6.0.1 有头 RTX 实录视频（工作站本地）
+- 综合精选视频（1313 帧 / 43.8 s @ 30 fps，含 `Stage 8B` 全景 + `1.0x` 近景跟拍 + 综合压测对比 + `Stage 8A` 标称与综合压测，带地面航点标盘与实时发光足迹轨迹）：`sim2real_runs/20261201_test_eng3_small_walk/video/quadsmash_sim2real_showcase.mp4`
+- 关键帧截图目录：`sim2real_runs/20261201_test_eng3_small_walk/video/keyframes/`
+
+### 12.4 笔记本真机渐进测试命令（先 8A 直线前进逼近，再 8B 全向机动！）
+> **场地要求**：平整防滑垫（`≥ 2.5 m × 2.5 m`），机器人前方预留 `≥ 1.2 m`、左侧预留 `≥ 0.8 m` 净空；全程保持松弛上方保护绳且电源/网线有足够移动余量；电量 `≥ 60%`、电机温度 `< 50°C`。
+```bash
+cd ~/quadsmash_real_test
+
+# 0. 离线零动作纯 NumPy dry-run 自检（确认 p99 < 1 ms、零报警）
+for st in stage8a_walk_approach_safe stage8b_walk_omni_maneuver; do
+  OPENBLAS_NUM_THREADS=1 PYTHONPATH=. .venv/bin/python sim2real_test/real_robot_test_runner.py \
+    --mode dry-run --stage "$st" --duration-s 6.5
+done
+
+# 1. 测试工程 3 - Rung 1（首测推荐：+0.85 m 直线小范围前进逼近与稳态驻停，6.5 s）
+./run_stage8_small_walk.sh
+
+#    可选：若先仅测 Go2 行走、不接入 PiPER，可加 --no-piper
+#    ./run_stage8_small_walk.sh --no-piper
+
+# 2. 测试工程 3 - Rung 2（8A 稳健后升级：前进 + 左侧横移 + 弧线偏航 + 回正驻停，10.2 s）
+./run_stage8_small_walk.sh --stage stage8b_walk_omni_maneuver
+```
+- **急停与安全守护完全一致**：全程 `enable_jump=False`，`RealRobotSafetyGuard` 100% 启用 `< 35°` 严苛倾角保护；Go2 遥控 `L2+B / L1+L2 / Start`、键盘 `SPACE / ESC / Ctrl+C`、`./emergency_stop.sh` 随时一键阻尼停机并锁臂；结束后按 `ENTER` 或遥控 `L2+A` 温和缓趴。
+
+
 
 

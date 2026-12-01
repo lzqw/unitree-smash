@@ -45,6 +45,7 @@ def build_animated_usd(
     *,
     fps: int = 30,
     ball_free: bool = False,
+    small_walk: bool = False,
 ) -> dict[str, Any]:
     """Create a clean single-env animated USD scene for Isaac Sim 6.0.1 RTX rendering."""
     from pxr import Gf, Sdf, Usd, UsdGeom, UsdLux, UsdPhysics, UsdShade
@@ -181,18 +182,58 @@ def build_animated_usd(
             bx.AddScaleOp().Set(Gf.Vec3d(*scl))
             UsdShade.MaterialBindingAPI(bar).Bind(mat_b)
 
-        racket_z_arr = data["racket_z_m"] if "racket_z_m" in data else None
-        high_jump_frame = bool(racket_z_arr is not None and float(np.max(racket_z_arr)) > 1.55)
-        if high_jump_frame:
+        if small_walk:
+            # Glowing ground waypoint markers + real-time robot footprint trail for small-area locomotion!
+            mat_wpt = make_material("/World/Looks/WaypointRing", (0.14, 0.82, 0.98), roughness=0.35, emissive=(0.06, 0.32, 0.42))
+            mat_goal = make_material("/World/Looks/GoalDisc", (1.00, 0.78, 0.14), roughness=0.32, emissive=(0.45, 0.32, 0.02))
+            mat_path = make_material("/World/Looks/WalkTrail", (0.18, 0.96, 0.88), roughness=0.25, emissive=(0.12, 0.65, 0.58))
+
+            wpts = data["waypoints_xy_yaw"] if "waypoints_xy_yaw" in data else None
+            if wpts is not None and len(wpts) > 0:
+                for wi, wp in enumerate(wpts):
+                    is_final = wi == (len(wpts) - 1)
+                    disc = UsdGeom.Cylinder.Define(stage, f"/World/WalkWaypoint_{wi:02d}")
+                    disc.CreateRadiusAttr(0.11 if is_final else 0.085)
+                    disc.CreateHeightAttr(0.004)
+                    disc.CreateAxisAttr("Z")
+                    dx = UsdGeom.Xformable(disc)
+                    dx.AddTranslateOp().Set(Gf.Vec3d(float(wp[0]), float(wp[1]), 0.003))
+                    UsdShade.MaterialBindingAPI(disc).Bind(mat_goal if is_final else mat_wpt)
+
+            root_pos_arr = data["root_pos_w"] if "root_pos_w" in data else None
+            if root_pos_arr is not None:
+                trail = UsdGeom.Points.Define(stage, "/World/WalkPathTrail")
+                trail.CreateWidthsAttr()
+                trail.SetWidthsInterpolation(UsdGeom.Tokens.vertex)
+                UsdShade.MaterialBindingAPI(trail).Bind(mat_path)
+                for f_idx, src_idx in enumerate(sample_indices):
+                    seg_pts = root_pos_arr[0 : src_idx + 1 : 4]
+                    if len(seg_pts) == 0:
+                        pts = [Gf.Vec3f(0.0, 0.0, -5.0)]
+                        widths = [0.001]
+                    else:
+                        pts = [Gf.Vec3f(float(p[0]), float(p[1]), 0.014) for p in seg_pts]
+                        widths = [0.026 + 0.016 * (k / max(1, len(pts) - 1)) for k in range(len(pts))]
+                    trail.GetPointsAttr().Set(pts, f_idx)
+                    trail.GetWidthsAttr().Set(widths, f_idx)
+
             cam_specs = (
-                ("BroadcastCamera", (-2.15, -4.25, 1.54), (0.12, 0.0, 0.98), 17.2),
-                ("CloseProfileCamera", (0.15, -4.10, 1.24), (0.12, 0.0, 0.92), 17.5),
+                ("BroadcastCamera", (-1.92, -3.20, 2.05), (0.42, 0.16, 0.64), 17.8),
+                ("CloseProfileCamera", (-1.10, -2.65, 1.18), (0.20, 0.05, 0.70), 18.5),
             )
         else:
-            cam_specs = (
-                ("BroadcastCamera", (-1.85, -3.70, 1.38), (0.12, 0.0, 0.88), 18.5),
-                ("CloseProfileCamera", (0.15, -3.65, 1.15), (0.12, 0.0, 0.82), 18.5),
-            )
+            racket_z_arr = data["racket_z_m"] if "racket_z_m" in data else None
+            high_jump_frame = bool(racket_z_arr is not None and float(np.max(racket_z_arr)) > 1.55)
+            if high_jump_frame:
+                cam_specs = (
+                    ("BroadcastCamera", (-2.15, -4.25, 1.54), (0.12, 0.0, 0.98), 17.2),
+                    ("CloseProfileCamera", (0.15, -4.10, 1.24), (0.12, 0.0, 0.92), 17.5),
+                )
+            else:
+                cam_specs = (
+                    ("BroadcastCamera", (-1.85, -3.70, 1.38), (0.12, 0.0, 0.88), 18.5),
+                    ("CloseProfileCamera", (0.15, -3.65, 1.15), (0.12, 0.0, 0.82), 18.5),
+                )
     else:
         # Animate the shuttlecock + enlarge visual proxy slightly so a 2.5cm shuttle is clearly visible at 1080p!
         shuttle_prim = stage.GetPrimAtPath("/World/envs/env_0/Shuttle")
@@ -365,6 +406,12 @@ def _draw_hud(
     # Phase pill color
     phase_colors = {
         "READY_STANCE": (58, 76, 102),
+        "STAND_READY": (58, 76, 102),
+        "WALK_FORWARD": (28, 138, 206),
+        "STRAFE_LEFT": (152, 62, 188),
+        "ARC_YAW_ALIGN": (212, 134, 18),
+        "NET_RECENTER": (22, 148, 162),
+        "CALM_STAND": (28, 158, 86),
         "CROUCH_JUMP": (212, 134, 18),
         "RL_CROUCH_JUMP": (212, 134, 18),
         "AIRBORNE_SWING": (224, 68, 42),
@@ -405,10 +452,28 @@ def main() -> None:
     args = parser.parse_args()
 
     manifest = json.loads(args.manifest.read_text())
-    ball_free = bool(manifest.get("ball_free", False)) or (manifest.get("mode") == "safe_motion_nofall")
+    small_walk = bool(manifest.get("small_walk", False)) or (manifest.get("mode") == "small_area_walk")
+    ball_free = bool(manifest.get("ball_free", False)) or small_walk or (manifest.get("mode") == "safe_motion_nofall")
     base_usd = Path(manifest["base_scene_usd"])
     if not base_usd.is_file():
         raise FileNotFoundError(f"Missing base_scene.usd: {base_usd}")
+
+    # Normalize manifest `clips` list into `traces` dict seamlessly (100% backwards compatible!)
+    if "traces" not in manifest and "clips" in manifest:
+        traces_map: dict[str, Any] = {}
+        for clip in manifest["clips"]:
+            k = str(clip["key"])
+            st_short = "阶段8A 前进逼近" if "stage8a" in k else ("阶段8B 全向机动" if "stage8b" in k else str(clip.get("stage_name", k)))
+            pr_short = str(clip.get("profile_label_zh", clip.get("profile_name", "")))
+            traces_map[k] = {
+                "trace_npz": clip["trace_npz"],
+                "label_zh": f"{st_short} ({pr_short})",
+                "case_id": str(clip["metrics"].get("trial_id", k)),
+                "profile_name": k,
+                "summary": dict(clip["metrics"]),
+            }
+        manifest["traces"] = traces_map
+        manifest.setdefault("preset", {"name": "go2_flat_baryn20251217"})
 
     out_dir = args.output_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -422,7 +487,7 @@ def main() -> None:
 
     # Step 1: Launch Isaac Sim 6.0.1 in HEADED mode (`headless=False`) BEFORE importing `pxr`!
     # Importing standalone `pxr` prior to `SimulationApp` causes ABI symbol mismatch against Kit's pxr 25.11.
-    print(f"[ISAAC_GUI] Launching Isaac Sim 6.0.1 HEADED GUI (headless={args.headless}, ball_free={ball_free}, DISPLAY={os.environ.get('DISPLAY')})...", flush=True)
+    print(f"[ISAAC_GUI] Launching Isaac Sim 6.0.1 HEADED GUI (headless={args.headless}, ball_free={ball_free}, small_walk={small_walk}, DISPLAY={os.environ.get('DISPLAY')})...", flush=True)
     from isaacsim import SimulationApp
 
     app = SimulationApp(
@@ -438,7 +503,7 @@ def main() -> None:
 
     try:
         # Step 2: Build clean single-env animated USD files using Kit's native `pxr` + `PhysxSchema`.
-        print(f"[ISAAC_GUI] Building animated USD stages for profiles={selected_profiles} (ball_free={ball_free})...", flush=True)
+        print(f"[ISAAC_GUI] Building animated USD stages for profiles={selected_profiles} (ball_free={ball_free}, small_walk={small_walk})...", flush=True)
         built_scenes: dict[str, dict[str, Any]] = {}
         for pname in selected_profiles:
             trace_info = manifest["traces"][pname]
@@ -449,6 +514,7 @@ def main() -> None:
                 usd_out,
                 fps=args.fps,
                 ball_free=ball_free,
+                small_walk=small_walk,
             )
             print(f"[ISAAC_GUI] Prepared {usd_out} ({built_scenes[pname]['frames']} frames @ {args.fps} fps)", flush=True)
 
@@ -563,15 +629,22 @@ def main() -> None:
 
             times_s = trace_data["times_s"]
             root_pos = trace_data["root_pos_w"]
-            racket_spd = trace_data["racket_speed_mps"]
+            racket_spd = trace_data["racket_speed_mps"] if "racket_speed_mps" in trace_data else np.zeros(len(times_s), dtype=np.float32)
             racket_z = trace_data["racket_z_m"] if "racket_z_m" in trace_data else root_pos[:, 2]
             foot_contact = trace_data["foot_contact"]
             tilt_deg = trace_data["tilt_deg"]
-            joint_torque = trace_data["joint_torque"]
-            rec_gate = trace_data["recovery_gate"]
+            joint_torque = trace_data["joint_torque"] if "joint_torque" in trace_data else None
+            max_leg_tau_arr = trace_data["max_leg_tau_nm"] if "max_leg_tau_nm" in trace_data else None
+            max_arm_tau_arr = trace_data["max_arm_tau_nm"] if "max_arm_tau_nm" in trace_data else None
+            root_yaw_arr = trace_data["root_yaw_deg"] if "root_yaw_deg" in trace_data else np.zeros(len(times_s), dtype=np.float32)
+            root_speed_arr = trace_data["root_speed_mps"] if "root_speed_mps" in trace_data else np.zeros(len(times_s), dtype=np.float32)
+            rec_gate = trace_data["recovery_gate"] if "recovery_gate" in trace_data else np.ones(len(times_s), dtype=np.bool_)
             if "phase_labels_zh" in trace_data and "phase_labels_en" in trace_data:
                 labels_zh = [str(x) for x in trace_data["phase_labels_zh"].tolist()]
                 labels_en = [str(x) for x in trace_data["phase_labels_en"].tolist()]
+            elif "phase_zh" in trace_data and "phase_en" in trace_data:
+                labels_zh = [str(x) for x in trace_data["phase_zh"].tolist()]
+                labels_en = [str(x) for x in trace_data["phase_en"].tolist()]
             else:
                 phase_recalc = classify_episode_phases(
                     times_s,
@@ -586,7 +659,21 @@ def main() -> None:
                 labels_en = phase_recalc["frame_labels_en"]
 
             summ = trace_meta["summary"]
-            if ball_free:
+            if small_walk:
+                zero_fall = bool(summ.get("zero_fall", False))
+                no_body = bool(summ.get("no_body_contact", False))
+                hw_clean = bool(summ.get("hw_clean", True))
+                in_box = bool(summ.get("in_safety_box", True))
+                if zero_fall and no_body and hw_clean and in_box:
+                    badge_text = "ZERO-FALL PASS"
+                    badge_color = (26, 148, 78)
+                elif zero_fall:
+                    badge_text = "WALK OK"
+                    badge_color = (26, 120, 185)
+                else:
+                    badge_text = "STRESS TEST"
+                    badge_color = (186, 110, 22)
+            elif ball_free:
                 zero_fall = bool(summ.get("zero_fall", False))
                 no_body = bool(summ.get("no_body_contact", False))
                 hw_clean = bool(summ.get("hardware_envelope_clean", True))
@@ -616,7 +703,25 @@ def main() -> None:
             key_targets: dict[str, int] = {}
             if save_keyframes_prefix:
                 n_sched = len(frame_schedule)
-                if ball_free:
+                if small_walk:
+                    dur_total = float(times_s[-1])
+                    if dur_total > 8.5:
+                        kf_specs = (
+                            ("01_stand_ready", 0.55),
+                            ("02_forward_walk", 2.00),
+                            ("03_strafe_left", 4.30),
+                            ("04_arc_yaw_align", 6.60),
+                            ("05_calm_halt", min(dur_total - 0.15, 9.75)),
+                        )
+                    else:
+                        kf_specs = (
+                            ("01_stand_ready", 0.55),
+                            ("02_walk_start", 1.75),
+                            ("03_mid_approach", 2.85),
+                            ("04_decel_stop", 4.20),
+                            ("05_calm_halt", min(dur_total - 0.15, 6.10)),
+                        )
+                elif ball_free:
                     takeoff_t = _finite_pos(summ.get("takeoff_time_s"), 1.24)
                     hit_t = _finite_pos(summ.get("contact_time_s"), 1.38)
                     land_t = _finite_pos(summ.get("landing_time_s"), 1.50)
@@ -659,7 +764,10 @@ def main() -> None:
 
                 if follow_robot:
                     rp = root_pos[src_idx]
-                    if ball_free:
+                    if small_walk:
+                        eye = Gf.Vec3d(float(rp[0]) - 1.10, float(rp[1]) - 2.65, 1.18)
+                        target = Gf.Vec3d(float(rp[0]) + 0.10, float(rp[1]), 0.70)
+                    elif ball_free:
                         if float(summ.get("racket_peak_z_m", 0.0)) > 1.55:
                             eye = Gf.Vec3d(float(rp[0]) + 0.15, float(rp[1]) - 4.10, max(1.22, float(rp[2]) + 0.65))
                             target = Gf.Vec3d(float(rp[0]) + 0.12, float(rp[1]), max(0.92, float(rp[2]) + 0.45))
@@ -676,11 +784,30 @@ def main() -> None:
                     app.update()
 
                 img = capture_frame(viewport)
-                leg_tau = float(np.abs(joint_torque[src_idx, :12]).max())
-                arm_tau = float(np.abs(joint_torque[src_idx, 12:]).max())
+                if max_leg_tau_arr is not None and max_arm_tau_arr is not None:
+                    leg_tau = float(max_leg_tau_arr[src_idx])
+                    arm_tau = float(max_arm_tau_arr[src_idx])
+                else:
+                    leg_tau = float(np.abs(joint_torque[src_idx, :12]).max())
+                    arm_tau = float(np.abs(joint_torque[src_idx, 12:]).max())
                 feet_n = int(foot_contact[src_idx].sum())
                 gate_str = "ON" if bool(rec_gate[src_idx]) else "OFF"
-                if ball_free:
+                if small_walk:
+                    metrics_line = (
+                        f"t={times_s[src_idx]:4.2f}s | XY=({root_pos[src_idx, 0]:+.2f},{root_pos[src_idx, 1]:+.2f})m | "
+                        f"偏航={root_yaw_arr[src_idx]:+5.1f}° | 速={root_speed_arr[src_idx]:.2f}m/s | "
+                        f"倾角={tilt_deg[src_idx]:4.1f}° | 足={feet_n}/4 | 腿/臂={leg_tau:4.1f}/{arm_tau:4.1f}Nm"
+                    )
+                    title_top = f"QuadSmash 测试工程3 小范围移动 — {trace_meta['label_zh']}"
+                    subtitle = (
+                        f"20.71 kg 满载 · 零训练 · 纯机载传感(零动捕) | "
+                        f"终点 ({summ['end_x_m']:+.2f},{summ['end_y_m']:+.2f})m · "
+                        f"最大倾角 {summ['max_tilt_deg']:.1f}° · PiPER {summ['max_piper_torque_ratio']:.2f}x"
+                    )
+                    footer_line = (
+                        "Isaac Sim 6.0.1 Headed RTX | Frozen Go2 Walk MLP + Onboard Leg Odometry (Zero Mocap)"
+                    )
+                elif ball_free:
                     metrics_line = (
                         f"t={times_s[src_idx]:4.2f}s | Z={root_pos[src_idx, 2]:.2f}m | 拍Z={racket_z[src_idx]:.2f}m | "
                         f"拍速={racket_spd[src_idx]:3.1f}m/s | 倾角={tilt_deg[src_idx]:4.1f}° | "
@@ -844,15 +971,20 @@ def main() -> None:
                     }
                 )
 
-                # 2. For the primary (first) profile, add a 0.33x Slow-Motion Close-Up Profile highlight
-                #    of Jump Takeoff -> Airborne Racket Smash -> Landing Shock Absorption!
+                # 2. For the primary (first) profile, add a Close-Up Follow-Cam highlight!
                 if p_idx == 0:
-                    land_t_est = float(trace_meta["summary"].get("landing_time_s") or 1.65)
-                    slo_t0, slo_t1 = (0.80, max(2.30, land_t_est + 0.65)) if ball_free else (2.25, 3.85)
-                    slo_start_f = next((i for i, si in enumerate(sample_indices) if times_s[si] >= slo_t0), start_f)
-                    slo_end_f = next((i for i, si in enumerate(sample_indices) if times_s[si] >= slo_t1), n_frames - 1)
-                    # Repeat each measured 30fps frame 3x -> 0.33x slow motion highlighting jump/swing/landing
-                    slo_sched = [f for f in range(slo_start_f, slo_end_f + 1) for _ in range(3)]
+                    if small_walk:
+                        # Crisp 1.0x Close-Up Follow-Cam of the full small-area locomotion maneuver
+                        slo_sched = list(range(start_f, n_frames))
+                        closeup_tag = "1.0x 近景跟拍视角"
+                    else:
+                        land_t_est = float(trace_meta["summary"].get("landing_time_s") or 1.65)
+                        slo_t0, slo_t1 = (0.80, max(2.30, land_t_est + 0.65)) if ball_free else (2.25, 3.85)
+                        slo_start_f = next((i for i, si in enumerate(sample_indices) if times_s[si] >= slo_t0), start_f)
+                        slo_end_f = next((i for i, si in enumerate(sample_indices) if times_s[si] >= slo_t1), n_frames - 1)
+                        # Repeat each measured 30fps frame 3x -> 0.33x slow motion highlighting jump/swing/landing
+                        slo_sched = [f for f in range(slo_start_f, slo_end_f + 1) for _ in range(3)]
+                        closeup_tag = "0.33x 慢动作近景特写"
                     slo_written = render_segment(
                         stage,
                         viewport,
@@ -863,7 +995,7 @@ def main() -> None:
                         frame_schedule=slo_sched,
                         camera_path="/World/CloseProfileCamera",
                         follow_robot=True,
-                        camera_tag="0.33x 慢动作近景特写",
+                        camera_tag=closeup_tag,
                         encoder_stdin=showcase_proc.stdin,
                         save_keyframes_prefix=f"{pname}_closeup",
                     )

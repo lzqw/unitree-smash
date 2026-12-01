@@ -69,6 +69,10 @@ from sim2real_test.rl_hybrid_controller import (
     RLV33dHybridController,
     get_rl_hybrid_stages,
 )
+from sim2real_test.small_area_walk_controller import (
+    SmallAreaWalkController,
+    get_small_walk_stages,
+)
 from sim2real_test.safe_motion_controller import (
     DEFAULT_QUAD_LIMITS_18X2,
     DEFAULT_QUAD_Q18_RAD,
@@ -84,7 +88,14 @@ def _create_stage_controller(
     *,
     start_from_ready_arm: bool = False,
 ) -> tuple[Any, Any]:
-    """Instantiate SafeMotionFlowController (Stages 0..5B) or RLV33dHybridController (Stages 6A/6B)."""
+    """Instantiate SafeMotionFlowController (0..5B), RLV33dHybridController (6A..7B), or SmallAreaWalkController (8A/8B)."""
+    walk_stages = get_small_walk_stages()
+    if stage_name in walk_stages:
+        ctrl = SmallAreaWalkController(
+            walk_stages[stage_name],
+            start_from_ready_arm=start_from_ready_arm,
+        )
+        return ctrl.stage, ctrl
     rl_stages = get_rl_hybrid_stages()
     if stage_name in rl_stages:
         ctrl = RLV33dHybridController(
@@ -94,7 +105,7 @@ def _create_stage_controller(
         return ctrl.stage, ctrl
     comm_stages = get_commissioning_stages()
     if stage_name not in comm_stages:
-        avail = list(comm_stages.keys()) + list(rl_stages.keys())
+        avail = list(comm_stages.keys()) + list(rl_stages.keys()) + list(walk_stages.keys())
         raise KeyError(f"Unknown stage {stage_name!r}; available stages: {avail}")
     stage_cfg = comm_stages[stage_name]
     ctrl = SafeMotionFlowController(
@@ -2148,6 +2159,8 @@ def main() -> None:
             "stage6b_rl_v33d_max",
             "stage7a_unleashed_safe",
             "stage7b_limit_max",
+            "stage8a_walk_approach_safe",
+            "stage8b_walk_omni_maneuver",
         ),
         default="stage3_full_motion",
     )
