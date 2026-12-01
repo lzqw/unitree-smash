@@ -378,8 +378,8 @@ class SmallAreaWalkStageConfig:
     cpg_swing_lift_front_m: float = 0.080
     cpg_swing_lift_rear_m: float = 0.090
     cpg_stance_push_m: float = 0.014
-    cpg_stride_ff_gain: float = 1.15
-    cpg_drive_bias_s: float = 0.075  # Balanced forward-drive bias (~0.28-0.32 m/s without nose-down lean)
+    cpg_stride_ff_gain: float = 1.28
+    cpg_drive_bias_s: float = 0.092  # Calibrated between 0.075 (0.22 m/s, pitch 2.8deg) and 0.115 (0.42 m/s)
     cpg_roll_z_kp: float = 0.090
     cpg_roll_z_kd: float = 0.015
     cpg_pitch_z_kp: float = 0.110
@@ -395,14 +395,14 @@ class SmallAreaWalkStageConfig:
     pitch_fb_gain: float = 0.16
     roll_fb_gain: float = -0.30
     # Bounded omnidirectional velocity envelope (m/s, rad/s) & acceleration slew limits
-    vx_min_mps: float = -0.10
-    vx_max_mps: float = 0.34
-    vy_min_mps: float = -0.12
-    vy_max_mps: float = 0.18
-    wz_max_rad_s: float = 0.48
-    max_acc_xyz: tuple[float, float, float] = (0.48, 0.30, 0.75)
-    pos_kp_xy: tuple[float, float] = (0.90, 0.80)
-    yaw_kp: float = 1.20
+    vx_min_mps: float = -0.12
+    vx_max_mps: float = 0.40
+    vy_min_mps: float = -0.14
+    vy_max_mps: float = 0.22
+    wz_max_rad_s: float = 0.52
+    max_acc_xyz: tuple[float, float, float] = (0.55, 0.35, 0.85)
+    pos_kp_xy: tuple[float, float] = (1.35, 1.25)
+    yaw_kp: float = 1.35
     goal_pos_tol_m: float = 0.040
     goal_yaw_tol_deg: float = 2.5
     # Spine-centered folded PiPER carry pose (<0.30x real PiPER torque, zero self-collision)
