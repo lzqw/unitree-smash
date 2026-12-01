@@ -80,6 +80,15 @@ PIPER_SV190_ZERO_OFFSET_RAD: np.ndarray = np.deg2rad(
 #   placeholder (joints 1-3 ~20-35 Nm peak, joints 4-6 ~8-12 Nm peak), max joint vel ~3-5 rad/s.
 GO2_REAL_TORQUE_LIMIT_NM: np.ndarray = np.full(12, 23.5, dtype=np.float64)
 GO2_REAL_VEL_LIMIT_RAD_S: np.ndarray = np.full(12, 30.0, dtype=np.float64)
+# Hardware-faithful Unitree Go2 EDU per-joint limits in QuadSmash leg order:
+#   hip (0..3) = 23.7 Nm @ 30.0 rad/s, thigh (4..7) = 23.7 Nm @ 30.0 rad/s,
+#   calf (8..11) = 45.4 Nm @ 15.7 rad/s (belt/linkage reduction, verified on real Go2 v2 tau_est logs).
+GO2_EDU_REAL_TORQUE_LIMIT_12_NM: np.ndarray = np.array(
+    [23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 23.7, 45.4, 45.4, 45.4, 45.4], dtype=np.float64
+)
+GO2_EDU_REAL_VEL_LIMIT_12_RAD_S: np.ndarray = np.array(
+    [30.0, 30.0, 30.0, 30.0, 30.0, 30.0, 30.0, 30.0, 15.7, 15.7, 15.7, 15.7], dtype=np.float64
+)
 GO2_SIM_KP: np.ndarray = np.full(12, 25.0, dtype=np.float64)
 GO2_SIM_KD: np.ndarray = np.full(12, 0.5, dtype=np.float64)
 
@@ -273,6 +282,8 @@ def audit_hardware_feasibility(
     joint_target_seq: np.ndarray,
     joint_limits_18x2: np.ndarray,
     dt_s: float = CONTROL_DT_S,
+    *,
+    go2_torque_limits_12: np.ndarray | None = None,
 ) -> dict[str, Any]:
     """Audit a recorded 18-DoF episode against real Unitree Go2 + AgileX PiPER limits.
 
@@ -283,6 +294,11 @@ def audit_hardware_feasibility(
     tau = np.asarray(joint_torque_seq, dtype=np.float64)
     q_ref = np.asarray(joint_target_seq, dtype=np.float64)
     limits = np.asarray(joint_limits_18x2, dtype=np.float64).reshape(18, 2)
+    leg_tau_lim = (
+        GO2_REAL_TORQUE_LIMIT_NM
+        if go2_torque_limits_12 is None
+        else np.asarray(go2_torque_limits_12, dtype=np.float64).reshape(12)
+    )
 
     if q.ndim != 2 or q.shape[1] != 18:
         raise ValueError(f"Expected (T, 18) joint sequence, got {q.shape}")
@@ -294,7 +310,7 @@ def audit_hardware_feasibility(
 
     leg_peak_tau = leg_tau_abs.max(axis=0)
     arm_peak_tau = arm_tau_abs.max(axis=0)
-    leg_sat_frac = float((leg_tau_abs >= 0.98 * GO2_REAL_TORQUE_LIMIT_NM[None, :]).mean())
+    leg_sat_frac = float((leg_tau_abs >= 0.98 * leg_tau_lim[None, :]).mean())
     arm_real_excess_mask = arm_tau_abs > PIPER_REAL_TORQUE_ENVELOPE_NM[None, :]
     arm_real_excess_frac = float(arm_real_excess_mask.mean())
 

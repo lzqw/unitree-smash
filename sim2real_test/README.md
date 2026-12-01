@@ -14,16 +14,18 @@
 ```text
 sim2real_test/
 ├── safe_motion_controller.py  # 真机无球零摔倒动作流控制器（Stage 0/1/2/3/4 + 方案A Stage 5A/5B 高跳阶梯、动态推力Kp、0g 高位挥拍、软件 E-stop 守护）
-├── rl_hybrid_controller.py    # 方案B：纯 NumPy 冻结冠军 V33d BacklineGuard RL 高跳 + 真机零摔倒落地混合控制器（Stage 6A/6B）
+├── rl_hybrid_controller.py    # 方案B (Stage 6A/6B) + 测试工程2解除限制 (Stage 7A/7B)：纯 NumPy 冻结冠军 V33d RL + 前腿领先编码器门控前馈 + 零反弹缓冲落地
 ├── intercept_planner.py       # 路线 B1：纯 NumPy 球拍 FK、有界碰撞安全 3D 拦截 IK、RK4 气动羽毛球预测器、提前量调度器与 UDP JSON 接收器
 ├── send_intercept_trigger.py  # 路线 B1 UDP JSON 外部触发 / 预瞄 / 模拟气动来球流 / 远程急停发送工具
 ├── run_safe_motion_suite.py   # 无球安全动作流 4 级 Sim-to-Real 压测 + 100 Hz CPU 延迟基准 + 报告/USD/遥测导出
 ├── run_intercept_suite.py     # 路线 B1 跨 6 类 3D 目标 + 气动来球 PhysX 验证套件（500 Hz / 2000 Hz）
-├── run_high_jump_suite.py     # 高跳方案A & 方案B 全量 Sim-to-Real 压测套件（4 阶段 × 4 压测工况 × 23.5/45.4 Nm 双小腿模型，500 Hz / 2000 Hz）
-├── real_robot_test_runner.py  # 真机分阶段联调运行器（dry-run / probe / live / intercept / estop / piper-test，含 v2 tau_est/foot_force 遥测）
+├── run_high_jump_suite.py     # 测试工程1高跳方案A & 方案B 全量 Sim-to-Real 压测套件（500 Hz / 2000 Hz）
+├── run_unleashed_suite.py     # 测试工程2 20.71 kg 满载解除限制 PhysX 压测套件（严格真机上限、DDS 同步延迟、500 Hz / 2000 Hz / 四象限反电动势 + 28 刚体轨迹导出）
+├── real_robot_test_runner.py  # 真机分阶段联调运行器（dry-run / probe / live / intercept / estop / piper-test，含 LowCmd.tau 前馈与 v2 遥测）
 ├── run_stage4_intercept.sh    # 笔记本一键启动路线 B1 外部触发 + 3D 拦截脚本
 ├── run_stage5_high_jump.sh    # 笔记本一键启动方案A 高跳阶梯脚本（默认 Stage 5A，可传 --stage stage5b_max_jump）
 ├── run_stage6_rl_v33d.sh      # 笔记本一键启动方案B 冠军 V33d RL 混合高跳脚本（默认 Stage 6A，可传 --stage stage6b_rl_v33d_max）
+├── run_stage7_unleashed.sh    # 笔记本一键启动测试工程2解除限制物理极限高跳脚本（默认 Stage 7A，可传 --stage stage7b_limit_max）
 ├── weights/                   # 冻结零训练参数包（g04_elite_metrics.json + v33d_rl_jump_profile.npz，含 SHA256 溯源）
 ├── checkpoint_registry.py     # 自动发现并 SHA256 校验既有预训练权重与测试工况（零训练）
 ├── hardware_contract.py       # Unitree Go2 SDK2 (FR/FL/RR/RL 12轴) 与 AgileX PiPER S-V1.9-0 (6轴零偏) 映射、打包与安全限幅审计

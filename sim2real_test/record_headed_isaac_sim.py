@@ -181,10 +181,18 @@ def build_animated_usd(
             bx.AddScaleOp().Set(Gf.Vec3d(*scl))
             UsdShade.MaterialBindingAPI(bar).Bind(mat_b)
 
-        cam_specs = (
-            ("BroadcastCamera", (-1.85, -3.70, 1.38), (0.12, 0.0, 0.88), 18.5),
-            ("CloseProfileCamera", (0.15, -3.65, 1.15), (0.12, 0.0, 0.82), 18.5),
-        )
+        racket_z_arr = data["racket_z_m"] if "racket_z_m" in data else None
+        high_jump_frame = bool(racket_z_arr is not None and float(np.max(racket_z_arr)) > 1.55)
+        if high_jump_frame:
+            cam_specs = (
+                ("BroadcastCamera", (-2.15, -4.25, 1.54), (0.12, 0.0, 0.98), 17.2),
+                ("CloseProfileCamera", (0.15, -4.10, 1.24), (0.12, 0.0, 0.92), 17.5),
+            )
+        else:
+            cam_specs = (
+                ("BroadcastCamera", (-1.85, -3.70, 1.38), (0.12, 0.0, 0.88), 18.5),
+                ("CloseProfileCamera", (0.15, -3.65, 1.15), (0.12, 0.0, 0.82), 18.5),
+            )
     else:
         # Animate the shuttlecock + enlarge visual proxy slightly so a 2.5cm shuttle is clearly visible at 1080p!
         shuttle_prim = stage.GetPrimAtPath("/World/envs/env_0/Shuttle")
@@ -358,9 +366,12 @@ def _draw_hud(
     phase_colors = {
         "READY_STANCE": (58, 76, 102),
         "CROUCH_JUMP": (212, 134, 18),
+        "RL_CROUCH_JUMP": (212, 134, 18),
         "AIRBORNE_SWING": (224, 68, 42),
+        "RL_AIRBORNE_SWING": (224, 68, 42),
         "POST_SMASH_FLIGHT": (182, 54, 168),
         "LANDING_ABSORB": (28, 138, 206),
+        "SAFE_LAND_CATCH": (28, 138, 206),
         "STABLE_RECOVERY": (28, 158, 86),
         "FAULT_BODY_GROUND": (190, 28, 28),
     }
@@ -649,8 +660,12 @@ def main() -> None:
                 if follow_robot:
                     rp = root_pos[src_idx]
                     if ball_free:
-                        eye = Gf.Vec3d(float(rp[0]) + 0.15, float(rp[1]) - 3.65, max(1.12, float(rp[2]) + 0.65))
-                        target = Gf.Vec3d(float(rp[0]) + 0.12, float(rp[1]), max(0.82, float(rp[2]) + 0.50))
+                        if float(summ.get("racket_peak_z_m", 0.0)) > 1.55:
+                            eye = Gf.Vec3d(float(rp[0]) + 0.15, float(rp[1]) - 4.10, max(1.22, float(rp[2]) + 0.65))
+                            target = Gf.Vec3d(float(rp[0]) + 0.12, float(rp[1]), max(0.92, float(rp[2]) + 0.45))
+                        else:
+                            eye = Gf.Vec3d(float(rp[0]) + 0.15, float(rp[1]) - 3.65, max(1.12, float(rp[2]) + 0.65))
+                            target = Gf.Vec3d(float(rp[0]) + 0.12, float(rp[1]), max(0.82, float(rp[2]) + 0.50))
                     else:
                         eye = Gf.Vec3d(float(rp[0]) - 0.15, float(rp[1]) - 3.45, max(1.22, float(rp[2]) + 0.72))
                         target = Gf.Vec3d(float(rp[0]) + 0.25, float(rp[1]), max(0.88, float(rp[2]) + 0.52))
@@ -671,14 +686,24 @@ def main() -> None:
                         f"拍速={racket_spd[src_idx]:3.1f}m/s | 倾角={tilt_deg[src_idx]:4.1f}° | "
                         f"足={feet_n}/4 | 腿/臂={leg_tau:4.1f}/{arm_tau:4.1f}Nm"
                     )
-                    title_top = f"QuadSmash Go2+PiPER 真机无球安全动作流 — {trace_meta['label_zh']}"
-                    subtitle = (
-                        f"零训练预训练参数 | {trace_meta['case_id']} | "
-                        f"峰高 {summ['peak_z_m']:.2f}m / 滞空 {summ['airborne_s']:.2f}s | "
-                        f"挥拍 {summ['arm_span_deg']:.0f}° / 拍高 {summ['racket_peak_z_m']:.2f}m | "
-                        f"终态倾角 {summ['end_tilt_deg']:.1f}°"
+                    title_prefix = str(manifest.get("hud_title_prefix", "QuadSmash Go2+PiPER 真机无球安全动作流"))
+                    title_top = f"{title_prefix} — {trace_meta['label_zh']}"
+                    foot_cl_str = (
+                        f" · 离地 {float(summ['foot_clear_max_cm']):.1f}cm"
+                        if "foot_clear_max_cm" in summ
+                        else ""
                     )
-                    footer_line = "Isaac Sim 6.0.1 Headed RTX | Ball-Free Safe Motion Flow (Zero Training, Real Onboard Sensors Only)"
+                    subtitle = (
+                        f"零训练 | {trace_meta['case_id']} | "
+                        f"峰高 {summ['peak_z_m']:.2f}m{foot_cl_str} · 滞空 {summ['airborne_s']:.2f}s | "
+                        f"拍心 {summ['racket_peak_z_m']:.2f}m | 终倾 {summ['end_tilt_deg']:.1f}°"
+                    )
+                    footer_line = str(
+                        manifest.get(
+                            "hud_footer",
+                            "Isaac Sim 6.0.1 Headed RTX | Ball-Free Safe Motion Flow (Zero Training, Real Onboard Sensors Only)",
+                        )
+                    )
                 else:
                     metrics_line = (
                         f"t={times_s[src_idx]:4.2f}s | Z={root_pos[src_idx, 2]:.2f}m | "
@@ -822,7 +847,8 @@ def main() -> None:
                 # 2. For the primary (first) profile, add a 0.33x Slow-Motion Close-Up Profile highlight
                 #    of Jump Takeoff -> Airborne Racket Smash -> Landing Shock Absorption!
                 if p_idx == 0:
-                    slo_t0, slo_t1 = (0.80, 2.30) if ball_free else (2.25, 3.85)
+                    land_t_est = float(trace_meta["summary"].get("landing_time_s") or 1.65)
+                    slo_t0, slo_t1 = (0.80, max(2.30, land_t_est + 0.65)) if ball_free else (2.25, 3.85)
                     slo_start_f = next((i for i, si in enumerate(sample_indices) if times_s[si] >= slo_t0), start_f)
                     slo_end_f = next((i for i, si in enumerate(sample_indices) if times_s[si] >= slo_t1), n_frames - 1)
                     # Repeat each measured 30fps frame 3x -> 0.33x slow motion highlighting jump/swing/landing

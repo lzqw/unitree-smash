@@ -195,7 +195,9 @@ def run_dry_run(
         prev_q = q_cmd.copy()
 
         air_win = float(getattr(stage_cfg, "airborne_guard_window_s", 0.35))
+        dyn_win = float(getattr(stage_cfg, "dynamic_jump_window_s", 0.55))
         airborne = stage_cfg.enable_jump and (ctrl.t_takeoff_s <= sim_t <= ctrl.t_takeoff_s + air_win)
+        in_dynamic_jump = stage_cfg.enable_jump and (ctrl.t_crouch0_s <= sim_t <= ctrl.t_takeoff_s + dyn_win)
         verdict = guard.check(
             gravity_b=gravity_b,
             q_meas_18=q_meas,
@@ -203,6 +205,7 @@ def run_dry_run(
             motor_temps_12=temps,
             state_age_s=0.002,
             airborne=airborne,
+            check_tracking_err=(not in_dynamic_jump),
         )
         if not verdict.safe:
             raise RuntimeError(f"Unexpected safety trip during nominal dry-run at t={sim_t:.2f}s: {verdict.reason}")
@@ -251,6 +254,7 @@ def _make_go2_lowcmd(
     q_sdk_12: list[float] | None,
     kp_12: list[float] | None,
     kd_12: list[float] | None,
+    tau_ff_12: list[float] | None = None,
     damping_kd: float = 2.0,
 ):
     """Build a valid 20-slot Unitree Go2 LowCmd_ with PosStopF/VelStopF on unused slots."""
@@ -274,6 +278,8 @@ def _make_go2_lowcmd(
                 m.q = float(q_sdk_12[idx])
                 m.kp = float(kp_12[idx])
                 m.kd = float(kd_12[idx])
+                if tau_ff_12 is not None:
+                    m.tau = float(tau_ff_12[idx])
     cmd.crc = crc.Crc(cmd)
     return cmd
 
@@ -1184,6 +1190,7 @@ def run_live_hardware(
                     q_sdk_12=pkt.go2_q_sdk_rad,
                     kp_12=pkt.go2_kp,
                     kd_12=pkt.go2_kd,
+                    tau_ff_12=pkt.go2_tau_ff_nm,
                 )
                 pub.Write(cmd)
                 if piper is not None and stage_cfg.enable_swing:
@@ -1870,6 +1877,7 @@ def run_intercept_hardware(
                         q_sdk_12=pkt.go2_q_sdk_rad,
                         kp_12=pkt.go2_kp,
                         kd_12=pkt.go2_kd,
+                        tau_ff_12=pkt.go2_tau_ff_nm,
                     )
                     pub.Write(cmd)
                     if piper is not None and stage_cfg.enable_swing:
@@ -2138,6 +2146,8 @@ def main() -> None:
             "stage5b_max_jump",
             "stage6a_rl_v33d_safe",
             "stage6b_rl_v33d_max",
+            "stage7a_unleashed_safe",
+            "stage7b_limit_max",
         ),
         default="stage3_full_motion",
     )

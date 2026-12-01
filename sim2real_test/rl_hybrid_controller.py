@@ -20,7 +20,13 @@ from typing import Any
 
 import numpy as np
 
-from .hardware_contract import CONTROL_DT_S, RealRobotCommandPacket, build_hardware_packet
+from .hardware_contract import (
+    CONTROL_DT_S,
+    GO2_EDU_REAL_TORQUE_LIMIT_12_NM,
+    RealRobotCommandPacket,
+    build_hardware_packet,
+    quad_legs_to_go2_sdk,
+)
 from .safe_motion_controller import (
     DEFAULT_QUAD_LIMITS_18X2,
     DEFAULT_QUAD_Q18_RAD,
@@ -48,19 +54,44 @@ class RLHybridConfig:
         "paired with spine-centered 0g overhead PiPER smash and verified zero-fall landing recovery."
     )
     t_rl_start_s: float = 0.80       # Start of V33d RL deep-crouch -> push -> tuck sequence
-    rl_leg_scale: float = 0.72       # Real-robot stroke scaling (0.72 safe rung / 0.80 max rung)
-    rl_leg_kp: float = 28.0          # Trained at Kp=25; 28 gives crisp 20.7 kg real push without J2 shock
+    rl_leg_scale: float = 0.72       # Real-robot stroke scaling (0.72/0.80 Stage 6; 1.00 Stage 7 unleashed)
+    push_speed_scale: float = 1.0    # Optional push-phase time-warp (>1.0 crispens RL knee extension)
+    rl_leg_kp: float = 28.0          # Trained at Kp=25; 28 (Stage 6) or 50-56 (Stage 7 unleashed)
     rl_leg_kd: float = 0.7           # Crisp launch damping during RL push phase
     catch_leg_kp: float = 36.5       # Firm landing-catch Kp before tapering back to calm stand_leg_kp
+    catch_leg_kd: float | None = None  # Optional landing-catch Kd (defaults to stand_leg_kd when None)
+    catch_hold_s: float = 0.45       # Duration to hold catch gains after handoff before tapering
+    catch_taper_s: float = 0.35      # Duration to taper catch gains back to calm stand gains
     stand_leg_kp: float = 35.0       # Real-robot-verified calm stand Kp
-    stand_leg_kd: float = 1.0        # Real-robot-verified calm stand & landing catch Kd
-    rl_handoff_ticks: int = 62       # Hand off from V33d midair tuck -> extended landing catch at k=62
+    stand_leg_kd: float = 1.0        # Real-robot-verified calm stand & default landing catch Kd
+    rl_handoff_ticks: int = 62       # Hand off from V33d midair tuck -> extended landing catch
     handoff_blend_s: float = 0.10    # Smooth leg extension into landing catch before touchdown
     crouch_thigh_max_rad: float = 1.45  # Gentle ground-phase floor guard preserving V33d pitch balance
     crouch_calf_min_rad: float = -2.20  # Preserves balanced front/rear squat while midair tuck is unrestricted
     joint_limit_margin_rad: float = 0.06  # Strict margin from hard limits (zero limit-hit warnings)
     imu_pitch_stab_gain: float = 0.18     # Mild causal IMU pitch stabilization during RL squat/push
+    imu_pitch_stab_max_rad: float = 0.14  # Clamp on causal IMU pitch trim during RL phase
     imu_roll_stab_gain: float = 0.25      # Mild causal IMU roll hip stabilization during RL squat/push
+    catch_damp: float = 0.11              # Landing-catch joint-velocity damping ratio
+    catch_rec_posture: float = -0.20      # Landing-catch crouch absorption posture offset
+    catch_front_bias: float = -0.138      # Landing-catch front/rear balance trim
+    settle_offset_s: float = 0.45         # Post-handoff offset when settle phase begins
+    calm_offset_s: float = 0.85           # Post-handoff offset when calm stand phase begins
+    anti_buckle_window_s: float = 0.55    # Window after handoff for nose-down front-calf anti-buckle guard
+    anti_buckle_gain: float = 1.40        # Nose-down front-calf extension gain (rad per g_x rad)
+    anti_buckle_max_rad: float = 0.38     # Max front-calf anti-buckle extension (rad)
+    airborne_guard_window_s: float = 0.60  # Guard airborne tilt relaxation window after takeoff
+    dynamic_jump_window_s: float = 0.90    # Guard tracking-error relaxation window after takeoff
+    # Optional Test Engineering 2 front-lead, encoder-gated & IMU-trimmed Go2 LowCmd feedforward torque (Nm).
+    # Defaults to 0.0 Nm so Stage 6A/6B are bit-for-bit unchanged.
+    ff_front_calf_nm: float = 0.0
+    ff_rear_calf_nm: float = 0.0
+    ff_front_thigh_nm: float = 0.0
+    ff_rear_thigh_nm: float = 0.0
+    ff_start_s: float = 1.08
+    ff_rear_delay_s: float = 0.030
+    ff_calf_cutoff_rad: float = -1.24
+    ff_thigh_cutoff_rad: float = 0.22
     arm_ready_deg: tuple[float, ...] = (0.0, 54.0, -138.0, 0.0, -48.0, 0.0)
     arm_smash_deg: tuple[float, ...] = (0.0, 82.0, -104.0, 0.0, -26.0, 0.0)
     arm_max_speed_rad_s: float = 2.15
@@ -75,7 +106,7 @@ class RLHybridConfig:
 
 
 def get_rl_hybrid_stages() -> dict[str, RLHybridConfig]:
-    """Return the Plan B 2-rung real-robot RL hybrid high-jump ladder (Stage 6A & Stage 6B)."""
+    """Return the Plan B (Stage 6A/6B) and Test Eng 2 Unleashed (Stage 7A/7B) RL hybrid stages."""
     return {
         "stage6a_rl_v33d_safe": RLHybridConfig(
             stage_name="stage6a_rl_v33d_safe",
@@ -118,6 +149,112 @@ def get_rl_hybrid_stages() -> dict[str, RLHybridConfig]:
             swing_start_offset_ticks=49,
             swing_dur_s=0.26,
             retract_start_s=2.10,
+        ),
+        "stage7a_unleashed_safe": RLHybridConfig(
+            stage_name="stage7a_unleashed_safe",
+            label_zh="阶段7A：测试工程2 解除人为限制安全高跳 (20.71 kg 满载 ~52 cm 离地)",
+            description=(
+                "Test Engineering 2 Rung 1 (recommended first unleashed hardware jump): 100% V33d RL stroke "
+                "(Kp=50, Kd=0.45, 1.15x push warp) + mild front-lead encoder-gated Go2 feedforward torque "
+                "(+22/+15 Nm calf, -12/-3 Nm thigh, zero hard-stop bang) + zero-bounce parkour landing catch "
+                "(Kp=38, Kd=1.6) + calm 0g overhead PiPER smash (<0.85x real PiPER torque)."
+            ),
+            rl_leg_scale=1.00,
+            push_speed_scale=1.15,
+            rl_leg_kp=50.0,
+            rl_leg_kd=0.45,
+            catch_leg_kp=38.0,
+            catch_leg_kd=1.6,
+            catch_hold_s=0.70,
+            catch_taper_s=0.45,
+            stand_leg_kp=35.0,
+            stand_leg_kd=1.0,
+            rl_handoff_ticks=73,
+            handoff_blend_s=0.14,
+            crouch_thigh_max_rad=1.64,
+            crouch_calf_min_rad=-2.42,
+            joint_limit_margin_rad=0.10,
+            imu_pitch_stab_gain=0.20,
+            imu_pitch_stab_max_rad=0.15,
+            imu_roll_stab_gain=0.25,
+            catch_damp=0.075,
+            catch_rec_posture=-0.27,
+            catch_front_bias=-0.16,
+            settle_offset_s=0.70,
+            calm_offset_s=1.15,
+            anti_buckle_window_s=0.90,
+            anti_buckle_gain=2.40,
+            anti_buckle_max_rad=0.52,
+            airborne_guard_window_s=0.78,
+            dynamic_jump_window_s=1.15,
+            ff_front_calf_nm=22.0,
+            ff_rear_calf_nm=15.0,
+            ff_front_thigh_nm=-12.0,
+            ff_rear_thigh_nm=-3.0,
+            ff_start_s=1.08,
+            ff_rear_delay_s=0.025,
+            ff_calf_cutoff_rad=-1.24,
+            ff_thigh_cutoff_rad=0.22,
+            arm_ready_deg=(0.0, 54.0, -140.0, 0.0, -48.0, 0.0),
+            arm_smash_deg=(0.0, 86.0, -82.0, 0.0, -10.0, 0.0),
+            arm_max_speed_rad_s=2.25,
+            swing_start_offset_ticks=47,
+            swing_dur_s=0.28,
+            retract_start_s=1.68,
+            retract_dur_s=1.15,
+        ),
+        "stage7b_limit_max": RLHybridConfig(
+            stage_name="stage7b_limit_max",
+            label_zh="阶段7B：测试工程2 20.71 kg 满载实机物理极限高跳 (~58-61 cm 离地 / 1.72 m 拍心)",
+            description=(
+                "Test Engineering 2 Rung 2 (20.71 kg Go2 EDU + PiPER physical ceiling): 100% V33d RL stroke "
+                "(Kp=56, Kd=0.40) + front-lead encoder-gated & bidirectional-IMU-trimmed Go2 feedforward torque "
+                "(+30/+20 Nm calf, -15/-2 Nm thigh, 35 ms front lead, strict >=0.02 rad stop margin) + "
+                "zero-bounce parkour landing catch (Kp=38, Kd=1.6) + calm 0g overhead PiPER smash (<0.95x)."
+            ),
+            rl_leg_scale=1.00,
+            push_speed_scale=1.00,
+            rl_leg_kp=56.0,
+            rl_leg_kd=0.40,
+            catch_leg_kp=38.0,
+            catch_leg_kd=1.6,
+            catch_hold_s=0.70,
+            catch_taper_s=0.45,
+            stand_leg_kp=35.0,
+            stand_leg_kd=1.0,
+            rl_handoff_ticks=73,
+            handoff_blend_s=0.14,
+            crouch_thigh_max_rad=1.64,
+            crouch_calf_min_rad=-2.42,
+            joint_limit_margin_rad=0.10,
+            imu_pitch_stab_gain=0.20,
+            imu_pitch_stab_max_rad=0.15,
+            imu_roll_stab_gain=0.25,
+            catch_damp=0.075,
+            catch_rec_posture=-0.26,
+            catch_front_bias=-0.16,
+            settle_offset_s=0.70,
+            calm_offset_s=1.15,
+            anti_buckle_window_s=0.90,
+            anti_buckle_gain=2.40,
+            anti_buckle_max_rad=0.52,
+            airborne_guard_window_s=0.78,
+            dynamic_jump_window_s=1.15,
+            ff_front_calf_nm=30.0,
+            ff_rear_calf_nm=20.0,
+            ff_front_thigh_nm=-15.0,
+            ff_rear_thigh_nm=-2.0,
+            ff_start_s=1.08,
+            ff_rear_delay_s=0.035,
+            ff_calf_cutoff_rad=-1.24,
+            ff_thigh_cutoff_rad=0.22,
+            arm_ready_deg=(0.0, 54.0, -140.0, 0.0, -48.0, 0.0),
+            arm_smash_deg=(0.0, 86.0, -82.0, 0.0, -10.0, 0.0),
+            arm_max_speed_rad_s=2.25,
+            swing_start_offset_ticks=47,
+            swing_dur_s=0.28,
+            retract_start_s=1.68,
+            retract_dur_s=1.15,
         ),
     }
 
@@ -208,9 +345,20 @@ class RLV33dHybridController:
         self._rl_leg_traj = q_leg_sym
 
         # Timing landmarks aligned with SafeMotionFlowController conventions
+        self._push_speed = max(0.5, float(self.cfg.push_speed_scale))
+        t_push_warped = ((self.idx_takeoff - self.idx_crouch) * CONTROL_DT_S) / self._push_speed
         self.t_crouch0_s = float(self.cfg.t_rl_start_s)
-        self.t_takeoff_s = self.t_crouch0_s + self.idx_takeoff * CONTROL_DT_S
-        self.t_rec_s = self.t_crouch0_s + self.cfg.rl_handoff_ticks * CONTROL_DT_S
+        self.t_takeoff_s = self.t_crouch0_s + self.idx_crouch * CONTROL_DT_S + t_push_warped
+        self.t_rec_s = self.t_takeoff_s + (self.cfg.rl_handoff_ticks - self.idx_takeoff) * CONTROL_DT_S
+        self._has_feedforward = any(
+            abs(v) > 1e-9
+            for v in (
+                self.cfg.ff_front_calf_nm,
+                self.cfg.ff_rear_calf_nm,
+                self.cfg.ff_front_thigh_nm,
+                self.cfg.ff_rear_thigh_nm,
+            )
+        )
 
         # Embed our real-robot-verified zero-fall landing catch & upright recovery controller
         rec_cfg = SafeMotionStageConfig(
@@ -226,16 +374,16 @@ class RLV33dHybridController:
             arm_smash_deg=self.cfg.arm_smash_deg,
             arm_max_speed_rad_s=self.cfg.arm_max_speed_rad_s,
             piper_swing_speed_pct=self.cfg.piper_swing_speed_pct,
-            catch_damp=0.11,
-            catch_rec_posture=-0.20,
-            catch_front_bias=-0.138,
+            catch_damp=self.cfg.catch_damp,
+            catch_rec_posture=self.cfg.catch_rec_posture,
+            catch_front_bias=self.cfg.catch_front_bias,
             settle_front_bias=0.0,
-            settle_t0_s=self.t_rec_s + 0.45,
+            settle_t0_s=self.t_rec_s + float(self.cfg.settle_offset_s),
             settle_dur_s=0.45,
-            calm_t0_s=self.t_rec_s + 0.85,
+            calm_t0_s=self.t_rec_s + float(self.cfg.calm_offset_s),
             calm_dur_s=0.65,
-            airborne_guard_window_s=0.60,
-            dynamic_jump_window_s=0.90,
+            airborne_guard_window_s=float(self.cfg.airborne_guard_window_s),
+            dynamic_jump_window_s=float(self.cfg.dynamic_jump_window_s),
         )
         self.stage = rec_cfg
         self._recovery_ctrl = SafeMotionFlowController(
@@ -283,21 +431,92 @@ class RLV33dHybridController:
 
     def current_leg_gains(self, sim_t: float) -> tuple[float, float]:
         """Return (kp, kd) for Go2 legs: RL launch -> firm landing catch -> calm verified stand."""
+        catch_kd = (
+            float(self.cfg.stand_leg_kd)
+            if self.cfg.catch_leg_kd is None
+            else float(self.cfg.catch_leg_kd)
+        )
         if self.t_crouch0_s <= sim_t < self.t_rec_s:
             return float(self.cfg.rl_leg_kp), float(self.cfg.rl_leg_kd)
         if self.t_rec_s <= sim_t < self.t_rec_s + self.cfg.handoff_blend_s:
             u = _smoothstep((sim_t - self.t_rec_s) / self.cfg.handoff_blend_s)
             kp = self.cfg.rl_leg_kp + u * (self.cfg.catch_leg_kp - self.cfg.rl_leg_kp)
-            kd = self.cfg.rl_leg_kd + u * (self.cfg.stand_leg_kd - self.cfg.rl_leg_kd)
+            kd = self.cfg.rl_leg_kd + u * (catch_kd - self.cfg.rl_leg_kd)
             return float(kp), float(kd)
-        t_catch_end = self.t_rec_s + 0.45
+        t_catch_end = self.t_rec_s + float(self.cfg.catch_hold_s)
         if self.t_rec_s + self.cfg.handoff_blend_s <= sim_t < t_catch_end:
-            return float(self.cfg.catch_leg_kp), float(self.cfg.stand_leg_kd)
-        if t_catch_end <= sim_t < t_catch_end + 0.35:
-            u = _smoothstep((sim_t - t_catch_end) / 0.35)
+            return float(self.cfg.catch_leg_kp), catch_kd
+        t_taper = float(self.cfg.catch_taper_s)
+        if t_catch_end <= sim_t < t_catch_end + t_taper:
+            u = _smoothstep((sim_t - t_catch_end) / t_taper)
             kp = self.cfg.catch_leg_kp + u * (self.cfg.stand_leg_kp - self.cfg.catch_leg_kp)
-            return float(kp), float(self.cfg.stand_leg_kd)
+            kd = catch_kd + u * (self.cfg.stand_leg_kd - catch_kd)
+            return float(kp), float(kd)
         return float(self.cfg.stand_leg_kp), float(self.cfg.stand_leg_kd)
+
+    def _rl_trajectory_index(self, sim_t: float) -> float:
+        """Map simulation time to continuous V33d RL trajectory index (optional push-phase time-warp)."""
+        dt_rel = sim_t - self.t_crouch0_s
+        if abs(self._push_speed - 1.0) < 1e-9:
+            return dt_rel / CONTROL_DT_S
+        t_crouch = self.idx_crouch * CONTROL_DT_S
+        if dt_rel <= t_crouch:
+            return dt_rel / CONTROL_DT_S
+        push_ticks = self.idx_takeoff - self.idx_crouch
+        t_push_warped = (push_ticks * CONTROL_DT_S) / self._push_speed
+        if dt_rel <= t_crouch + t_push_warped:
+            return self.idx_crouch + (dt_rel - t_crouch) * self._push_speed / CONTROL_DT_S
+        return self.idx_takeoff + (dt_rel - t_crouch - t_push_warped) / CONTROL_DT_S
+
+    def compute_leg_feedforward_nm(self, obs_794: np.ndarray, sim_t: float) -> np.ndarray:
+        """Compute front-lead, encoder-gated, IMU-trimmed Go2 leg feedforward torque (QuadSmash order).
+
+        Strictly zero for Stage 6A/6B (default ff_* == 0.0). For Stage 7A/7B, activates only during
+        the explosive push window `[ff_start_s, t_takeoff_s]`, fires front legs before rear legs to
+        lift the front-mounted +4.62 kg PiPER payload level, gates smoothly to zero before Go2 knee/hip
+        mechanical stops (`ff_calf_cutoff_rad` / `ff_thigh_cutoff_rad`), and clamps within real Go2 EDU
+        per-joint torque specs (`23.7 / 23.7 / 45.4 Nm`).
+        """
+        tau_ff = np.zeros(12, dtype=np.float64)
+        if not self._has_feedforward:
+            return tau_ff
+        t_f0 = float(self.cfg.ff_start_s)
+        t_r0 = t_f0 + float(self.cfg.ff_rear_delay_s)
+        if not (t_f0 <= sim_t <= self.t_takeoff_s):
+            return tau_ff
+
+        obs = np.asarray(obs_794, dtype=np.float64).reshape(-1)
+        q_meas_leg = self._default_q18[:12] + obs[9:21]
+        wy = float(obs[4])
+        gx = float(obs[6])
+
+        u_f = _smoothstep((sim_t - t_f0) / 0.020) * (1.0 - _smoothstep((sim_t - (self.t_takeoff_s - 0.020)) / 0.020))
+        u_r = (
+            _smoothstep((sim_t - t_r0) / 0.020) * (1.0 - _smoothstep((sim_t - (self.t_takeoff_s - 0.020)) / 0.020))
+            if sim_t >= t_r0
+            else 0.0
+        )
+        # Bidirectional causal onboard IMU pitch-rate/tilt trim:
+        #   - Nose pitching DOWN (wy>0, gx>0) -> trim rear push
+        #   - Nose pitching UP   (wy<0, gx<0) -> trim front push (prevents backward pitch on stiff floor / 2 kHz!)
+        rear_trim = float(np.clip(1.0 - 0.25 * max(0.0, wy) - 1.8 * max(0.0, gx), 0.20, 1.05))
+        front_trim = float(np.clip(1.0 - 0.28 * max(0.0, -wy) - 2.0 * max(0.0, -gx), 0.25, 1.05))
+        ca_cut = float(self.cfg.ff_calf_cutoff_rad)
+        th_cut = float(self.cfg.ff_thigh_cutoff_rad)
+
+        for leg_i in range(4):
+            q_ca = float(q_meas_leg[8 + leg_i])
+            g_ca = _smoothstep((ca_cut - q_ca) / 0.30)
+            q_th = float(q_meas_leg[4 + leg_i])
+            g_th = _smoothstep((q_th - th_cut) / 0.35)
+            if leg_i < 2:  # Front legs (FL, FR)
+                tau_ff[8 + leg_i] = float(self.cfg.ff_front_calf_nm) * front_trim * u_f * g_ca
+                tau_ff[4 + leg_i] = float(self.cfg.ff_front_thigh_nm) * front_trim * u_f * g_th
+            else:  # Rear legs (RL, RR)
+                tau_ff[8 + leg_i] = float(self.cfg.ff_rear_calf_nm) * rear_trim * u_r * g_ca
+                tau_ff[4 + leg_i] = float(self.cfg.ff_rear_thigh_nm) * rear_trim * u_r * g_th
+
+        return np.clip(tau_ff, -GO2_EDU_REAL_TORQUE_LIMIT_12_NM, GO2_EDU_REAL_TORQUE_LIMIT_12_NM)
 
     def phase_at_time(self, sim_t: float) -> tuple[str, str]:
         if sim_t < self.t_crouch0_s:
@@ -306,7 +525,7 @@ class RLV33dHybridController:
             return "RL_CROUCH_JUMP", "阶段2：V33d RL 深蹲爆发起跳"
         if sim_t < self.t_rec_s:
             return "RL_AIRBORNE_SWING", "阶段3：V33d RL 腾空收腿与高位挥拍"
-        if sim_t < 2.35:
+        if sim_t < self.t_rec_s + float(self.cfg.calm_offset_s) + 0.08:
             return "SAFE_LAND_CATCH", "阶段4：真机安全着陆接管缓冲"
         return "STABLE_RECOVERY", "阶段5：直立平稳恢复"
 
@@ -329,7 +548,7 @@ class RLV33dHybridController:
             q_legs = q_rec[:12].copy()
             self._last_rl_leg_cmd = q_legs.copy()
         elif sim_t < self.t_rec_s:
-            idx_f = (sim_t - self.t_crouch0_s) / CONTROL_DT_S
+            idx_f = self._rl_trajectory_index(sim_t)
             i0 = int(np.clip(math.floor(idx_f), 0, len(self._rl_leg_traj) - 1))
             i1 = min(i0 + 1, len(self._rl_leg_traj) - 1)
             frac = idx_f - i0
@@ -338,7 +557,8 @@ class RLV33dHybridController:
             u_in = _smoothstep((sim_t - self.t_crouch0_s) / 0.08)
             q_legs = self._default_q18[:12] + u_in * (q_rl - self._default_q18[:12])
             # Mild causal onboard IMU pitch/roll stabilization during RL crouch & launch
-            dp = float(np.clip(-self.cfg.imu_pitch_stab_gain * gx - 0.03 * self._filt_wy, -0.14, 0.14))
+            p_lim = float(self.cfg.imu_pitch_stab_max_rad)
+            dp = float(np.clip(-self.cfg.imu_pitch_stab_gain * gx - 0.03 * self._filt_wy, -p_lim, p_lim))
             dr = float(np.clip(self.cfg.imu_roll_stab_gain * gy - 0.03 * self._filt_wx, -0.12, 0.12))
             q_legs[4:6] += dp
             q_legs[6:8] -= dp
@@ -353,14 +573,28 @@ class RLV33dHybridController:
             q_rec, act = self._recovery_ctrl.step_numpy(obs, rec_sim_t, dt_s=dt_s)
             u_out = _smoothstep((sim_t - self.t_rec_s) / self.cfg.handoff_blend_s)
             q_legs = (1.0 - u_out) * self._last_rl_leg_cmd + u_out * q_rec[:12]
-            # Causal IMU nose-down front-calf anti-buckle brace (activates ONLY if pitch > 6 deg nose-down on landing)
-            if gx > 0.10 and sim_t < self.t_rec_s + 0.55:
-                nose_down_brace = min(0.38, 1.40 * (gx - 0.10))
-                q_legs[8:10] += nose_down_brace
+            # Causal IMU landing anti-buckle brace:
+            #   - Nose-down (gx > +0.10): extend front calves to stop forward face-plant
+            #   - Nose-up   (gx < -0.10, Stage 7 unleashed): extend rear calves to stop rear tail-strike / back-flip
+            if sim_t < self.t_rec_s + float(self.cfg.anti_buckle_window_s):
+                if gx > 0.10:
+                    nose_down_brace = min(
+                        float(self.cfg.anti_buckle_max_rad),
+                        float(self.cfg.anti_buckle_gain) * (gx - 0.10),
+                    )
+                    q_legs[8:10] += nose_down_brace
+                elif self._has_feedforward and gx < -0.10:
+                    nose_up_brace = min(
+                        float(self.cfg.anti_buckle_max_rad),
+                        float(self.cfg.anti_buckle_gain) * (-gx - 0.10),
+                    )
+                    # Extend rear calves and sweep rear thighs slightly backward (+thigh) as a rear kickstand
+                    q_legs[10:12] += nose_up_brace
+                    q_legs[6:8] += 0.22 * nose_up_brace
             q_legs = np.clip(q_legs, self._leg_lo, self._leg_hi)
 
         # 2. Balanced hardware-clean 0g overhead PiPER swing synced to V33d takeoff apex
-        t_sw0 = self.t_crouch0_s + self.cfg.swing_start_offset_ticks * CONTROL_DT_S
+        t_sw0 = self.t_takeoff_s + (self.cfg.swing_start_offset_ticks - self.idx_takeoff) * CONTROL_DT_S
         t_sw1 = t_sw0 + self.cfg.swing_dur_s
         t_ret0 = self.cfg.retract_start_s
         t_ret1 = t_ret0 + self.cfg.retract_dur_s
@@ -405,6 +639,7 @@ class RLV33dHybridController:
         else:
             obs_np = np.asarray(obs_1x794, dtype=np.float64).reshape(-1)
         q18, _ = self.step_numpy(obs_np, sim_t)
+        tau_ff_12 = self.compute_leg_feedforward_nm(obs_np, sim_t)
         phase_en, _ = self.phase_at_time(sim_t)
         kp, kd = self.current_leg_gains(sim_t)
         pkt = build_hardware_packet(
@@ -419,4 +654,5 @@ class RLV33dHybridController:
         )
         pkt.go2_kp = [kp] * 12
         pkt.go2_kd = [kd] * 12
+        pkt.go2_tau_ff_nm = quad_legs_to_go2_sdk(tau_ff_12).tolist()
         return pkt, q18
