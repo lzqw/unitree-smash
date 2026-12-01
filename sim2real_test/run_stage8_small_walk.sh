@@ -4,10 +4,13 @@
 # Reuses frozen `go2_flat_baryn20251217/policy.pt` (bit-accurate NumPy MLP, <0.4 ms/tick at 100 Hz)
 # paired with causal Go2 leg-kinematics velocity/odometry estimation and spine-centered PiPER carry pose.
 #
-# Defaults to `stage8a_walk_approach_safe` (Rung 1: +0.85 m straight approach & calm halt, 6.5 s).
+# Defaults to `stage8a_walk_approach_safe` (Rung 1: +0.85 m straight approach & calm halt, 6.8 s,
+# using 100% L/R-symmetric clock-driven diagonal-trot CPG+IK for 20.71 kg real hardware).
+# Pass `--stage stage8_trot_inplace` FIRST for Rung 0 (3.8 s symmetric in-place stepping check).
 # Pass `--stage stage8b_walk_omni_maneuver` AFTER Stage 8A succeeds cleanly for Rung 2:
 #   Forward (+0.58 m) -> Lateral Strafe Left (+0.34 m) -> Forward-Arc Yaw Align (+22 deg) ->
-#   Yaw Recenter (+0.84 m, +0.34 m, 0 deg) -> Calm 4-foot upright halt (10.2 s, inside 2 m x 2 m mat).
+#   Yaw Recenter (+0.84 m, +0.34 m, 0 deg) -> Calm 4-foot upright halt (11.0 s, inside 2 m x 2 m mat).
+# Pass `--walk-gait-mode mlp` to test the original frozen bare-Go2 MLP fallback.
 #
 # Prerequisites:
 #   1. Clear >= 2.5 m x 2.5 m high-friction rubber/gym mat with slack overhead safety tether
@@ -46,10 +49,12 @@ while [[ $# -gt 0 ]]; do
   fi
 done
 if [[ -z "$DURATION_OVERRIDE" ]]; then
-  if [[ "$STAGE" == "stage8b_walk_omni_maneuver" ]]; then
-    DURATION_OVERRIDE="10.2"
+  if [[ "$STAGE" == "stage8_trot_inplace" ]]; then
+    DURATION_OVERRIDE="3.8"
+  elif [[ "$STAGE" == "stage8b_walk_omni_maneuver" ]]; then
+    DURATION_OVERRIDE="11.0"
   else
-    DURATION_OVERRIDE="6.5"
+    DURATION_OVERRIDE="6.8"
   fi
 fi
 PIPER_ARGS=()

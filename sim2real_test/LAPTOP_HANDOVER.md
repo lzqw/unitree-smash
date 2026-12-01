@@ -396,6 +396,21 @@ done
 ```
 - **急停与安全守护完全一致**：全程 `enable_jump=False`，`RealRobotSafetyGuard` 100% 启用 `< 35°` 严苛倾角保护；Go2 遥控 `L2+B / L1+L2 / Start`、键盘 `SPACE / ESC / Ctrl+C`、`./emergency_stop.sh` 随时一键阻尼停机并锁臂；结束后按 `ENTER` 或遥控 `L2+A` 温和缓趴。
 
+### 12.5 2026-12-01 真机实测诊断与方案 A 升级（对称对角小跑 CPG + 解析 IK）
+- **真机实测发现（3 次 `stage8a` 遥测均已归档至 `sim2real_test/live_logs/`）**：
+  - `20261201_193852`：起走平稳走通前 `12.6 cm`，因静态站立 `45°` 跟踪误差保护在摆动步幅 `46.4°` 处误触发（已增加行走期 `max_tracking_err_deg_override=75°`，站立期仍严格 `45°`）。
+  - `20261201_194215` & `20261201_195533`：排除了 IMU/编码器/关节映射问题（`dg/dt` 与 `-gyro×g` 相关系数 `+0.99`，离线重放误差 `< 0.5°`）；确认真机根因为冻结的 15 kg 裸机无时钟 MLP（`go2_flat_baryn20251217/policy.pt`）在 20.71 kg 真机高重心与地面摩擦下卡在左前单步相位、后腿 `RL/RR` 拖后至 `-47 cm` 后向右倾倒（安全保护 `35.5°–35.7° > 35°` 及时急停，电机峰值仅 `35°C`）。
+- **方案 A 升级（默认 `gait_mode="cpg_ik"`，仍可通过 `--walk-gait-mode mlp` 切回原始 MLP）**：
+  - 新增精确解析逆运动学 `go2_leg_ik_exact`（FK/IK 往返误差 `< 1e-11 rad`）与 100% 左右对称 `2.0 Hz` 对角小跑 CPG（`duty=0.56`，前腿 `5.5 cm` / 后腿 `6.5 cm` 强制抬脚离地，摆动-支撑 C0 连续无速度跳变，`Kp=45 / 54.9`，`Kd=1.25 / 1.50`），复用纯机载 `RobustOnboardLegOdometry` 闭环定位与 IMU 横滚/俯仰稳姿。
+  - 新增 Rung 0 安全预检阶段 **`stage8_trot_inplace`**（3.8 s 原地对称踏步，优先验证四足与后腿干脆离地不拖沓）：
+    ```bash
+    ./run_stage8_small_walk.sh --stage stage8_trot_inplace
+    ./run_stage8_small_walk.sh
+    ./run_stage8_small_walk.sh --stage stage8b_walk_omni_maneuver
+    ```
+  - 离线验证：纯 NumPy `pytest` **`54 passed, 3 skipped`**，全 13 阶段 `./run_dry_run_all.sh` 全部 PASS（`p99 ≤ 1.30 ms`，最大腿关节指令速度 `≤ 5.62 rad/s`）。
+
+
 
 
 

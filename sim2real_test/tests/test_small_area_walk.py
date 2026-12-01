@@ -23,6 +23,7 @@ from sim2real_test.small_area_walk_controller import (
     benchmark_small_walk_latency,
     get_small_walk_stages,
     go2_leg_fk_and_jac,
+    go2_leg_ik_exact,
 )
 
 
@@ -151,8 +152,9 @@ def test_external_velocity_override_is_safely_bounded():
 @pytest.mark.parametrize(
     "stage_name,duration_s",
     [
-        ("stage8a_walk_approach_safe", 6.5),
-        ("stage8b_walk_omni_maneuver", 10.2),
+        ("stage8_trot_inplace", 3.8),
+        ("stage8a_walk_approach_safe", 6.8),
+        ("stage8b_walk_omni_maneuver", 11.0),
     ],
 )
 def test_stage8_dry_run_passes_cleanly(stage_name: str, duration_s: float):
@@ -166,6 +168,65 @@ def test_stage8_dry_run_passes_cleanly(stage_name: str, duration_s: float):
     assert summary["safety_warnings_total"] == 0
     assert summary["arm_slew_within_piper_spec"] is True
     assert summary["loop_latency_ms"]["realtime_100hz_ok"] is True
+    assert summary["provenance"]["training_performed"] is False
+
+
+def test_go2_leg_ik_exact_roundtrip_and_limits():
+    q_def = DEFAULT_QUAD_Q18_RAD[:12].copy()
+    pos_def, _ = go2_leg_fk_and_jac(q_def)
+    q_rec = go2_leg_ik_exact(pos_def)
+    assert float(np.max(np.abs(q_rec - q_def))) < 1e-11
+
+    rng = np.random.default_rng(42)
+    for _ in range(30):
+        q_rand = np.concatenate(
+            [
+                rng.uniform(-0.35, 0.35, 4),
+                rng.uniform(0.35, 1.25, 4),
+                rng.uniform(-2.15, -1.05, 4),
+            ]
+        )
+        pos, _ = go2_leg_fk_and_jac(q_rand)
+        q_ik = go2_leg_ik_exact(pos)
+        pos_check, _ = go2_leg_fk_and_jac(q_ik)
+        assert float(np.max(np.abs(pos_check - pos))) < 1e-11
+        assert float(np.max(np.abs(q_ik - q_rand))) < 1e-11
+
+
+def test_cpg_ik_symmetric_gait_and_guaranteed_rear_lift():
+    stages = get_small_walk_stages()
+    ctrl = SmallAreaWalkController(stages["stage8_trot_inplace"])
+    ctrl.reset()
+
+    obs = np.zeros(794, dtype=np.float64)
+    obs[8] = -1.0
+
+    # Run through STAND_READY (0..0.80s) + INPLACE_TROT (0.80..2.90s)
+    z_hist = []
+    q_hist = []
+    for tick in range(280):
+        sim_t = tick * CONTROL_DT_S
+        q18, _ = ctrl.step_numpy(obs, sim_t)
+        pos, _ = go2_leg_fk_and_jac(q18[:12])
+        z_hist.append(pos[:, 2].copy())
+        q_hist.append(q18[:12].copy())
+    z_arr = np.asarray(z_hist)  # (280, 4)
+
+    # Active trot window (t=1.20..2.70s): every leg (especially RL & RR rear legs!) must lift >= 5.0 cm
+    trot_z = z_arr[120:270]
+    lifts_m = trot_z.max(axis=0) - trot_z.min(axis=0)
+    assert float(lifts_m[0]) >= 0.050 and float(lifts_m[1]) >= 0.050, f"Front lift too low: {lifts_m}"
+    assert float(lifts_m[2]) >= 0.060 and float(lifts_m[3]) >= 0.060, f"Rear lift too low: {lifts_m}"
+    # Exact L/R mirror symmetry across full trot cycles
+    assert abs(float(lifts_m[0]) - float(lifts_m[1])) < 1e-3
+    assert abs(float(lifts_m[2]) - float(lifts_m[3])) < 1e-3
+
+
+def test_stage8_mlp_fallback_dry_run_still_passes():
+    summary = run_dry_run("stage8a_walk_approach_safe", duration_s=4.5, walk_gait_mode="mlp")
+    assert summary["safety_guard_tripped"] is False
+    assert summary["safety_warnings_total"] == 0
+    assert summary["provenance"]["gait_mode"] == "mlp"
     assert summary["provenance"]["training_performed"] is False
 
 

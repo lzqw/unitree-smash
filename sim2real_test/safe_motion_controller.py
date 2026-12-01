@@ -472,6 +472,7 @@ class RealRobotSafetyGuard:
         state_age_s: float = 0.0,
         airborne: bool = False,
         check_tracking_err: bool = True,
+        max_tracking_err_deg_override: float | None = None,
         external_estop_reason: str | None = None,
     ) -> SafetyGuardVerdict:
         if self.tripped:
@@ -499,9 +500,14 @@ class RealRobotSafetyGuard:
         tilt_lim = self.cfg.max_tilt_airborne_deg if airborne else self.cfg.max_tilt_stand_deg
         if tilt_deg > tilt_lim:
             return self._trip(f"excessive_tilt:{tilt_deg:.1f}deg>{tilt_lim:.0f}deg", tilt_deg, max_temp, state_age_s, track_err_deg)
-        if check_tracking_err and (not airborne) and track_err_deg > self.cfg.max_tracking_error_stand_deg:
+        track_lim = (
+            float(max_tracking_err_deg_override)
+            if max_tracking_err_deg_override is not None
+            else self.cfg.max_tracking_error_stand_deg
+        )
+        if check_tracking_err and (not airborne) and track_err_deg > track_lim:
             return self._trip(
-                f"leg_tracking_error:{track_err_deg:.1f}deg>{self.cfg.max_tracking_error_stand_deg:.0f}deg",
+                f"leg_tracking_error:{track_err_deg:.1f}deg>{track_lim:.0f}deg",
                 tilt_deg,
                 max_temp,
                 state_age_s,

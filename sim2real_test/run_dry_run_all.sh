@@ -25,8 +25,9 @@ STAGES=(
   "stage6b_rl_v33d_max:4.8"
   "stage7a_unleashed_safe:4.8"
   "stage7b_limit_max:4.8"
-  "stage8a_walk_approach_safe:6.5"
-  "stage8b_walk_omni_maneuver:10.2"
+  "stage8_trot_inplace:3.8"
+  "stage8a_walk_approach_safe:6.8"
+  "stage8b_walk_omni_maneuver:11.0"
 )
 
 echo "=== QuadSmash Offline All-Stage Dry-Run (ZERO motor actuation) ==="

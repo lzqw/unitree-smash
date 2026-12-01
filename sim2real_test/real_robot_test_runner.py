@@ -87,12 +87,18 @@ def _create_stage_controller(
     stage_name: str,
     *,
     start_from_ready_arm: bool = False,
+    walk_gait_mode: str | None = None,
 ) -> tuple[Any, Any]:
-    """Instantiate SafeMotionFlowController (0..5B), RLV33dHybridController (6A..7B), or SmallAreaWalkController (8A/8B)."""
+    """Instantiate SafeMotionFlowController (0..5B), RLV33dHybridController (6A..7B), or SmallAreaWalkController (8-0/8A/8B)."""
     walk_stages = get_small_walk_stages()
     if stage_name in walk_stages:
+        wcfg = walk_stages[stage_name]
+        if walk_gait_mode is not None:
+            from dataclasses import replace
+
+            wcfg = replace(wcfg, gait_mode=str(walk_gait_mode))
         ctrl = SmallAreaWalkController(
-            walk_stages[stage_name],
+            wcfg,
             start_from_ready_arm=start_from_ready_arm,
         )
         return ctrl.stage, ctrl
@@ -158,9 +164,12 @@ def run_dry_run(
     duration_s: float = 4.5,
     output_json: Path | None = None,
     intercept_target_xyz: tuple[float, float, float] | None = None,
+    walk_gait_mode: str | None = None,
 ) -> dict[str, Any]:
     """Execute a complete 100 Hz offline dry-run verifying packet encoding, limits, and E-stop."""
-    stage_cfg, ctrl = _create_stage_controller(stage_name, start_from_ready_arm=False)
+    stage_cfg, ctrl = _create_stage_controller(
+        stage_name, start_from_ready_arm=False, walk_gait_mode=walk_gait_mode
+    )
     intercept_plan_dict: dict[str, Any] | None = None
     if intercept_target_xyz is not None or stage_name == "stage4_triggered_intercept":
         tgt = DEFAULT_INTERCEPT_TARGET_XYZ if intercept_target_xyz is None else tuple(float(v) for v in intercept_target_xyz)
@@ -903,6 +912,7 @@ def run_live_hardware(
     hold_after_motion: bool = True,
     release_high_level: bool = False,
     log_dir: Path | None = None,
+    walk_gait_mode: str | None = None,
 ) -> None:
     """Live 100 Hz real-robot execution bridge (Unitree Go2 SDK2 DDS + optional AgileX PiPER CAN).
 
@@ -927,7 +937,9 @@ def run_live_hardware(
     from unitree_sdk2py.idl.unitree_go.msg.dds_ import LowCmd_, LowState_
     from unitree_sdk2py.utils.crc import CRC
 
-    stage_cfg, ctrl = _create_stage_controller(stage_name, start_from_ready_arm=True)
+    stage_cfg, ctrl = _create_stage_controller(
+        stage_name, start_from_ready_arm=True, walk_gait_mode=walk_gait_mode
+    )
     guard = RealRobotSafetyGuard(SafetyGuardConfig())
     crc = CRC()
 
@@ -1179,6 +1191,10 @@ def run_live_hardware(
                 dyn_win = float(getattr(stage_cfg, "dynamic_jump_window_s", 0.55))
                 airborne = stage_cfg.enable_jump and (ctrl.t_takeoff_s <= sim_t <= ctrl.t_takeoff_s + air_win)
                 in_dynamic_jump = stage_cfg.enable_jump and (ctrl.t_crouch0_s <= sim_t <= ctrl.t_takeoff_s + dyn_win)
+                in_dynamic_walk = (
+                    getattr(stage_cfg, "walk_leg_kp", None) is not None
+                    and pkt.phase_name not in ("PRE_STAND", "STAND_READY", "CALM_STAND", "POST_HOLD", "SIT_DOWN")
+                )
                 v = guard.check(
                     gravity_b=grav,
                     q_meas_18=q_meas,
@@ -1187,6 +1203,7 @@ def run_live_hardware(
                     state_age_s=age,
                     airborne=airborne,
                     check_tracking_err=(not in_dynamic_jump),
+                    max_tracking_err_deg_override=(75.0 if in_dynamic_walk else None),
                     external_estop_reason=manual_estop,
                 )
                 _record_tick(pkt.phase_name, sim_t, grav, gyro, q_meas, q_cmd, temps, v, tau_est, foot_force)
@@ -2159,10 +2176,17 @@ def main() -> None:
             "stage6b_rl_v33d_max",
             "stage7a_unleashed_safe",
             "stage7b_limit_max",
+            "stage8_trot_inplace",
             "stage8a_walk_approach_safe",
             "stage8b_walk_omni_maneuver",
         ),
         default="stage3_full_motion",
+    )
+    parser.add_argument(
+        "--walk-gait-mode",
+        choices=("cpg_ik", "mlp"),
+        default=None,
+        help="Optional gait generator override for Stage 8 locomotion stages (default: cpg_ik).",
     )
     parser.add_argument("--duration-s", type=float, default=4.5)
     parser.add_argument("--pre-move-s", type=float, default=4.0, help="Smooth stand-up ramp duration for --mode live.")
@@ -2231,6 +2255,7 @@ def main() -> None:
             duration_s=args.duration_s,
             output_json=args.output,
             intercept_target_xyz=tgt,
+            walk_gait_mode=args.walk_gait_mode,
         )
         plan_note = ""
         if "intercept_plan" in summary:
@@ -2325,6 +2350,7 @@ def main() -> None:
         hold_after_motion=(not args.no_hold_after_motion),
         release_high_level=bool(args.release_high_level),
         log_dir=args.log_dir,
+        walk_gait_mode=args.walk_gait_mode,
     )
 
 

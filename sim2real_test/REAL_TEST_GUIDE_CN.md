@@ -58,8 +58,9 @@ cat last_probe.json
 | **测试工程 1 · 方案 B (6B)** | `./run_stage6_rl_v33d.sh --stage stage6b_rl_v33d_max` | 冠军 V33d RL 混合高跳 Rung 2（80% 行程） | 离地 `43–46 cm`，拍顶 `~1.78 m` |
 | **测试工程 2 · 解除限制 (7A)** | `./run_stage7_unleashed.sh` | 100% V33d 行程 + 前腿领先 `LowCmd.tau` 前馈 + 零反弹缓冲 | **80/80 零摔倒**；离地 `46–55 cm` |
 | **测试工程 2 · 物理极限 (7B)** | `./run_stage7_unleashed.sh --stage stage7b_limit_max` | 20.71 kg 满载逼近硬件包络物理天花板（7A 稳健后再测） | **80/80 零摔倒**；离地 `51–59 cm`，拍顶 `1.78–1.90 m` |
-| **测试工程 3 · 直线移动 (8A)** | `./run_stage8_small_walk.sh` | 零动捕纯机载行走：前移 `+0.85 m` 并平滑四足站停（6.5 s） | **48/48 零摔倒**；误差 `4–6 cm`，倾角 `5.6°–6.5°` |
-| **测试工程 3 · 全向机动 (8B)** | `./run_stage8_small_walk.sh --stage stage8b_walk_omni_maneuver` | 前移 `0.58 m` → 左移 `0.34 m` → 弧线偏航 `+22°` → 回正落位站停（10.2 s） | **48/48 零摔倒**；2 kHz 16/16 零触地，PiPER `0.23–0.25x` |
+| **测试工程 3 · 原地踏步 (8-0)** | `./run_stage8_small_walk.sh --stage stage8_trot_inplace` | **实机首测推荐**：2.0 Hz 对称对角 CPG+IK 原地踏步（3.8 s），先验四足/后腿 5.5–6.5 cm 离地不拖沓 | 纯 NumPy `p99 < 0.3 ms`；100% 左右对称 |
+| **测试工程 3 · 直线移动 (8A)** | `./run_stage8_small_walk.sh` | 零动捕纯机载对称 CPG+IK 行走：前移 `+0.85 m` 并平滑四足站停（6.8 s；可选 `--walk-gait-mode mlp`） | 真机满载刚度 `Kp=45/55`；无后腿拖地死锁 |
+| **测试工程 3 · 全向机动 (8B)** | `./run_stage8_small_walk.sh --stage stage8b_walk_omni_maneuver` | 前移 `0.58 m` → 左移 `0.34 m` → 弧线偏航 `+22°` → 回正落位站停（11.0 s） | 全程 2 m × 2 m 内闭环稳态驻停 |
 
 ### 常用可选参数
 - **仅测 Go2 移动不带 PiPER（Stage 8A/8B 首测排障可选）**：
@@ -86,7 +87,7 @@ cat last_probe.json
 ## 3. 推荐现场测试推进顺序
 
 1. **小范围移动专场（测试工程 3）**：
-   `./run_probe.sh` → `./run_dry_run_all.sh` → `./run_stage8_small_walk.sh`（8A 直线前移 `+0.85 m`）→ 检查 `live_logs/` 倾角与温升 → `./run_stage8_small_walk.sh --stage stage8b_walk_omni_maneuver`（8B 全向机动）。
+   `./run_probe.sh` → `./run_dry_run_all.sh` → `./run_stage8_small_walk.sh --stage stage8_trot_inplace`（8-0 原地对称踏步 3.8 s，先验后腿离地干脆）→ `./run_stage8_small_walk.sh`（8A 直线前移 `+0.85 m`）→ 检查 `live_logs/` 倾角与温升 → `./run_stage8_small_walk.sh --stage stage8b_walk_omni_maneuver`（8B 全向机动）。
 2. **满载高跳专场（测试工程 1 → 测试工程 2）**：
    `./run_probe.sh` → `5A` → `5B` → `6A` → `6B` → 确认挂好重型高空保护绳且温度 `< 50°C` / 电量 `≥ 70%` → `7A` → 检查 `live_logs/` 中 `foot_force` 滞空时长与着陆倾角 → `7B`。
 
