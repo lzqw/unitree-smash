@@ -72,14 +72,15 @@ class RLHybridConfig:
     imu_pitch_stab_gain: float = 0.18     # Mild causal IMU pitch stabilization during RL squat/push
     imu_pitch_stab_max_rad: float = 0.14  # Clamp on causal IMU pitch trim during RL phase
     imu_roll_stab_gain: float = 0.25      # Mild causal IMU roll hip stabilization during RL squat/push
-    catch_damp: float = 0.11              # Landing-catch joint-velocity damping ratio
-    catch_rec_posture: float = -0.20      # Landing-catch crouch absorption posture offset
+    catch_damp: float = 0.085             # Landing-catch joint-velocity damping ratio
+    catch_rec_posture: float = -0.10      # Landing-catch crouch absorption posture offset (calibrated on real Go2)
     catch_front_bias: float = -0.138      # Landing-catch front/rear balance trim
     settle_offset_s: float = 0.45         # Post-handoff offset when settle phase begins
     calm_offset_s: float = 0.85           # Post-handoff offset when calm stand phase begins
-    anti_buckle_window_s: float = 0.55    # Window after handoff for nose-down front-calf anti-buckle guard
+    anti_buckle_window_s: float = 0.95    # Extended window with smooth 0.25s taper (prevents hard-cutoff step!)
     anti_buckle_gain: float = 1.40        # Nose-down front-calf extension gain (rad per g_x rad)
     anti_buckle_max_rad: float = 0.38     # Max front-calf anti-buckle extension (rad)
+    rl_push_front_calf_bias_rad: float = 0.0  # Optional push-window front-calf lead (+front, -0.55*rear) for real-robot balance
     airborne_guard_window_s: float = 0.60  # Guard airborne tilt relaxation window after takeoff
     dynamic_jump_window_s: float = 0.90    # Guard tracking-error relaxation window after takeoff
     # Optional Test Engineering 2 front-lead, encoder-gated & IMU-trimmed Go2 LowCmd feedforward torque (Nm).
@@ -113,42 +114,46 @@ def get_rl_hybrid_stages() -> dict[str, RLHybridConfig]:
             label_zh="阶段6A：方案B 冠军RL(V33d) 安全高跳+真机零摔倒落地混合 (72%幅度)",
             description=(
                 "Plan B Rung 1 (recommended first RL jump test): frozen V33d BacklineGuard at 72% stroke "
-                "(Kp=28, Kd=0.7) -> centered 0g midair PiPER smash -> verified zero-fall landing recovery."
+                "(Kp=38, Kd=0.85 + real-robot front-calf takeoff lead) -> apex-synced 0g midair PiPER smash "
+                "-> verified zero-fall landing recovery with smooth anti-buckle taper."
             ),
             rl_leg_scale=0.72,
-            rl_leg_kp=28.0,
-            rl_leg_kd=0.7,
+            rl_leg_kp=38.0,
+            rl_leg_kd=0.85,
             rl_handoff_ticks=62,
             handoff_blend_s=0.10,
             crouch_thigh_max_rad=1.45,
             crouch_calf_min_rad=-2.20,
-            arm_ready_deg=(0.0, 54.0, -138.0, 0.0, -48.0, 0.0),
+            rl_push_front_calf_bias_rad=0.16,
+            arm_ready_deg=(0.0, 52.0, -138.0, 0.0, -48.0, 0.0),
             arm_smash_deg=(0.0, 82.0, -104.0, 0.0, -26.0, 0.0),
-            arm_max_speed_rad_s=2.15,
-            swing_start_offset_ticks=49,
-            swing_dur_s=0.26,
-            retract_start_s=2.05,
+            arm_max_speed_rad_s=2.40,
+            swing_start_offset_ticks=34,
+            swing_dur_s=0.24,
+            retract_start_s=1.72,
         ),
         "stage6b_rl_v33d_max": RLHybridConfig(
             stage_name="stage6b_rl_v33d_max",
             label_zh="阶段6B：方案B 冠军RL(V33d) 极限高跳+真机零摔倒落地混合 (80%幅度)",
             description=(
                 "Plan B Rung 2 (maximum RL jump height): frozen V33d BacklineGuard at 80% stroke "
-                "(Kp=28, Kd=0.7) -> ultra-deep midair tuck -> 0g overhead smash -> verified zero-fall landing recovery."
+                "(Kp=40, Kd=0.85 + real-robot front-calf takeoff lead) -> deep midair tuck -> "
+                "apex-synced 0g overhead smash -> verified zero-fall landing recovery."
             ),
             rl_leg_scale=0.80,
-            rl_leg_kp=28.0,
-            rl_leg_kd=0.7,
+            rl_leg_kp=40.0,
+            rl_leg_kd=0.85,
             rl_handoff_ticks=64,
             handoff_blend_s=0.10,
             crouch_thigh_max_rad=1.45,
             crouch_calf_min_rad=-2.20,
-            arm_ready_deg=(0.0, 54.0, -138.0, 0.0, -48.0, 0.0),
+            rl_push_front_calf_bias_rad=0.17,
+            arm_ready_deg=(0.0, 52.0, -138.0, 0.0, -48.0, 0.0),
             arm_smash_deg=(0.0, 82.0, -104.0, 0.0, -26.0, 0.0),
-            arm_max_speed_rad_s=2.15,
-            swing_start_offset_ticks=49,
-            swing_dur_s=0.26,
-            retract_start_s=2.10,
+            arm_max_speed_rad_s=2.40,
+            swing_start_offset_ticks=34,
+            swing_dur_s=0.24,
+            retract_start_s=1.75,
         ),
         "stage7a_unleashed_safe": RLHybridConfig(
             stage_name="stage7a_unleashed_safe",
@@ -563,6 +568,14 @@ class RLV33dHybridController:
             q_legs[4:6] += dp
             q_legs[6:8] -= dp
             q_legs[0:4] += dr * self._side_sign
+            # Optional real-robot front-calf takeoff lead during push phase (prevents rear-first tail kick)
+            push_fb = float(self.cfg.rl_push_front_calf_bias_rad)
+            if abs(push_fb) > 1e-6 and (self.t_crouch0_s + 0.24 <= sim_t <= self.t_takeoff_s + 0.02):
+                u_fb = _smoothstep((sim_t - (self.t_crouch0_s + 0.24)) / 0.04) * (
+                    1.0 - _smoothstep((sim_t - (self.t_takeoff_s - 0.02)) / 0.04)
+                )
+                q_legs[8:10] += push_fb * u_fb
+                q_legs[10:12] -= 0.55 * push_fb * u_fb
             q_legs = np.clip(q_legs, self._leg_lo, self._leg_hi)
             self._last_rl_leg_cmd = q_legs.copy()
             act = np.clip((q_legs - self._default_q18[:12]) / 0.55, -1.0, 1.0)
@@ -573,18 +586,21 @@ class RLV33dHybridController:
             q_rec, act = self._recovery_ctrl.step_numpy(obs, rec_sim_t, dt_s=dt_s)
             u_out = _smoothstep((sim_t - self.t_rec_s) / self.cfg.handoff_blend_s)
             q_legs = (1.0 - u_out) * self._last_rl_leg_cmd + u_out * q_rec[:12]
-            # Causal IMU landing anti-buckle brace:
+            # Causal IMU landing anti-buckle brace with smooth 0.25s tail fade-out (zero hard-cutoff step!):
             #   - Nose-down (gx > +0.10): extend front calves to stop forward face-plant
             #   - Nose-up   (gx < -0.10, Stage 7 unleashed): extend rear calves to stop rear tail-strike / back-flip
-            if sim_t < self.t_rec_s + float(self.cfg.anti_buckle_window_s):
+            ab_win = float(self.cfg.anti_buckle_window_s)
+            dt_rec = sim_t - self.t_rec_s
+            if dt_rec < ab_win:
+                ab_fade = 1.0 - _smoothstep((dt_rec - max(0.0, ab_win - 0.25)) / 0.25)
                 if gx > 0.10:
-                    nose_down_brace = min(
+                    nose_down_brace = ab_fade * min(
                         float(self.cfg.anti_buckle_max_rad),
                         float(self.cfg.anti_buckle_gain) * (gx - 0.10),
                     )
                     q_legs[8:10] += nose_down_brace
                 elif self._has_feedforward and gx < -0.10:
-                    nose_up_brace = min(
+                    nose_up_brace = ab_fade * min(
                         float(self.cfg.anti_buckle_max_rad),
                         float(self.cfg.anti_buckle_gain) * (-gx - 0.10),
                     )
