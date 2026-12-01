@@ -358,33 +358,34 @@ class SmallAreaWalkStageConfig:
     enable_swing: bool = True
     # Locomotion PD gains (for cpg_ik: crisp 20.71 kg tracking using Go2 calf's 45.4 Nm capability;
     # for mlp fallback: original Isaac Sim 48/48 verified 27.8 / 0.72 gains)
-    walk_leg_kp: float = 45.0
+    walk_leg_kp: float = 50.0
     walk_leg_kd: float = 1.25
-    walk_calf_kp_scale: float = 1.22
+    walk_calf_kp_scale: float = 1.20
     walk_calf_kd_scale: float = 1.20
-    stand_leg_kp: float = 45.0
+    stand_leg_kp: float = 48.0
     stand_leg_kd: float = 1.25
-    # Runner pre-position target gain (smooth 60->45 taper, zero stiffness drop into walk)
-    leg_kp: float = 45.0
+    # Runner pre-position target gain (smooth 60->48 taper, zero stiffness drop into walk)
+    leg_kp: float = 48.0
     leg_kd: float = 1.25
     # Symmetric diagonal-trot CPG + IK geometry & balance parameters (active when gait_mode="cpg_ik")
     cpg_freq_hz: float = 2.0
-    cpg_duty_factor: float = 0.56
+    cpg_duty_factor: float = 0.55
     cpg_body_height_m: float = 0.295
     cpg_stance_y_m: float = 0.152
     cpg_front_x_m: float = 0.185
     cpg_rear_x_m: float = -0.235
     cpg_rear_z_bias_m: float = -0.010
-    cpg_swing_lift_front_m: float = 0.055
-    cpg_swing_lift_rear_m: float = 0.065
-    cpg_stance_push_m: float = 0.008
+    cpg_swing_lift_front_m: float = 0.080
+    cpg_swing_lift_rear_m: float = 0.090
+    cpg_stance_push_m: float = 0.014
+    cpg_stride_ff_gain: float = 1.50
     cpg_roll_z_kp: float = 0.085
     cpg_roll_z_kd: float = 0.014
     cpg_pitch_z_kp: float = 0.080
     cpg_pitch_z_kd: float = 0.014
-    cpg_raibert_vel_gain: float = 0.08
+    cpg_raibert_vel_gain: float = 0.02
     cpg_roll_capture_gain: float = 0.12
-    cpg_pitch_capture_gain: float = 0.06
+    cpg_pitch_capture_gain: float = 0.05
     # Frozen MLP payload adaptation parameters (restored to exact Isaac Sim 48/48 verified values for gait_mode="mlp")
     action_gain: float = 0.90
     thigh_offset_rad: float = 0.042
@@ -393,12 +394,12 @@ class SmallAreaWalkStageConfig:
     pitch_fb_gain: float = 0.16
     roll_fb_gain: float = -0.30
     # Bounded omnidirectional velocity envelope (m/s, rad/s) & acceleration slew limits
-    vx_min_mps: float = -0.08
-    vx_max_mps: float = 0.28
-    vy_min_mps: float = -0.08
-    vy_max_mps: float = 0.14
-    wz_max_rad_s: float = 0.38
-    max_acc_xyz: tuple[float, float, float] = (0.40, 0.26, 0.65)
+    vx_min_mps: float = -0.10
+    vx_max_mps: float = 0.34
+    vy_min_mps: float = -0.12
+    vy_max_mps: float = 0.18
+    wz_max_rad_s: float = 0.48
+    max_acc_xyz: tuple[float, float, float] = (0.48, 0.30, 0.75)
     pos_kp_xy: tuple[float, float] = (0.90, 0.80)
     yaw_kp: float = 1.20
     goal_pos_tol_m: float = 0.040
@@ -429,11 +430,11 @@ def get_small_walk_stages() -> dict[str, SmallAreaWalkStageConfig]:
             ),
             default_duration_s=3.8,
             gait_mode="cpg_ik",
-            walk_leg_kp=45.0,
+            walk_leg_kp=50.0,
             walk_leg_kd=1.25,
-            stand_leg_kp=45.0,
+            stand_leg_kp=48.0,
             stand_leg_kd=1.25,
-            leg_kp=45.0,
+            leg_kp=48.0,
             leg_kd=1.25,
             segments=(
                 SmallAreaWalkSegment(0.00, 0.80, "STAND_READY", "站立预备", 0.00, 0.00, 0.0, want_walk=False, allow_stand=True),
@@ -462,11 +463,11 @@ def get_small_walk_stages() -> dict[str, SmallAreaWalkStageConfig]:
             ),
             default_duration_s=6.8,
             gait_mode="cpg_ik",
-            walk_leg_kp=45.0,
+            walk_leg_kp=50.0,
             walk_leg_kd=1.25,
-            stand_leg_kp=45.0,
+            stand_leg_kp=48.0,
             stand_leg_kd=1.25,
-            leg_kp=45.0,
+            leg_kp=48.0,
             leg_kd=1.25,
             segments=(
                 SmallAreaWalkSegment(0.00, 0.85, "STAND_READY", "站立预备", 0.00, 0.00, 0.0, want_walk=False, allow_stand=True),
@@ -484,11 +485,11 @@ def get_small_walk_stages() -> dict[str, SmallAreaWalkStageConfig]:
             ),
             default_duration_s=11.0,
             gait_mode="cpg_ik",
-            walk_leg_kp=45.0,
+            walk_leg_kp=50.0,
             walk_leg_kd=1.25,
-            stand_leg_kp=45.0,
+            stand_leg_kp=48.0,
             stand_leg_kd=1.25,
-            leg_kp=45.0,
+            leg_kp=48.0,
             leg_kd=1.25,
             segments=(
                 SmallAreaWalkSegment(0.00, 0.85, "STAND_READY", "站立预备", 0.00, 0.00, 0.0, want_walk=False, allow_stand=True),
@@ -766,11 +767,13 @@ class SmallAreaWalkController:
         for leg in range(4):
             rx = float(nom_feet[leg, 0])
             ry = float(nom_feet[leg, 1])
-            # Desired foot ground sweep velocity in body frame from (vx, vy, wz)
+            # Desired foot ground sweep velocity in body frame from (vx, vy, wz),
+            # scaled by stride_ff_gain to compensate real 20.71 kg stance/swing tracking compliance
             vx_leg = vx_c - wz_c * ry
             vy_leg = vy_c + wz_c * rx
-            hx = float(np.clip(0.5 * t_stance * vx_leg, -0.095, 0.095))
-            hy = float(np.clip(0.5 * t_stance * vy_leg, -0.055, 0.055))
+            sff = float(self.cfg.cpg_stride_ff_gain)
+            hx = float(np.clip(0.5 * t_stance * sff * vx_leg, -0.105, 0.105))
+            hy = float(np.clip(0.5 * t_stance * sff * vy_leg, -0.065, 0.065))
 
             phi = (self._cpg_phase + phase_offsets[leg]) % 1.0
             h_clear = float(self.cfg.cpg_swing_lift_front_m if leg < 2 else self.cfg.cpg_swing_lift_rear_m)
