@@ -372,13 +372,14 @@ class SmallAreaWalkStageConfig:
     cpg_duty_factor: float = 0.55
     cpg_body_height_m: float = 0.295
     cpg_stance_y_m: float = 0.152
-    cpg_front_x_m: float = 0.185
-    cpg_rear_x_m: float = -0.235
+    cpg_front_x_m: float = 0.160
+    cpg_rear_x_m: float = -0.260
     cpg_rear_z_bias_m: float = -0.010
     cpg_swing_lift_front_m: float = 0.080
     cpg_swing_lift_rear_m: float = 0.090
     cpg_stance_push_m: float = 0.014
-    cpg_stride_ff_gain: float = 1.50
+    cpg_stride_ff_gain: float = 1.15
+    cpg_drive_bias_s: float = 0.115  # Shifts stance center backward (-k*v_cmd) so legs propel forward instead of braking
     cpg_roll_z_kp: float = 0.085
     cpg_roll_z_kd: float = 0.014
     cpg_pitch_z_kp: float = 0.080
@@ -767,13 +768,22 @@ class SmallAreaWalkController:
         for leg in range(4):
             rx = float(nom_feet[leg, 0])
             ry = float(nom_feet[leg, 1])
-            # Desired foot ground sweep velocity in body frame from (vx, vy, wz),
-            # scaled by stride_ff_gain to compensate real 20.71 kg stance/swing tracking compliance
+            # Desired foot ground sweep velocity in body frame from (vx, vy, wz):
+            # Shift sweep center opposite to v_leg (`-cpg_drive_bias_s * v_leg`) so touchdown lands
+            # near the hip (eliminating landing braking shock) and stance pushes behind the hip to propel!
             vx_leg = vx_c - wz_c * ry
             vy_leg = vy_c + wz_c * rx
             sff = float(self.cfg.cpg_stride_ff_gain)
-            hx = float(np.clip(0.5 * t_stance * sff * vx_leg, -0.105, 0.105))
-            hy = float(np.clip(0.5 * t_stance * sff * vy_leg, -0.065, 0.065))
+            k_bias = float(self.cfg.cpg_drive_bias_s)
+            bx = float(np.clip(-k_bias * vx_leg, -0.055, 0.055))
+            by = float(np.clip(-0.80 * k_bias * vy_leg, -0.035, 0.035))
+            hx = float(np.clip(0.5 * t_stance * sff * vx_leg, -0.085, 0.085))
+            hy = float(np.clip(0.5 * t_stance * sff * vy_leg, -0.055, 0.055))
+
+            x_td = float(np.clip(bx + hx + dx_cap, -0.110, 0.110))
+            x_lo = float(np.clip(bx - hx, -0.120, 0.110))
+            y_td = float(np.clip(by + hy + dy_cap, -0.075, 0.075))
+            y_lo = float(np.clip(by - hy, -0.075, 0.075))
 
             phi = (self._cpg_phase + phase_offsets[leg]) % 1.0
             h_clear = float(self.cfg.cpg_swing_lift_front_m if leg < 2 else self.cfg.cpg_swing_lift_rear_m)
@@ -782,23 +792,19 @@ class SmallAreaWalkController:
                 dx_gait, dy_gait, dz_gait = 0.0, 0.0, 0.0
                 stance_weight = 1.0
             elif phi < duty:
-                # Stance phase: C0-continuous with swing touchdown (hx+dx_cap -> -hx) + active stance push-down
+                # Stance phase: C0-continuous sweep from touchdown (x_td) to backward push-off (x_lo)
                 u_st = phi / duty
-                x_start = float(np.clip(hx + dx_cap, -0.115, 0.115))
-                y_start = float(np.clip(hy + dy_cap, -0.075, 0.075))
-                dx_gait = amp * (x_start + u_st * ((-hx) - x_start))
-                dy_gait = amp * (y_start + u_st * ((-hy) - y_start))
+                dx_gait = amp * (x_td + u_st * (x_lo - x_td))
+                dy_gait = amp * (y_td + u_st * (y_lo - y_td))
                 dz_gait = -amp * float(self.cfg.cpg_stance_push_m) * math.sin(math.pi * u_st)
                 stance_weight = 1.0
             else:
-                # Swing phase: cycloid horizontal reset (-h -> +h + capture) + high guaranteed vertical clearance
+                # Swing phase: cycloid horizontal reset (x_lo -> x_td) + high guaranteed vertical clearance
                 u_sw = (phi - duty) / max(1.0 - duty, 1e-6)
                 s_cyc = u_sw - math.sin(2.0 * math.pi * u_sw) / (2.0 * math.pi)
-                x_end = float(np.clip(hx + dx_cap, -0.115, 0.115))
-                y_end = float(np.clip(hy + dy_cap, -0.075, 0.075))
-                dx_gait = amp * ((-hx) + s_cyc * (x_end - (-hx)))
-                dy_gait = amp * ((-hy) + s_cyc * (y_end - (-hy)))
-                # Smooth fast-liftoff vertical bell (sin^1.35): guarantees full 5.5-6.5 cm knee-flexion clearance
+                dx_gait = amp * (x_lo + s_cyc * (x_td - x_lo))
+                dy_gait = amp * (y_lo + s_cyc * (y_td - y_lo))
+                # Smooth fast-liftoff vertical bell (sin^1.35): guarantees full 8-9 cm knee-flexion clearance
                 dz_gait = amp * h_clear * (math.sin(math.pi * u_sw) ** 1.35)
                 stance_weight = 0.25
 
