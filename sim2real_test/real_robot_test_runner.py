@@ -65,6 +65,10 @@ from sim2real_test.intercept_planner import (
     ShuttlecockTrajectoryPredictor,
     solve_safe_overhead_strike,
 )
+from sim2real_test.rl_hybrid_controller import (
+    RLV33dHybridController,
+    get_rl_hybrid_stages,
+)
 from sim2real_test.safe_motion_controller import (
     DEFAULT_QUAD_LIMITS_18X2,
     DEFAULT_QUAD_Q18_RAD,
@@ -73,6 +77,33 @@ from sim2real_test.safe_motion_controller import (
     SafetyGuardConfig,
     get_commissioning_stages,
 )
+
+
+def _create_stage_controller(
+    stage_name: str,
+    *,
+    start_from_ready_arm: bool = False,
+) -> tuple[Any, Any]:
+    """Instantiate SafeMotionFlowController (Stages 0..5B) or RLV33dHybridController (Stages 6A/6B)."""
+    rl_stages = get_rl_hybrid_stages()
+    if stage_name in rl_stages:
+        ctrl = RLV33dHybridController(
+            rl_stages[stage_name],
+            start_from_ready_arm=start_from_ready_arm,
+        )
+        return ctrl.stage, ctrl
+    comm_stages = get_commissioning_stages()
+    if stage_name not in comm_stages:
+        avail = list(comm_stages.keys()) + list(rl_stages.keys())
+        raise KeyError(f"Unknown stage {stage_name!r}; available stages: {avail}")
+    stage_cfg = comm_stages[stage_name]
+    ctrl = SafeMotionFlowController(
+        stage_cfg,
+        num_envs=1,
+        device="cpu",
+        start_from_ready_arm=start_from_ready_arm,
+    )
+    return stage_cfg, ctrl
 
 
 def _quat_wxyz_to_projected_gravity(quat_wxyz: np.ndarray) -> np.ndarray:
@@ -118,8 +149,7 @@ def run_dry_run(
     intercept_target_xyz: tuple[float, float, float] | None = None,
 ) -> dict[str, Any]:
     """Execute a complete 100 Hz offline dry-run verifying packet encoding, limits, and E-stop."""
-    stage_cfg = get_commissioning_stages()[stage_name]
-    ctrl = SafeMotionFlowController(stage_cfg, num_envs=1, device="cpu")
+    stage_cfg, ctrl = _create_stage_controller(stage_name, start_from_ready_arm=False)
     intercept_plan_dict: dict[str, Any] | None = None
     if intercept_target_xyz is not None or stage_name == "stage4_triggered_intercept":
         tgt = DEFAULT_INTERCEPT_TARGET_XYZ if intercept_target_xyz is None else tuple(float(v) for v in intercept_target_xyz)
@@ -164,7 +194,8 @@ def run_dry_run(
         q_meas = q_meas + 0.55 * (q_cmd - q_meas)
         prev_q = q_cmd.copy()
 
-        airborne = stage_cfg.enable_jump and (ctrl.t_takeoff_s <= sim_t <= ctrl.t_takeoff_s + 0.30)
+        air_win = float(getattr(stage_cfg, "airborne_guard_window_s", 0.35))
+        airborne = stage_cfg.enable_jump and (ctrl.t_takeoff_s <= sim_t <= ctrl.t_takeoff_s + air_win)
         verdict = guard.check(
             gravity_b=gravity_b,
             q_meas_18=q_meas,
@@ -879,8 +910,7 @@ def run_live_hardware(
     from unitree_sdk2py.idl.unitree_go.msg.dds_ import LowCmd_, LowState_
     from unitree_sdk2py.utils.crc import CRC
 
-    stage_cfg = get_commissioning_stages()[stage_name]
-    ctrl = SafeMotionFlowController(stage_cfg, num_envs=1, device="cpu", start_from_ready_arm=True)
+    stage_cfg, ctrl = _create_stage_controller(stage_name, start_from_ready_arm=True)
     guard = RealRobotSafetyGuard(SafetyGuardConfig())
     crc = CRC()
 
@@ -1128,8 +1158,10 @@ def run_live_hardware(
                 pkt, q_cmd = ctrl.step_hardware_packet(tick, sim_t, obs, prev_target_q_18=prev_q)
                 if not stage_cfg.enable_swing:
                     q_cmd[12:] = q_target_init[12:]
-                airborne = stage_cfg.enable_jump and (ctrl.t_takeoff_s <= sim_t <= ctrl.t_takeoff_s + 0.35)
-                in_dynamic_jump = stage_cfg.enable_jump and (ctrl.t_crouch0_s <= sim_t <= ctrl.t_takeoff_s + 0.55)
+                air_win = float(getattr(stage_cfg, "airborne_guard_window_s", 0.35))
+                dyn_win = float(getattr(stage_cfg, "dynamic_jump_window_s", 0.55))
+                airborne = stage_cfg.enable_jump and (ctrl.t_takeoff_s <= sim_t <= ctrl.t_takeoff_s + air_win)
+                in_dynamic_jump = stage_cfg.enable_jump and (ctrl.t_crouch0_s <= sim_t <= ctrl.t_takeoff_s + dyn_win)
                 v = guard.check(
                     gravity_b=grav,
                     q_meas_18=q_meas,
@@ -1338,8 +1370,7 @@ def run_intercept_hardware(
     from unitree_sdk2py.idl.unitree_go.msg.dds_ import LowCmd_, LowState_
     from unitree_sdk2py.utils.crc import CRC
 
-    stage_cfg = get_commissioning_stages()[stage_name]
-    ctrl = SafeMotionFlowController(stage_cfg, num_envs=1, device="cpu", start_from_ready_arm=True)
+    stage_cfg, ctrl = _create_stage_controller(stage_name, start_from_ready_arm=True)
     guard = RealRobotSafetyGuard(SafetyGuardConfig())
     crc = CRC()
 
@@ -1611,7 +1642,7 @@ def run_intercept_hardware(
             abort_to_sit = False
 
             while shots_done < max(1, int(max_shots)) and not abort_to_sit:
-                stand_sim_t = 0.70 if shots_done == 0 else shot_duration_s
+                stand_sim_t = 0.70
                 print(
                     f"[INTERCEPT] Shot {shots_done + 1}/{max_shots} ARMED_WAIT | "
                     f"Trigger: [t/T] or Remote [R1 / L1+A] or UDP :{bound_port}"
@@ -1813,8 +1844,10 @@ def run_intercept_hardware(
                     pkt, q_cmd = ctrl.step_hardware_packet(global_tick, sim_t, obs, prev_target_q_18=prev_q)
                     if not stage_cfg.enable_swing:
                         q_cmd[12:] = q_target_init[12:]
-                    airborne = stage_cfg.enable_jump and (ctrl.t_takeoff_s <= sim_t <= ctrl.t_takeoff_s + 0.35)
-                    in_dynamic_jump = stage_cfg.enable_jump and (ctrl.t_crouch0_s <= sim_t <= ctrl.t_takeoff_s + 0.55)
+                    air_win = float(getattr(stage_cfg, "airborne_guard_window_s", 0.35))
+                    dyn_win = float(getattr(stage_cfg, "dynamic_jump_window_s", 0.55))
+                    airborne = stage_cfg.enable_jump and (ctrl.t_takeoff_s <= sim_t <= ctrl.t_takeoff_s + air_win)
+                    in_dynamic_jump = stage_cfg.enable_jump and (ctrl.t_crouch0_s <= sim_t <= ctrl.t_takeoff_s + dyn_win)
                     v = guard.check(
                         gravity_b=grav,
                         q_meas_18=q_meas,
@@ -1860,6 +1893,66 @@ def run_intercept_hardware(
                 shots_done += 1
                 scheduler.reset_for_next_shot()
                 print(f"[INTERCEPT] Shot {shots_done}/{max_shots} completed & recovered upright!", flush=True)
+
+                # Smoothly re-center Go2 legs back to neutral pre-stand before the next shot so
+                # Shot 2/3 start from the exact same upright geometry as Shot 1 (full consistent jump height!).
+                if shots_done < max(1, int(max_shots)):
+                    q_rearm_start = last_q_cmd.copy()
+                    q_rearm_end = last_q_cmd.copy()
+                    q_rearm_end[:12] = DEFAULT_QUAD_Q18_RAD[:12]
+                    n_rearm = 50  # 0.50 s gentle smoothstep blend
+                    t_rearm0 = time.monotonic()
+                    for r_idx in range(n_rearm):
+                        frac = (r_idx + 1) / n_rearm
+                        u = frac * frac * (3.0 - 2.0 * frac)
+                        q_rearm = q_rearm_start + u * (q_rearm_end - q_rearm_start)
+                        age, grav, gyro, q_meas, _, temps, tau_est, foot_force = _read_robot_state()
+                        udp_estop = None
+                        for m in udp.poll_messages():
+                            if str(m.get("cmd") or m.get("type") or "").strip().lower() == "estop":
+                                udp_estop = f"udp_estop:{m.get('reason', 'remote')}"
+                        manual_estop = udp_estop or _poll_manual_estop(
+                            kbd=kbd,
+                            lowstate_msg=latest_state["msg"],
+                            signal_reasons=signal_estop_reasons,
+                        )
+                        v = guard.check(
+                            gravity_b=grav,
+                            q_meas_18=q_meas,
+                            q_cmd_18=q_rearm,
+                            motor_temps_12=temps,
+                            state_age_s=age,
+                            airborne=False,
+                            external_estop_reason=manual_estop,
+                        )
+                        _record_tick(
+                            "REARM_CENTER", 0.70, grav, gyro, q_meas, q_rearm, temps, v, tau_est, foot_force
+                        )
+                        if not v.safe:
+                            raise RuntimeError(f"E-STOP during multi-shot re-center: {v.reason}")
+                        prev_q = q_rearm.copy()
+                        last_q_cmd = q_rearm.copy()
+                        pkt = build_hardware_packet(
+                            global_tick,
+                            0.70,
+                            q_rearm,
+                            joint_limits_18x2=DEFAULT_QUAD_LIMITS_18X2,
+                            phase_name="REARM_CENTER",
+                        )
+                        cmd = _make_go2_lowcmd(
+                            unitree_go_msg_dds__LowCmd_,
+                            crc,
+                            q_sdk_12=pkt.go2_q_sdk_rad,
+                            kp_12=[target_kp] * 12,
+                            kd_12=[target_kd] * 12,
+                        )
+                        pub.Write(cmd)
+                        global_tick += 1
+                        rem = (t_rearm0 + (r_idx + 1) * CONTROL_DT_S) - time.monotonic()
+                        if rem > 0:
+                            time.sleep(rem)
+                    ctrl.reset_integrators()
+                    ctrl.sync_arm_cmd_rad(last_q_cmd[12:])
 
             # Step 3: Post-session calm upright hold until ENTER / L2+A
             if (not abort_to_sit) and hold_after_motion and kbd.enabled:
@@ -2041,6 +2134,10 @@ def main() -> None:
             "stage2_gentle_hop",
             "stage3_full_motion",
             "stage4_triggered_intercept",
+            "stage5a_high_jump",
+            "stage5b_max_jump",
+            "stage6a_rl_v33d_safe",
+            "stage6b_rl_v33d_max",
         ),
         default="stage3_full_motion",
     )

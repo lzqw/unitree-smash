@@ -237,3 +237,60 @@
   - 第 2 发（极限低球 `(0.38, 0.0, 1.08)`）：真实滞空 `0.32 s`，腾空最大倾角 `18.3°`，稳态 **`1.9°`**；
   - 第 3 发（高斜 50 Hz 气动球流 `(0.247, +0.141, 1.273)`，`J1=+32.7°`）：真实滞空 `0.33 s`，腾空最大倾角 `18.3°`（横滚 `< 3.4°`），稳态 **`2.5°`**。
 
+---
+
+## 10. 高跳实测方案 A & 方案 B（`stage5a/5b` + `stage6a/6b`，零训练纯 NumPy）
+
+在路线 B1 8/8 零摔倒真机验收（`e138a228`）后，通过对 v2 实测 `tau_est` 遥测分析确认 **真机 Go2 小腿通过连杆机构实际输出力矩可达 `45.4 Nm`**（而非 USD 保守默认值 `23.5 Nm`）。据此同时构建并验证了两套真机高跳测试方案，均 **零训练、纯 NumPy 100 Hz 运行（p99 `< 1 ms`）、全链路支持 `live` 与 `intercept` 模式**：
+
+### 10.1 两套方案架构与核心亮点
+- **方案 A：两级高跳阶梯（`stage5a_high_jump` / `stage5b_max_jump`，基于真机已验证 `SafeMotionFlowController`）**
+  - 加深下蹲与蹬伸行程（`90%` / `93%`），起跳推离阶段动态提升 `Kp`（`35 -> 37.5 / 38.5`）并在离地后平滑回落至 `35.0` 保证柔和着陆；
+  - 加入 `65–72 ms` 下蹲→蹬伸柔化斜坡消除 `J2` 瞬态惯性力矩尖峰，加大空中收腿幅度（`tuck_calf_scale = 1.40 / 1.55`），搭配居中平衡 `J2_ready = 54°` 的 0g 空中挥拍；
+  - 修复了多发连跳中第 2/3 发高度衰减问题：在 `run_intercept_hardware` 连发间隙新增 `0.50 s` `REARM_CENTER` 平滑回中，保证每一发从与第 1 发完全一致的中立站姿起跳。
+- **方案 B：冠军 RL 混合高跳（`stage6a_rl_v33d_safe` / `stage6b_rl_v33d_max`，`sim2real_test/rl_hybrid_controller.py`）**
+  - 从冻结冠军强化学习策略 **`V33d BacklineGuard`**（`final_joint_complete5_optimal.pt` + `G07 base`，附完整 SHA256 溯源）提取 100 Hz 深蹲→爆发起跳→深度收腿轨迹并保存为纯 NumPy 文件 `sim2real_test/weights/v33d_rl_jump_profile.npz`（22.5 KB，零 PyTorch 依赖）；
+  - 对 12 路腿部关节做严格左右对称化、硬限位内缩 `>= 0.06 rad`、地面下蹲防触底保护与因果板载 IMU 俯仰/横滚稳定；
+  - 空中最高点后平滑移交至真机已验证零摔倒着陆缓冲与直立恢复控制器（含因果 IMU 前倾防屈膝反射），搭配 0g 高位挥拍，PiPER 峰值力矩低至 **`0.60x–0.81x`**！
+
+### 10.2 工作站双频 PhysX Sim-to-Real 压测结果（500 Hz 32 车道 + 2000 Hz 16 车道）
+在 `quadsmash_full_racket_v4_r3.usd` 上覆盖全部 4 级 Sim-to-Real 压测工况（`nominal`、`real_sensors_latency`、`real_dynamics_mismatch`、`real_combined_sim2real`）× 双小腿力矩模型（保守 `23.5 Nm` 与真机实测 `45.4 Nm`）：
+- **2000 Hz 高精度交叉复核（16/16）**：**16/16 (100.0%) 零摔倒、16/16 (100.0%) 严格零机身触地、16/16 (100.0%) 硬件洁净**，最差着陆倾角仅 **`3.3°`**，终态均值 **`0.6°`**，PiPER 最大力矩比 `0.98x`（`45.4 Nm` 下仅 `0.72x–0.81x`）。
+- **500 Hz 全量压测（32/32）**：**32/32 (100.0%) 硬件洁净（PiPER ≤ `0.98x`）+ 32/32 (100.0%) 直立恢复（最差着陆倾角 `2.9°`，终态均值 `0.6°`）**；真机 `45.4 Nm` 全部 **16/16 (100%)** 且方案 B 全量 **16/16 (100%)** 严格零机身触地。
+
+| 阶段 | 方案 | 真机 45.4 Nm 机身最高 z | 四脚齐离地高度 | 腾空时长 | 拍心最高 z（拍顶估算） | 最差着陆倾角 | PiPER 峰值力矩比 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `stage3/4`（基准） | 现役实测基线 | `~0.49 m` | `~20 cm` | `0.30 s` | `~1.48 m` (`~1.60 m`) | `4.9°` | `0.88x` |
+| **`stage5a_high_jump`** | 方案 A Rung 1 | `0.58–0.63 m` | **`29–34 cm`** | `0.44–0.49 s` | `1.62–1.68 m` (`~1.76 m`) | `2.1°–3.3°` | **`0.81x`** |
+| **`stage5b_max_jump`** | 方案 A Rung 2 | `0.59–0.65 m` | **`31–37 cm`** | `0.45–0.50 s` | `1.63–1.69 m` (`~1.78 m`) | `2.0°–3.3°` | **`0.81x`** |
+| **`stage6a_rl_v33d_safe`** | 方案 B Rung 1 (72%) | `0.59–0.63 m` | **`36–40 cm`** | `0.45–0.50 s` | `1.60–1.64 m` (`~1.74 m`) | **`1.9°–2.2°`** | **`0.72x–0.81x`** |
+| **`stage6b_rl_v33d_max`** | 方案 B Rung 2 (80%) | **`0.63–0.66 m`** | **`43–46 cm`** | **`0.50–0.53 s`** | **`1.64–1.66 m` (`~1.78 m`)** | **`2.3°–2.4°`** | **`0.75x–0.79x`** |
+
+### 10.3 笔记本真机渐进测试命令（务必全程挂上方保护绳 + 铺防滑垫 + 电机温度 `< 55°C`）
+建议按 **方案 A（5A → 5B）→ 方案 B（6A → 6B）** 循序渐进测试，每次测试后先查遥测 `live_logs/` 中的 `foot_force` 滞空时长与最大倾角，确认稳定再升档：
+```bash
+cd ~/quadsmash_real_test
+
+# 0. 离线纯 NumPy 零动作自检（先验证 4 个阶段全部 PASS）
+for st in stage5a_high_jump stage5b_max_jump stage6a_rl_v33d_safe stage6b_rl_v33d_max; do
+  PYTHONPATH=. .venv/bin/python sim2real_test/real_robot_test_runner.py --mode dry-run --stage "$st"
+done
+
+# 1. 方案 A - Rung 1（推荐高跳第一跳：四脚离地 ~29-34 cm）
+./run_stage5_high_jump.sh
+
+# 2. 方案 A - Rung 2（5A 稳健后升级：四脚离地 ~31-37 cm）
+./run_stage5_high_jump.sh --stage stage5b_max_jump
+
+# 3. 方案 B - Rung 1（冠军 V33d RL 72% 幅度：四脚离地 ~36-40 cm，着陆极稳）
+./run_stage6_rl_v33d.sh
+
+# 4. 方案 B - Rung 2（6A 稳健后冲击极限：四脚离地 ~43-46 cm，拍顶 ~1.78 m！）
+./run_stage6_rl_v33d.sh --stage stage6b_rl_v33d_max
+
+# 可选：将高跳方案与外部触发 / UDP / 遥控器 R1 结合（--mode intercept）
+./run_stage6_rl_v33d.sh --mode intercept --stage stage6a_rl_v33d_safe --max-shots 2
+```
+- **急停保持完全一致**：Go2 遥控 `L2+B / L1+L2 / Start`、键盘 `SPACE / ESC / Ctrl+C`、`./emergency_stop.sh` 随时一键生效；完成后按 `ENTER` 或遥控 `L2+A` 温和缓趴。
+
+

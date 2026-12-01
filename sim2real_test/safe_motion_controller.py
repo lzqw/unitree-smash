@@ -183,8 +183,18 @@ class SafeMotionStageConfig:
     # Go2 low-level PD gains (sim default 25/0.5; non-jump standing stages can use stiffer 35/1.0)
     leg_kp: float = 25.0
     leg_kd: float = 0.5
+    # Optional push-phase dynamic Kp boost (tapered smoothly back to leg_kp after takeoff for soft landing)
+    leg_push_kp: float | None = None
     # Optional calf push-bias coupling (multiplies front_bias on calves during push: front -bias, rear +bias)
     push_calf_bias_scale: float = 0.0
+    # Optional airborne tuck scaling relative to frozen G04 elite tuck_thigh / tuck_calf
+    tuck_thigh_scale: float = 1.0
+    tuck_calf_scale: float = 1.0
+    # Optional crouch->push smoothstep onset ramp (s) to prevent single-tick J2 inertial torque spikes
+    push_onset_ramp_s: float = 0.0
+    # SafetyGuard airborne & dynamic-jump guard windows after takeoff (s)
+    airborne_guard_window_s: float = 0.35
+    dynamic_jump_window_s: float = 0.55
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -296,6 +306,86 @@ def get_commissioning_stages() -> dict[str, SafeMotionStageConfig]:
             leg_kp=35.0,
             leg_kd=1.0,
             push_calf_bias_scale=1.15,
+        ),
+        "stage5a_high_jump": SafeMotionStageConfig(
+            stage_name="stage5a_high_jump",
+            label_zh="阶段5A：方案A 高跳阶梯 Rung 1（90%深蹲+动态推力Kp+0g空中挥拍）",
+            description=(
+                "Plan A Rung 1 athletic high jump built on the real-robot-verified Stage 3/4 controller: "
+                "90% G04 crouch/extension stroke, dynamic push-phase Kp=37.5 tapering back to 35 for soft landing, "
+                "enhanced midair leg tuck, and centered J2=54 deg 0g midair overhead smash."
+            ),
+            enable_jump=True,
+            enable_swing=True,
+            crouch_scale=0.90,
+            extend_thigh=0.88,
+            extend_calf=0.96,
+            push_time_s=0.164,
+            front_bias=-0.14,
+            catch_rec_posture=-0.17,
+            catch_damp=0.105,
+            catch_front_bias=-0.11,
+            settle_front_bias=0.0,
+            settle_t0_s=1.70,
+            settle_dur_s=0.45,
+            arm_ready_deg=(0.0, 54.0, -138.0, 0.0, -48.0, 0.0),
+            arm_peak_deg=(0.0, 54.0, -138.0, 0.0, -48.0, 0.0),
+            arm_smash_deg=(0.0, 82.0, -104.0, 0.0, -26.0, 0.0),
+            arm_max_speed_rad_s=2.15,
+            swing_start_offset_s=0.05,
+            swing_peak_dur_s=0.01,
+            swing_smash_dur_s=0.26,
+            piper_swing_speed_pct=100,
+            retract_delay_s=0.68,
+            leg_kp=35.0,
+            leg_kd=1.0,
+            leg_push_kp=37.5,
+            push_calf_bias_scale=0.50,
+            tuck_thigh_scale=1.30,
+            tuck_calf_scale=1.40,
+            push_onset_ramp_s=0.065,
+            airborne_guard_window_s=0.58,
+            dynamic_jump_window_s=0.85,
+        ),
+        "stage5b_max_jump": SafeMotionStageConfig(
+            stage_name="stage5b_max_jump",
+            label_zh="阶段5B：方案A 极限高跳 Rung 2（93%深蹲+动态推力Kp38.5+深度收腿）",
+            description=(
+                "Plan A Rung 2 maximum athletic high jump: 93% crouch/extension stroke, "
+                "dynamic push-phase Kp=38.5 tapering back to 35 before touchdown, deep midair tuck, "
+                "smooth 72ms crouch-to-push ramp (<1.0x PiPER torque), and 0g midair overhead smash."
+            ),
+            enable_jump=True,
+            enable_swing=True,
+            crouch_scale=0.93,
+            extend_thigh=0.92,
+            extend_calf=0.98,
+            push_time_s=0.168,
+            front_bias=-0.14,
+            catch_rec_posture=-0.17,
+            catch_damp=0.105,
+            catch_front_bias=-0.11,
+            settle_front_bias=0.0,
+            settle_t0_s=1.72,
+            settle_dur_s=0.45,
+            arm_ready_deg=(0.0, 54.0, -138.0, 0.0, -48.0, 0.0),
+            arm_peak_deg=(0.0, 54.0, -138.0, 0.0, -48.0, 0.0),
+            arm_smash_deg=(0.0, 82.0, -104.0, 0.0, -26.0, 0.0),
+            arm_max_speed_rad_s=2.15,
+            swing_start_offset_s=0.05,
+            swing_peak_dur_s=0.01,
+            swing_smash_dur_s=0.26,
+            piper_swing_speed_pct=100,
+            retract_delay_s=0.72,
+            leg_kp=35.0,
+            leg_kd=1.0,
+            leg_push_kp=38.5,
+            push_calf_bias_scale=0.50,
+            tuck_thigh_scale=1.35,
+            tuck_calf_scale=1.55,
+            push_onset_ramp_s=0.072,
+            airborne_guard_window_s=0.60,
+            dynamic_jump_window_s=0.90,
         ),
     }
 
@@ -455,6 +545,10 @@ class SafeMotionFlowController:
         np_params[4] = float(stage_cfg.extend_thigh)
         np_params[5] = float(stage_cfg.extend_calf)
         np_params[6] = float(stage_cfg.front_bias)
+        if float(stage_cfg.tuck_thigh_scale) != 1.0:
+            np_params[8] = float(np.clip(np_params[8] * float(stage_cfg.tuck_thigh_scale), -0.96, 0.96))
+        if float(stage_cfg.tuck_calf_scale) != 1.0:
+            np_params[9] = float(np.clip(np_params[9] * float(stage_cfg.tuck_calf_scale), -0.96, 0.96))
         np_params[10] = float(stage_cfg.catch_damp)
         np_params[11] = float(stage_cfg.catch_rec_posture)
         np_params[12] = float(stage_cfg.catch_front_bias)
@@ -658,10 +752,17 @@ class SafeMotionFlowController:
             p_cur[13] = st.catch_pitch_fb + (st.calm_pitch_fb - st.catch_pitch_fb) * u_calm
 
             act = teacher_action(obs_filt, p_cur[None, :].expand(n, -1))
-            if st.push_calf_bias_scale != 0.0 and (self.t_push0_s <= float(sim_t) - 5.0e-4 < self.t_takeoff_s):
+            t_eff = float(sim_t) - 5.0e-4
+            if st.push_calf_bias_scale != 0.0 and (self.t_push0_s <= t_eff < self.t_takeoff_s):
                 cb = float(st.front_bias) * float(st.push_calf_bias_scale)
                 act[:, 8:10] = (act[:, 8:10] - cb).clamp(-1.0, 1.0)
                 act[:, 10:12] = (act[:, 10:12] + cb).clamp(-1.0, 1.0)
+            if st.push_onset_ramp_s > 0.0 and (self.t_push0_s <= t_eff < self.t_push0_s + float(st.push_onset_ramp_s)):
+                u_push = _smoothstep((t_eff - self.t_push0_s) / float(st.push_onset_ramp_s))
+                c_th = p_cur[2]
+                c_ca = -p_cur[3]
+                act[:, 4:8] = (c_th + u_push * (act[:, 4:8] - c_th)).clamp(-1.0, 1.0)
+                act[:, 8:12] = (c_ca + u_push * (act[:, 8:12] - c_ca)).clamp(-1.0, 1.0)
             if sim_t < self.t_crouch0_s:
                 u_pre = _smoothstep(sim_t / 0.30)
                 act[:, 4:8] = st.pre_stand_posture * u_pre
@@ -789,10 +890,17 @@ class SafeMotionFlowController:
             p_cur[13] = st.catch_pitch_fb + (st.calm_pitch_fb - st.catch_pitch_fb) * u_calm
 
             act = teacher_action_numpy(obs_filt, p_cur)
-            if st.push_calf_bias_scale != 0.0 and (self.t_push0_s <= float(sim_t) - 5.0e-4 < self.t_takeoff_s):
+            t_eff = float(sim_t) - 5.0e-4
+            if st.push_calf_bias_scale != 0.0 and (self.t_push0_s <= t_eff < self.t_takeoff_s):
                 cb = float(st.front_bias) * float(st.push_calf_bias_scale)
                 act[8:10] = np.clip(act[8:10] - cb, -1.0, 1.0)
                 act[10:12] = np.clip(act[10:12] + cb, -1.0, 1.0)
+            if st.push_onset_ramp_s > 0.0 and (self.t_push0_s <= t_eff < self.t_push0_s + float(st.push_onset_ramp_s)):
+                u_push = _smoothstep((t_eff - self.t_push0_s) / float(st.push_onset_ramp_s))
+                c_th = float(p_cur[2])
+                c_ca = -float(p_cur[3])
+                act[4:8] = np.clip(c_th + u_push * (act[4:8] - c_th), -1.0, 1.0)
+                act[8:12] = np.clip(c_ca + u_push * (act[8:12] - c_ca), -1.0, 1.0)
             if sim_t < self.t_crouch0_s:
                 u_pre = _smoothstep(sim_t / 0.30)
                 act[4:8] = st.pre_stand_posture * u_pre
@@ -870,6 +978,28 @@ class SafeMotionFlowController:
         q_cmd_18 = np.clip(np.concatenate((q_legs, q_arm)), self._np_limits_18[:, 0], self._np_limits_18[:, 1])
         return q_cmd_18, act
 
+    def current_leg_gains(self, sim_t: float) -> tuple[float, float]:
+        """Return active Go2 (Kp, Kd) at `sim_t` (supports smooth push-phase Kp boost + soft-landing taper)."""
+        base_kp = float(self.stage.leg_kp)
+        base_kd = float(self.stage.leg_kd)
+        push_kp = self.stage.leg_push_kp
+        if push_kp is None or (not self.stage.enable_jump):
+            return base_kp, base_kd
+        p_kp = float(push_kp)
+        t_up0 = self.t_crouch0_s
+        t_up1 = self.t_crouch0_s + 0.12
+        t_dn0 = self.t_takeoff_s + 0.02
+        t_dn1 = self.t_takeoff_s + 0.14
+        if sim_t < t_up0 or sim_t >= t_dn1:
+            return base_kp, base_kd
+        if sim_t < t_up1:
+            u = _smoothstep((sim_t - t_up0) / (t_up1 - t_up0))
+            return base_kp + u * (p_kp - base_kp), base_kd
+        if sim_t < t_dn0:
+            return p_kp, base_kd
+        u = _smoothstep((sim_t - t_dn0) / (t_dn1 - t_dn0))
+        return p_kp + u * (base_kp - p_kp), base_kd
+
     def step_hardware_packet(
         self,
         tick: int,
@@ -895,8 +1025,9 @@ class SafeMotionFlowController:
             recovery_gate_active=bool(sim_t >= self.t_rec_s),
             arm_max_slew_rad_s=float(self.stage.arm_max_speed_rad_s) + 0.5,
         )
-        packet.go2_kp = [float(self.stage.leg_kp)] * 12
-        packet.go2_kd = [float(self.stage.leg_kd)] * 12
+        kp, kd = self.current_leg_gains(sim_t)
+        packet.go2_kp = [kp] * 12
+        packet.go2_kd = [kd] * 12
         return packet, q18
 
 
