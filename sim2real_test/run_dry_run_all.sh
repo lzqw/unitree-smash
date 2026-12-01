@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Offline pure-NumPy dry-run check across ALL commissioned stages (Stages 1 -> 8B).
+# Offline pure-NumPy dry-run check across ALL commissioned stages (Stages 1 -> 9B).
 # ZERO live motor actuation; verifies 100 Hz tick latency (<10 ms), arm slew limits, and safety guard cleanliness.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
@@ -28,6 +28,8 @@ STAGES=(
   "stage8_trot_inplace:3.8"
   "stage8a_walk_approach_safe:6.8"
   "stage8b_walk_omni_maneuver:11.0"
+  "stage9a_walk_jump_safe:8.8"
+  "stage9b_omni_jump_smash:12.0"
 )
 
 echo "=== QuadSmash Offline All-Stage Dry-Run (ZERO motor actuation) ==="

@@ -46,6 +46,7 @@ def build_animated_usd(
     fps: int = 30,
     ball_free: bool = False,
     small_walk: bool = False,
+    approach_jump: bool = False,
 ) -> dict[str, Any]:
     """Create a clean single-env animated USD scene for Isaac Sim 6.0.1 RTX rendering."""
     from pxr import Gf, Sdf, Usd, UsdGeom, UsdLux, UsdPhysics, UsdShade
@@ -217,10 +218,16 @@ def build_animated_usd(
                     trail.GetPointsAttr().Set(pts, f_idx)
                     trail.GetWidthsAttr().Set(widths, f_idx)
 
-            cam_specs = (
-                ("BroadcastCamera", (-1.92, -3.20, 2.05), (0.42, 0.16, 0.64), 17.8),
-                ("CloseProfileCamera", (-1.10, -2.65, 1.18), (0.20, 0.05, 0.70), 18.5),
-            )
+            if approach_jump:
+                cam_specs = (
+                    ("BroadcastCamera", (-2.35, -4.15, 2.02), (0.36, 0.14, 0.90), 17.5),
+                    ("CloseProfileCamera", (-1.15, -3.35, 1.28), (0.20, 0.05, 0.88), 18.0),
+                )
+            else:
+                cam_specs = (
+                    ("BroadcastCamera", (-1.92, -3.20, 2.05), (0.42, 0.16, 0.64), 17.8),
+                    ("CloseProfileCamera", (-1.10, -2.65, 1.18), (0.20, 0.05, 0.70), 18.5),
+                )
         else:
             racket_z_arr = data["racket_z_m"] if "racket_z_m" in data else None
             high_jump_frame = bool(racket_z_arr is not None and float(np.max(racket_z_arr)) > 1.55)
@@ -411,6 +418,9 @@ def _draw_hud(
         "STRAFE_LEFT": (152, 62, 188),
         "ARC_YAW_ALIGN": (212, 134, 18),
         "NET_RECENTER": (22, 148, 162),
+        "DECEL_HALT": (28, 138, 206),
+        "PLANT_CENTER": (196, 138, 24),
+        "JUMP_ABORTED_STAND": (172, 112, 24),
         "CALM_STAND": (28, 158, 86),
         "CROUCH_JUMP": (212, 134, 18),
         "RL_CROUCH_JUMP": (212, 134, 18),
@@ -452,7 +462,8 @@ def main() -> None:
     args = parser.parse_args()
 
     manifest = json.loads(args.manifest.read_text())
-    small_walk = bool(manifest.get("small_walk", False)) or (manifest.get("mode") == "small_area_walk")
+    approach_jump = bool(manifest.get("approach_jump", False)) or (manifest.get("mode") == "approach_jump")
+    small_walk = bool(manifest.get("small_walk", False)) or approach_jump or (manifest.get("mode") == "small_area_walk")
     ball_free = bool(manifest.get("ball_free", False)) or small_walk or (manifest.get("mode") == "safe_motion_nofall")
     base_usd = Path(manifest["base_scene_usd"])
     if not base_usd.is_file():
@@ -515,6 +526,7 @@ def main() -> None:
                 fps=args.fps,
                 ball_free=ball_free,
                 small_walk=small_walk,
+                approach_jump=approach_jump,
             )
             print(f"[ISAAC_GUI] Prepared {usd_out} ({built_scenes[pname]['frames']} frames @ {args.fps} fps)", flush=True)
 
@@ -703,7 +715,18 @@ def main() -> None:
             key_targets: dict[str, int] = {}
             if save_keyframes_prefix:
                 n_sched = len(frame_schedule)
-                if small_walk:
+                if approach_jump:
+                    t_j0 = _finite_pos(summ.get("t_jump_start_s"), 4.60)
+                    apex_idx = int(np.argmax(root_pos[:, 2]))
+                    t_apex = float(times_s[apex_idx])
+                    kf_specs = (
+                        ("01_walk_approach", max(1.50, 0.55 * t_j0)),
+                        ("02_plant_ready", max(1.80, t_j0 - 0.15)),
+                        ("03_airborne_smash", t_apex),
+                        ("04_landing_catch", min(float(times_s[-1]) - 0.30, t_apex + 0.42)),
+                        ("05_calm_recovery", float(times_s[-1]) - 0.20),
+                    )
+                elif small_walk:
                     dur_total = float(times_s[-1])
                     if dur_total > 8.5:
                         kf_specs = (
@@ -764,7 +787,10 @@ def main() -> None:
 
                 if follow_robot:
                     rp = root_pos[src_idx]
-                    if small_walk:
+                    if approach_jump:
+                        eye = Gf.Vec3d(float(rp[0]) - 1.15, float(rp[1]) - 3.45, max(1.26, float(rp[2]) + 0.68))
+                        target = Gf.Vec3d(float(rp[0]) + 0.12, float(rp[1]), max(0.88, float(rp[2]) + 0.44))
+                    elif small_walk:
                         eye = Gf.Vec3d(float(rp[0]) - 1.10, float(rp[1]) - 2.65, 1.18)
                         target = Gf.Vec3d(float(rp[0]) + 0.10, float(rp[1]), 0.70)
                     elif ball_free:
@@ -792,7 +818,23 @@ def main() -> None:
                     arm_tau = float(np.abs(joint_torque[src_idx, 12:]).max())
                 feet_n = int(foot_contact[src_idx].sum())
                 gate_str = "ON" if bool(rec_gate[src_idx]) else "OFF"
-                if small_walk:
+                if approach_jump:
+                    metrics_line = (
+                        f"t={times_s[src_idx]:4.2f}s | XY=({root_pos[src_idx, 0]:+.2f},{root_pos[src_idx, 1]:+.2f})m | "
+                        f"Z={root_pos[src_idx, 2]:.2f}m | 拍Z={racket_z[src_idx]:.2f}m | "
+                        f"倾角={tilt_deg[src_idx]:4.1f}° | 足={feet_n}/4 | 腿/臂={leg_tau:4.1f}/{arm_tau:4.1f}Nm"
+                    )
+                    title_top = f"QuadSmash 测试工程4 移动+高跳扣杀 — {trace_meta['label_zh']}"
+                    subtitle = (
+                        f"20.71 kg 满载 · 纯机载传感(零动捕) | "
+                        f"落脚 ({summ['launch_x_m']:+.2f},{summ['launch_y_m']:+.2f})m · "
+                        f"离地 {summ['min_foot_peak_z_m']*100:.1f}cm · 滞空 {summ['airtime_s']:.2f}s · "
+                        f"拍心 {summ['racket_peak_z_m']:.2f}m · 终倾 {summ['end_tilt_deg']:.1f}°"
+                    )
+                    footer_line = (
+                        "Isaac Sim 6.0.1 Headed RTX | Real-Calibrated CPG+IK Walk + BMS-Safe V33d RL Jump"
+                    )
+                elif small_walk:
                     metrics_line = (
                         f"t={times_s[src_idx]:4.2f}s | XY=({root_pos[src_idx, 0]:+.2f},{root_pos[src_idx, 1]:+.2f})m | "
                         f"偏航={root_yaw_arr[src_idx]:+5.1f}° | 速={root_speed_arr[src_idx]:.2f}m/s | "
@@ -973,7 +1015,16 @@ def main() -> None:
 
                 # 2. For the primary (first) profile, add a Close-Up Follow-Cam highlight!
                 if p_idx == 0:
-                    if small_walk:
+                    if approach_jump:
+                        # 0.33x slow-motion close-up follow-cam highlighting Plant -> Jump -> Overhead Smash -> Landing!
+                        t_j0 = float(trace_meta["summary"].get("t_jump_start_s") or 4.50)
+                        slo_t0 = max(0.0, t_j0 - 0.40)
+                        slo_t1 = min(float(times_s[-1]), t_j0 + 2.15)
+                        slo_start_f = next((i for i, si in enumerate(sample_indices) if times_s[si] >= slo_t0), start_f)
+                        slo_end_f = next((i for i, si in enumerate(sample_indices) if times_s[si] >= slo_t1), n_frames - 1)
+                        slo_sched = [f for f in range(slo_start_f, slo_end_f + 1) for _ in range(3)]
+                        closeup_tag = "0.33x 起跳扣杀近景特写"
+                    elif small_walk:
                         # Crisp 1.0x Close-Up Follow-Cam of the full small-area locomotion maneuver
                         slo_sched = list(range(start_f, n_frames))
                         closeup_tag = "1.0x 近景跟拍视角"

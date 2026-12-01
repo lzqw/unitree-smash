@@ -80,6 +80,7 @@ class RLHybridConfig:
     anti_buckle_window_s: float = 0.95    # Extended window with smooth 0.25s taper (prevents hard-cutoff step!)
     anti_buckle_gain: float = 1.40        # Nose-down front-calf extension gain (rad per g_x rad)
     anti_buckle_max_rad: float = 0.38     # Max front-calf anti-buckle extension (rad)
+    enable_bidirectional_anti_buckle: bool = False  # Also enable nose-up rear brace when True (Stage 9)
     rl_push_front_calf_bias_rad: float = 0.0  # Optional push-window front-calf lead (+front, -0.55*rear) for real-robot balance
     rl_push_ramp_s: float = 0.0               # Optional smooth push-onset filter (s) to prevent BMS 8-motor stall current spike
     airborne_guard_window_s: float = 0.60  # Guard airborne tilt relaxation window after takeoff
@@ -609,7 +610,7 @@ class RLV33dHybridController:
                         float(self.cfg.anti_buckle_gain) * (gx - 0.10),
                     )
                     q_legs[8:10] += nose_down_brace
-                elif self._has_feedforward and gx < -0.10:
+                elif (self._has_feedforward or bool(self.cfg.enable_bidirectional_anti_buckle)) and gx < -0.10:
                     nose_up_brace = ab_fade * min(
                         float(self.cfg.anti_buckle_max_rad),
                         float(self.cfg.anti_buckle_gain) * (-gx - 0.10),

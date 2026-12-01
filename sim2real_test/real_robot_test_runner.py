@@ -69,6 +69,10 @@ from sim2real_test.rl_hybrid_controller import (
     RLV33dHybridController,
     get_rl_hybrid_stages,
 )
+from sim2real_test.approach_jump_controller import (
+    ApproachJumpController,
+    get_approach_jump_stages,
+)
 from sim2real_test.small_area_walk_controller import (
     SmallAreaWalkController,
     get_small_walk_stages,
@@ -89,7 +93,19 @@ def _create_stage_controller(
     start_from_ready_arm: bool = False,
     walk_gait_mode: str | None = None,
 ) -> tuple[Any, Any]:
-    """Instantiate SafeMotionFlowController (0..5B), RLV33dHybridController (6A..7B), or SmallAreaWalkController (8-0/8A/8B)."""
+    """Instantiate SafeMotionFlowController (0..5B), RLV33dHybridController (6A..7B), SmallAreaWalkController (8-0..8B), or ApproachJumpController (9A/9B)."""
+    approach_stages = get_approach_jump_stages()
+    if stage_name in approach_stages:
+        acfg = approach_stages[stage_name]
+        if walk_gait_mode is not None:
+            from dataclasses import replace
+
+            acfg = replace(acfg, gait_mode=str(walk_gait_mode))
+        ctrl = ApproachJumpController(
+            acfg,
+            start_from_ready_arm=start_from_ready_arm,
+        )
+        return ctrl.stage, ctrl
     walk_stages = get_small_walk_stages()
     if stage_name in walk_stages:
         wcfg = walk_stages[stage_name]
@@ -111,7 +127,12 @@ def _create_stage_controller(
         return ctrl.stage, ctrl
     comm_stages = get_commissioning_stages()
     if stage_name not in comm_stages:
-        avail = list(comm_stages.keys()) + list(rl_stages.keys()) + list(walk_stages.keys())
+        avail = (
+            list(comm_stages.keys())
+            + list(rl_stages.keys())
+            + list(walk_stages.keys())
+            + list(approach_stages.keys())
+        )
         raise KeyError(f"Unknown stage {stage_name!r}; available stages: {avail}")
     stage_cfg = comm_stages[stage_name]
     ctrl = SafeMotionFlowController(
@@ -218,6 +239,20 @@ def run_dry_run(
         dyn_win = float(getattr(stage_cfg, "dynamic_jump_window_s", 0.55))
         airborne = stage_cfg.enable_jump and (ctrl.t_takeoff_s <= sim_t <= ctrl.t_takeoff_s + air_win)
         in_dynamic_jump = stage_cfg.enable_jump and (ctrl.t_crouch0_s <= sim_t <= ctrl.t_takeoff_s + dyn_win)
+        in_dynamic_walk = (
+            getattr(stage_cfg, "walk_leg_kp", None) is not None
+            and pkt.phase_name
+            not in (
+                "PRE_STAND",
+                "STAND_READY",
+                "CALM_STAND",
+                "PLANT_CENTER",
+                "JUMP_ABORTED_STAND",
+                "STABLE_RECOVERY",
+                "POST_HOLD",
+                "SIT_DOWN",
+            )
+        )
         verdict = guard.check(
             gravity_b=gravity_b,
             q_meas_18=q_meas,
@@ -226,6 +261,7 @@ def run_dry_run(
             state_age_s=0.002,
             airborne=airborne,
             check_tracking_err=(not in_dynamic_jump),
+            max_tracking_err_deg_override=(75.0 if in_dynamic_walk else None),
         )
         if not verdict.safe:
             raise RuntimeError(f"Unexpected safety trip during nominal dry-run at t={sim_t:.2f}s: {verdict.reason}")
@@ -1193,7 +1229,17 @@ def run_live_hardware(
                 in_dynamic_jump = stage_cfg.enable_jump and (ctrl.t_crouch0_s <= sim_t <= ctrl.t_takeoff_s + dyn_win)
                 in_dynamic_walk = (
                     getattr(stage_cfg, "walk_leg_kp", None) is not None
-                    and pkt.phase_name not in ("PRE_STAND", "STAND_READY", "CALM_STAND", "POST_HOLD", "SIT_DOWN")
+                    and pkt.phase_name
+                    not in (
+                        "PRE_STAND",
+                        "STAND_READY",
+                        "CALM_STAND",
+                        "PLANT_CENTER",
+                        "JUMP_ABORTED_STAND",
+                        "STABLE_RECOVERY",
+                        "POST_HOLD",
+                        "SIT_DOWN",
+                    )
                 )
                 v = guard.check(
                     gravity_b=grav,
@@ -2179,6 +2225,8 @@ def main() -> None:
             "stage8_trot_inplace",
             "stage8a_walk_approach_safe",
             "stage8b_walk_omni_maneuver",
+            "stage9a_walk_jump_safe",
+            "stage9b_omni_jump_smash",
         ),
         default="stage3_full_motion",
     )

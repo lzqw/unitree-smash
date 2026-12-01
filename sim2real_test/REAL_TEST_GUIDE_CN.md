@@ -22,7 +22,7 @@ ip -br addr show enx9c69d36ff46a
 ./run_probe.sh
 cat last_probe.json
 
-# 4. 离线全阶段 Dry-Run 自检（覆盖 Stage 1 ~ Stage 8B，零电机驱动，验证 p99 < 1 ms）
+# 4. 离线全阶段 Dry-Run 自检（覆盖 Stage 1 ~ Stage 9B 共 15 阶段，零电机驱动，验证 p99 < 1 ms）
 ./run_dry_run_all.sh
 ```
 
@@ -60,7 +60,9 @@ cat last_probe.json
 | **测试工程 2 · 物理极限 (7B)** | `./run_stage7_unleashed.sh --stage stage7b_limit_max` | 20.71 kg 满载逼近硬件包络物理天花板（7A 稳健后再测） | **80/80 零摔倒**；离地 `51–59 cm`，拍顶 `1.78–1.90 m` |
 | **测试工程 3 · 原地踏步 (8-0)** | `./run_stage8_small_walk.sh --stage stage8_trot_inplace` | **实机首测推荐**：2.0 Hz 对称对角 CPG+IK 原地踏步（3.8 s），先验四足/后腿 5.5–6.5 cm 离地不拖沓 | 纯 NumPy `p99 < 0.3 ms`；100% 左右对称 |
 | **测试工程 3 · 直线移动 (8A)** | `./run_stage8_small_walk.sh` | 零动捕纯机载对称 CPG+IK 行走：前移 `+0.85 m` 并平滑四足站停（6.8 s；可选 `--walk-gait-mode mlp`） | 真机满载刚度 `Kp=45/55`；无后腿拖地死锁 |
-| **测试工程 3 · 全向机动 (8B)** | `./run_stage8_small_walk.sh --stage stage8b_walk_omni_maneuver` | 前移 `0.58 m` → 左移 `0.34 m` → 弧线偏航 `+22°` → 回正落位站停（11.0 s） | 全程 2 m × 2 m 内闭环稳态驻停 |
+| **测试工程 3 · 全向机动 (8B)** | `./run_stage8_small_walk.sh --stage stage8b_walk_omni_maneuver` | 前移 `0.58 m` → 左移 `0.34 m` → 弧线偏航 `+22°` → 回正落位站停（11.0 s） | 已实机验收（Y 误差 `0.9 cm`，倾角 `≤ 4.6°`） |
+| **测试工程 4 · 前进+高跳 (9A)** | `./run_stage9_approach_jump.sh` | **移动+起跳首测推荐**：`+0.65 m` 对称 CPG+IK 逼近 → 零剪切 IK 落脚门控 → 防 BMS 过流 Stage 6A 高跳扣杀（8.8 s） | **48/48 全通关**；离地 `31–35 cm`（实机预期 `~37 cm`），终倾 `≤ 1.0°` |
+| **测试工程 4 · 全向+扣杀 (9B)** | `./run_stage9_approach_jump.sh --stage stage9b_omni_jump_smash` | 前移 `+0.48 m` → 左移 `+0.30 m` → 弧线对准 `+15°` → 门控落脚 → Stage 6B 极限高跳扣杀（12.0 s） | **48/48 全通关**；离地 `36–40 cm`（实机预期 `~43 cm`），PiPER `≤ 0.82x` |
 
 ### 常用可选参数
 - **仅测 Go2 移动不带 PiPER（Stage 8A/8B 首测排障可选）**：
@@ -89,7 +91,9 @@ cat last_probe.json
 1. **小范围移动专场（测试工程 3）**：
    `./run_probe.sh` → `./run_dry_run_all.sh` → `./run_stage8_small_walk.sh --stage stage8_trot_inplace`（8-0 原地对称踏步 3.8 s，先验后腿离地干脆）→ `./run_stage8_small_walk.sh`（8A 直线前移 `+0.85 m`）→ 检查 `live_logs/` 倾角与温升 → `./run_stage8_small_walk.sh --stage stage8b_walk_omni_maneuver`（8B 全向机动）。
 2. **满载高跳专场（测试工程 1 → 测试工程 2）**：
-   `./run_probe.sh` → `5A` → `5B` → `6A` → `6B` → 确认挂好重型高空保护绳且温度 `< 50°C` / 电量 `≥ 70%` → `7A` → 检查 `live_logs/` 中 `foot_force` 滞空时长与着陆倾角 → `7B`。
+   `./run_probe.sh` → `5A` → `5B` → `6A`（实机 `37.0 cm`）→ `6B`（实机 `43.6 cm`）→ 仅在电量 `95–100%` + 重型保护绳下再冲 `7A/7B`。
+3. **移动 + 高跳扣杀专场（测试工程 4，建议电量 `≥ 70%`、电机 `< 50°C`）**：
+   `./run_probe.sh` → `./run_dry_run_all.sh` → `./run_stage9_approach_jump.sh`（9A 直线 `+0.65 m` 逼近 + 37 cm 高跳扣杀）→ 检查 `live_logs/` 落脚倾角与滞空 → `./run_stage9_approach_jump.sh --stage stage9b_omni_jump_smash`（9B 全向走位 + 43 cm 高跳扣杀）。
 
 ---
 
@@ -97,11 +101,13 @@ cat last_probe.json
 
 - **完整技术交接文档**：`~/quadsmash_real_test/HANDOVER.md`（含 Stage 0 ~ Stage 8B 全参数与历史日志）
 - **核心代码与冻结权重**：
+  - `sim2real_test/approach_jump_controller.py`（测试工程 4：移动+零剪切 IK 门控落脚+防 BMS 过流高跳扣杀）
   - `sim2real_test/small_area_walk_controller.py` + `sim2real_test/weights/go2_walk_baryn_mlp.npz`（测试工程 3）
   - `sim2real_test/rl_hybrid_controller.py` + `sim2real_test/weights/v33d_rl_jump_profile.npz`（测试工程 1B & 2）
   - `sim2real_test/safe_motion_controller.py` + `sim2real_test/weights/g04_elite_metrics.json`（Stage 0–5B）
   - `sim2real_test/real_robot_test_runner.py`（100 Hz 真机调度、多通道急停与 v2 遥测落盘）
 - **PhysX 双频压测报告**：`sim2real_test/reports/`
+  - 测试工程 4：`test_eng4_approach_jump_REPORT.md` / `test_eng4_approach_jump_2khz_REPORT.md`
   - 测试工程 3：`test_eng3_small_walk_REPORT.md` / `test_eng3_small_walk_2khz_REPORT.md`
   - 测试工程 2：`test_eng2_unleashed_REPORT.md` / `test_eng2_unleashed_2khz_REPORT.md` / `test_eng2_unleashed_backemf_REPORT.md`
   - 测试工程 1：`high_jump_planAB_REPORT.md` / `high_jump_planAB_2khz_REPORT.md`
@@ -110,7 +116,9 @@ cat last_probe.json
     - `01_safe_motion_showcase.mp4`（无球安全动作流）
     - `02_test_eng2_unleashed_jump_showcase.mp4`（测试工程 2：20.71 kg 满载物理极限高跳）
     - `03_test_eng3_small_walk_showcase.mp4`（测试工程 3：20.71 kg 满载小范围移动）
+    - `04_test_eng4_approach_jump_showcase.mp4`（测试工程 4：20.71 kg 满载移动+稳姿落脚+高跳扣杀）
   - 完整分段视频与关键帧目录：
+    - `sim2real_runs/20261201_test_eng4_approach_jump/video/`
     - `sim2real_runs/20261201_test_eng3_small_walk/video/`
     - `sim2real_runs/20261201_test_eng2_unleashed/video/`
     - `sim2real_runs/20261128_safe_motion_nofall/video/`
