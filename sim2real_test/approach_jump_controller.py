@@ -107,19 +107,28 @@ class ApproachJumpStageConfig:
     # Guard timing windows mirrored from embedded jump stage
     airborne_guard_window_s: float = 0.60
     dynamic_jump_window_s: float = 0.90
+    # Walk approach agility overrides (only for Stage 9; keeps standalone Stage 8A/8B untouched!)
+    cpg_freq_hz: float = 2.45
+    cpg_drive_bias_s: float = 0.088
+    vx_max_mps: float = 0.50
+    vy_max_mps: float = 0.28
+    wz_max_rad_s: float = 0.65
+    max_acc_xyz: tuple[float, float, float] = (0.95, 0.65, 1.20)
+    pos_kp_xy: tuple[float, float] = (1.75, 1.55)
+    yaw_kp: float = 1.65
     # Walk approach waypoints (strictly inside 2 m x 2 m mat)
     walk_segments: tuple[SmallAreaWalkSegment, ...] = ()
     allow_early_plant: bool = True
-    min_walk_before_early_plant_s: float = 1.40
-    early_plant_hold_ticks: int = 12
+    min_walk_before_early_plant_s: float = 1.00
+    early_plant_hold_ticks: int = 8
     # Decel -> Stance Re-Center -> Onboard Pre-Jump Safety Gate parameters
-    decel_halt_s: float = 0.45
-    plant_center_s: float = 0.50
-    plant_max_wait_s: float = 1.65
+    decel_halt_s: float = 0.25
+    plant_center_s: float = 0.25
+    plant_max_wait_s: float = 1.45
     gate_max_tilt_deg: float = 7.5
     gate_max_gyro_rad_s: float = 0.45
     gate_max_speed_mps: float = 0.09
-    gate_settle_ticks: int = 12
+    gate_settle_ticks: int = 6
     # Smooth C0 blend across plant -> jump launch (prevents single-tick step impulse)
     jump_entry_blend_s: float = 0.05
     jump_gain_ramp_s: float = 0.06
@@ -141,23 +150,23 @@ def get_approach_jump_stages() -> dict[str, ApproachJumpStageConfig]:
                 "approach -> gated 4-foot stance re-center & arm pre-cock -> BMS-safe real-robot "
                 "verified Stage 6A V33d RL high jump (~37 cm) + 0g overhead smash + zero-fall recovery."
             ),
-            default_duration_s=8.8,
+            default_duration_s=7.4,
             gait_mode="cpg_ik",
             jump_stage_name="stage6a_rl_v33d_safe",
             jump_push_front_calf_bias_override=0.08,
             walk_segments=(
                 SmallAreaWalkSegment(
-                    0.00, 0.65, "STAND_READY", "站立预备", 0.00, 0.00, 0.0, want_walk=False, allow_stand=True
+                    0.00, 0.25, "STAND_READY", "站立预备", 0.00, 0.00, 0.0, want_walk=False, allow_stand=True
                 ),
                 SmallAreaWalkSegment(
-                    0.65, 3.45, "WALK_FORWARD", "前进逼近", 0.65, 0.00, 0.0, want_walk=True, allow_stand=False
+                    0.25, 2.25, "WALK_FORWARD", "前进逼近", 0.65, 0.00, 0.0, want_walk=True, allow_stand=False
                 ),
             ),
             allow_early_plant=True,
-            min_walk_before_early_plant_s=1.40,
-            decel_halt_s=0.45,
-            plant_center_s=0.50,
-            plant_max_wait_s=1.65,
+            min_walk_before_early_plant_s=1.00,
+            decel_halt_s=0.25,
+            plant_center_s=0.25,
+            plant_max_wait_s=1.45,
         ),
         "stage9b_omni_jump_smash": ApproachJumpStageConfig(
             stage_name="stage9b_omni_jump_smash",
@@ -167,23 +176,23 @@ def get_approach_jump_stages() -> dict[str, ApproachJumpStageConfig]:
                 "Forward (+0.48 m) -> Strafe Left (+0.56, +0.30 m) -> Arc Yaw Align (+0.66, +0.30 m, +15 deg) "
                 "-> gated 4-foot plant -> BMS-safe Stage 6B V33d RL max jump (~43.6 cm) + 0g overhead smash."
             ),
-            default_duration_s=12.0,
+            default_duration_s=10.2,
             gait_mode="cpg_ik",
             jump_stage_name="stage6b_rl_v33d_max",
             jump_push_front_calf_bias_override=0.12,
             walk_segments=(
                 SmallAreaWalkSegment(
-                    0.00, 0.65, "STAND_READY", "站立预备", 0.00, 0.00, 0.0, want_walk=False, allow_stand=True
+                    0.00, 0.25, "STAND_READY", "站立预备", 0.00, 0.00, 0.0, want_walk=False, allow_stand=True
                 ),
                 SmallAreaWalkSegment(
-                    0.65, 2.85, "WALK_FORWARD", "前进逼近", 0.48, 0.00, 0.0, want_walk=True, allow_stand=False
+                    0.25, 1.90, "WALK_FORWARD", "前进逼近", 0.48, 0.00, 0.0, want_walk=True, allow_stand=False
                 ),
                 SmallAreaWalkSegment(
-                    2.85, 5.05, "STRAFE_LEFT", "左侧横移", 0.56, 0.30, 0.0, want_walk=True, allow_stand=False
+                    1.90, 3.55, "STRAFE_LEFT", "左侧横移", 0.56, 0.30, 0.0, want_walk=True, allow_stand=False
                 ),
                 SmallAreaWalkSegment(
-                    5.05,
-                    6.45,
+                    3.55,
+                    4.60,
                     "ARC_YAW_ALIGN",
                     "弧线对准",
                     0.66,
@@ -195,10 +204,10 @@ def get_approach_jump_stages() -> dict[str, ApproachJumpStageConfig]:
                 ),
             ),
             allow_early_plant=True,
-            min_walk_before_early_plant_s=5.45,
-            decel_halt_s=0.45,
-            plant_center_s=0.50,
-            plant_max_wait_s=1.65,
+            min_walk_before_early_plant_s=3.85,
+            decel_halt_s=0.25,
+            plant_center_s=0.25,
+            plant_max_wait_s=1.45,
         ),
     }
 
@@ -275,6 +284,14 @@ class ApproachJumpController:
             stand_leg_kd=float(self.cfg.stand_leg_kd),
             leg_kp=float(self.cfg.leg_kp),
             leg_kd=float(self.cfg.leg_kd),
+            cpg_freq_hz=float(self.cfg.cpg_freq_hz),
+            cpg_drive_bias_s=float(self.cfg.cpg_drive_bias_s),
+            vx_max_mps=float(self.cfg.vx_max_mps),
+            vy_max_mps=float(self.cfg.vy_max_mps),
+            wz_max_rad_s=float(self.cfg.wz_max_rad_s),
+            max_acc_xyz=tuple(self.cfg.max_acc_xyz),
+            pos_kp_xy=tuple(self.cfg.pos_kp_xy),
+            yaw_kp=float(self.cfg.yaw_kp),
             arm_ready_deg=self.cfg.arm_ready_deg,
             arm_max_speed_rad_s=1.60,
             piper_swing_speed_pct=int(self.cfg.piper_swing_speed_pct),

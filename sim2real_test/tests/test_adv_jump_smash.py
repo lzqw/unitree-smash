@@ -122,7 +122,7 @@ def test_directed_oblique_strictly_grounded_and_exact_signs():
     obs = _neutral_obs()
 
     # Outside grounded push window (early crouch & midair): oblique delta must be strictly 0!
-    for dt_rel in (0.10, 0.42, 0.55):
+    for dt_rel in (0.10, cfg_l.oblique_push_hi_s + 0.02, 0.55):
         sim_t = cfg_l.t_rl_start_s + dt_rel
         q_l, _ = c_lat.step_numpy(obs, sim_t)
         q_n, _ = c_no.step_numpy(obs, sim_t)

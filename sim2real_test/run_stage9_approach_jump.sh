@@ -50,9 +50,9 @@ while [[ $# -gt 0 ]]; do
 done
 if [[ -z "$DURATION_OVERRIDE" ]]; then
   if [[ "$STAGE" == "stage9b_omni_jump_smash" ]]; then
-    DURATION_OVERRIDE="12.0"
+    DURATION_OVERRIDE="10.2"
   else
-    DURATION_OVERRIDE="8.8"
+    DURATION_OVERRIDE="7.4"
   fi
 fi
 PIPER_ARGS=()

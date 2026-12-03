@@ -71,7 +71,7 @@ def test_stage9_pre_jump_safety_gate_aborts_when_robot_tilted():
 
     for k in range(880):
         sim_t = k * CONTROL_DT_S
-        obs = obs_flat if sim_t < 3.45 else obs_tilted
+        obs = obs_flat if sim_t < ctrl._t_walk_sched_end_s else obs_tilted
         q18, _ = ctrl.step_numpy(obs, sim_t)
         assert np.isfinite(q18).all()
 
@@ -118,7 +118,7 @@ def test_stage9_full_sequence_and_frozen_post_hold_stability(
     assert {"RL_CROUCH_JUMP", "RL_AIRBORNE_SWING", "SAFE_LAND_CATCH", "STABLE_RECOVERY"}.issubset(seen_phases)
     assert ctrl.jump_triggered is True
     assert ctrl.jump_aborted is False
-    assert 3.5 < ctrl.t_crouch0_s < ctrl.t_takeoff_s < ctrl.t_rec_s < duration_s
+    assert ctrl._t_walk_sched_end_s < ctrl.t_crouch0_s < ctrl.t_takeoff_s < ctrl.t_rec_s < duration_s
     assert max_arm_slew <= 2.45
 
     # Simulate real_robot_test_runner.py Step 3 POST_HOLD (frozen sim_t = duration_s for 2.0 s)

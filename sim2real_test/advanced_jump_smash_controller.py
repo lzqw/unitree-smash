@@ -164,13 +164,16 @@ class AdvJumpSmashConfig:
     back_dx_thr_m: float = 0.050
     back_fthigh_rad: float = -0.095      # Grounded forward thigh sweep -> backward (-X) CoM launch away from net
     back_rthigh_rad: float = -0.050      # Grounded forward rear-thigh sweep -> backward (-X) CoM launch
+    back_crouch_thigh_shift_rad: float = 0.0  # Optional crouch heel-shift (keeps feet under hips before backward push)
     back_front_calf_bias_rad: float = 0.045  # Slight front-calf pitch compensation during backward launch
     back_front_calf_kp_delta: float = 3.2  # Front calves firmer during backward-upward launch
+    back_rear_calf_kp_delta: float = 0.0   # Optional rear-calf Kp drop during backward launch (cuts +X push & BMS peak)
     lat_dy_thr_m: float = 0.080
     lat_dy_span_m: float = 0.100
     lat_hip_rad: float = 0.072           # Grounded 4-hip shear (-dq_hip -> +Y left CoM leap!)
     lat_calf_bias_rad: float = 0.068     # Opposite-side calf extension pre-cancels shear roll torque at liftoff!
     lat_calf_kp_delta: float = 3.8       # Opposite-side calves firmer to keep airborne & landing roll level!
+    lat_near_calf_kp_delta: float = 0.0  # Optional target-side calf Kp drop (boosts lateral vectoring & cuts BMS peak)
     # Real-robot BMS-safe PD gain schedule (zero tau_ff!) + Step 22b causal post-hit settle_kd
     base_push_kp: float = 38.0
     max_push_kp: float = 40.8
@@ -255,11 +258,14 @@ def get_adv_jump_smash_stages() -> dict[str, AdvJumpSmashConfig]:
             target_dy_m=0.18,
             target_dz_m=0.055,
             directed_oblique_enabled=True,
-            max_push_kp=40.5,
+            oblique_push_lo_s=0.24,
+            oblique_push_hi_s=0.48,
+            max_push_kp=39.5,
             rl_push_front_calf_bias_rad=0.11,
-            lat_hip_rad=0.072,
-            lat_calf_bias_rad=0.068,
-            lat_calf_kp_delta=3.8,
+            lat_hip_rad=0.18,
+            lat_calf_bias_rad=0.075,
+            lat_calf_kp_delta=3.0,
+            lat_near_calf_kp_delta=-7.5,
             # Zero-roll spine-centered launch (J1=0) -> true-0g apex-synced left-wide 3D overhead smash!
             intercept_target_xyz=(0.28, 0.14, 1.36),
             arm_max_speed_rad_s=2.55,
@@ -279,12 +285,16 @@ def get_adv_jump_smash_stages() -> dict[str, AdvJumpSmashConfig]:
             target_dy_m=0.00,
             target_dz_m=0.072,
             directed_oblique_enabled=True,
-            max_push_kp=41.0,
+            oblique_push_lo_s=0.26,
+            oblique_push_hi_s=0.46,
+            max_push_kp=38.5,
             rl_push_front_calf_bias_rad=0.10,
-            back_fthigh_rad=-0.105,
-            back_rthigh_rad=-0.055,
+            back_fthigh_rad=-0.12,
+            back_rthigh_rad=-0.30,
+            back_crouch_thigh_shift_rad=-0.20,
             back_front_calf_bias_rad=0.050,
-            back_front_calf_kp_delta=3.4,
+            back_front_calf_kp_delta=3.5,
+            back_rear_calf_kp_delta=-12.0,
             intercept_target_xyz=(0.24, 0.00, 1.42),
             arm_max_speed_rad_s=2.45,
         ),
@@ -555,12 +565,15 @@ class AdvancedJumpSmashController:
             if bell > 1e-4 and self.cfg.directed_oblique_enabled:
                 # 4-Calf [FL(8), FR(9), RL(10), RR(11)] roll-canceling & backward-upward push differential
                 d_fb = float(self.cfg.back_front_calf_kp_delta) * w_back * bell * h_bms
+                d_rb = float(self.cfg.back_rear_calf_kp_delta) * w_back * bell
                 d_r = float(self.cfg.lat_calf_kp_delta) * max(0.0, w_lat) * bell * h_bms
                 d_l = float(self.cfg.lat_calf_kp_delta) * max(0.0, -w_lat) * bell * h_bms
-                kp_12[8] += d_fb + d_l   # FL_calf
-                kp_12[9] += d_fb + d_r   # FR_calf
-                kp_12[10] += d_l         # RL_calf
-                kp_12[11] += d_r         # RR_calf
+                d_near_l = float(self.cfg.lat_near_calf_kp_delta) * max(0.0, w_lat) * bell
+                d_near_r = float(self.cfg.lat_near_calf_kp_delta) * max(0.0, -w_lat) * bell
+                kp_12[8] = max(18.0, kp_12[8] + d_fb + d_l + d_near_l)   # FL_calf
+                kp_12[9] = max(18.0, kp_12[9] + d_fb + d_r + d_near_r)   # FR_calf
+                kp_12[10] = max(18.0, kp_12[10] + d_rb + d_l + d_near_l)  # RL_calf
+                kp_12[11] = max(18.0, kp_12[11] + d_rb + d_r + d_near_r)  # RR_calf
             return kp_12, kd_12
 
         if self.t_rec_s <= sim_t < self.t_rec_s + float(self.cfg.handoff_blend_s):
@@ -643,11 +656,18 @@ class AdvancedJumpSmashController:
                 q_legs[8:10] += push_fb * u_fb
                 q_legs[10:12] -= 0.55 * push_fb * u_fb
 
-            # Step 22b Grounded Directed Oblique Jump Vectoring (strictly inside 4-feet-grounded push!)
+            # Step 22b Grounded Directed Oblique Jump Vectoring (strictly inside 4-feet-grounded crouch/push!)
             if self.cfg.directed_oblique_enabled:
+                w_back, w_lat = self._oblique_weights()
+                crouch_shift = float(self.cfg.back_crouch_thigh_shift_rad)
+                if w_back > 1e-4 and abs(crouch_shift) > 1e-6:
+                    # Smooth grounded crouch heel-shift (dt_rel in [0.06, oblique_push_hi_s]) so feet sit under hips
+                    u_cs = _smoothstep((dt_rel - 0.06) / 0.12) * (
+                        1.0 - _smoothstep((dt_rel - (float(self.cfg.oblique_push_hi_s) - 0.08)) / 0.08)
+                    )
+                    q_legs[4:8] += crouch_shift * w_back * u_cs
                 bell = _sin2_bell(dt_rel, float(self.cfg.oblique_push_lo_s), float(self.cfg.oblique_push_hi_s))
                 if bell > 1e-4:
-                    w_back, w_lat = self._oblique_weights()
                     if w_back > 1e-4:
                         q_legs[4:6] += float(self.cfg.back_fthigh_rad) * w_back * bell
                         q_legs[6:8] += float(self.cfg.back_rthigh_rad) * w_back * bell
