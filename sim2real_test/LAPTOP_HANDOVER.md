@@ -1,6 +1,9 @@
 # QuadSmash (Unitree Go2 + AgileX PiPER + Racket) 真机测试交接文档
 
-> **给笔记本端 Antigravity 的说明**：本交接文档用于让你在 `lzqw-Inspiron-7591` 上无缝接管 **Unitree Go2 (12-DoF) + AgileX PiPER (6-DoF) + 羽毛球拍** 的真机实测联调工作。请先完整阅读本文件再执行任何硬件相关操作。
+> **【2026-12-03 当前活跃任务置顶】给笔记本端 Antigravity 的说明**：
+> - **请优先阅读今日任务单**：同目录 **`TODAY_TASK.md`**（即 `sim2real_test/LAPTOP_TODAY_TASK.md`）以及本文 **第 13 节（测试工程 4：移动+高跳 `Stage 9A/9B`）** 和 **第 14 节（测试工程 5：新版 Step 22b 进阶三档定向斜跳扣球 `Stage 10A/10B/10C`）**。
+> - **最新进度**：2026-12-01 真机已全部通过小范围移动（`Stage 8-0/8A/8B`）与高跳阶梯（`Stage 5A/5B/6A 37.0cm / 6B 43.6cm`）；**今日主测目标为测试工程 5（`Stage 10A → 10C → 10B`，自带 100 Hz 实时 69%-SoC BMS 护栏与 `settle_kd=1.45`）**，体力与电量充裕时可顺带加测测试工程 4（`Stage 9A → 9B`）。
+> - 下文第 1–12 节保留了完整的硬件契约、环境排坑、以及历史实测日志（不可回退）。请先核对硬件只读探针 `./run_probe.sh` 并经现场确认后再执行任何 `--mode live` 操作。
 
 ---
 
