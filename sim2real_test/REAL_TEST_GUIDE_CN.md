@@ -63,6 +63,9 @@ cat last_probe.json
 | **测试工程 3 · 全向机动 (8B)** | `./run_stage8_small_walk.sh --stage stage8b_walk_omni_maneuver` | 前移 `0.58 m` → 左移 `0.34 m` → 弧线偏航 `+22°` → 回正落位站停（11.0 s） | 已实机验收（Y 误差 `0.9 cm`，倾角 `≤ 4.6°`） |
 | **测试工程 4 · 前进+高跳 (9A)** | `./run_stage9_approach_jump.sh` | **移动+起跳首测推荐**：`+0.65 m` 对称 CPG+IK 逼近 → 零剪切 IK 落脚门控 → 防 BMS 过流 Stage 6A 高跳扣杀（8.8 s） | **48/48 全通关**；离地 `31–35 cm`（实机预期 `~37 cm`），终倾 `≤ 1.0°` |
 | **测试工程 4 · 全向+扣杀 (9B)** | `./run_stage9_approach_jump.sh --stage stage9b_omni_jump_smash` | 前移 `+0.48 m` → 左移 `+0.30 m` → 弧线对准 `+15°` → 门控落脚 → Stage 6B 极限高跳扣杀（12.0 s） | **48/48 全通关**；离地 `36–40 cm`（实机预期 `~43 cm`），PiPER `≤ 0.82x` |
+| **测试工程 5 · 新版高跳扣球 (10A)** | `./run_stage10_adv_jump_smash.sh` | **Step 22b 首测推荐**：三档高点专家 RL 轨迹 + 实时 69%-SoC BMS 护栏 + `settle_kd=1.45` + 真 0g 最高点扣杀（4.8 s） | **36/36 全通关**；离地 `38–41 cm`，拍心 **`1.68–1.71 m`**，PiPER `≤ 0.70x`，BMS `0 ms >230 Nm` |
+| **测试工程 5 · 后撤斜跳扣球 (10C)** | `./run_stage10_adv_jump_smash.sh --stage stage10c_oblique_back_highz` | Step 22b 高球后撤斜跳（着地前扫大腿 + 前小腿推离，远离球网 `-10 cm`）+ 高点扣杀（5.0 s） | **36/36 全通关**；着陆倾角 `1.2°–4.6°`，终倾 `≤ 0.6°`，PiPER `≤ 0.73x` |
+| **测试工程 5 · 左偏斜跳扣球 (10B)** | `./run_stage10_adv_jump_smash.sh --stage stage10b_oblique_left_smash` | Step 22b 定向左偏斜跳（四髋着地剪切 + 对侧小腿抗滚转，净左移 `+8.7 cm`）+ 空中 `J1=+31°` 偏航扣杀（5.0 s） | **36/36 全通关**；拍心 **`1.70–1.72 m`**，着陆倾角 `≤ 6.0°`，终倾 `≤ 0.5°`，PiPER `≤ 0.69x` |
 
 ### 常用可选参数
 - **仅测 Go2 移动不带 PiPER（Stage 8A/8B 首测排障可选）**：
@@ -94,19 +97,23 @@ cat last_probe.json
    `./run_probe.sh` → `5A` → `5B` → `6A`（实机 `37.0 cm`）→ `6B`（实机 `43.6 cm`）→ 仅在电量 `95–100%` + 重型保护绳下再冲 `7A/7B`。
 3. **移动 + 高跳扣杀专场（测试工程 4，建议电量 `≥ 70%`、电机 `< 50°C`）**：
    `./run_probe.sh` → `./run_dry_run_all.sh` → `./run_stage9_approach_jump.sh`（9A 直线 `+0.65 m` 逼近 + 37 cm 高跳扣杀）→ 检查 `live_logs/` 落脚倾角与滞空 → `./run_stage9_approach_jump.sh --stage stage9b_omni_jump_smash`（9B 全向走位 + 43 cm 高跳扣杀）。
+4. **新版 Step 22b 进阶三档斜跳扣球专场（测试工程 5，电量 `≥ 65%` 即可安全测试，全程自带 69%-SoC 实时 BMS 护栏）**：
+   `./run_probe.sh` → `./run_dry_run_all.sh` → `./run_stage10_adv_jump_smash.sh`（10A 垂直高点扣杀 + `settle_kd=1.45`）→ `./run_stage10_adv_jump_smash.sh --stage stage10c_oblique_back_highz`（10C 高球后撤斜跳 `-X`）→ `./run_stage10_adv_jump_smash.sh --stage stage10b_oblique_left_smash`（10B 定向左偏斜跳 `+Y` + 空中偏航扣杀）。
 
 ---
 
 ## 4. 本地参考文档、压测报告与 Isaac Sim 效果视频
 
-- **完整技术交接文档**：`~/quadsmash_real_test/HANDOVER.md`（含 Stage 0 ~ Stage 8B 全参数与历史日志）
+- **完整技术交接文档**：`~/quadsmash_real_test/HANDOVER.md`（含 Stage 0 ~ Stage 10C 全参数与历史日志）
 - **核心代码与冻结权重**：
+  - `sim2real_test/advanced_jump_smash_controller.py` + `sim2real_test/weights/step22b_triband_jump_profiles.npz`（测试工程 5：Step 22b 三档高点斜跳扣杀 + 实时 BMS 护栏 + `settle_kd=1.45`）
   - `sim2real_test/approach_jump_controller.py`（测试工程 4：移动+零剪切 IK 门控落脚+防 BMS 过流高跳扣杀）
   - `sim2real_test/small_area_walk_controller.py` + `sim2real_test/weights/go2_walk_baryn_mlp.npz`（测试工程 3）
   - `sim2real_test/rl_hybrid_controller.py` + `sim2real_test/weights/v33d_rl_jump_profile.npz`（测试工程 1B & 2）
   - `sim2real_test/safe_motion_controller.py` + `sim2real_test/weights/g04_elite_metrics.json`（Stage 0–5B）
   - `sim2real_test/real_robot_test_runner.py`（100 Hz 真机调度、多通道急停与 v2 遥测落盘）
 - **PhysX 双频压测报告**：`sim2real_test/reports/`
+  - 测试工程 5：`test_eng5_step22b_adv_jump_REPORT.md` / `test_eng5_step22b_adv_jump_2khz_REPORT.md`
   - 测试工程 4：`test_eng4_approach_jump_REPORT.md` / `test_eng4_approach_jump_2khz_REPORT.md`
   - 测试工程 3：`test_eng3_small_walk_REPORT.md` / `test_eng3_small_walk_2khz_REPORT.md`
   - 测试工程 2：`test_eng2_unleashed_REPORT.md` / `test_eng2_unleashed_2khz_REPORT.md` / `test_eng2_unleashed_backemf_REPORT.md`
@@ -117,7 +124,9 @@ cat last_probe.json
     - `02_test_eng2_unleashed_jump_showcase.mp4`（测试工程 2：20.71 kg 满载物理极限高跳）
     - `03_test_eng3_small_walk_showcase.mp4`（测试工程 3：20.71 kg 满载小范围移动）
     - `04_test_eng4_approach_jump_showcase.mp4`（测试工程 4：20.71 kg 满载移动+稳姿落脚+高跳扣杀）
+    - `05_test_eng5_step22b_adv_jump_showcase.mp4`（测试工程 5：Step 22b 进阶三档定向斜跳扣球）
   - 完整分段视频与关键帧目录：
+    - `sim2real_runs/20261203_test_eng5_step22b_adv_jump/video/`
     - `sim2real_runs/20261201_test_eng4_approach_jump/video/`
     - `sim2real_runs/20261201_test_eng3_small_walk/video/`
     - `sim2real_runs/20261201_test_eng2_unleashed/video/`

@@ -17,6 +17,7 @@ sim2real_test/
 ├── rl_hybrid_controller.py    # 方案B (Stage 6A/6B) + 测试工程2解除限制 (Stage 7A/7B)：纯 NumPy 冻结冠军 V33d RL + 前腿领先编码器门控前馈 + 零反弹缓冲落地
 ├── small_area_walk_controller.py # 测试工程3 (Stage 8-0/8A/8B)：对称 CPG+IK / 冻结 MLP + 零动捕机载里程计 + 质心居中携拍小范围移动
 ├── approach_jump_controller.py # 测试工程4 (Stage 9A/9B)：移动+零剪切 IK 落脚门控+防 BMS 过流 V33d RL 高跳扣杀与零摔倒恢复
+├── advanced_jump_smash_controller.py # 测试工程5 (Stage 10A/10B/10C)：新版 Step 22b 三档高点定向斜跳扣球 + 实时 69%-SoC BMS 护栏 + settle_kd=1.45
 ├── intercept_planner.py       # 路线 B1：纯 NumPy 球拍 FK、有界碰撞安全 3D 拦截 IK、RK4 气动羽毛球预测器、提前量调度器与 UDP JSON 接收器
 ├── send_intercept_trigger.py  # 路线 B1 UDP JSON 外部触发 / 预瞄 / 模拟气动来球流 / 远程急停发送工具
 ├── run_safe_motion_suite.py   # 无球安全动作流 4 级 Sim-to-Real 压测 + 100 Hz CPU 延迟基准 + 报告/USD/遥测导出
@@ -25,6 +26,7 @@ sim2real_test/
 ├── run_unleashed_suite.py     # 测试工程2 20.71 kg 满载解除限制 PhysX 压测套件（严格真机上限、DDS 同步延迟、500 Hz / 2000 Hz / 四象限反电动势 + 28 刚体轨迹导出）
 ├── run_small_walk_suite.py    # 测试工程3 20.71 kg 满载小范围移动 PhysX 压测套件（纯机载传感隔离 obs[:,0:3]=0，500 Hz / 2000 Hz + 28 刚体轨迹导出）
 ├── run_approach_jump_suite.py # 测试工程4 20.71 kg 满载移动+高跳扣杀 PhysX 压测套件（每关节 12 维 Kp/Kd、零特权速度 obs[:,0:3]=0，500 Hz / 2000 Hz + 28 刚体轨迹导出）
+├── run_adv_jump_smash_suite.py # 测试工程5 20.71 kg 满载 Step 22b 进阶三档定向斜跳扣球 PhysX + BMS 闭环压测套件（500 Hz / 2000 Hz + 28 刚体轨迹导出）
 ├── real_robot_test_runner.py  # 真机分阶段联调运行器（dry-run / probe / live / intercept / estop / piper-test，含 LowCmd.tau 前馈与 v2 遥测）
 ├── run_stage4_intercept.sh    # 笔记本一键启动路线 B1 外部触发 + 3D 拦截脚本
 ├── run_stage5_high_jump.sh    # 笔记本一键启动方案A 高跳阶梯脚本（默认 Stage 5A，可传 --stage stage5b_max_jump）
@@ -32,8 +34,9 @@ sim2real_test/
 ├── run_stage7_unleashed.sh    # 笔记本一键启动测试工程2解除限制物理极限高跳脚本（默认 Stage 7A，可传 --stage stage7b_limit_max）
 ├── run_stage8_small_walk.sh   # 笔记本一键启动测试工程3小范围移动脚本（默认 Stage 8A，可传 --stage stage8_trot_inplace / stage8b_walk_omni_maneuver）
 ├── run_stage9_approach_jump.sh # 笔记本一键启动测试工程4移动+高跳扣杀脚本（默认 Stage 9A，可传 --stage stage9b_omni_jump_smash）
-├── run_dry_run_all.sh         # 笔记本离线一键自检全部 15 个真机阶段（零电机驱动）
-├── weights/                   # 冻结零训练参数包（g04_elite_metrics.json + v33d_rl_jump_profile.npz + go2_walk_baryn_mlp.npz，含 SHA256 溯源）
+├── run_stage10_adv_jump_smash.sh # 笔记本一键启动测试工程5新版 Step 22b 进阶三档斜跳扣球脚本（默认 Stage 10A，可传 stage10b_oblique_left_smash / stage10c_oblique_back_highz）
+├── run_dry_run_all.sh         # 笔记本离线一键自检全部 18 个真机阶段（零电机驱动）
+├── weights/                   # 冻结零训练参数包（g04_elite_metrics.json + v33d_rl_jump_profile.npz + go2_walk_baryn_mlp.npz + step22b_triband_jump_profiles.npz，含 SHA256 溯源）
 ├── checkpoint_registry.py     # 自动发现并 SHA256 校验既有预训练权重与测试工况（零训练）
 ├── hardware_contract.py       # Unitree Go2 SDK2 (FR/FL/RR/RL 12轴) 与 AgileX PiPER S-V1.9-0 (6轴零偏) 映射、打包与安全限幅审计
 ├── domain_gap.py              # 4 级 Sim-to-Real 现实差距压力工况（传感噪声、10ms 延迟、摩擦/质量/PD 偏移、落地侧推）

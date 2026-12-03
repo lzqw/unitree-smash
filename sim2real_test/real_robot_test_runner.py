@@ -69,6 +69,10 @@ from sim2real_test.rl_hybrid_controller import (
     RLV33dHybridController,
     get_rl_hybrid_stages,
 )
+from sim2real_test.advanced_jump_smash_controller import (
+    AdvancedJumpSmashController,
+    get_adv_jump_smash_stages,
+)
 from sim2real_test.approach_jump_controller import (
     ApproachJumpController,
     get_approach_jump_stages,
@@ -93,7 +97,14 @@ def _create_stage_controller(
     start_from_ready_arm: bool = False,
     walk_gait_mode: str | None = None,
 ) -> tuple[Any, Any]:
-    """Instantiate SafeMotionFlowController (0..5B), RLV33dHybridController (6A..7B), SmallAreaWalkController (8-0..8B), or ApproachJumpController (9A/9B)."""
+    """Instantiate SafeMotionFlowController (0..5B), RLV33dHybridController (6A..7B), SmallAreaWalkController (8-0..8B), ApproachJumpController (9A/9B), or AdvancedJumpSmashController (10A..10C)."""
+    adv_stages = get_adv_jump_smash_stages()
+    if stage_name in adv_stages:
+        ctrl = AdvancedJumpSmashController(
+            adv_stages[stage_name],
+            start_from_ready_arm=start_from_ready_arm,
+        )
+        return ctrl.stage, ctrl
     approach_stages = get_approach_jump_stages()
     if stage_name in approach_stages:
         acfg = approach_stages[stage_name]
@@ -132,6 +143,7 @@ def _create_stage_controller(
             + list(rl_stages.keys())
             + list(walk_stages.keys())
             + list(approach_stages.keys())
+            + list(adv_stages.keys())
         )
         raise KeyError(f"Unknown stage {stage_name!r}; available stages: {avail}")
     stage_cfg = comm_stages[stage_name]
@@ -194,11 +206,15 @@ def run_dry_run(
     intercept_plan_dict: dict[str, Any] | None = None
     if intercept_target_xyz is not None or stage_name == "stage4_triggered_intercept":
         tgt = DEFAULT_INTERCEPT_TARGET_XYZ if intercept_target_xyz is None else tuple(float(v) for v in intercept_target_xyz)
-        plan = solve_safe_overhead_strike(tgt)
-        if plan.feasible:
-            ctrl.apply_arm_targets_deg(plan.q_ready_deg, plan.q_ready_deg, plan.q_smash_deg)
+        if hasattr(ctrl, "apply_target_3d"):
+            intercept_plan_dict = ctrl.apply_target_3d(tgt, update_oblique=True)
             ctrl.reset()
-        intercept_plan_dict = plan.to_dict()
+        else:
+            plan = solve_safe_overhead_strike(tgt)
+            if plan.feasible:
+                ctrl.apply_arm_targets_deg(plan.q_ready_deg, plan.q_ready_deg, plan.q_smash_deg)
+                ctrl.reset()
+            intercept_plan_dict = plan.to_dict()
     guard = RealRobotSafetyGuard(SafetyGuardConfig())
 
     n_ticks = int(round(duration_s / CONTROL_DT_S))
@@ -1220,7 +1236,12 @@ def run_live_hardware(
                     signal_reasons=signal_estop_reasons,
                 )
                 obs = build_onboard_obs_1x794(gyro_b=gyro, gravity_b=grav, q_quad_18=q_meas, dq_quad_18=dq_meas, sim_t=sim_t)
-                pkt, q_cmd = ctrl.step_hardware_packet(tick, sim_t, obs, prev_target_q_18=prev_q)
+                if hasattr(ctrl, "bms_guard"):
+                    pkt, q_cmd = ctrl.step_hardware_packet(
+                        tick, sim_t, obs, prev_target_q_18=prev_q, tau_est_12=tau_est
+                    )
+                else:
+                    pkt, q_cmd = ctrl.step_hardware_packet(tick, sim_t, obs, prev_target_q_18=prev_q)
                 if not stage_cfg.enable_swing:
                     q_cmd[12:] = q_target_init[12:]
                 air_win = float(getattr(stage_cfg, "airborne_guard_window_s", 0.35))
@@ -1891,7 +1912,10 @@ def run_intercept_hardware(
 
                 # Phase B: Execute synchronized Jump -> Target-Adaptive Overhead Smash -> Calm Upright Recovery
                 active_plan = scheduler.state.arm_plan or init_plan
-                ctrl.apply_arm_targets_deg(active_plan.q_ready_deg, active_plan.q_ready_deg, active_plan.q_smash_deg)
+                if hasattr(ctrl, "apply_target_3d"):
+                    ctrl.apply_target_3d(active_plan.target_xyz_w, update_oblique=True)
+                else:
+                    ctrl.apply_arm_targets_deg(active_plan.q_ready_deg, active_plan.q_ready_deg, active_plan.q_smash_deg)
                 ctrl.reset_integrators()
                 ctrl.sync_arm_cmd_rad(last_q_cmd[12:])
                 print(
@@ -1922,7 +1946,12 @@ def run_intercept_hardware(
                     obs = build_onboard_obs_1x794(
                         gyro_b=gyro, gravity_b=grav, q_quad_18=q_meas, dq_quad_18=dq_meas, sim_t=sim_t
                     )
-                    pkt, q_cmd = ctrl.step_hardware_packet(global_tick, sim_t, obs, prev_target_q_18=prev_q)
+                    if hasattr(ctrl, "bms_guard"):
+                        pkt, q_cmd = ctrl.step_hardware_packet(
+                            global_tick, sim_t, obs, prev_target_q_18=prev_q, tau_est_12=tau_est
+                        )
+                    else:
+                        pkt, q_cmd = ctrl.step_hardware_packet(global_tick, sim_t, obs, prev_target_q_18=prev_q)
                     if not stage_cfg.enable_swing:
                         q_cmd[12:] = q_target_init[12:]
                     air_win = float(getattr(stage_cfg, "airborne_guard_window_s", 0.35))
@@ -2227,6 +2256,9 @@ def main() -> None:
             "stage8b_walk_omni_maneuver",
             "stage9a_walk_jump_safe",
             "stage9b_omni_jump_smash",
+            "stage10a_adv_highz_smash",
+            "stage10b_oblique_left_smash",
+            "stage10c_oblique_back_highz",
         ),
         default="stage3_full_motion",
     )
