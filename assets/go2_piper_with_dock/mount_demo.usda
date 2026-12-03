@@ -1,0 +1,186 @@
+#usda 1.0
+(
+    customLayerData = {
+        dictionary cameraSettings = {
+            string boundCamera = "/World/Camera"
+        }
+    }
+    defaultPrim = "World"
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "World"
+{
+    def Xform "Robot" (
+        prepend references = @./Go2_Piper_with_dock.usdc@
+    )
+    {
+        double3 xformOp:translate = (0, 0, 0.4)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+
+        over "Go2"
+        {
+            over "joints"
+            {
+                over "FL_thigh_joint"
+                {
+                    float drive:angular:physics:targetPosition = 38
+                }
+
+                over "FL_calf_joint"
+                {
+                    float drive:angular:physics:targetPosition = -76
+                }
+
+                over "FR_thigh_joint"
+                {
+                    float drive:angular:physics:targetPosition = 38
+                }
+
+                over "FR_calf_joint"
+                {
+                    float drive:angular:physics:targetPosition = -76
+                }
+
+                over "RL_thigh_joint"
+                {
+                    float drive:angular:physics:targetPosition = 38
+                }
+
+                over "RL_calf_joint"
+                {
+                    float drive:angular:physics:targetPosition = -76
+                }
+
+                over "RR_thigh_joint"
+                {
+                    float drive:angular:physics:targetPosition = 38
+                }
+
+                over "RR_calf_joint"
+                {
+                    float drive:angular:physics:targetPosition = -76
+                }
+            }
+        }
+
+        over "Piper"
+        {
+            over "link1"
+            {
+                quatd xformOp:orient = (1, 0, 0, 0)
+                double3 xformOp:translate = (0, 0, 0.12300000339746475)
+            }
+
+            over "joints"
+            {
+                over "joint1"
+                {
+                    float drive:angular:physics:targetPosition = 0
+                }
+
+                over "joint2"
+                {
+                    float drive:angular:physics:targetPosition = 60
+                }
+
+                over "joint3"
+                {
+                    float drive:angular:physics:targetPosition = -55
+                }
+
+                over "joint4"
+                {
+                    float drive:angular:physics:targetPosition = 0
+                }
+
+                over "joint5"
+                {
+                    float drive:angular:physics:targetPosition = -45
+                }
+
+                over "joint6"
+                {
+                    float drive:angular:physics:targetPosition = 0
+                }
+            }
+
+            over "link2"
+            {
+                quatd xformOp:orient = (-0.3943134943885271, 0.3943188717840429, 0.5869535076750384, 0.586954065771792)
+                double3 xformOp:translate = (0, 0, 0.12300000339746475)
+            }
+
+            over "link3"
+            {
+                quatd xformOp:orient = (0.49998511170689375, -0.4999835280126202, 0.5000182641995444, 0.5000130950828917)
+                double3 xformOp:translate = (-0.1077581569870375, 0.0000016738193813024736, 0.3868755132443347)
+            }
+
+            over "link4"
+            {
+                quatd xformOp:orient = (0.7070846061163653, 0.000002401300602563833, 0.7071289555400259, -0.000004936657455291049)
+                double3 xformOp:translate = (0.14299322658638258, 5.934108233496104e-8, 0.4088437860322242)
+            }
+
+            over "link5"
+            {
+                quatd xformOp:orient = (-0.6532727387201814, 0.6532732537127595, -0.2706212275499036, -0.2706158458552666)
+                double3 xformOp:translate = (0.14299322658638258, 5.934108233496104e-8, 0.4088437860322242)
+            }
+
+            over "link6"
+            {
+                quatd xformOp:orient = (0.9238675311805828, 0.0000013101837239268507, 0.38271240482683183, -0.000004499027989921236)
+                double3 xformOp:translate = (0.20740638266356926, -1.4513601753120143e-7, 0.4731240534359646)
+            }
+        }
+
+        over "Racket"
+        {
+            quatd xformOp:orient = (0.000004952006193986496, 0.9238940601876937, -0.000005343364847090832, 0.3826483574991851)
+            double3 xformOp:translate = (0.5225050518701986, -0.00022646582555876536, 0.31188144398293)
+        }
+    }
+
+    def PhysicsFixedJoint "TestFixture"
+    {
+        rel physics:body1 = </World/Robot/Go2/base>
+        point3f physics:localPos0 = (0, 0, 0.4)
+    }
+
+    def PhysicsScene "Physics"
+    {
+    }
+
+    def Cube "Floor"
+    {
+        color3f[] primvars:displayColor = [(0.18, 0.21, 0.24)]
+        float3 xformOp:scale = (12, 12, 0.01)
+        double3 xformOp:translate = (0, 0, -1)
+        uniform token[] xformOpOrder = ["xformOp:scale", "xformOp:translate"]
+    }
+
+    def DomeLight "Sky"
+    {
+        float inputs:intensity = 900
+    }
+
+    def DistantLight "Key"
+    {
+        float inputs:angle = 12
+        float inputs:intensity = 2200
+        float3 xformOp:rotateXYZ = (35, -35, -30)
+        uniform token[] xformOpOrder = ["xformOp:rotateXYZ"]
+    }
+
+    def Camera "Camera"
+    {
+        float2 clippingRange = (0.005, 100)
+        float focalLength = 32
+        matrix4d xformOp:transform = ( (0.795828694120859, 0.6055218324832624, 0, 0), (-0.14574055764093274, 0.19154473289951157, 0.9706030626146636, -0), (0.5877213450882978, -0.7724337678303341, 0.24068588417901718, 0), (1.0499999999999998, -1.38, 0.9099999999999999, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+    }
+}
+
