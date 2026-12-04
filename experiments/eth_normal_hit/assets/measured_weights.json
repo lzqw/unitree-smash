@@ -1,0 +1,50 @@
+{
+  "_comment": "Editable hardware weight calibration table for Go2 + ExpansionDock + MountPlate (6061 Al + 24V DC-DC) + PiPER + flange_link + R2 Fixture + Badminton Racket. Update any field after weighing on an electronic scale, then re-run `build_calibrated_robot_usd.py`.",
+  "upstream_measured_usdc": "/home/autodrive/LZQW/Go2_Piper_v2_Isaac/with_dock/measured/Go2_Piper_measured.usdc",
+  "r2_fixture_preview_usda": "/home/autodrive/LZQW/Go2_Piper_v2_Isaac/with_dock/measured/racket_fixture_r2/Fixture_preview.usda",
+  "components": {
+    "go2_expansion_dock": {
+      "mass_kg": 0.415,
+      "status": "estimated_spec",
+      "note": "Unitree Go2 Orin NX 100 TOPS Expansion Dock (Orin Nano 40 TOPS spec is 0.412 kg). Modeled as uniform box matching ExpansionDock mesh envelope 187.09 x 104.00 x 28.50 mm centered at (-24.52, -0.22, +71.25) mm in Go2/base.",
+      "center_in_go2_base_m": [-0.024515, -0.00022, 0.07125],
+      "box_size_m": [0.18709, 0.104, 0.0285]
+    },
+    "mount_plate_6061_shell": {
+      "aluminum_density_kg_m3": 2700.0,
+      "fasteners_and_standoffs_kg": 0.025,
+      "status": "cad_volume_plus_fastener_est",
+      "note": "4 watertight CAD solids total volume 114.66 cm^3 -> 0.3096 kg pure 6061-T6 + 0.025 kg M4/M5 screws & standoffs = 0.3346 kg. Set total_override_kg below once you weigh the assembled box with DC-DC board inside."
+    },
+    "mount_plate_internal_dcdc_24v": {
+      "mass_kg": 0.25,
+      "status": "estimated_pending_scale",
+      "note": "Internal PiPER 24V DC-DC regulator board + connectors + silicone harness + thermal pad (typical 10-15A / 240-360W module ~0.20-0.30 kg). Modeled inside the 140x101x41 mm aluminum cavity.",
+      "center_in_mount_plate_m": [0.0, 0.0, -0.003],
+      "box_size_m": [0.10, 0.075, 0.032]
+    },
+    "mount_plate_total_override_kg": null,
+    "piper_flange_link": {
+      "mass_kg": 0.04,
+      "status": "estimated_from_measured_usdc",
+      "note": "PiPER end flange collar (Z=[0, 10.5] mm, OD 57 mm, ID 40 mm D-bore). Merged with official bare link6 (0.006991 kg) into /World/Piper/link6."
+    },
+    "racket_fixture_r2": {
+      "mass_kg": 0.085,
+      "status": "estimated_pending_scale",
+      "note": "R2 quick-release fixture (PETG+TPU+hw ~0.071-0.075 kg; CNC 6061 Al Adapter + PETG + TPU + hw ~0.090-0.096 kg; 0.085 kg is balanced midpoint). Exact CoM & inertia shape integrated from R2 CAD meshes.",
+      "collider_z_range_in_link6_m": [0.0115, 0.0596],
+      "collider_x_range_in_link6_m": [-0.025, 0.022],
+      "collider_y_range_in_link6_m": [-0.0278, 0.0278],
+      "collider_note": "Starts at Z_link6=11.5 mm (1.0 mm clear of flange_link/Collision at Z=10.5 mm; 12.5 mm clear of link5 at Z=-1.0 mm), eliminating the 8.5 mm interpenetration in raw Go2_Piper_measured.usdc."
+    },
+    "badminton_racket_bare": {
+      "unstrung_mass_kg": 0.078,
+      "strings_mass_kg": 0.005,
+      "added_grip_mass_kg": 0.005,
+      "unstrung_balance_from_butt_m": 0.304,
+      "status": "axforce80_5u_spec",
+      "note": "Total bare strung + overgripped racket = 0.088 kg. Update unstrung_mass_kg / added_grip_mass_kg / unstrung_balance_from_butt_m once you weigh your actual racket."
+    }
+  }
+}

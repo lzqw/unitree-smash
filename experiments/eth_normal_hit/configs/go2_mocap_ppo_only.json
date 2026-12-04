@@ -1,0 +1,391 @@
+{
+  "preset_name": "go2_mocap_ppo_only",
+  "g07_execution_root": "/home/autodrive/LZQW/unitree_smash",
+  "quadsmash_code_root": "/home/autodrive/supermimic_e1_v2_recovery_scale",
+  "robot_usd_path": "/home/autodrive/LZQW/experiments/eth_normal_hit/assets/Go2_Piper_measured_calibrated.usda",
+  "physics_device": "cuda:0",
+  "env_spacing_m": 0.0,
+  "ground_size_m": [
+    128.0,
+    128.0,
+    0.1
+  ],
+  "min_base_height_m": 0.17,
+  "max_roll_deg": 48.0,
+  "max_pitch_deg": 48.0,
+  "terminate_on_body_ground": true,
+  "robot": {
+    "control_dt_s": 0.01,
+    "physics_dt_s": 0.002,
+    "use_tanh_action_bound": true,
+    "leg_action_scale_rad": 0.7,
+    "arm_action_scale_rad": 1.8,
+    "action_clip": 1.0,
+    "go2_hip_thigh_effort_nm": 23.7,
+    "go2_calf_effort_nm": 35.0,
+    "go2_hip_thigh_vel_rad_s": 30.1,
+    "go2_calf_vel_rad_s": 15.7,
+    "go2_kp": 28.0,
+    "go2_kd": 0.75,
+    "piper_real_caps": true,
+    "piper_effort_nm": [
+      30.0,
+      32.0,
+      25.0,
+      12.0,
+      12.0,
+      8.0
+    ],
+    "piper_vel_rad_s": [
+      3.14,
+      3.14,
+      3.14,
+      3.92,
+      3.92,
+      3.92
+    ],
+    "piper_kp": 80.0,
+    "piper_kd": 4.0,
+    "enforce_arm_slew_rate": false,
+    "arm_max_slew_rad_s": 6.0,
+    "nominal_base_height_m": 0.315,
+    "use_badminton_ready_arm_default": true,
+    "badminton_ready_arm_rad": [
+      0.078686,
+      1.201023,
+      -2.585356,
+      -0.15647,
+      -1.056915,
+      0.13533
+    ]
+  },
+  "targets": {
+    "num_targets_per_episode": 6,
+    "target_interval_s": 2.0,
+    "first_target_time_min_s": 1.5,
+    "first_target_time_max_s": 2.1,
+    "post_last_target_tail_s": 1.0,
+    "standing_env_ratio": 0.1,
+    "no_target_slot_prob": 0.08,
+    "net_plane_x_m": 1.5,
+    "net_center_top_m": 1.524,
+    "court_home_xy_m": [
+      -0.5,
+      0.0
+    ],
+    "target_x_range_m": [
+      -2.1,
+      1.0
+    ],
+    "target_y_range_m": [
+      -1.85,
+      1.85
+    ],
+    "target_z_range_m": [
+      0.78,
+      1.48
+    ],
+    "core_z_range_m": [
+      0.78,
+      1.3
+    ],
+    "high_overlap_z_range_m": [
+      1.3,
+      1.48
+    ],
+    "high_overlap_z_prob": 0.2,
+    "max_step_distance_m": 2.2,
+    "use_ballistic_return_targets": true,
+    "use_tactical_landing_zones": true,
+    "front_drop_zone_prob": 0.12,
+    "opponent_aim_x_range_m": [
+      2.6,
+      6.0
+    ],
+    "opponent_aim_y_range_m": [
+      -1.8,
+      1.8
+    ],
+    "normal_elev_deg_range": [
+      10.0,
+      46.0
+    ],
+    "normal_yaw_deg_range": [
+      -30.0,
+      30.0
+    ],
+    "swing_speed_range_mps": [
+      1.8,
+      6.2
+    ],
+    "shuttle_physics_mode": "quadsmash_v2",
+    "eth_aero_length_range_m": [
+      3.7,
+      4.5
+    ],
+    "quadsmash_drag_k_per_m": 0.025442307692307695,
+    "shuttle_restitution": 0.72,
+    "trajectory_pool_size": 2048,
+    "trajectory_dt_s": 0.01,
+    "init_xy_jitter_m": 0.35,
+    "init_yaw_jitter_rad": 0.35,
+    "post_jump_reset_prob": 0.25,
+    "post_jump_tilt_deg_range": [
+      5.0,
+      10.0
+    ],
+    "post_jump_vel_xy_range_mps": [
+      0.1,
+      0.25
+    ],
+    "post_jump_qd_max_rad_s": 0.6,
+    "post_jump_arm_jitter_rad": 0.5
+  },
+  "mocap": {
+    "add_mocap_noise": true,
+    "ball_pos_noise_std_m": 0.004,
+    "ball_vel_noise_std_mps": 0.08,
+    "target_pred_noise_std_m": 0.012,
+    "robot_pose_xy_noise_std_m": 0.004,
+    "robot_yaw_noise_std_rad": 0.008,
+    "forecast_lock_delay_range_s": [
+      0.05,
+      0.14
+    ],
+    "mocap_latency_steps": 1,
+    "marker_dropout_prob": 0.0
+  },
+  "rewards": {
+    "ee_pos_scale": 6400.0,
+    "ee_pos_sigma": 0.04,
+    "ee_ori_scale": 1200.0,
+    "ee_ori_sigma": 0.15,
+    "ee_vel_scale": 1200.0,
+    "ee_vel_sigma": 2.5,
+    "ee_vel_use_3d_vector": true,
+    "hit_window_half_s_initial": 0.02,
+    "hit_window_half_s_final": 0.0,
+    "face_the_net_scale": 0.6,
+    "stand_still_scale": 16.0,
+    "stand_still_sigma": 0.25,
+    "torque_leg_scale": -1e-05,
+    "torque_arm_scale": -1e-05,
+    "joint_acc_leg_scale": -1e-06,
+    "joint_acc_arm_scale": -1e-06,
+    "action_rate_leg_scale": -0.03,
+    "action_rate_arm_scale": -0.02,
+    "action_smoothness2_scale": -0.005,
+    "impact_z_scale": -0.0002,
+    "collision_scale": -2.0,
+    "joint_pos_limit_scale": -1.0,
+    "joint_torque_limit_scale": -0.001,
+    "joint_vel_limit_scale": -0.05,
+    "termination_penalty": -15.0,
+    "base_approach_scale": 2.2,
+    "base_approach_standoff_x_m": 0.28,
+    "base_approach_anneal_to_zero": true,
+    "pre_swing_ee_scale": 3.2,
+    "pre_swing_ee_anneal_to_zero": true,
+    "deflection_quality_scale": 400.0,
+    "deflection_sigma_mps2": 4.0,
+    "return_to_center_scale": 0.35,
+    "base_height_scale": 0.9,
+    "base_height_sigma": 0.055,
+    "base_flat_tilt_scale": -1.2,
+    "foot_clearance_scale": 0.7,
+    "anti_rear_drag_scale": -1.5,
+    "calf_anti_lockup_scale": -2.0,
+    "net_safety_scale": -4.0,
+    "stand_base_vel_scale": -0.6
+  },
+  "constraints": {
+    "use_np3o": false,
+    "arm_bus_voltage_v": 24.0,
+    "arm_motor_constants_nm_per_a": [
+      4.8,
+      4.8,
+      4.2,
+      2.4,
+      2.4,
+      1.8
+    ],
+    "arm_current_limit_a": 8.5,
+    "leg_bus_voltage_v": 28.0,
+    "leg_motor_constant_nm_per_a": 1.15,
+    "leg_current_limit_a": 42.0,
+    "bms_sum12_tau_limit_nm": 225.0,
+    "bms_max_burst_s": 0.03,
+    "joint_limit_soft_margin_rad": 0.08,
+    "calf_max_angle_rad": -1.18,
+    "net_safety_margin_m": 0.42,
+    "cost_names": [
+      "arm_current",
+      "leg_bms",
+      "joint_limits",
+      "net_safety"
+    ],
+    "cost_thresholds": [
+      0.02,
+      0.02,
+      0.01,
+      0.005
+    ],
+    "cost_kappas": [
+      1.5,
+      1.2,
+      1.0,
+      2.0
+    ]
+  },
+  "obs_noise": {
+    "enabled": true,
+    "base_lin_vel_std": 0.035,
+    "base_ang_vel_std": 0.025,
+    "gravity_std": 0.012,
+    "joint_pos_std": 0.006,
+    "joint_vel_std": 0.06
+  },
+  "domain_rand": {
+    "enabled": true,
+    "added_mass_kg_range": [
+      -1.0,
+      1.5
+    ],
+    "com_roll_torque_nm_range": [
+      -1.4,
+      1.4
+    ],
+    "com_pitch_torque_nm_range": [
+      -1.6,
+      1.6
+    ],
+    "push_enabled": true,
+    "push_interval_s": 4.0,
+    "push_vel_xy_max_mps": 0.45,
+    "leg_coulomb_nm_range": [
+      0.12,
+      0.48
+    ],
+    "leg_viscous_nms_range": [
+      0.08,
+      0.32
+    ],
+    "arm_coulomb_nm_range": [
+      0.05,
+      0.25
+    ],
+    "arm_viscous_nms_range": [
+      0.02,
+      0.12
+    ],
+    "leg_kp_scale_range": [
+      0.84,
+      1.12
+    ],
+    "leg_kd_scale_range": [
+      0.65,
+      1.95
+    ],
+    "arm_kp_scale_range": [
+      0.85,
+      1.15
+    ],
+    "arm_kd_scale_range": [
+      0.8,
+      1.25
+    ],
+    "action_delay_prob": 0.5,
+    "joint_encoder_bias_std_rad": 0.008,
+    "base_vel_bias_std_mps": 0.02
+  },
+  "curriculum": {
+    "enabled": true,
+    "initial_difficulty": 0.2,
+    "max_difficulty": 1.0,
+    "promote_hit_rate_15cm": 0.65,
+    "demote_hit_rate_15cm": 0.25,
+    "step_up": 0.05,
+    "step_down": 0.02,
+    "min_hits_before_update": 256,
+    "easy_radius_xy_m": 0.55,
+    "easy_z_range_m": [
+      0.94,
+      1.18
+    ],
+    "easy_speed_range_mps": [
+      2.2,
+      4.2
+    ]
+  },
+  "world_model": {
+    "enabled": false,
+    "hidden_dims": [
+      384,
+      384
+    ],
+    "buffer_capacity": 200000,
+    "wm_lr": 0.0005,
+    "wm_updates_per_iter": 16,
+    "wm_batch_size": 512,
+    "wm_warmup_iters": 15,
+    "wm_loss_gate": 0.3,
+    "wm_actor_weight": 0.008,
+    "wm_trust_da": 0.025,
+    "wm_aux_upright_weight": 0.4,
+    "wm_aux_closeness_weight": 0.5
+  },
+  "np3o": {
+    "num_envs": 1024,
+    "iterations": 4000,
+    "steps_per_iter": 48,
+    "ppo_epochs": 5,
+    "num_minibatches": 4,
+    "gamma": 0.995,
+    "gae_lambda": 0.975,
+    "cost_gamma": 0.99,
+    "cost_gae_lambda": 0.95,
+    "clip_eps": 0.2,
+    "value_clip_eps": 0.2,
+    "use_smooth_l1_value_loss": true,
+    "value_loss_coef": 0.8,
+    "cost_value_loss_coef": 1.0,
+    "max_grad_norm": 0.8,
+    "hit_window_sample_weight": 2.5,
+    "hit_window_pre_s": 0.35,
+    "hit_window_post_s": 0.05,
+    "learning_rate": 0.0004,
+    "min_lr": 5e-05,
+    "max_lr": 0.0015,
+    "desired_kl": 0.012,
+    "kl_early_stop": 0.03,
+    "lr_schedule": "adaptive",
+    "weight_decay": 0.0001,
+    "entropy_coef": 0.003,
+    "entropy_coef_decay": 0.99975,
+    "min_entropy_coef": 0.0005,
+    "actor_hidden_dims": [
+      512,
+      256,
+      128
+    ],
+    "critic_hidden_dims": [
+      512,
+      256,
+      128
+    ],
+    "use_layer_norm": true,
+    "decoupled_leg_arm_heads": true,
+    "activation": "elu",
+    "state_dependent_std": false,
+    "init_leg_noise_std": 0.3,
+    "init_arm_noise_std": 0.3,
+    "min_log_std": -2.3,
+    "max_log_std": 0.1,
+    "ema_decay": 0.995,
+    "eval_interval": 100,
+    "dev_val_trials": 128,
+    "log_interval": 10,
+    "save_interval": 200,
+    "seed": 20261203
+  }
+}

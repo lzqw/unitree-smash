@@ -1,0 +1,1502 @@
+{
+  "physics_dt_s": 0.001,
+  "num_envs": 512,
+  "best_candidate": "s2b_colab_mjx_1khz_ballistic/iter_00400[ema]",
+  "best_composite_score": 98.95,
+  "results": [
+    {
+      "candidate": "s2b_colab_mjx_1khz_ballistic/iter_00300[primary]",
+      "checkpoint": "/content/work/runs/s2b_colab_mjx_1khz_ballistic/iter_00300.pt",
+      "use_ema": false,
+      "composite_score": 89.33,
+      "suite1_full_court": {
+        "label": "full_court_ballistic_1khz",
+        "num_envs": 512,
+        "n_shots": 512,
+        "hit_10cm_pct": 80.27,
+        "hit_12cm_pct": 87.11,
+        "hit_15cm_pct": 91.99,
+        "legal_return_pct": 37.5,
+        "cleared_net_pct": 67.58,
+        "zone_hit_given_legal_pct": 32.29,
+        "tactical_y_corr": 0.168,
+        "pos_err_cm": 7.818,
+        "ori_err_deg": 13.661,
+        "vel_err_mps": 1.12,
+        "defl_err_mps": 4.26,
+        "brem_cm": 39.459,
+        "core_band_078_130": {
+          "n": 412,
+          "hit_10cm_pct": 82.77,
+          "hit_12cm_pct": 88.11,
+          "legal_return_pct": 40.78,
+          "pos_err_cm": 7.366,
+          "ori_err_deg": 12.844
+        },
+        "high_overlap_130_148": {
+          "n": 100,
+          "hit_10cm_pct": 70.0,
+          "hit_12cm_pct": 83.0,
+          "legal_return_pct": 24.0,
+          "pos_err_cm": 9.683,
+          "ori_err_deg": 17.028
+        },
+        "tactical_zones": {
+          "deep_left": {
+            "n_shots": 155,
+            "hit_12cm_pct": 87.1,
+            "legal_return_pct": 35.5,
+            "zone_hit_given_legal_pct": 49.1,
+            "mean_land_x": 5.764,
+            "mean_land_y": 0.353
+          },
+          "deep_center": {
+            "n_shots": 159,
+            "hit_12cm_pct": 91.8,
+            "legal_return_pct": 42.1,
+            "zone_hit_given_legal_pct": 16.4,
+            "mean_land_x": 5.487,
+            "mean_land_y": -0.124
+          },
+          "deep_right": {
+            "n_shots": 143,
+            "hit_12cm_pct": 84.6,
+            "legal_return_pct": 34.3,
+            "zone_hit_given_legal_pct": 42.9,
+            "mean_land_x": 5.324,
+            "mean_land_y": -0.207
+          },
+          "front_drop": {
+            "n_shots": 55,
+            "hit_12cm_pct": 80.0,
+            "legal_return_pct": 38.2,
+            "zone_hit_given_legal_pct": 14.3,
+            "mean_land_x": 5.329,
+            "mean_land_y": 0.035
+          }
+        },
+        "fall_rate_pct": 0.0,
+        "bms_violation_pct": 0.0,
+        "net_violation_pct": 0.0,
+        "peak_sum12_tau_nm": 186.0,
+        "p95_sum12_tau_nm": 140.1,
+        "max_arm_current_a": 17.42,
+        "mean_vmax_mps": 1.66,
+        "p95_vmax_mps": 2.46,
+        "foot_air_legs_pct": [
+          49.0,
+          56.4,
+          67.9,
+          66.5
+        ]
+      },
+      "suite2_post_jump_handover": {
+        "label": "post_jump_handover_100pct",
+        "num_envs": 512,
+        "n_shots": 512,
+        "hit_10cm_pct": 82.62,
+        "hit_12cm_pct": 89.45,
+        "hit_15cm_pct": 93.75,
+        "legal_return_pct": 34.18,
+        "cleared_net_pct": 64.84,
+        "zone_hit_given_legal_pct": 33.14,
+        "tactical_y_corr": 0.261,
+        "pos_err_cm": 7.465,
+        "ori_err_deg": 16.07,
+        "vel_err_mps": 1.113,
+        "defl_err_mps": 4.826,
+        "brem_cm": 38.417,
+        "core_band_078_130": {
+          "n": 406,
+          "hit_10cm_pct": 83.5,
+          "hit_12cm_pct": 89.9,
+          "legal_return_pct": 37.19,
+          "pos_err_cm": 7.347,
+          "ori_err_deg": 14.036
+        },
+        "high_overlap_130_148": {
+          "n": 106,
+          "hit_10cm_pct": 79.25,
+          "hit_12cm_pct": 87.74,
+          "legal_return_pct": 22.64,
+          "pos_err_cm": 7.917,
+          "ori_err_deg": 23.859
+        },
+        "tactical_zones": {
+          "deep_left": {
+            "n_shots": 132,
+            "hit_12cm_pct": 88.6,
+            "legal_return_pct": 34.1,
+            "zone_hit_given_legal_pct": 44.4,
+            "mean_land_x": 5.432,
+            "mean_land_y": 0.553
+          },
+          "deep_center": {
+            "n_shots": 150,
+            "hit_12cm_pct": 90.7,
+            "legal_return_pct": 34.0,
+            "zone_hit_given_legal_pct": 19.6,
+            "mean_land_x": 5.439,
+            "mean_land_y": -0.462
+          },
+          "deep_right": {
+            "n_shots": 153,
+            "hit_12cm_pct": 92.2,
+            "legal_return_pct": 35.3,
+            "zone_hit_given_legal_pct": 44.4,
+            "mean_land_x": 5.271,
+            "mean_land_y": -0.431
+          },
+          "front_drop": {
+            "n_shots": 77,
+            "hit_12cm_pct": 83.1,
+            "legal_return_pct": 32.5,
+            "zone_hit_given_legal_pct": 16.0,
+            "mean_land_x": 5.269,
+            "mean_land_y": -0.191
+          }
+        },
+        "fall_rate_pct": 0.0,
+        "bms_violation_pct": 0.0,
+        "net_violation_pct": 0.0,
+        "peak_sum12_tau_nm": 160.9,
+        "p95_sum12_tau_nm": 138.9,
+        "max_arm_current_a": 18.89,
+        "mean_vmax_mps": 1.65,
+        "p95_vmax_mps": 2.41,
+        "foot_air_legs_pct": [
+          48.6,
+          55.8,
+          67.7,
+          67.3
+        ]
+      },
+      "suite3_multi_rally_13s": {
+        "label": "multi_rally_13s_6shots",
+        "num_envs": 512,
+        "n_shots": 3071,
+        "hit_10cm_pct": 75.58,
+        "hit_12cm_pct": 83.95,
+        "hit_15cm_pct": 90.04,
+        "legal_return_pct": 36.05,
+        "cleared_net_pct": 64.21,
+        "zone_hit_given_legal_pct": 32.34,
+        "tactical_y_corr": 0.176,
+        "pos_err_cm": 8.854,
+        "ori_err_deg": 14.968,
+        "vel_err_mps": 1.137,
+        "defl_err_mps": 4.573,
+        "brem_cm": 41.303,
+        "core_band_078_130": {
+          "n": 2428,
+          "hit_10cm_pct": 79.49,
+          "hit_12cm_pct": 86.61,
+          "legal_return_pct": 40.57,
+          "pos_err_cm": 8.303,
+          "ori_err_deg": 13.129
+        },
+        "high_overlap_130_148": {
+          "n": 643,
+          "hit_10cm_pct": 60.81,
+          "hit_12cm_pct": 73.87,
+          "legal_return_pct": 18.97,
+          "pos_err_cm": 10.935,
+          "ori_err_deg": 21.912
+        },
+        "tactical_zones": {
+          "deep_left": {
+            "n_shots": 878,
+            "hit_12cm_pct": 83.0,
+            "legal_return_pct": 36.3,
+            "zone_hit_given_legal_pct": 38.9,
+            "mean_land_x": 5.47,
+            "mean_land_y": 0.197
+          },
+          "deep_center": {
+            "n_shots": 913,
+            "hit_12cm_pct": 85.7,
+            "legal_return_pct": 37.5,
+            "zone_hit_given_legal_pct": 17.8,
+            "mean_land_x": 5.432,
+            "mean_land_y": -0.131
+          },
+          "deep_right": {
+            "n_shots": 920,
+            "hit_12cm_pct": 81.8,
+            "legal_return_pct": 35.3,
+            "zone_hit_given_legal_pct": 49.5,
+            "mean_land_x": 5.455,
+            "mean_land_y": -0.437
+          },
+          "front_drop": {
+            "n_shots": 360,
+            "hit_12cm_pct": 87.2,
+            "legal_return_pct": 33.6,
+            "zone_hit_given_legal_pct": 9.9,
+            "mean_land_x": 5.427,
+            "mean_land_y": -0.034
+          }
+        },
+        "fall_rate_pct": 0.78,
+        "bms_violation_pct": 0.0,
+        "net_violation_pct": 0.0,
+        "peak_sum12_tau_nm": 175.8,
+        "p95_sum12_tau_nm": 150.5,
+        "max_arm_current_a": 21.0,
+        "mean_vmax_mps": 2.45,
+        "p95_vmax_mps": 2.78,
+        "foot_air_legs_pct": [
+          47.0,
+          56.8,
+          68.9,
+          66.6
+        ]
+      }
+    },
+    {
+      "candidate": "s2b_colab_mjx_1khz_ballistic/iter_00300[ema]",
+      "checkpoint": "/content/work/runs/s2b_colab_mjx_1khz_ballistic/iter_00300.pt",
+      "use_ema": true,
+      "composite_score": 91.45,
+      "suite1_full_court": {
+        "label": "full_court_ballistic_1khz",
+        "num_envs": 512,
+        "n_shots": 512,
+        "hit_10cm_pct": 81.84,
+        "hit_12cm_pct": 87.11,
+        "hit_15cm_pct": 91.6,
+        "legal_return_pct": 38.48,
+        "cleared_net_pct": 68.75,
+        "zone_hit_given_legal_pct": 31.47,
+        "tactical_y_corr": 0.228,
+        "pos_err_cm": 7.631,
+        "ori_err_deg": 13.663,
+        "vel_err_mps": 1.096,
+        "defl_err_mps": 4.241,
+        "brem_cm": 37.665,
+        "core_band_078_130": {
+          "n": 412,
+          "hit_10cm_pct": 82.04,
+          "hit_12cm_pct": 86.89,
+          "legal_return_pct": 39.81,
+          "pos_err_cm": 7.374,
+          "ori_err_deg": 12.866
+        },
+        "high_overlap_130_148": {
+          "n": 100,
+          "hit_10cm_pct": 81.0,
+          "hit_12cm_pct": 88.0,
+          "legal_return_pct": 33.0,
+          "pos_err_cm": 8.691,
+          "ori_err_deg": 16.944
+        },
+        "tactical_zones": {
+          "deep_left": {
+            "n_shots": 155,
+            "hit_12cm_pct": 85.2,
+            "legal_return_pct": 37.4,
+            "zone_hit_given_legal_pct": 36.2,
+            "mean_land_x": 5.747,
+            "mean_land_y": 0.157
+          },
+          "deep_center": {
+            "n_shots": 159,
+            "hit_12cm_pct": 92.5,
+            "legal_return_pct": 39.6,
+            "zone_hit_given_legal_pct": 23.8,
+            "mean_land_x": 5.698,
+            "mean_land_y": -0.298
+          },
+          "deep_right": {
+            "n_shots": 143,
+            "hit_12cm_pct": 83.9,
+            "legal_return_pct": 35.7,
+            "zone_hit_given_legal_pct": 49.0,
+            "mean_land_x": 5.609,
+            "mean_land_y": -0.482
+          },
+          "front_drop": {
+            "n_shots": 55,
+            "hit_12cm_pct": 85.5,
+            "legal_return_pct": 45.5,
+            "zone_hit_given_legal_pct": 4.0,
+            "mean_land_x": 5.951,
+            "mean_land_y": -0.26
+          }
+        },
+        "fall_rate_pct": 0.0,
+        "bms_violation_pct": 0.0,
+        "net_violation_pct": 0.0,
+        "peak_sum12_tau_nm": 172.0,
+        "p95_sum12_tau_nm": 139.7,
+        "max_arm_current_a": 19.56,
+        "mean_vmax_mps": 1.66,
+        "p95_vmax_mps": 2.45,
+        "foot_air_legs_pct": [
+          48.9,
+          55.9,
+          68.0,
+          67.4
+        ]
+      },
+      "suite2_post_jump_handover": {
+        "label": "post_jump_handover_100pct",
+        "num_envs": 512,
+        "n_shots": 512,
+        "hit_10cm_pct": 83.98,
+        "hit_12cm_pct": 88.87,
+        "hit_15cm_pct": 94.73,
+        "legal_return_pct": 38.48,
+        "cleared_net_pct": 66.99,
+        "zone_hit_given_legal_pct": 30.46,
+        "tactical_y_corr": 0.253,
+        "pos_err_cm": 7.095,
+        "ori_err_deg": 15.55,
+        "vel_err_mps": 1.073,
+        "defl_err_mps": 4.671,
+        "brem_cm": 37.119,
+        "core_band_078_130": {
+          "n": 406,
+          "hit_10cm_pct": 84.48,
+          "hit_12cm_pct": 88.92,
+          "legal_return_pct": 41.63,
+          "pos_err_cm": 7.118,
+          "ori_err_deg": 13.57
+        },
+        "high_overlap_130_148": {
+          "n": 106,
+          "hit_10cm_pct": 82.08,
+          "hit_12cm_pct": 88.68,
+          "legal_return_pct": 26.42,
+          "pos_err_cm": 7.008,
+          "ori_err_deg": 23.136
+        },
+        "tactical_zones": {
+          "deep_left": {
+            "n_shots": 132,
+            "hit_12cm_pct": 87.9,
+            "legal_return_pct": 39.4,
+            "zone_hit_given_legal_pct": 38.5,
+            "mean_land_x": 5.676,
+            "mean_land_y": 0.14
+          },
+          "deep_center": {
+            "n_shots": 150,
+            "hit_12cm_pct": 88.7,
+            "legal_return_pct": 35.3,
+            "zone_hit_given_legal_pct": 17.0,
+            "mean_land_x": 5.906,
+            "mean_land_y": -0.354
+          },
+          "deep_right": {
+            "n_shots": 153,
+            "hit_12cm_pct": 90.8,
+            "legal_return_pct": 39.2,
+            "zone_hit_given_legal_pct": 48.3,
+            "mean_land_x": 5.074,
+            "mean_land_y": -0.725
+          },
+          "front_drop": {
+            "n_shots": 77,
+            "hit_12cm_pct": 87.0,
+            "legal_return_pct": 41.6,
+            "zone_hit_given_legal_pct": 6.2,
+            "mean_land_x": 5.457,
+            "mean_land_y": -0.006
+          }
+        },
+        "fall_rate_pct": 0.0,
+        "bms_violation_pct": 0.0,
+        "net_violation_pct": 0.0,
+        "peak_sum12_tau_nm": 158.7,
+        "p95_sum12_tau_nm": 136.5,
+        "max_arm_current_a": 18.81,
+        "mean_vmax_mps": 1.63,
+        "p95_vmax_mps": 2.37,
+        "foot_air_legs_pct": [
+          48.7,
+          55.5,
+          67.8,
+          67.9
+        ]
+      },
+      "suite3_multi_rally_13s": {
+        "label": "multi_rally_13s_6shots",
+        "num_envs": 512,
+        "n_shots": 3071,
+        "hit_10cm_pct": 78.09,
+        "hit_12cm_pct": 85.61,
+        "hit_15cm_pct": 91.21,
+        "legal_return_pct": 37.28,
+        "cleared_net_pct": 65.97,
+        "zone_hit_given_legal_pct": 32.14,
+        "tactical_y_corr": 0.148,
+        "pos_err_cm": 8.281,
+        "ori_err_deg": 14.914,
+        "vel_err_mps": 1.125,
+        "defl_err_mps": 4.547,
+        "brem_cm": 39.17,
+        "core_band_078_130": {
+          "n": 2427,
+          "hit_10cm_pct": 79.93,
+          "hit_12cm_pct": 86.77,
+          "legal_return_pct": 40.42,
+          "pos_err_cm": 7.934,
+          "ori_err_deg": 12.954
+        },
+        "high_overlap_130_148": {
+          "n": 644,
+          "hit_10cm_pct": 71.12,
+          "hit_12cm_pct": 81.21,
+          "legal_return_pct": 25.47,
+          "pos_err_cm": 9.588,
+          "ori_err_deg": 22.298
+        },
+        "tactical_zones": {
+          "deep_left": {
+            "n_shots": 877,
+            "hit_12cm_pct": 84.3,
+            "legal_return_pct": 37.7,
+            "zone_hit_given_legal_pct": 39.0,
+            "mean_land_x": 5.643,
+            "mean_land_y": 0.105
+          },
+          "deep_center": {
+            "n_shots": 917,
+            "hit_12cm_pct": 86.8,
+            "legal_return_pct": 39.5,
+            "zone_hit_given_legal_pct": 22.1,
+            "mean_land_x": 5.561,
+            "mean_land_y": -0.16
+          },
+          "deep_right": {
+            "n_shots": 919,
+            "hit_12cm_pct": 85.5,
+            "legal_return_pct": 35.7,
+            "zone_hit_given_legal_pct": 44.5,
+            "mean_land_x": 5.521,
+            "mean_land_y": -0.375
+          },
+          "front_drop": {
+            "n_shots": 358,
+            "hit_12cm_pct": 86.0,
+            "legal_return_pct": 34.6,
+            "zone_hit_given_legal_pct": 10.5,
+            "mean_land_x": 5.37,
+            "mean_land_y": -0.043
+          }
+        },
+        "fall_rate_pct": 0.39,
+        "bms_violation_pct": 0.0,
+        "net_violation_pct": 0.0,
+        "peak_sum12_tau_nm": 170.3,
+        "p95_sum12_tau_nm": 151.2,
+        "max_arm_current_a": 19.02,
+        "mean_vmax_mps": 2.43,
+        "p95_vmax_mps": 2.75,
+        "foot_air_legs_pct": [
+          46.6,
+          56.2,
+          69.0,
+          67.5
+        ]
+      }
+    },
+    {
+      "candidate": "s2b_colab_mjx_1khz_ballistic/iter_00400[primary]",
+      "checkpoint": "/content/work/runs/s2b_colab_mjx_1khz_ballistic/iter_00400.pt",
+      "use_ema": false,
+      "composite_score": 98.3,
+      "suite1_full_court": {
+        "label": "full_court_ballistic_1khz",
+        "num_envs": 512,
+        "n_shots": 512,
+        "hit_10cm_pct": 79.88,
+        "hit_12cm_pct": 86.33,
+        "hit_15cm_pct": 90.82,
+        "legal_return_pct": 46.09,
+        "cleared_net_pct": 76.95,
+        "zone_hit_given_legal_pct": 35.17,
+        "tactical_y_corr": 0.24,
+        "pos_err_cm": 8.097,
+        "ori_err_deg": 10.707,
+        "vel_err_mps": 0.992,
+        "defl_err_mps": 3.415,
+        "brem_cm": 40.232,
+        "core_band_078_130": {
+          "n": 412,
+          "hit_10cm_pct": 83.5,
+          "hit_12cm_pct": 87.38,
+          "legal_return_pct": 48.79,
+          "pos_err_cm": 7.627,
+          "ori_err_deg": 10.317
+        },
+        "high_overlap_130_148": {
+          "n": 100,
+          "hit_10cm_pct": 65.0,
+          "hit_12cm_pct": 82.0,
+          "legal_return_pct": 35.0,
+          "pos_err_cm": 10.031,
+          "ori_err_deg": 12.313
+        },
+        "tactical_zones": {
+          "deep_left": {
+            "n_shots": 155,
+            "hit_12cm_pct": 85.8,
+            "legal_return_pct": 45.8,
+            "zone_hit_given_legal_pct": 46.5,
+            "mean_land_x": 5.803,
+            "mean_land_y": 0.226
+          },
+          "deep_center": {
+            "n_shots": 159,
+            "hit_12cm_pct": 88.7,
+            "legal_return_pct": 50.9,
+            "zone_hit_given_legal_pct": 24.7,
+            "mean_land_x": 5.867,
+            "mean_land_y": -0.241
+          },
+          "deep_right": {
+            "n_shots": 143,
+            "hit_12cm_pct": 83.2,
+            "legal_return_pct": 39.9,
+            "zone_hit_given_legal_pct": 50.9,
+            "mean_land_x": 5.528,
+            "mean_land_y": -0.577
+          },
+          "front_drop": {
+            "n_shots": 55,
+            "hit_12cm_pct": 89.1,
+            "legal_return_pct": 49.1,
+            "zone_hit_given_legal_pct": 3.7,
+            "mean_land_x": 5.756,
+            "mean_land_y": 0.11
+          }
+        },
+        "fall_rate_pct": 0.0,
+        "bms_violation_pct": 0.0,
+        "net_violation_pct": 0.0,
+        "peak_sum12_tau_nm": 159.4,
+        "p95_sum12_tau_nm": 137.5,
+        "max_arm_current_a": 20.6,
+        "mean_vmax_mps": 1.62,
+        "p95_vmax_mps": 2.37,
+        "foot_air_legs_pct": [
+          50.0,
+          52.7,
+          63.8,
+          69.0
+        ]
+      },
+      "suite2_post_jump_handover": {
+        "label": "post_jump_handover_100pct",
+        "num_envs": 512,
+        "n_shots": 512,
+        "hit_10cm_pct": 80.47,
+        "hit_12cm_pct": 86.91,
+        "hit_15cm_pct": 93.16,
+        "legal_return_pct": 42.97,
+        "cleared_net_pct": 73.44,
+        "zone_hit_given_legal_pct": 38.64,
+        "tactical_y_corr": 0.279,
+        "pos_err_cm": 7.805,
+        "ori_err_deg": 12.551,
+        "vel_err_mps": 0.974,
+        "defl_err_mps": 3.845,
+        "brem_cm": 38.231,
+        "core_band_078_130": {
+          "n": 406,
+          "hit_10cm_pct": 82.27,
+          "hit_12cm_pct": 87.93,
+          "legal_return_pct": 47.04,
+          "pos_err_cm": 7.544,
+          "ori_err_deg": 10.912
+        },
+        "high_overlap_130_148": {
+          "n": 106,
+          "hit_10cm_pct": 73.58,
+          "hit_12cm_pct": 83.02,
+          "legal_return_pct": 27.36,
+          "pos_err_cm": 8.803,
+          "ori_err_deg": 18.826
+        },
+        "tactical_zones": {
+          "deep_left": {
+            "n_shots": 132,
+            "hit_12cm_pct": 85.6,
+            "legal_return_pct": 42.4,
+            "zone_hit_given_legal_pct": 51.8,
+            "mean_land_x": 5.745,
+            "mean_land_y": 0.387
+          },
+          "deep_center": {
+            "n_shots": 150,
+            "hit_12cm_pct": 88.7,
+            "legal_return_pct": 37.3,
+            "zone_hit_given_legal_pct": 28.6,
+            "mean_land_x": 6.015,
+            "mean_land_y": -0.181
+          },
+          "deep_right": {
+            "n_shots": 153,
+            "hit_12cm_pct": 86.9,
+            "legal_return_pct": 43.8,
+            "zone_hit_given_legal_pct": 58.2,
+            "mean_land_x": 5.858,
+            "mean_land_y": -0.579
+          },
+          "front_drop": {
+            "n_shots": 77,
+            "hit_12cm_pct": 85.7,
+            "legal_return_pct": 53.2,
+            "zone_hit_given_legal_pct": 2.4,
+            "mean_land_x": 5.789,
+            "mean_land_y": -0.195
+          }
+        },
+        "fall_rate_pct": 0.0,
+        "bms_violation_pct": 0.0,
+        "net_violation_pct": 0.0,
+        "peak_sum12_tau_nm": 164.0,
+        "p95_sum12_tau_nm": 137.3,
+        "max_arm_current_a": 18.09,
+        "mean_vmax_mps": 1.61,
+        "p95_vmax_mps": 2.36,
+        "foot_air_legs_pct": [
+          49.8,
+          52.5,
+          63.5,
+          69.8
+        ]
+      },
+      "suite3_multi_rally_13s": {
+        "label": "multi_rally_13s_6shots",
+        "num_envs": 512,
+        "n_shots": 3069,
+        "hit_10cm_pct": 75.37,
+        "hit_12cm_pct": 83.68,
+        "hit_15cm_pct": 90.42,
+        "legal_return_pct": 42.13,
+        "cleared_net_pct": 73.09,
+        "zone_hit_given_legal_pct": 34.96,
+        "tactical_y_corr": 0.25,
+        "pos_err_cm": 8.728,
+        "ori_err_deg": 12.164,
+        "vel_err_mps": 1.062,
+        "defl_err_mps": 3.777,
+        "brem_cm": 41.172,
+        "core_band_078_130": {
+          "n": 2428,
+          "hit_10cm_pct": 77.39,
+          "hit_12cm_pct": 85.26,
+          "legal_return_pct": 45.47,
+          "pos_err_cm": 8.248,
+          "ori_err_deg": 10.637
+        },
+        "high_overlap_130_148": {
+          "n": 641,
+          "hit_10cm_pct": 67.71,
+          "hit_12cm_pct": 77.69,
+          "legal_return_pct": 29.49,
+          "pos_err_cm": 10.546,
+          "ori_err_deg": 17.95
+        },
+        "tactical_zones": {
+          "deep_left": {
+            "n_shots": 880,
+            "hit_12cm_pct": 83.8,
+            "legal_return_pct": 43.2,
+            "zone_hit_given_legal_pct": 39.2,
+            "mean_land_x": 5.83,
+            "mean_land_y": 0.241
+          },
+          "deep_center": {
+            "n_shots": 913,
+            "hit_12cm_pct": 84.9,
+            "legal_return_pct": 45.9,
+            "zone_hit_given_legal_pct": 23.6,
+            "mean_land_x": 5.879,
+            "mean_land_y": -0.182
+          },
+          "deep_right": {
+            "n_shots": 916,
+            "hit_12cm_pct": 82.6,
+            "legal_return_pct": 38.2,
+            "zone_hit_given_legal_pct": 54.6,
+            "mean_land_x": 5.712,
+            "mean_land_y": -0.631
+          },
+          "front_drop": {
+            "n_shots": 360,
+            "hit_12cm_pct": 83.1,
+            "legal_return_pct": 40.0,
+            "zone_hit_given_legal_pct": 9.0,
+            "mean_land_x": 5.476,
+            "mean_land_y": -0.1
+          }
+        },
+        "fall_rate_pct": 2.93,
+        "bms_violation_pct": 0.0,
+        "net_violation_pct": 0.0,
+        "peak_sum12_tau_nm": 192.0,
+        "p95_sum12_tau_nm": 148.0,
+        "max_arm_current_a": 22.16,
+        "mean_vmax_mps": 2.42,
+        "p95_vmax_mps": 2.78,
+        "foot_air_legs_pct": [
+          48.8,
+          53.7,
+          65.1,
+          69.6
+        ]
+      }
+    },
+    {
+      "candidate": "s2b_colab_mjx_1khz_ballistic/iter_00400[ema]",
+      "checkpoint": "/content/work/runs/s2b_colab_mjx_1khz_ballistic/iter_00400.pt",
+      "use_ema": true,
+      "composite_score": 98.95,
+      "suite1_full_court": {
+        "label": "full_court_ballistic_1khz",
+        "num_envs": 512,
+        "n_shots": 512,
+        "hit_10cm_pct": 82.81,
+        "hit_12cm_pct": 86.91,
+        "hit_15cm_pct": 91.8,
+        "legal_return_pct": 43.55,
+        "cleared_net_pct": 72.85,
+        "zone_hit_given_legal_pct": 36.77,
+        "tactical_y_corr": 0.323,
+        "pos_err_cm": 8.043,
+        "ori_err_deg": 12.095,
+        "vel_err_mps": 1.006,
+        "defl_err_mps": 3.786,
+        "brem_cm": 41.307,
+        "core_band_078_130": {
+          "n": 412,
+          "hit_10cm_pct": 85.92,
+          "hit_12cm_pct": 89.32,
+          "legal_return_pct": 45.87,
+          "pos_err_cm": 7.59,
+          "ori_err_deg": 11.48
+        },
+        "high_overlap_130_148": {
+          "n": 100,
+          "hit_10cm_pct": 70.0,
+          "hit_12cm_pct": 77.0,
+          "legal_return_pct": 34.0,
+          "pos_err_cm": 9.912,
+          "ori_err_deg": 14.625
+        },
+        "tactical_zones": {
+          "deep_left": {
+            "n_shots": 155,
+            "hit_12cm_pct": 83.9,
+            "legal_return_pct": 41.3,
+            "zone_hit_given_legal_pct": 51.6,
+            "mean_land_x": 5.632,
+            "mean_land_y": 0.538
+          },
+          "deep_center": {
+            "n_shots": 159,
+            "hit_12cm_pct": 90.6,
+            "legal_return_pct": 44.7,
+            "zone_hit_given_legal_pct": 18.3,
+            "mean_land_x": 5.441,
+            "mean_land_y": 0.102
+          },
+          "deep_right": {
+            "n_shots": 143,
+            "hit_12cm_pct": 85.3,
+            "legal_return_pct": 45.5,
+            "zone_hit_given_legal_pct": 53.8,
+            "mean_land_x": 5.67,
+            "mean_land_y": -0.562
+          },
+          "front_drop": {
+            "n_shots": 55,
+            "hit_12cm_pct": 89.1,
+            "legal_return_pct": 41.8,
+            "zone_hit_given_legal_pct": 4.3,
+            "mean_land_x": 5.858,
+            "mean_land_y": 0.218
+          }
+        },
+        "fall_rate_pct": 0.0,
+        "bms_violation_pct": 0.0,
+        "net_violation_pct": 0.0,
+        "peak_sum12_tau_nm": 152.6,
+        "p95_sum12_tau_nm": 136.7,
+        "max_arm_current_a": 21.3,
+        "mean_vmax_mps": 1.62,
+        "p95_vmax_mps": 2.35,
+        "foot_air_legs_pct": [
+          49.5,
+          53.8,
+          66.4,
+          68.2
+        ]
+      },
+      "suite2_post_jump_handover": {
+        "label": "post_jump_handover_100pct",
+        "num_envs": 512,
+        "n_shots": 512,
+        "hit_10cm_pct": 83.4,
+        "hit_12cm_pct": 89.45,
+        "hit_15cm_pct": 94.34,
+        "legal_return_pct": 40.43,
+        "cleared_net_pct": 69.34,
+        "zone_hit_given_legal_pct": 35.27,
+        "tactical_y_corr": 0.315,
+        "pos_err_cm": 7.687,
+        "ori_err_deg": 14.3,
+        "vel_err_mps": 1.03,
+        "defl_err_mps": 4.341,
+        "brem_cm": 39.2,
+        "core_band_078_130": {
+          "n": 406,
+          "hit_10cm_pct": 86.45,
+          "hit_12cm_pct": 89.9,
+          "legal_return_pct": 44.33,
+          "pos_err_cm": 7.518,
+          "ori_err_deg": 12.521
+        },
+        "high_overlap_130_148": {
+          "n": 106,
+          "hit_10cm_pct": 71.7,
+          "hit_12cm_pct": 87.74,
+          "legal_return_pct": 25.47,
+          "pos_err_cm": 8.332,
+          "ori_err_deg": 21.114
+        },
+        "tactical_zones": {
+          "deep_left": {
+            "n_shots": 132,
+            "hit_12cm_pct": 87.1,
+            "legal_return_pct": 40.2,
+            "zone_hit_given_legal_pct": 52.8,
+            "mean_land_x": 5.625,
+            "mean_land_y": 0.589
+          },
+          "deep_center": {
+            "n_shots": 150,
+            "hit_12cm_pct": 91.3,
+            "legal_return_pct": 39.3,
+            "zone_hit_given_legal_pct": 25.4,
+            "mean_land_x": 5.552,
+            "mean_land_y": -0.11
+          },
+          "deep_right": {
+            "n_shots": 153,
+            "hit_12cm_pct": 90.8,
+            "legal_return_pct": 38.6,
+            "zone_hit_given_legal_pct": 47.5,
+            "mean_land_x": 5.485,
+            "mean_land_y": -0.575
+          },
+          "front_drop": {
+            "n_shots": 77,
+            "hit_12cm_pct": 87.0,
+            "legal_return_pct": 46.8,
+            "zone_hit_given_legal_pct": 5.6,
+            "mean_land_x": 5.438,
+            "mean_land_y": -0.236
+          }
+        },
+        "fall_rate_pct": 0.0,
+        "bms_violation_pct": 0.0,
+        "net_violation_pct": 0.0,
+        "peak_sum12_tau_nm": 152.9,
+        "p95_sum12_tau_nm": 136.9,
+        "max_arm_current_a": 18.18,
+        "mean_vmax_mps": 1.61,
+        "p95_vmax_mps": 2.31,
+        "foot_air_legs_pct": [
+          49.0,
+          53.6,
+          66.0,
+          68.9
+        ]
+      },
+      "suite3_multi_rally_13s": {
+        "label": "multi_rally_13s_6shots",
+        "num_envs": 512,
+        "n_shots": 3072,
+        "hit_10cm_pct": 76.6,
+        "hit_12cm_pct": 85.29,
+        "hit_15cm_pct": 90.95,
+        "legal_return_pct": 41.37,
+        "cleared_net_pct": 70.44,
+        "zone_hit_given_legal_pct": 32.02,
+        "tactical_y_corr": 0.222,
+        "pos_err_cm": 8.797,
+        "ori_err_deg": 13.628,
+        "vel_err_mps": 1.075,
+        "defl_err_mps": 4.171,
+        "brem_cm": 42.43,
+        "core_band_078_130": {
+          "n": 2431,
+          "hit_10cm_pct": 80.13,
+          "hit_12cm_pct": 87.37,
+          "legal_return_pct": 44.63,
+          "pos_err_cm": 8.296,
+          "ori_err_deg": 12.027
+        },
+        "high_overlap_130_148": {
+          "n": 641,
+          "hit_10cm_pct": 63.18,
+          "hit_12cm_pct": 77.38,
+          "legal_return_pct": 29.02,
+          "pos_err_cm": 10.699,
+          "ori_err_deg": 19.701
+        },
+        "tactical_zones": {
+          "deep_left": {
+            "n_shots": 880,
+            "hit_12cm_pct": 85.1,
+            "legal_return_pct": 43.1,
+            "zone_hit_given_legal_pct": 41.2,
+            "mean_land_x": 5.665,
+            "mean_land_y": 0.246
+          },
+          "deep_center": {
+            "n_shots": 915,
+            "hit_12cm_pct": 86.0,
+            "legal_return_pct": 45.0,
+            "zone_hit_given_legal_pct": 18.9,
+            "mean_land_x": 5.629,
+            "mean_land_y": -0.025
+          },
+          "deep_right": {
+            "n_shots": 921,
+            "hit_12cm_pct": 84.3,
+            "legal_return_pct": 38.0,
+            "zone_hit_given_legal_pct": 47.4,
+            "mean_land_x": 5.452,
+            "mean_land_y": -0.474
+          },
+          "front_drop": {
+            "n_shots": 356,
+            "hit_12cm_pct": 86.5,
+            "legal_return_pct": 36.5,
+            "zone_hit_given_legal_pct": 5.4,
+            "mean_land_x": 5.512,
+            "mean_land_y": -0.032
+          }
+        },
+        "fall_rate_pct": 1.17,
+        "bms_violation_pct": 0.0,
+        "net_violation_pct": 0.0,
+        "peak_sum12_tau_nm": 178.0,
+        "p95_sum12_tau_nm": 149.2,
+        "max_arm_current_a": 20.4,
+        "mean_vmax_mps": 2.39,
+        "p95_vmax_mps": 2.74,
+        "foot_air_legs_pct": [
+          47.9,
+          54.8,
+          67.1,
+          68.9
+        ]
+      }
+    },
+    {
+      "candidate": "s2b_colab_mjx_1khz_ballistic/latest[primary]",
+      "checkpoint": "/content/work/runs/s2b_colab_mjx_1khz_ballistic/latest.pt",
+      "use_ema": false,
+      "composite_score": 89.11,
+      "suite1_full_court": {
+        "label": "full_court_ballistic_1khz",
+        "num_envs": 512,
+        "n_shots": 512,
+        "hit_10cm_pct": 72.85,
+        "hit_12cm_pct": 84.38,
+        "hit_15cm_pct": 90.82,
+        "legal_return_pct": 45.9,
+        "cleared_net_pct": 74.8,
+        "zone_hit_given_legal_pct": 37.45,
+        "tactical_y_corr": 0.29,
+        "pos_err_cm": 9.136,
+        "ori_err_deg": 10.559,
+        "vel_err_mps": 0.977,
+        "defl_err_mps": 3.37,
+        "brem_cm": 41.12,
+        "core_band_078_130": {
+          "n": 412,
+          "hit_10cm_pct": 76.46,
+          "hit_12cm_pct": 86.89,
+          "legal_return_pct": 47.57,
+          "pos_err_cm": 8.794,
+          "ori_err_deg": 10.032
+        },
+        "high_overlap_130_148": {
+          "n": 100,
+          "hit_10cm_pct": 58.0,
+          "hit_12cm_pct": 74.0,
+          "legal_return_pct": 39.0,
+          "pos_err_cm": 10.546,
+          "ori_err_deg": 12.732
+        },
+        "tactical_zones": {
+          "deep_left": {
+            "n_shots": 155,
+            "hit_12cm_pct": 82.6,
+            "legal_return_pct": 46.5,
+            "zone_hit_given_legal_pct": 50.0,
+            "mean_land_x": 5.887,
+            "mean_land_y": 0.51
+          },
+          "deep_center": {
+            "n_shots": 159,
+            "hit_12cm_pct": 87.4,
+            "legal_return_pct": 47.8,
+            "zone_hit_given_legal_pct": 28.9,
+            "mean_land_x": 6.029,
+            "mean_land_y": 0.194
+          },
+          "deep_right": {
+            "n_shots": 143,
+            "hit_12cm_pct": 83.9,
+            "legal_return_pct": 42.0,
+            "zone_hit_given_legal_pct": 48.3,
+            "mean_land_x": 5.864,
+            "mean_land_y": -0.577
+          },
+          "front_drop": {
+            "n_shots": 55,
+            "hit_12cm_pct": 81.8,
+            "legal_return_pct": 49.1,
+            "zone_hit_given_legal_pct": 3.7,
+            "mean_land_x": 6.371,
+            "mean_land_y": 0.31
+          }
+        },
+        "fall_rate_pct": 0.39,
+        "bms_violation_pct": 0.0,
+        "net_violation_pct": 0.2,
+        "peak_sum12_tau_nm": 150.7,
+        "p95_sum12_tau_nm": 137.3,
+        "max_arm_current_a": 17.41,
+        "mean_vmax_mps": 1.64,
+        "p95_vmax_mps": 2.44,
+        "foot_air_legs_pct": [
+          48.9,
+          55.3,
+          63.8,
+          67.4
+        ]
+      },
+      "suite2_post_jump_handover": {
+        "label": "post_jump_handover_100pct",
+        "num_envs": 512,
+        "n_shots": 512,
+        "hit_10cm_pct": 75.98,
+        "hit_12cm_pct": 87.11,
+        "hit_15cm_pct": 93.55,
+        "legal_return_pct": 43.16,
+        "cleared_net_pct": 71.29,
+        "zone_hit_given_legal_pct": 28.96,
+        "tactical_y_corr": 0.245,
+        "pos_err_cm": 8.717,
+        "ori_err_deg": 12.218,
+        "vel_err_mps": 1.01,
+        "defl_err_mps": 3.82,
+        "brem_cm": 39.48,
+        "core_band_078_130": {
+          "n": 406,
+          "hit_10cm_pct": 79.06,
+          "hit_12cm_pct": 88.92,
+          "legal_return_pct": 47.78,
+          "pos_err_cm": 8.589,
+          "ori_err_deg": 11.278
+        },
+        "high_overlap_130_148": {
+          "n": 106,
+          "hit_10cm_pct": 64.15,
+          "hit_12cm_pct": 80.19,
+          "legal_return_pct": 25.47,
+          "pos_err_cm": 9.209,
+          "ori_err_deg": 15.817
+        },
+        "tactical_zones": {
+          "deep_left": {
+            "n_shots": 132,
+            "hit_12cm_pct": 84.1,
+            "legal_return_pct": 36.4,
+            "zone_hit_given_legal_pct": 45.8,
+            "mean_land_x": 5.653,
+            "mean_land_y": 0.567
+          },
+          "deep_center": {
+            "n_shots": 150,
+            "hit_12cm_pct": 89.3,
+            "legal_return_pct": 46.0,
+            "zone_hit_given_legal_pct": 15.9,
+            "mean_land_x": 5.723,
+            "mean_land_y": 0.094
+          },
+          "deep_right": {
+            "n_shots": 153,
+            "hit_12cm_pct": 88.9,
+            "legal_return_pct": 45.1,
+            "zone_hit_given_legal_pct": 43.5,
+            "mean_land_x": 5.477,
+            "mean_land_y": -0.225
+          },
+          "front_drop": {
+            "n_shots": 77,
+            "hit_12cm_pct": 84.4,
+            "legal_return_pct": 45.5,
+            "zone_hit_given_legal_pct": 2.9,
+            "mean_land_x": 5.688,
+            "mean_land_y": -0.15
+          }
+        },
+        "fall_rate_pct": 0.2,
+        "bms_violation_pct": 0.0,
+        "net_violation_pct": 0.0,
+        "peak_sum12_tau_nm": 160.5,
+        "p95_sum12_tau_nm": 139.7,
+        "max_arm_current_a": 19.49,
+        "mean_vmax_mps": 1.6,
+        "p95_vmax_mps": 2.35,
+        "foot_air_legs_pct": [
+          48.6,
+          54.7,
+          62.7,
+          68.0
+        ]
+      },
+      "suite3_multi_rally_13s": {
+        "label": "multi_rally_13s_6shots",
+        "num_envs": 512,
+        "n_shots": 3070,
+        "hit_10cm_pct": 68.57,
+        "hit_12cm_pct": 81.73,
+        "hit_15cm_pct": 90.36,
+        "legal_return_pct": 40.07,
+        "cleared_net_pct": 68.4,
+        "zone_hit_given_legal_pct": 36.99,
+        "tactical_y_corr": 0.266,
+        "pos_err_cm": 9.62,
+        "ori_err_deg": 12.438,
+        "vel_err_mps": 1.051,
+        "defl_err_mps": 3.876,
+        "brem_cm": 41.552,
+        "core_band_078_130": {
+          "n": 2427,
+          "hit_10cm_pct": 72.31,
+          "hit_12cm_pct": 83.89,
+          "legal_return_pct": 43.51,
+          "pos_err_cm": 9.14,
+          "ori_err_deg": 10.954
+        },
+        "high_overlap_130_148": {
+          "n": 643,
+          "hit_10cm_pct": 54.43,
+          "hit_12cm_pct": 73.56,
+          "legal_return_pct": 27.06,
+          "pos_err_cm": 11.433,
+          "ori_err_deg": 18.04
+        },
+        "tactical_zones": {
+          "deep_left": {
+            "n_shots": 889,
+            "hit_12cm_pct": 83.5,
+            "legal_return_pct": 40.9,
+            "zone_hit_given_legal_pct": 54.9,
+            "mean_land_x": 5.817,
+            "mean_land_y": 0.479
+          },
+          "deep_center": {
+            "n_shots": 912,
+            "hit_12cm_pct": 81.9,
+            "legal_return_pct": 42.5,
+            "zone_hit_given_legal_pct": 21.6,
+            "mean_land_x": 5.862,
+            "mean_land_y": 0.014
+          },
+          "deep_right": {
+            "n_shots": 914,
+            "hit_12cm_pct": 79.9,
+            "legal_return_pct": 36.9,
+            "zone_hit_given_legal_pct": 48.4,
+            "mean_land_x": 5.736,
+            "mean_land_y": -0.435
+          },
+          "front_drop": {
+            "n_shots": 355,
+            "hit_12cm_pct": 81.7,
+            "legal_return_pct": 39.7,
+            "zone_hit_given_legal_pct": 5.7,
+            "mean_land_x": 5.67,
+            "mean_land_y": 0.118
+          }
+        },
+        "fall_rate_pct": 8.01,
+        "bms_violation_pct": 0.0,
+        "net_violation_pct": 0.0,
+        "peak_sum12_tau_nm": 177.0,
+        "p95_sum12_tau_nm": 149.2,
+        "max_arm_current_a": 20.18,
+        "mean_vmax_mps": 2.42,
+        "p95_vmax_mps": 2.83,
+        "foot_air_legs_pct": [
+          47.9,
+          56.0,
+          64.8,
+          68.2
+        ]
+      }
+    },
+    {
+      "candidate": "s2b_colab_mjx_1khz_ballistic/latest[ema]",
+      "checkpoint": "/content/work/runs/s2b_colab_mjx_1khz_ballistic/latest.pt",
+      "use_ema": true,
+      "composite_score": 98.81,
+      "suite1_full_court": {
+        "label": "full_court_ballistic_1khz",
+        "num_envs": 512,
+        "n_shots": 512,
+        "hit_10cm_pct": 75.98,
+        "hit_12cm_pct": 87.3,
+        "hit_15cm_pct": 91.21,
+        "legal_return_pct": 47.27,
+        "cleared_net_pct": 74.8,
+        "zone_hit_given_legal_pct": 39.26,
+        "tactical_y_corr": 0.276,
+        "pos_err_cm": 8.663,
+        "ori_err_deg": 11.421,
+        "vel_err_mps": 1.001,
+        "defl_err_mps": 3.617,
+        "brem_cm": 41.362,
+        "core_band_078_130": {
+          "n": 412,
+          "hit_10cm_pct": 80.83,
+          "hit_12cm_pct": 89.81,
+          "legal_return_pct": 49.76,
+          "pos_err_cm": 8.219,
+          "ori_err_deg": 11.016
+        },
+        "high_overlap_130_148": {
+          "n": 100,
+          "hit_10cm_pct": 56.0,
+          "hit_12cm_pct": 77.0,
+          "legal_return_pct": 37.0,
+          "pos_err_cm": 10.491,
+          "ori_err_deg": 13.091
+        },
+        "tactical_zones": {
+          "deep_left": {
+            "n_shots": 155,
+            "hit_12cm_pct": 85.2,
+            "legal_return_pct": 43.9,
+            "zone_hit_given_legal_pct": 47.1,
+            "mean_land_x": 5.725,
+            "mean_land_y": 0.423
+          },
+          "deep_center": {
+            "n_shots": 159,
+            "hit_12cm_pct": 92.5,
+            "legal_return_pct": 52.8,
+            "zone_hit_given_legal_pct": 23.8,
+            "mean_land_x": 5.714,
+            "mean_land_y": -0.176
+          },
+          "deep_right": {
+            "n_shots": 143,
+            "hit_12cm_pct": 83.9,
+            "legal_return_pct": 42.7,
+            "zone_hit_given_legal_pct": 65.6,
+            "mean_land_x": 5.464,
+            "mean_land_y": -0.706
+          },
+          "front_drop": {
+            "n_shots": 55,
+            "hit_12cm_pct": 87.3,
+            "legal_return_pct": 52.7,
+            "zone_hit_given_legal_pct": 10.3,
+            "mean_land_x": 6.035,
+            "mean_land_y": 0.082
+          }
+        },
+        "fall_rate_pct": 0.0,
+        "bms_violation_pct": 0.0,
+        "net_violation_pct": 0.0,
+        "peak_sum12_tau_nm": 164.4,
+        "p95_sum12_tau_nm": 138.2,
+        "max_arm_current_a": 17.42,
+        "mean_vmax_mps": 1.62,
+        "p95_vmax_mps": 2.39,
+        "foot_air_legs_pct": [
+          48.7,
+          53.9,
+          64.9,
+          67.9
+        ]
+      },
+      "suite2_post_jump_handover": {
+        "label": "post_jump_handover_100pct",
+        "num_envs": 512,
+        "n_shots": 512,
+        "hit_10cm_pct": 80.47,
+        "hit_12cm_pct": 89.45,
+        "hit_15cm_pct": 94.73,
+        "legal_return_pct": 42.97,
+        "cleared_net_pct": 71.68,
+        "zone_hit_given_legal_pct": 31.36,
+        "tactical_y_corr": 0.278,
+        "pos_err_cm": 8.271,
+        "ori_err_deg": 13.63,
+        "vel_err_mps": 1.016,
+        "defl_err_mps": 4.165,
+        "brem_cm": 39.382,
+        "core_band_078_130": {
+          "n": 406,
+          "hit_10cm_pct": 83.0,
+          "hit_12cm_pct": 90.89,
+          "legal_return_pct": 46.31,
+          "pos_err_cm": 8.099,
+          "ori_err_deg": 12.203
+        },
+        "high_overlap_130_148": {
+          "n": 106,
+          "hit_10cm_pct": 70.75,
+          "hit_12cm_pct": 83.96,
+          "legal_return_pct": 30.19,
+          "pos_err_cm": 8.931,
+          "ori_err_deg": 19.096
+        },
+        "tactical_zones": {
+          "deep_left": {
+            "n_shots": 132,
+            "hit_12cm_pct": 86.4,
+            "legal_return_pct": 39.4,
+            "zone_hit_given_legal_pct": 44.2,
+            "mean_land_x": 5.435,
+            "mean_land_y": 0.542
+          },
+          "deep_center": {
+            "n_shots": 150,
+            "hit_12cm_pct": 92.0,
+            "legal_return_pct": 40.7,
+            "zone_hit_given_legal_pct": 19.7,
+            "mean_land_x": 5.609,
+            "mean_land_y": -0.024
+          },
+          "deep_right": {
+            "n_shots": 153,
+            "hit_12cm_pct": 90.8,
+            "legal_return_pct": 45.8,
+            "zone_hit_given_legal_pct": 42.9,
+            "mean_land_x": 5.254,
+            "mean_land_y": -0.484
+          },
+          "front_drop": {
+            "n_shots": 77,
+            "hit_12cm_pct": 87.0,
+            "legal_return_pct": 48.1,
+            "zone_hit_given_legal_pct": 10.8,
+            "mean_land_x": 5.468,
+            "mean_land_y": 0.237
+          }
+        },
+        "fall_rate_pct": 0.0,
+        "bms_violation_pct": 0.0,
+        "net_violation_pct": 0.0,
+        "peak_sum12_tau_nm": 180.7,
+        "p95_sum12_tau_nm": 137.3,
+        "max_arm_current_a": 17.93,
+        "mean_vmax_mps": 1.6,
+        "p95_vmax_mps": 2.33,
+        "foot_air_legs_pct": [
+          48.4,
+          53.5,
+          64.3,
+          68.7
+        ]
+      },
+      "suite3_multi_rally_13s": {
+        "label": "multi_rally_13s_6shots",
+        "num_envs": 512,
+        "n_shots": 3071,
+        "hit_10cm_pct": 71.96,
+        "hit_12cm_pct": 83.52,
+        "hit_15cm_pct": 90.92,
+        "legal_return_pct": 39.69,
+        "cleared_net_pct": 69.94,
+        "zone_hit_given_legal_pct": 31.34,
+        "tactical_y_corr": 0.198,
+        "pos_err_cm": 9.223,
+        "ori_err_deg": 13.055,
+        "vel_err_mps": 1.07,
+        "defl_err_mps": 4.02,
+        "brem_cm": 42.052,
+        "core_band_078_130": {
+          "n": 2430,
+          "hit_10cm_pct": 75.47,
+          "hit_12cm_pct": 85.93,
+          "legal_return_pct": 43.33,
+          "pos_err_cm": 8.69,
+          "ori_err_deg": 11.518
+        },
+        "high_overlap_130_148": {
+          "n": 641,
+          "hit_10cm_pct": 58.66,
+          "hit_12cm_pct": 74.41,
+          "legal_return_pct": 25.9,
+          "pos_err_cm": 11.244,
+          "ori_err_deg": 18.881
+        },
+        "tactical_zones": {
+          "deep_left": {
+            "n_shots": 878,
+            "hit_12cm_pct": 84.2,
+            "legal_return_pct": 42.0,
+            "zone_hit_given_legal_pct": 40.1,
+            "mean_land_x": 5.619,
+            "mean_land_y": 0.287
+          },
+          "deep_center": {
+            "n_shots": 920,
+            "hit_12cm_pct": 83.7,
+            "legal_return_pct": 41.2,
+            "zone_hit_given_legal_pct": 20.8,
+            "mean_land_x": 5.692,
+            "mean_land_y": -0.027
+          },
+          "deep_right": {
+            "n_shots": 917,
+            "hit_12cm_pct": 82.6,
+            "legal_return_pct": 36.1,
+            "zone_hit_given_legal_pct": 42.6,
+            "mean_land_x": 5.526,
+            "mean_land_y": -0.355
+          },
+          "front_drop": {
+            "n_shots": 356,
+            "hit_12cm_pct": 84.0,
+            "legal_return_pct": 39.3,
+            "zone_hit_given_legal_pct": 10.0,
+            "mean_land_x": 5.549,
+            "mean_land_y": -0.02
+          }
+        },
+        "fall_rate_pct": 2.54,
+        "bms_violation_pct": 0.0,
+        "net_violation_pct": 0.0,
+        "peak_sum12_tau_nm": 176.4,
+        "p95_sum12_tau_nm": 147.9,
+        "max_arm_current_a": 20.47,
+        "mean_vmax_mps": 2.41,
+        "p95_vmax_mps": 2.77,
+        "foot_air_legs_pct": [
+          47.6,
+          54.7,
+          65.6,
+          68.8
+        ]
+      }
+    }
+  ]
+}
