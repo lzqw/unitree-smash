@@ -1,6 +1,8 @@
 # QuadSmash (Go2 + PiPER + Racket) 真机 Sim-to-Real 测试工程
 
-本工程位于独立 Git Worktree（`unitree_smash_sim2real_test`，分支 `feat/sim2real-full-cycle-test`），**无需重新训练**，直接复用既有实验目录中的预训练参数/权重，支持两套测试流水线：
+> **完整进度与 Locomotion Sim-to-Real 差异总报告**：详见 [**`SIM2REAL_FULL_REPORT.md`**](./SIM2REAL_FULL_REPORT.md)（涵盖 5 大测试工程、50 份真机遥测、同源状态对应审计、6 大 Sim-to-Real 差异向与下一阶段标定清单；可复现脚本见 [`analyze_sim2real_gap.py`](./analyze_sim2real_gap.py)）。
+
+本工程位于独立 Git Worktree（`unitree_smash_sim2real_test`，同步分支 `real-robot-test-sync`），**无需重新训练**，直接复用既有实验目录中的预训练参数/权重，支持两套测试流水线：
 
 1. **真机无球安全动作流模式（推荐用于首次真机流程验收）**：不依赖视觉追球与击球触发，仅依靠板载 Go2 IMU + 12 路腿部编码器，验证 **“四足站立预备 → 下蹲起跳 → 空中高位挥拍 → 落地缓冲调平 → 直立平稳保持”** 整套动作流程，在 4 级 Sim-to-Real 现实差距压测下确保 **零摔倒、零硬件超限**，并提供 **三阶段真机联调脚本（Dry-Run / Live + 软件急停守护）**。
 2. **完整带球 Sim-to-Real 评估模式**：复用既有全周期强化学习权重（如 `ppo01_full_cycle`），评估含发球/空中扣杀击球/过网落点在内的完整链路。

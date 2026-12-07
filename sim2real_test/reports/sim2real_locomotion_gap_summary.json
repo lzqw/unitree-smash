@@ -1,0 +1,834 @@
+{
+  "cpg_ik_stage9a": {
+    "sim_combined": {
+      "file": "trace_stage9a_walk_jump_safe__real_combined_sim2real.npz",
+      "ticks": 280,
+      "t_span_s": [
+        0.65,
+        3.44
+      ],
+      "roll_deg": {
+        "mean": -0.19,
+        "std": 2.08,
+        "min": -4.86,
+        "max": 4.34
+      },
+      "pitch_deg": {
+        "mean": 3.12,
+        "std": 1.26,
+        "min": 0.09,
+        "max": 5.79
+      },
+      "tilt_max_deg": 5.79,
+      "duty_FL_FR_RL_RR": [
+        0.704,
+        0.693,
+        0.625,
+        0.611
+      ],
+      "diag_sync": 0.768,
+      "root_xy_end_m": [
+        0.663,
+        -0.018
+      ],
+      "odom_xy_end_m": [
+        0.59,
+        -0.008
+      ],
+      "odom_yaw_end_deg": -6.2,
+      "sum12_nm": {
+        "mean": 28.9,
+        "p95": 44.8,
+        "max": 50.9
+      },
+      "calf_tau_mean_front_vs_rear_nm": [
+        4.4,
+        2.85
+      ]
+    },
+    "real_210114": {
+      "file": "20261203_210114_stage9a_walk_jump_safe.npz",
+      "ticks": 280,
+      "t_span_s": [
+        0.65,
+        3.44
+      ],
+      "roll_deg": {
+        "mean": -0.19,
+        "std": 0.63,
+        "min": -2.22,
+        "max": 1.02
+      },
+      "pitch_deg": {
+        "mean": 2.11,
+        "std": 1.29,
+        "min": -0.82,
+        "max": 4.02
+      },
+      "tilt_max_deg": 4.04,
+      "duty_FL_FR_RL_RR": [
+        0.704,
+        0.671,
+        0.604,
+        0.643
+      ],
+      "diag_sync": 0.85,
+      "sum12_nm": {
+        "mean": 59.9,
+        "p95": 86.7,
+        "max": 115.1
+      },
+      "calf_tau_mean_front_vs_rear_nm": [
+        9.5,
+        8.17
+      ],
+      "qerr_mean_H_T_C_deg": [
+        2.58,
+        6.09,
+        11.39
+      ],
+      "lift_cmd_cm": [
+        9.65,
+        9.52,
+        10.29,
+        10.18
+      ],
+      "lift_meas_cm": [
+        5.01,
+        5.04,
+        6.83,
+        6.72
+      ],
+      "odom_xy_end_m": [
+        0.576,
+        -0.016
+      ],
+      "odom_yaw_end_deg": -7.7,
+      "joint_lag": {
+        "FL_thigh": {
+          "lag_ms": 30,
+          "corr": 0.896,
+          "amp_ratio": 0.7,
+          "dc_bias_deg": 5.44
+        },
+        "RL_thigh": {
+          "lag_ms": 50,
+          "corr": 0.947,
+          "amp_ratio": 0.891,
+          "dc_bias_deg": -0.12
+        },
+        "FL_calf": {
+          "lag_ms": 60,
+          "corr": 0.923,
+          "amp_ratio": 0.589,
+          "dc_bias_deg": -8.29
+        },
+        "RL_calf": {
+          "lag_ms": 50,
+          "corr": 0.969,
+          "amp_ratio": 0.616,
+          "dc_bias_deg": -6.32
+        }
+      }
+    }
+  },
+  "cpg_ik_stage9b": {
+    "sim_combined_2hz": {
+      "file": "trace_stage9b_omni_jump_smash__real_combined_sim2real.npz",
+      "ticks": 580,
+      "t_span_s": [
+        0.65,
+        6.44
+      ],
+      "roll_deg": {
+        "mean": 0.01,
+        "std": 3.98,
+        "min": -8.81,
+        "max": 8.81
+      },
+      "pitch_deg": {
+        "mean": 3.0,
+        "std": 1.63,
+        "min": -0.19,
+        "max": 7.29
+      },
+      "tilt_max_deg": 8.81,
+      "duty_FL_FR_RL_RR": [
+        0.702,
+        0.652,
+        0.571,
+        0.59
+      ],
+      "diag_sync": 0.603,
+      "root_xy_end_m": [
+        0.642,
+        0.268
+      ],
+      "odom_xy_end_m": [
+        0.556,
+        0.262
+      ],
+      "odom_yaw_end_deg": 5.2,
+      "sum12_nm": {
+        "mean": 30.6,
+        "p95": 50.1,
+        "max": 61.5
+      },
+      "calf_tau_mean_front_vs_rear_nm": [
+        4.15,
+        3.08
+      ]
+    },
+    "real_210506_2hz": {
+      "file": "20261203_210506_stage9b_omni_jump_smash.npz",
+      "ticks": 580,
+      "t_span_s": [
+        0.65,
+        6.44
+      ],
+      "roll_deg": {
+        "mean": -0.3,
+        "std": 0.87,
+        "min": -3.19,
+        "max": 2.22
+      },
+      "pitch_deg": {
+        "mean": 1.65,
+        "std": 1.13,
+        "min": -1.62,
+        "max": 3.75
+      },
+      "tilt_max_deg": 4.15,
+      "duty_FL_FR_RL_RR": [
+        0.693,
+        0.65,
+        0.597,
+        0.628
+      ],
+      "diag_sync": 0.857,
+      "sum12_nm": {
+        "mean": 60.3,
+        "p95": 89.4,
+        "max": 111.1
+      },
+      "calf_tau_mean_front_vs_rear_nm": [
+        9.34,
+        8.35
+      ],
+      "qerr_mean_H_T_C_deg": [
+        2.97,
+        5.97,
+        11.06
+      ],
+      "lift_cmd_cm": [
+        9.39,
+        9.49,
+        10.38,
+        10.34
+      ],
+      "lift_meas_cm": [
+        5.21,
+        5.27,
+        6.54,
+        6.32
+      ],
+      "odom_xy_end_m": [
+        0.573,
+        0.255
+      ],
+      "odom_yaw_end_deg": 5.6,
+      "joint_lag": {
+        "FL_thigh": {
+          "lag_ms": 30,
+          "corr": 0.883,
+          "amp_ratio": 0.639,
+          "dc_bias_deg": 4.68
+        },
+        "RL_thigh": {
+          "lag_ms": 50,
+          "corr": 0.934,
+          "amp_ratio": 0.937,
+          "dc_bias_deg": -0.48
+        },
+        "FL_calf": {
+          "lag_ms": 50,
+          "corr": 0.932,
+          "amp_ratio": 0.549,
+          "dc_bias_deg": -7.86
+        },
+        "RL_calf": {
+          "lag_ms": 50,
+          "corr": 0.966,
+          "amp_ratio": 0.598,
+          "dc_bias_deg": -6.44
+        }
+      }
+    },
+    "real_211138_245hz": {
+      "file": "20261203_211138_stage9b_omni_jump_smash.npz",
+      "ticks": 435,
+      "t_span_s": [
+        0.25,
+        4.59
+      ],
+      "roll_deg": {
+        "mean": 0.11,
+        "std": 0.79,
+        "min": -2.04,
+        "max": 2.64
+      },
+      "pitch_deg": {
+        "mean": 2.17,
+        "std": 1.28,
+        "min": -1.54,
+        "max": 5.16
+      },
+      "tilt_max_deg": 5.16,
+      "duty_FL_FR_RL_RR": [
+        0.685,
+        0.667,
+        0.579,
+        0.616
+      ],
+      "diag_sync": 0.832,
+      "sum12_nm": {
+        "mean": 56.6,
+        "p95": 75.7,
+        "max": 108.1
+      },
+      "calf_tau_mean_front_vs_rear_nm": [
+        10.14,
+        7.91
+      ],
+      "qerr_mean_H_T_C_deg": [
+        2.24,
+        5.89,
+        11.62
+      ],
+      "lift_cmd_cm": [
+        9.7,
+        9.6,
+        10.25,
+        10.09
+      ],
+      "lift_meas_cm": [
+        4.88,
+        4.88,
+        6.91,
+        6.78
+      ],
+      "odom_xy_end_m": [
+        0.578,
+        0.261
+      ],
+      "odom_yaw_end_deg": 5.4,
+      "joint_lag": {
+        "FL_thigh": {
+          "lag_ms": 30,
+          "corr": 0.886,
+          "amp_ratio": 0.71,
+          "dc_bias_deg": 3.49
+        },
+        "RL_thigh": {
+          "lag_ms": 50,
+          "corr": 0.959,
+          "amp_ratio": 0.852,
+          "dc_bias_deg": 0.56
+        },
+        "FL_calf": {
+          "lag_ms": 50,
+          "corr": 0.906,
+          "amp_ratio": 0.516,
+          "dc_bias_deg": -8.17
+        },
+        "RL_calf": {
+          "lag_ms": 50,
+          "corr": 0.956,
+          "amp_ratio": 0.598,
+          "dc_bias_deg": -5.69
+        }
+      }
+    }
+  },
+  "rl_mlp_vs_cpg_stage8": {
+    "sim_8a_mlp": {
+      "file": "trace_stage8a_walk_approach_safe__real_combined_sim2real.npz",
+      "ticks": 325,
+      "t_span_s": [
+        0.85,
+        4.09
+      ],
+      "roll_deg": {
+        "mean": 0.71,
+        "std": 1.31,
+        "min": -2.11,
+        "max": 3.13
+      },
+      "pitch_deg": {
+        "mean": -0.93,
+        "std": 1.35,
+        "min": -2.32,
+        "max": 2.97
+      },
+      "tilt_max_deg": 3.13,
+      "duty_FL_FR_RL_RR": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "diag_sync": 1.0,
+      "root_xy_end_m": [
+        0.799,
+        -0.006
+      ],
+      "odom_xy_end_m": [
+        0.648,
+        -0.002
+      ],
+      "odom_yaw_end_deg": 0.1
+    },
+    "real_8a_mlp_fail_194215": {
+      "file": "20261201_194215_stage8a_walk_approach_safe.npz",
+      "ticks": 195,
+      "t_span_s": [
+        0.85,
+        2.79
+      ],
+      "roll_deg": {
+        "mean": 5.75,
+        "std": 8.28,
+        "min": -0.43,
+        "max": 33.39
+      },
+      "pitch_deg": {
+        "mean": -2.72,
+        "std": 5.87,
+        "min": -7.42,
+        "max": 13.05
+      },
+      "tilt_max_deg": 35.55,
+      "duty_FL_FR_RL_RR": [
+        0.759,
+        0.79,
+        0.559,
+        0.754
+      ],
+      "diag_sync": 0.6,
+      "sum12_nm": {
+        "mean": 68.0,
+        "p95": 99.0,
+        "max": 104.4
+      },
+      "calf_tau_mean_front_vs_rear_nm": [
+        5.79,
+        7.57
+      ],
+      "qerr_mean_H_T_C_deg": [
+        6.14,
+        15.55,
+        13.46
+      ],
+      "lift_cmd_cm": [
+        15.54,
+        9.43,
+        8.0,
+        4.69
+      ],
+      "lift_meas_cm": [
+        12.71,
+        15.13,
+        5.7,
+        8.03
+      ],
+      "odom_xy_end_m": [
+        0.316,
+        -0.124
+      ],
+      "odom_yaw_end_deg": 1.1,
+      "joint_lag": {
+        "FL_thigh": {
+          "lag_ms": 110,
+          "corr": 0.66,
+          "amp_ratio": 0.537,
+          "dc_bias_deg": -0.1
+        },
+        "RL_thigh": {
+          "lag_ms": 110,
+          "corr": 0.798,
+          "amp_ratio": 1.374,
+          "dc_bias_deg": -5.05
+        },
+        "FL_calf": {
+          "lag_ms": 0,
+          "corr": 0.598,
+          "amp_ratio": 1.116,
+          "dc_bias_deg": -11.95
+        },
+        "RL_calf": {
+          "lag_ms": 40,
+          "corr": -0.164,
+          "amp_ratio": 0.746,
+          "dc_bias_deg": -12.75
+        }
+      }
+    },
+    "real_8a_mlp_fail_195533": {
+      "file": "20261201_195533_stage8a_walk_approach_safe.npz",
+      "ticks": 183,
+      "t_span_s": [
+        0.85,
+        2.67
+      ],
+      "roll_deg": {
+        "mean": 3.82,
+        "std": 6.95,
+        "min": -1.32,
+        "max": 31.4
+      },
+      "pitch_deg": {
+        "mean": -1.5,
+        "std": 7.1,
+        "min": -7.43,
+        "max": 17.9
+      },
+      "tilt_max_deg": 35.69,
+      "duty_FL_FR_RL_RR": [
+        0.71,
+        0.82,
+        0.557,
+        0.503
+      ],
+      "diag_sync": 0.552,
+      "sum12_nm": {
+        "mean": 72.3,
+        "p95": 104.5,
+        "max": 106.7
+      },
+      "calf_tau_mean_front_vs_rear_nm": [
+        3.6,
+        10.67
+      ],
+      "qerr_mean_H_T_C_deg": [
+        5.42,
+        12.07,
+        10.24
+      ],
+      "lift_cmd_cm": [
+        21.79,
+        5.88,
+        3.45,
+        4.75
+      ],
+      "lift_meas_cm": [
+        17.27,
+        11.8,
+        3.88,
+        2.27
+      ],
+      "odom_xy_end_m": [
+        0.309,
+        -0.18
+      ],
+      "odom_yaw_end_deg": -0.0,
+      "joint_lag": {
+        "FL_thigh": {
+          "lag_ms": 90,
+          "corr": 0.647,
+          "amp_ratio": 1.118,
+          "dc_bias_deg": 9.36
+        },
+        "RL_thigh": {
+          "lag_ms": 100,
+          "corr": 0.39,
+          "amp_ratio": 0.743,
+          "dc_bias_deg": -6.56
+        },
+        "FL_calf": {
+          "lag_ms": 40,
+          "corr": 0.954,
+          "amp_ratio": 0.947,
+          "dc_bias_deg": -2.4
+        },
+        "RL_calf": {
+          "lag_ms": 80,
+          "corr": 0.89,
+          "amp_ratio": 1.689,
+          "dc_bias_deg": -13.54
+        }
+      }
+    },
+    "real_8a_cpg_pass_204516": {
+      "file": "20261201_204516_stage8a_walk_approach_safe.npz",
+      "ticks": 380,
+      "t_span_s": [
+        0.85,
+        4.64
+      ],
+      "roll_deg": {
+        "mean": -0.19,
+        "std": 0.55,
+        "min": -2.17,
+        "max": 0.99
+      },
+      "pitch_deg": {
+        "mean": 2.46,
+        "std": 1.15,
+        "min": -0.33,
+        "max": 4.22
+      },
+      "tilt_max_deg": 4.23,
+      "duty_FL_FR_RL_RR": [
+        0.684,
+        0.674,
+        0.595,
+        0.634
+      ],
+      "diag_sync": 0.85,
+      "sum12_nm": {
+        "mean": 60.9,
+        "p95": 87.8,
+        "max": 108.9
+      },
+      "calf_tau_mean_front_vs_rear_nm": [
+        9.65,
+        8.27
+      ],
+      "qerr_mean_H_T_C_deg": [
+        2.49,
+        6.25,
+        11.53
+      ],
+      "lift_cmd_cm": [
+        9.58,
+        9.63,
+        10.39,
+        10.1
+      ],
+      "lift_meas_cm": [
+        4.98,
+        5.05,
+        6.83,
+        6.59
+      ],
+      "odom_xy_end_m": [
+        0.773,
+        -0.01
+      ],
+      "odom_yaw_end_deg": -8.4,
+      "joint_lag": {
+        "FL_thigh": {
+          "lag_ms": 30,
+          "corr": 0.887,
+          "amp_ratio": 0.708,
+          "dc_bias_deg": 5.43
+        },
+        "RL_thigh": {
+          "lag_ms": 50,
+          "corr": 0.954,
+          "amp_ratio": 0.895,
+          "dc_bias_deg": -0.12
+        },
+        "FL_calf": {
+          "lag_ms": 60,
+          "corr": 0.923,
+          "amp_ratio": 0.606,
+          "dc_bias_deg": -8.13
+        },
+        "RL_calf": {
+          "lag_ms": 50,
+          "corr": 0.968,
+          "amp_ratio": 0.628,
+          "dc_bias_deg": -6.17
+        }
+      }
+    },
+    "real_8b_cpg_pass_204623": {
+      "file": "20261201_204623_stage8b_walk_omni_maneuver.npz",
+      "ticks": 700,
+      "t_span_s": [
+        0.85,
+        7.84
+      ],
+      "roll_deg": {
+        "mean": -0.31,
+        "std": 1.07,
+        "min": -4.28,
+        "max": 2.15
+      },
+      "pitch_deg": {
+        "mean": 2.06,
+        "std": 1.05,
+        "min": -0.58,
+        "max": 4.63
+      },
+      "tilt_max_deg": 5.26,
+      "duty_FL_FR_RL_RR": [
+        0.664,
+        0.666,
+        0.623,
+        0.614
+      ],
+      "diag_sync": 0.873,
+      "sum12_nm": {
+        "mean": 60.5,
+        "p95": 91.9,
+        "max": 116.4
+      },
+      "calf_tau_mean_front_vs_rear_nm": [
+        8.96,
+        8.36
+      ],
+      "qerr_mean_H_T_C_deg": [
+        3.24,
+        6.12,
+        11.19
+      ],
+      "lift_cmd_cm": [
+        9.29,
+        9.51,
+        10.52,
+        10.48
+      ],
+      "lift_meas_cm": [
+        5.22,
+        5.13,
+        6.66,
+        6.34
+      ],
+      "odom_xy_end_m": [
+        0.665,
+        0.311
+      ],
+      "odom_yaw_end_deg": 28.5,
+      "joint_lag": {
+        "FL_thigh": {
+          "lag_ms": 30,
+          "corr": 0.865,
+          "amp_ratio": 0.661,
+          "dc_bias_deg": 4.47
+        },
+        "RL_thigh": {
+          "lag_ms": 50,
+          "corr": 0.933,
+          "amp_ratio": 0.952,
+          "dc_bias_deg": -0.61
+        },
+        "FL_calf": {
+          "lag_ms": 60,
+          "corr": 0.935,
+          "amp_ratio": 0.57,
+          "dc_bias_deg": -7.35
+        },
+        "RL_calf": {
+          "lag_ms": 50,
+          "corr": 0.967,
+          "amp_ratio": 0.607,
+          "dc_bias_deg": -6.61
+        }
+      }
+    }
+  },
+  "real_jump_and_piper_sync": {
+    "stage10a_203053": {
+      "file": "20261203_203053_stage10a_adv_highz_smash.npz",
+      "airtime_s": 0.44,
+      "t_liftoff_s": 1.3,
+      "t_apex_s": 1.51,
+      "t_land_s": 1.73,
+      "sum12_peak_nm": 281.3,
+      "gt230_cont_ms": 30,
+      "calf_peak_nm": 53.6,
+      "thigh_peak_nm": 27.3,
+      "piper_j2_at_apex_cmd_vs_meas_deg": [
+        86.9,
+        61.5
+      ],
+      "piper_j2_peak_meas_deg_and_delta_apex_ms": [
+        88.3,
+        380.0
+      ],
+      "piper_lag_at_70deg_ms": 230.0
+    },
+    "stage10c_205048": {
+      "file": "20261203_205048_stage10c_oblique_back_highz.npz",
+      "airtime_s": 0.39,
+      "t_liftoff_s": 1.3,
+      "t_apex_s": 1.49,
+      "t_land_s": 1.68,
+      "sum12_peak_nm": 288.1,
+      "gt230_cont_ms": 30,
+      "calf_peak_nm": 54.0,
+      "thigh_peak_nm": 27.6,
+      "piper_j2_at_apex_cmd_vs_meas_deg": [
+        84.1,
+        60.6
+      ],
+      "piper_j2_peak_meas_deg_and_delta_apex_ms": [
+        87.8,
+        490.0
+      ],
+      "piper_lag_at_70deg_ms": 230.0
+    },
+    "stage10b_205731": {
+      "file": "20261203_205731_stage10b_oblique_left_smash.npz",
+      "airtime_s": 0.41,
+      "t_liftoff_s": 1.29,
+      "t_apex_s": 1.49,
+      "t_land_s": 1.69,
+      "sum12_peak_nm": 255.6,
+      "gt230_cont_ms": 30,
+      "calf_peak_nm": 48.8,
+      "thigh_peak_nm": 27.4,
+      "piper_j2_at_apex_cmd_vs_meas_deg": [
+        85.3,
+        60.3
+      ],
+      "piper_j2_peak_meas_deg_and_delta_apex_ms": [
+        88.0,
+        450.0
+      ],
+      "piper_lag_at_70deg_ms": 230.0
+    },
+    "stage9a_210114": {
+      "file": "20261203_210114_stage9a_walk_jump_safe.npz",
+      "airtime_s": 0.42,
+      "t_liftoff_s": 5.0,
+      "t_apex_s": 5.2,
+      "t_land_s": 5.41,
+      "sum12_peak_nm": 266.8,
+      "gt230_cont_ms": 30,
+      "calf_peak_nm": 52.3,
+      "thigh_peak_nm": 26.8,
+      "piper_j2_at_apex_cmd_vs_meas_deg": [
+        82.0,
+        67.0
+      ],
+      "piper_j2_peak_meas_deg_and_delta_apex_ms": [
+        82.9,
+        340.0
+      ],
+      "piper_lag_at_70deg_ms": 220.0
+    },
+    "stage9b_211138": {
+      "file": "20261203_211138_stage9b_omni_jump_smash.npz",
+      "airtime_s": 0.44,
+      "t_liftoff_s": 5.85,
+      "t_apex_s": 6.06,
+      "t_land_s": 6.28,
+      "sum12_peak_nm": 285.8,
+      "gt230_cont_ms": 30,
+      "calf_peak_nm": 51.9,
+      "thigh_peak_nm": 27.8,
+      "piper_j2_at_apex_cmd_vs_meas_deg": [
+        82.0,
+        68.0
+      ],
+      "piper_j2_peak_meas_deg_and_delta_apex_ms": [
+        84.1,
+        300.0
+      ],
+      "piper_lag_at_70deg_ms": 220.0
+    }
+  }
+}
