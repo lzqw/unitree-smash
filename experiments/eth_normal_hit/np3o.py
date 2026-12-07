@@ -368,11 +368,17 @@ class NP3OWorldModelTrainer:
         self.last_wm_loss = float(np.mean(wm_losses))
         return self.last_wm_loss, float(np.mean(v_losses))
 
-    def update(self, storage: RolloutStorage) -> dict[str, float]:
-        """Run 1) World Model update, 2) PPO + N-P3O + WM Trust-Region update, 3) EMA update."""
+    def update(self, storage: RolloutStorage, *, critic_only: bool = False) -> dict[str, float]:
+        """Run 1) World Model update, 2) PPO + N-P3O + WM Trust-Region update, 3) EMA update.
+
+        When `critic_only=True` (warm-start critic warmup), freezes actor weights/log_std/EMA and
+        updates only Critic, Cost Critics, and World Model so fresh value estimates converge before
+        any actor gradient flows!
+        """
         wm_loss, wm_v_loss = self._fit_world_model(storage)
         use_wm_grad = (
-            self.wm is not None
+            (not critic_only)
+            and self.wm is not None
             and self.wmcfg.enabled
             and self.wmcfg.wm_actor_weight > 0.0
             and self.iteration >= self.wmcfg.wm_warmup_iters
@@ -453,7 +459,7 @@ class NP3OWorldModelTrainer:
                 ).sum(dim=-1).mean()
                 kl_val = float(kl.detach().item())
 
-                if self.pcfg.lr_schedule == "adaptive" and self.pcfg.desired_kl > 0.0:
+                if (not critic_only) and self.pcfg.lr_schedule == "adaptive" and self.pcfg.desired_kl > 0.0:
                     if kl_val > self.pcfg.desired_kl * 2.0:
                         self._set_lr(self.learning_rate / 1.5)
                     elif kl_val < self.pcfg.desired_kl * 0.5 and kl_val > 0.0:
@@ -518,19 +524,25 @@ class NP3OWorldModelTrainer:
                 else:
                     cf_loss = torch.zeros((), device=self.device)
 
-                loss = (
-                    pg_loss
-                    + penalty_loss
-                    + (float(self.wmcfg.wm_actor_weight) * wm_actor_loss if use_wm_grad else 0.0)
-                    + self.pcfg.value_loss_coef * vf_loss
-                    + self.pcfg.cost_value_loss_coef * cf_loss
-                    - self.entropy_coef * entropy
-                )
+                if critic_only:
+                    loss = self.pcfg.value_loss_coef * vf_loss + self.pcfg.cost_value_loss_coef * cf_loss
+                else:
+                    loss = (
+                        pg_loss
+                        + penalty_loss
+                        + (float(self.wmcfg.wm_actor_weight) * wm_actor_loss if use_wm_grad else 0.0)
+                        + self.pcfg.value_loss_coef * vf_loss
+                        + self.pcfg.cost_value_loss_coef * cf_loss
+                        - self.entropy_coef * entropy
+                    )
                 if not torch.isfinite(loss):
                     raise RuntimeError(f"Non-finite training loss at iter {self.iteration}: {loss}")
 
                 self.optimizer.zero_grad(set_to_none=True)
                 loss.backward()
+                if critic_only:
+                    for p in self.agent.actor.parameters():
+                        p.grad = None
                 torch.nn.utils.clip_grad_norm_(self.agent.parameters(), float(self.pcfg.max_grad_norm))
                 self.optimizer.step()
 
@@ -547,7 +559,7 @@ class NP3OWorldModelTrainer:
                 num_updates += 1
 
             # KL early stopping per epoch (exact step5 safeguard)
-            if self.pcfg.kl_early_stop > 0.0 and epoch_steps > 0 and (epoch_kl_sum / epoch_steps) > self.pcfg.kl_early_stop:
+            if (not critic_only) and self.pcfg.kl_early_stop > 0.0 and epoch_steps > 0 and (epoch_kl_sum / epoch_steps) > self.pcfg.kl_early_stop:
                 early_stopped = True
                 break
 
@@ -556,7 +568,11 @@ class NP3OWorldModelTrainer:
                 p.requires_grad_(True)
 
         self.iteration += 1
-        self._update_ema()
+        if critic_only:
+            # Keep EMA obs_norm synchronized with live actor while actor weights remain frozen
+            self.ema_actor.obs_norm.load_state_dict(self.agent.actor.obs_norm.state_dict())
+        else:
+            self._update_ema()
 
         if self.pcfg.lr_schedule == "cosine" and self.pcfg.iterations > 0:
             frac = min(1.0, self.iteration / float(self.pcfg.iterations))
@@ -695,7 +711,18 @@ class NP3OWorldModelTrainer:
         else:
             raise ValueError(f"Checkpoint {path} missing weights")
 
-        if ckpt.get("ema_actor_state_dict") is not None:
+        # When resuming from an EMA-selected best.pt with --init-weights-only, prefer the winning actor_state_dict!
+        if (not load_optimizer) and ("actor_state_dict" in ckpt):
+            self.agent.actor.load_state_dict(ckpt["actor_state_dict"], strict=True)
+
+        if (not load_optimizer) and hasattr(self.agent.actor, "log_std") and self.agent.actor.log_std is not None:
+            with torch.no_grad():
+                if reset_leg_std is not None:
+                    self.agent.actor.log_std[:12].fill_(math.log(max(0.03, float(reset_leg_std))))
+                if reset_arm_std is not None:
+                    self.agent.actor.log_std[12:].fill_(math.log(max(0.03, float(reset_arm_std))))
+
+        if ckpt.get("ema_actor_state_dict") is not None and load_optimizer:
             self.ema_actor.load_state_dict(ckpt["ema_actor_state_dict"], strict=True)
         else:
             self.ema_actor.load_state_dict(self.agent.actor.state_dict(), strict=True)

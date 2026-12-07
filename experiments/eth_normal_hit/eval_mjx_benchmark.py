@@ -32,12 +32,12 @@ if str(EXPERIMENTS_DIR) not in sys.path:
 
 from eth_normal_hit.config import EthNormalHitConfig
 from eth_normal_hit.deployment_adapter import make_m_phys_record
-from eth_normal_hit.mjx_normal_hit_env import create_mjx_normal_hit_env
 from eth_normal_hit.models import ACT_DIM, ACTOR_OBS_DIM, EthBadmintonActor
 from eth_normal_hit.shuttle_perception import (
     TACTICAL_LANDING_ZONES,
     classify_landing_zone,
     compute_outgoing_velocity,
+    quat_rotate,
     shuttle_rk4_step,
 )
 
@@ -181,6 +181,7 @@ def run_ballistic_suite(
 
     drag_k = float(cfg.targets.quadsmash_drag_k_per_m)
     restitution = float(cfg.targets.shuttle_restitution)
+    tangential_retention = float(getattr(cfg.targets, "shuttle_tangential_retention", 0.730))
 
     with torch.no_grad():
         for step in range(1, n_steps + 1):
@@ -196,7 +197,11 @@ def run_ballistic_suite(
             fallen_ever |= term
             max_sum12_ep = torch.maximum(max_sum12_ep, diag["sum12_tau_nm"])
             bms_viol_ep |= env.bms_monitor.cont_surge_s > float(cfg.constraints.bms_max_burst_s)
-            net_viol_ep |= env.base_pos[:, 0] > (float(cfg.targets.net_plane_x_m) - float(cfg.constraints.net_safety_margin_m) + 0.02)
+            if hasattr(env, "base_pos"):
+                cur_base_pos = env.base_pos
+            else:
+                cur_base_pos = env.robot.data.root_pos_w - env.scene.env_origins
+            net_viol_ep |= cur_base_pos[:, 0] > (float(cfg.targets.net_plane_x_m) - float(cfg.constraints.net_safety_margin_m) + 0.02)
             max_arm_i_ep = torch.maximum(max_arm_i_ep, diag["arm_current_a"])
             max_vxy_ep = torch.maximum(max_vxy_ep, diag["base_speed_mps"])
             air_sum_ep += diag["foot_air_frac"]
@@ -205,19 +210,25 @@ def run_ballistic_suite(
             hit_mask = diag["hit_mask"] & (~term)
             if bool(hit_mask.any()):
                 h_ids = torch.where(hit_mask)[0]
-                slot_idx = (env.scheduler.slot_idx[h_ids] - 1).clamp_min(0)
-                # Note: scheduler already advanced on hit_now inside env.step(); handle both advanced & final-slot cases
-                # Extract exact hit diagnostics directly from `diag` and target tensors
                 pos_err = diag["ee_pos_err_m"][h_ids].cpu().numpy()
                 ori_err = diag["ee_ori_err_deg"][h_ids].cpu().numpy()
                 vel_err = diag["ee_vel_err_mps"][h_ids].cpu().numpy()
                 defl_err = diag["deflection_err_mps"][h_ids].cpu().numpy()
                 brem = diag["base_dist_to_standoff_m"][h_ids].cpu().numpy()
-                ee_p = env.ee_pos[h_ids].cpu().numpy()
-                ee_n = env.ee_normal[h_ids].cpu().numpy()
-                ee_v = env.ee_vel[h_ids].cpu().numpy()
-                bp = env.base_pos[h_ids].cpu().numpy()
-                bv = env.base_vel_w[h_ids].cpu().numpy()
+                if hasattr(env, "ee_pos"):
+                    ee_p = env.ee_pos[h_ids].cpu().numpy()
+                    ee_n = env.ee_normal[h_ids].cpu().numpy()
+                    ee_v = env.ee_vel[h_ids].cpu().numpy()
+                    bp = env.base_pos[h_ids].cpu().numpy()
+                    bv = env.base_vel_w[h_ids].cpu().numpy()
+                else:
+                    d_r = env.robot.data
+                    ee_p = (d_r.body_link_pos_w[h_ids, env.racket_body_id] - env.scene.env_origins[h_ids]).cpu().numpy()
+                    ee_q = d_r.body_link_quat_w[h_ids, env.racket_body_id]
+                    ee_n = quat_rotate(ee_q, env.racket_normal_local.expand(len(h_ids), -1)).cpu().numpy()
+                    ee_v = d_r.body_link_lin_vel_w[h_ids, env.racket_body_id].cpu().numpy()
+                    bp = (d_r.root_pos_w[h_ids] - env.scene.env_origins[h_ids]).cpu().numpy()
+                    bv = d_r.root_com_lin_vel_w[h_ids].cpu().numpy()
                 s12 = max_sum12_ep[h_ids].cpu().numpy()
                 bms_v = bms_viol_ep[h_ids].cpu().numpy()
                 t_jrk = (jerk_accum[h_ids] / max(1, step)).cpu().numpy()
@@ -239,7 +250,11 @@ def run_ballistic_suite(
                 sign_flip = torch.where((ee_n_t * tgt_n_t).sum(dim=-1, keepdim=True) < 0.0, -1.0, 1.0)
                 ee_n_aligned = ee_n_t * sign_flip
                 v_out_t = compute_outgoing_velocity(
-                    torch.from_numpy(in_v), ee_n_aligned, torch.from_numpy(ee_v), restitution=restitution
+                    torch.from_numpy(in_v),
+                    ee_n_aligned,
+                    torch.from_numpy(ee_v),
+                    restitution=restitution,
+                    tangential_retention=tangential_retention,
                 ).numpy()
 
                 for j in range(len(h_ids)):
@@ -253,12 +268,29 @@ def run_ballistic_suite(
                     gid = int(goal_id[j])
                     pred_zone = classify_landing_zone(fl["land_xy"][0], fl["land_xy"][1]) if legal_ret else -1
                     zone_hit = bool(legal_ret and (pred_zone == gid))
+                    lx, ly = fl["land_xy"]
+                    if legal_ret:
+                        fault_cat = "legal_return"
+                    elif not contact_ok:
+                        fault_cat = "miss_gt_12cm"
+                    elif fl["net_clearance_m"] is None:
+                        fault_cat = "never_reached_net"
+                    elif fl["net_clearance_m"] <= 0.0:
+                        fault_cat = "net_fault"
+                    else:
+                        rs = []
+                        if lx > OPP_COURT_X_MAX_M:
+                            rs.append("out_long")
+                        if abs(ly) > OPP_COURT_Y_HALF_M:
+                            rs.append("out_wide")
+                        fault_cat = "+".join(rs) if rs else "short_or_other"
                     rec = {
                         "pos_err_cm": pe * 100.0,
                         "ori_err_deg": float(ori_err[j]),
                         "vel_err_mps": float(vel_err[j]),
                         "defl_err_mps": float(defl_err[j]),
                         "brem_cm": float(brem[j]) * 100.0,
+                        "hit_8cm": pe <= 0.08,
                         "hit_10cm": pe <= 0.10,
                         "hit_12cm": contact_ok,
                         "hit_15cm": pe <= 0.15,
@@ -267,11 +299,12 @@ def run_ballistic_suite(
                         "high_band": float(tgt_p[j, 2]) >= 1.30,
                         "goal_id": gid,
                         "aim_y": float(aim_xy[j, 1]),
-                        "land_x": fl["land_xy"][0] if legal_ret else float("nan"),
-                        "land_y": fl["land_xy"][1] if legal_ret else float("nan"),
+                        "land_x": lx if (contact_ok and math.isfinite(lx)) else float("nan"),
+                        "land_y": ly if (contact_ok and math.isfinite(ly)) else float("nan"),
                         "cleared_net": bool(contact_ok and fl["cleared_net"]),
                         "legal_return": legal_ret,
                         "zone_hit": zone_hit,
+                        "fault_cat": fault_cat,
                         "net_clearance_m": fl["net_clearance_m"],
                     }
                     shot_records.append(rec)
@@ -280,7 +313,7 @@ def run_ballistic_suite(
                             make_m_phys_record(
                                 legal_return=legal_ret,
                                 net_clearance=fl["net_clearance_m"],
-                                p_land_xy=fl["land_xy"] if legal_ret else None,
+                                p_land_xy=(lx, ly) if (contact_ok and math.isfinite(lx) and math.isfinite(ly)) else None,
                                 v_out_xyz=tuple(v_out_t[j].tolist()) if contact_ok else None,
                                 fall=False,
                                 bms_violation=bool(bms_v[j]),
@@ -327,17 +360,24 @@ def run_ballistic_suite(
     else:
         y_corr = 0.0
 
+    from collections import Counter
+
+    fault_counter = Counter(r["fault_cat"] for r in shot_records)
+    fault_breakdown_pct = {k: round(100.0 * v / max(1, n_shots), 2) for k, v in fault_counter.most_common()}
+
     leg_air_pct = (100.0 * leg_air_counts.mean(dim=0) / max(1, n_steps)).cpu().numpy()
     summary = {
         "label": label,
         "num_envs": n,
         "n_shots": n_shots,
+        "hit_8cm_pct": round(100.0 * np.mean([r["hit_8cm"] for r in shot_records]), 2) if n_shots else 0.0,
         "hit_10cm_pct": round(100.0 * np.mean([r["hit_10cm"] for r in shot_records]), 2) if n_shots else 0.0,
         "hit_12cm_pct": round(100.0 * np.mean([r["hit_12cm"] for r in shot_records]), 2) if n_shots else 0.0,
         "hit_15cm_pct": round(100.0 * np.mean([r["hit_15cm"] for r in shot_records]), 2) if n_shots else 0.0,
         "legal_return_pct": round(100.0 * np.mean([r["legal_return"] for r in shot_records]), 2) if n_shots else 0.0,
         "cleared_net_pct": round(100.0 * np.mean([r["cleared_net"] for r in shot_records]), 2) if n_shots else 0.0,
         "zone_hit_given_legal_pct": round(100.0 * np.mean([r["zone_hit"] for r in leg_shots]), 2) if leg_shots else 0.0,
+        "fault_breakdown_pct": fault_breakdown_pct,
         "tactical_y_corr": round(y_corr, 3),
         "pos_err_cm": _mean([r["pos_err_cm"] for r in shot_records]),
         "ori_err_deg": _mean([r["ori_err_deg"] for r in shot_records]),
@@ -381,13 +421,23 @@ def main() -> None:
     p.add_argument("--physics-dt", type=float, default=0.001, help="MJX eval physics dt (default 0.001 = 1 kHz)")
     p.add_argument("--num-envs", type=int, default=512, help="Envs for Suite 1 full-court ballistic benchmark")
     p.add_argument("--seed", type=int, default=202699)
+    p.add_argument("--backend", choices=("mjx", "isaaclab"), default="mjx", help="Physics backend for benchmark")
     p.add_argument("--also-ema", action="store_true", help="Evaluate both live actor_state_dict and ema_actor_state_dict")
     args = p.parse_args()
 
     args.output.mkdir(parents=True, exist_ok=True)
     device = "cuda:0" if torch.cuda.is_available() else "cpu"
 
-    # Build reusable 1 kHz MJX env once from first checkpoint's config
+    app = None
+    if args.backend == "isaaclab":
+        import os
+        os.environ.setdefault("OMNI_KIT_ACCEPT_EULA", "YES")
+        os.environ.setdefault("QUADSMASH_DISABLE_APP_SHUTDOWN", "1")
+        os.environ.setdefault("QUADSMASH_SKIP_KIT_CLOSE", "1")
+        from isaaclab.app import AppLauncher
+        app = AppLauncher({"headless": True}).app
+
+    # Build reusable 1 kHz env once from first checkpoint's config
     _, base_cfg, _ = load_actor(args.checkpoints[0], device=device)
     eval_cfg = EthNormalHitConfig.from_dict(base_cfg.to_dict())
     eval_cfg.robot.physics_dt_s = float(args.physics_dt)
@@ -403,9 +453,16 @@ def main() -> None:
     eval_cfg.targets.post_jump_reset_prob = 0.0
 
     t0 = time.perf_counter()
-    env = create_mjx_normal_hit_env(eval_cfg)
+    if args.backend == "isaaclab":
+        from eth_normal_hit.eth_normal_hit_env import create_eth_normal_hit_env
+        if not Path(eval_cfg.robot_usd_path).is_file():
+            eval_cfg.robot_usd_path = "measured_calibrated"
+        env = create_eth_normal_hit_env(eval_cfg)
+    else:
+        from eth_normal_hit.mjx_normal_hit_env import create_mjx_normal_hit_env
+        env = create_mjx_normal_hit_env(eval_cfg)
     env.eval_deterministic_mocap = True
-    print(f"[EVAL MJX] Built 1 kHz MJX env (N={env.num_envs}, dt={eval_cfg.robot.physics_dt_s}) in {time.perf_counter()-t0:.1f}s", flush=True)
+    print(f"[EVAL {args.backend.upper()}] Built 1 kHz env (N={env.num_envs}, dt={eval_cfg.robot.physics_dt_s}) in {time.perf_counter()-t0:.1f}s", flush=True)
 
     candidates: list[tuple[str, Path, bool]] = []
     for cp in args.checkpoints:
@@ -487,7 +544,10 @@ def main() -> None:
     with m_phys_path.open("w", encoding="utf-8") as f:
         for r in best_m_phys:
             f.write(json.dumps(r) + "\n")
-    print(f"[EVAL MJX DONE] Best={best_name} (score={best_score:.2f}) | saved {report_path} & {m_phys_path} ({len(best_m_phys)} records)", flush=True)
+    print(f"[EVAL {args.backend.upper()} DONE] Best={best_name} (score={best_score:.2f}) | saved {report_path} & {m_phys_path} ({len(best_m_phys)} records)", flush=True)
+    if app is not None:
+        import os
+        os._exit(0)
 
 
 if __name__ == "__main__":

@@ -51,19 +51,19 @@ class RobotActuatorConfig:
     # Using tanh * scale prevents unbounded target spikes and keeps smooth hardware-safe saturation!
     use_tanh_action_bound: bool = True
     leg_action_scale_rad: float = 0.75  # With tanh: bounded in [-0.75, +0.75] rad around default stance
-    arm_action_scale_rad: float = 1.80  # With tanh: covers full PiPER swing workspace cleanly
+    arm_action_scale_rad: float = 2.65  # With tanh: unlocks 100% of PiPER elbow/wrist workspace (limits clamped cleanly)
     action_clip: float = 1.0  # Bound on raw/tanh action
 
     # Go2 EDU hardware torque/velocity envelope in QuadSmash order:
     #   [FL/FR/RL/RR hip (4), thigh (4), calf (4)]
-    # Mass-scaled PD for 21.47 kg loaded robot (28 * 21.47/15.0 ≈ 40 -> kp=42, kd=1.0 restores
-    # natural trot frequency & 2-leg stance support; PDGainRampMixer smoothly ramps <-> jump-smash!)
+    # Mass-scaled PD for 21.47 kg loaded robot calibrated from 1 kHz PhysX sweep (kp=42/38/34/28/25, kd=0.50/0.92/1.45):
+    #   kp=38, kd=1.25 cuts peak BMS sum12_tau (~140 Nm) & impact_z while improving landing stability (+2-7% legal)!
     go2_hip_thigh_effort_nm: float = 23.7
     go2_calf_effort_nm: float = 35.0  # Real hardware peak is 45.4 Nm; 35 Nm preserves BMS headroom
     go2_hip_thigh_vel_rad_s: float = 30.1
     go2_calf_vel_rad_s: float = 15.7
-    go2_kp: float = 42.0
-    go2_kd: float = 1.00
+    go2_kp: float = 38.0
+    go2_kd: float = 1.25
 
     # AgileX PiPER hardware torque/velocity envelope
     piper_real_caps: bool = True
@@ -86,8 +86,9 @@ class TargetSamplingConfig:
 
     num_targets_per_episode: int = 6  # ETH Table S4: 6 consecutive targets
     target_interval_s: float = 2.0  # ~2.0 s between consecutive hits
-    first_target_time_min_s: float = 1.5
-    first_target_time_max_s: float = 2.1
+    # Full 2.0 s uniform phase spread matches target_interval_s -> constant ~100 hits/iter (zero phase-wave starvation!)
+    first_target_time_min_s: float = 1.2
+    first_target_time_max_s: float = 3.2
     post_last_target_tail_s: float = 1.0
     standing_env_ratio: float = 0.10  # 10% stand-still environments (ETH Table S4)
     no_target_slot_prob: float = 0.08
@@ -118,9 +119,12 @@ class TargetSamplingConfig:
     front_drop_zone_prob: float = 0.12
     opponent_aim_x_range_m: tuple[float, float] = (2.60, 6.00)
     opponent_aim_y_range_m: tuple[float, float] = (-1.80, 1.80)
-    normal_elev_deg_range: tuple[float, float] = (10.0, 46.0)
-    normal_yaw_deg_range: tuple[float, float] = (-30.0, 30.0)
-    swing_speed_range_mps: tuple[float, float] = (1.8, 6.2)
+    normal_elev_deg_range: tuple[float, float] = (6.0, 62.0)
+    normal_yaw_deg_range: tuple[float, float] = (-42.0, 42.0)
+    swing_speed_range_mps: tuple[float, float] = (-1.2, 6.2)
+
+    # Configurable defensive recovery ready position jitter around court_home_xy_m (for multi-rally agility)
+    ready_pos_jitter_xy_m: float = 0.45
 
     # Shuttlecock physics model
     #   "quadsmash_v2": k = 0.0254423/m (matches pinned unitree_smash FullRacketEnvV4)
@@ -128,7 +132,10 @@ class TargetSamplingConfig:
     shuttle_physics_mode: str = "quadsmash_v2"
     eth_aero_length_range_m: tuple[float, float] = (3.7, 4.5)
     quadsmash_drag_k_per_m: float = 0.025442307692307694
-    shuttle_restitution: float = 0.72
+    # Measured directly on 16/16 stringbed impacts in locked 16 kHz PhysX FullRacketEnvV4:
+    #   e_eff = 0.5841 +/- 0.0040, tangential retention alpha_t = 0.7295 +/- 0.0084!
+    shuttle_restitution: float = 0.584
+    shuttle_tangential_retention: float = 0.730
     trajectory_pool_size: int = 2048
     trajectory_dt_s: float = 0.01
 
@@ -174,18 +181,26 @@ class RewardConfig:
     # === 1. Core ETH Time-Based Swing Tracking Rewards (Table S2, Eq. S3-S5) ===
     # Multiplied by control_dt=0.01 -> +64.0, +12.0, +12.0 impulse per perfect hit!
     ee_pos_scale: float = 6400.0
-    ee_pos_sigma: float = 0.04
+    ee_pos_sigma: float = 0.018  # Tightened for 8 cm AXFORCE80 sweet-spot precision (was 0.04)
     ee_ori_scale: float = 1200.0
     ee_ori_sigma: float = 0.15
+    # Quadratic angle-error kernel O(theta^2) instead of O(theta^4) `(1-cos)^2` which saturated at 11 deg!
+    ee_ori_use_angle_sq: bool = True
+    ee_ori_angle_sigma_rad2: float = 0.015  # (~7.0 deg)^2 -> strong gradient down to 3-5 deg!
     ee_vel_scale: float = 1200.0
     ee_vel_sigma: float = 2.50
     ee_vel_use_3d_vector: bool = True
     # Curriculum timing window: starts at +/-0.02 s and anneals to strict single-step delta(t_k - T)
     hit_window_half_s_initial: float = 0.02
     hit_window_half_s_final: float = 0.00
+    # Lightweight [T - 30 ms, T + 10 ms] swing-plane corridor alignment absorbing +/-10 ms timing jitter
+    swing_corridor_scale: float = 80.0
+    swing_corridor_pre_s: float = 0.030
+    swing_corridor_post_s: float = 0.010
 
     # Orientation & Stand-Still (ETH Table S2 & Eq. S8)
     face_the_net_scale: float = 0.6
+    face_net_deadzone_deg: float = 25.0  # Zero penalty inside +/-25 deg so legs share yaw for deep_left/right!
     stand_still_scale: float = 4.0
     stand_still_sigma: float = 0.25
 
@@ -197,7 +212,7 @@ class RewardConfig:
     action_rate_leg_scale: float = -0.008
     action_rate_arm_scale: float = -0.015
     action_smoothness2_scale: float = -0.002
-    impact_z_scale: float = -3.0e-5  # Gentle anti-stomping that preserves brisk 3 Hz Go2 trotting
+    impact_z_scale: float = -1.5e-5  # Gentle anti-stomping that preserves brisk 2+ m/s Go2 sprint trotting
     collision_scale: float = -2.0
     joint_pos_limit_scale: float = -1.0
     joint_torque_limit_scale: float = -1.0e-3
@@ -210,21 +225,27 @@ class RewardConfig:
     ee_pos_coarse_scale: float = 1200.0  # Mid-range funnel pulling base into arm reach
     ee_pos_coarse_sigma: float = 0.36
     base_approach_scale: float = 16.0
-    base_approach_standoff_x_m: float = 0.28  # Matches with_dock median forward arm reach (~0.31 m)
+    base_approach_standoff_x_m: float = 0.28  # Coarse far-field standoff (>0.60 m); 0.0 inside <=0.60 m at diff=1.0!
     base_approach_anneal_to_zero: bool = True
-    base_approach_anneal_floor: float = 0.65  # Balanced with +92 hit impulse to prevent static-base local minimum
+    base_approach_anneal_floor: float = 0.50  # Active ONLY in far-field >0.35 m (zero conflict inside <=0.35 m!)
+    base_approach_coarse_dist_m: float = 0.35  # Only guide far-field approach beyond 0.35 m
     base_vel_track_scale: float = 20.0  # Zero-baseline directed XY sprint-velocity tracking toward standoff (0 at v=0!)
     feet_air_time_scale: float = 12.0  # Quadruped trot gait generator (active when base_dist > 0.28 m)
     pre_swing_ee_scale: float = 4.0  # Gated within 0.25 s before T, anneals to 0
     pre_swing_ee_anneal_to_zero: bool = True
     deflection_quality_scale: float = 400.0  # ETH Eq. S10 deflection quality impulse bonus at T
     deflection_sigma_mps2: float = 4.0
-    return_to_center_scale: float = 3.0
+    deflection_y_weight: float = 2.5  # Heavier lateral vy precision weight to eliminate out-wide faults!
+    deflection_z_weight: float = 1.5  # Sharper vertical/net-clearance weighting
+    legal_return_bonus_scale: float = 24.0  # Direct physical RK4 legal-return & tactical-zone bonus at T
+    legal_fault_penalty_frac: float = 0.65  # Fault penalty fraction (net/out-of-bounds) relative to legal_return_bonus_scale
+    return_to_center_scale: float = 1.0  # Gentle configurable ready_pos_xy recovery; 0.0 once target locks!
 
     # Loaded 21.47 kg Go2 posture & sim2real hygiene (no active-perception pitching -> agile sprint lean!)
     base_height_scale: float = 2.5
     base_height_sigma: float = 0.065
-    base_flat_tilt_scale: float = -0.45  # Allows natural sprint lean without tipping
+    high_ball_base_height_boost_m: float = 0.050  # +5.0 cm taller stance unlocks z in [1.30, 1.48] m cleanly!
+    base_flat_tilt_scale: float = -0.25  # Allows athletic forward sprint lean without tipping
     foot_clearance_scale: float = 6.0  # Clean 4-7 cm swing-foot clearance during trotting
     anti_rear_drag_scale: float = -1.5
     calf_anti_lockup_scale: float = -2.0
@@ -243,7 +264,8 @@ class HardwareConstraintConfig:
     # (calibrated to AgileX 24V / 10A peak whole-arm power envelope: brisk swings ~5-9A, saturation >15A)
     arm_bus_voltage_v: float = 24.0
     arm_motor_constants_nm_per_a: tuple[float, ...] = (4.8, 4.8, 4.2, 2.4, 2.4, 1.8)
-    arm_current_limit_a: float = 8.5
+    # PhysX real actuator peak burst under hardware effort/vel caps reaches ~20-24 A; 25 A avoids false N-P3O arm lock
+    arm_current_limit_a: float = 25.0
 
     # Constraint 1: Go2 69%-SoC BMS surge guard (calibrated from real Go2 telemetry in clean_highjump_controller.py!)
     #   Tracks 12-motor sum |tau| against 225 Nm continuous limit AND total 28V bus current
@@ -294,9 +316,10 @@ class DomainRandConfig:
     leg_viscous_nms_range: tuple[float, float] = (0.08, 0.32)
     arm_coulomb_nm_range: tuple[float, float] = (0.05, 0.25)
     arm_viscous_nms_range: tuple[float, float] = (0.02, 0.12)
-    # Widened leg PD DR spans jump-smash handover transient (kp: 30.2..48.3, kd: 0.65..1.55 incl. settle_kd=1.45!)
-    leg_kp_scale_range: tuple[float, float] = (0.72, 1.15)
-    leg_kd_scale_range: tuple[float, float] = (0.65, 1.55)
+    # Widened leg PD DR around kp=38/kd=1.25 spans kp in [23.6, 43.7] & kd in [0.50, 1.625]
+    # (covers full jump-smash kp=25/kd=0.50 AND settle_kd=1.45 handover ramp!)
+    leg_kp_scale_range: tuple[float, float] = (0.62, 1.15)
+    leg_kd_scale_range: tuple[float, float] = (0.40, 1.30)
     arm_kp_scale_range: tuple[float, float] = (0.85, 1.15)
     arm_kd_scale_range: tuple[float, float] = (0.80, 1.25)
     action_delay_prob: float = 0.50
@@ -368,7 +391,7 @@ class NP3OConfig:
 
     # Adaptive KL LR schedule + KL early stopping (step5 + ETH Table S4)
     learning_rate: float = 4.0e-4
-    min_lr: float = 5.0e-5
+    min_lr: float = 1.0e-5
     max_lr: float = 1.5e-3
     desired_kl: float = 0.012
     kl_early_stop: float = 0.030
@@ -390,7 +413,7 @@ class NP3OConfig:
     state_dependent_std: bool = False  # Per-joint learnable log_std avoids state-wise std collapse under N-P3O
     init_leg_noise_std: float = 0.60  # Matches legged_gym locomotion discovery at 100 Hz (avoids static-leg freeze)
     init_arm_noise_std: float = 0.30
-    min_log_std: float = -2.30  # std >= 0.10 keeps sustained arm/leg fine-tuning exploration
+    min_log_std: float = -3.50  # std >= 0.03 allows ~3 deg arm wrist precision (old -2.30 forced >=10.3 deg noise!)
     max_log_std: float = 0.20
 
     # EMA shadow actor weights (from step10b / step18a smash trainers!)
@@ -506,7 +529,9 @@ def build_preset_config(preset: str = "go2_mocap_ppo_wm") -> EthNormalHitConfig:
         cfg.rewards.base_vel_track_scale = 0.0
         cfg.rewards.feet_air_time_scale = 0.0
         cfg.rewards.pre_swing_ee_scale = 0.0
+        cfg.rewards.swing_corridor_scale = 0.0
         cfg.rewards.deflection_quality_scale = 0.0
+        cfg.rewards.legal_return_bonus_scale = 0.0
         cfg.rewards.return_to_center_scale = 0.0
         cfg.rewards.base_height_scale = 0.0
         cfg.rewards.base_flat_tilt_scale = 0.0

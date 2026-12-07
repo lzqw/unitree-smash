@@ -328,6 +328,11 @@ def create_mjx_normal_hit_env(cfg: EthNormalHitConfig, xml_path: Path | str | No
             self.observed_foot_contact = torch.ones((n, 4), dtype=torch.bool, device=dev)
             self.feet_air_time = torch.zeros((n, 4), device=dev)
             self.body_contact_now = torch.zeros(n, dtype=torch.bool, device=dev)
+            self.ready_pos_xy = (
+                torch.tensor(eth_cfg.targets.court_home_xy_m, dtype=torch.float32, device=dev)
+                .unsqueeze(0)
+                .repeat(n, 1)
+            )
 
             self.last_mocap_ball_pos = torch.zeros((n, 3), device=dev)
             self.last_mocap_ball_vel = torch.zeros((n, 3), device=dev)
@@ -471,6 +476,17 @@ def create_mjx_normal_hit_env(cfg: EthNormalHitConfig, xml_path: Path | str | No
 
             bx = torch.full((k,), float(tcfg.court_home_xy_m[0]), device=dev)
             by = torch.full((k,), float(tcfg.court_home_xy_m[1]), device=dev)
+            self.ready_pos_xy[env_ids, 0] = float(tcfg.court_home_xy_m[0])
+            self.ready_pos_xy[env_ids, 1] = float(tcfg.court_home_xy_m[1])
+            if not self.eval_manual_target_override and float(tcfg.ready_pos_jitter_xy_m) > 0.0:
+                rjit = float(tcfg.ready_pos_jitter_xy_m)
+                self.ready_pos_xy[env_ids, 0] += torch.empty(k, device=dev).uniform_(-rjit, rjit)
+                self.ready_pos_xy[env_ids, 1] += torch.empty(k, device=dev).uniform_(-rjit, rjit)
+                self.ready_pos_xy[env_ids, 0].clamp_(
+                    tcfg.target_x_range_m[0] + 0.2,
+                    tcfg.net_plane_x_m - self.eth_cfg.constraints.net_safety_margin_m - 0.15,
+                )
+                self.ready_pos_xy[env_ids, 1].clamp_(-1.1, 1.1)
             bz = torch.full((k,), 0.323, device=dev)
             roll = torch.zeros(k, device=dev)
             pitch = torch.zeros(k, device=dev)
@@ -799,6 +815,8 @@ def create_mjx_normal_hit_env(cfg: EthNormalHitConfig, xml_path: Path | str | No
                 prev_base_dist_to_standoff=self.prev_base_dist,
                 bms_cont_surge_s=bms_surge_s,
                 feet_first_contact_air_s=feet_first_air,
+                target_aim_xy=sched["target_aim_xy"],
+                ready_pos_xy=self.ready_pos_xy,
             )
             total_rew, costs, terms, diag = self.reward_engine.compute(
                 inp, difficulty=self.curriculum.difficulty

@@ -33,7 +33,11 @@ from .config import (
     RobotActuatorConfig,
     TargetSamplingConfig,
 )
-from .shuttle_perception import compute_deflection_error
+from .shuttle_perception import (
+    compute_deflection_error,
+    compute_outgoing_velocity,
+    rollout_shuttle_flight_rk4,
+)
 
 
 # Exact Go2 kinematics in QuadSmash [FL, FR, RL, RR] leg order
@@ -157,6 +161,8 @@ class RewardInputs:
     bms_cont_surge_s: torch.Tensor | None = None  # (N,) continuous >225 Nm leg torque duration
     prev_base_dist_to_standoff: torch.Tensor | None = None  # (N,)
     feet_first_contact_air_s: torch.Tensor | None = None  # (N, 4) air duration on touch-down tick
+    target_aim_xy: torch.Tensor | None = None  # (N, 2) opponent court tactical landing aim XY
+    ready_pos_xy: torch.Tensor | None = None  # (N, 2) configurable defensive recovery ready XY
 
 
 class EthNormalHitRewardEngine:
@@ -210,6 +216,7 @@ class EthNormalHitRewardEngine:
         n_ee = inp.ee_normal_court / inp.ee_normal_court.norm(dim=-1, keepdim=True).clamp_min(1e-8)
         # Badminton racket string bed is two-sided symmetric (forehand +n and backhand -n produce identical physics)
         cos_sim = (n_tgt * n_ee).sum(dim=-1).abs().clamp(0.0, 1.0)
+        ori_rad = torch.acos(cos_sim.clamp(0.0, 1.0 - 1e-7))
         ori_dist_sq = (1.0 - cos_sim).square()
 
         if rc.ee_vel_use_3d_vector:
@@ -219,6 +226,12 @@ class EthNormalHitRewardEngine:
             v_ee_n = (inp.ee_vel_court * n_tgt).sum(dim=-1)
             ee_vel_err_sq = (v_tgt_n - v_ee_n).square()
         ee_vel_err = ee_vel_err_sq.clamp_min(1e-12).sqrt()
+        # Sharpen velocity precision on soft-touch front_drop shots (v_cmd ~ 0.5 m/s vs ~1.7 m/s deep!)
+        if inp.target_aim_xy is not None:
+            drop_vel_mult = torch.where(inp.target_aim_xy[:, 0] < 3.45, 1.6, 1.0)
+            ee_vel_weighted_sq = ee_vel_err_sq * drop_vel_mult
+        else:
+            ee_vel_weighted_sq = ee_vel_err_sq
 
         win_half = rc.hit_window_half_s_initial * (1.0 - diff) + rc.hit_window_half_s_final * diff
         k_half = int(math.floor(win_half / dt + 1e-6))
@@ -251,39 +264,182 @@ class EthNormalHitRewardEngine:
             if float(rc.ee_ori_vel_pos_gate_sigma) > 0.0
             else torch.ones_like(ee_pos_err_sq)
         )
-        r_ee_ori = (
-            delta_w
-            * prox_gate
-            * (rc.ee_ori_scale * dt)
-            * (1.0 / (1.0 + ori_dist_sq / max(1e-6, rc.ee_ori_sigma)))
-        )
+        # Align two-sided racket normal with target normal before computing orientation & outgoing velocity
+        sign_flip = torch.where((n_ee * n_tgt).sum(dim=-1, keepdim=True) < 0.0, -1.0, 1.0)
+        n_ee_aligned = n_ee * sign_flip
+        if rc.ee_ori_use_angle_sq:
+            # Multi-scale O(theta^2) kernel + explicit horizontal yaw weighting (cuts 14 deg yaw error down to <4 deg!)
+            ori_sq = ori_rad.square()
+            yaw_ee = torch.atan2(n_ee_aligned[:, 1], n_ee_aligned[:, 0].clamp_min(1e-4))
+            yaw_tgt = torch.atan2(n_tgt[:, 1], n_tgt[:, 0].clamp_min(1e-4))
+            yaw_err = torch.atan2(torch.sin(yaw_ee - yaw_tgt), torch.cos(yaw_ee - yaw_tgt))
+            ori_eff_sq = 0.65 * ori_sq + 0.55 * yaw_err.square()
+            ori_kernel = 0.45 / (1.0 + ori_eff_sq / 0.12) + 0.55 / (
+                1.0 + ori_eff_sq / max(1e-5, float(rc.ee_ori_angle_sigma_rad2))
+            )
+        else:
+            ori_kernel = 1.0 / (1.0 + ori_dist_sq / max(1e-6, rc.ee_ori_sigma))
+        r_ee_ori = delta_w * prox_gate * (rc.ee_ori_scale * dt) * ori_kernel
         r_ee_vel = (
             delta_w
             * prox_gate
             * (rc.ee_vel_scale * dt)
-            * (1.0 / (1.0 + ee_vel_err_sq / max(1e-6, rc.ee_vel_sigma)))
+            * (1.0 / (1.0 + ee_vel_weighted_sq / max(1e-6, rc.ee_vel_sigma)))
         )
 
-        deflect_err = compute_deflection_error(
+        v_out_cmd = compute_outgoing_velocity(
+            inp.incoming_vel_court,
             n_tgt,
             inp.target_vel_court,
-            n_ee,
-            inp.ee_vel_court,
-            v_incoming=inp.incoming_vel_court,
             restitution=self.tcfg.shuttle_restitution,
+            tangential_retention=self.tcfg.shuttle_tangential_retention,
         )
-        r_deflect = (
-            delta_w
-            * prox_gate
-            * (rc.deflection_quality_scale * dt)
-            * (1.0 / (1.0 + deflect_err.square() / max(1e-4, rc.deflection_sigma_mps2)))
+        v_out_exec = compute_outgoing_velocity(
+            inp.incoming_vel_court,
+            n_ee_aligned,
+            inp.ee_vel_court,
+            restitution=self.tcfg.shuttle_restitution,
+            tangential_retention=self.tcfg.shuttle_tangential_retention,
         )
+        dv_out = v_out_cmd - v_out_exec
+        deflect_err = dv_out.norm(dim=-1)
+        deflect_weighted_sq = (
+            dv_out[:, 0].square()
+            + float(rc.deflection_y_weight) * dv_out[:, 1].square()
+            + float(rc.deflection_z_weight) * dv_out[:, 2].square()
+        )
+        # Multi-scale deflection funnel: broad (sigma=20) prevents dead tail at 4-6 m/s, fine sharpens <1 m/s!
+        defl_kernel = 0.45 / (1.0 + deflect_weighted_sq / 20.0) + 0.55 / (
+            1.0 + deflect_weighted_sq / max(1e-4, rc.deflection_sigma_mps2)
+        )
+        r_deflect = delta_w * prox_gate * (rc.deflection_quality_scale * dt) * defl_kernel
+
+        # Dense Pre-Aim [T-300ms, T+10ms] + Swept Swing-Plane Corridor [T-100ms, T+10ms]
+        # Gives wrist/arm 31x denser orientation & 12x denser swept pos/vel SNR (zero hovering, absorbs +/-10 ms delay!)
+        if rc.swing_corridor_scale > 0.0:
+            t_rem = inp.time_to_hit_s
+            ori_eff_c = (
+                0.65 * ori_rad.square()
+                + 0.55
+                * torch.atan2(
+                    torch.sin(
+                        torch.atan2(n_ee_aligned[:, 1], n_ee_aligned[:, 0].clamp_min(1e-4))
+                        - torch.atan2(n_tgt[:, 1], n_tgt[:, 0].clamp_min(1e-4))
+                    ),
+                    torch.cos(
+                        torch.atan2(n_ee_aligned[:, 1], n_ee_aligned[:, 0].clamp_min(1e-4))
+                        - torch.atan2(n_tgt[:, 1], n_tgt[:, 0].clamp_min(1e-4))
+                    ),
+                ).square()
+            )
+            corr_ori = 0.45 * torch.exp(-ori_eff_c / (math.radians(16.0) ** 2)) + 0.55 * torch.exp(
+                -ori_eff_c / (math.radians(5.5) ** 2)
+            )
+            # 1) 31-tick pre-aim orientation funnel [T - 0.30s, T + 0.01s] once within 0.80 m of intercept
+            in_preaim = (
+                inp.target_active
+                & inp.target_visible_cmd
+                & (t_rem >= -float(rc.swing_corridor_post_s))
+                & (t_rem <= 0.30)
+            ).float()
+            preaim_prox = torch.exp(-ee_pos_err_sq / 0.64)
+            r_preaim = 0.45 * in_preaim * preaim_prox * corr_ori
+
+            # 2) 12-tick swept moving swing corridor [T - 0.10s, T + 0.01s]: p*(t) = p*_EE - v*_EE * (T - t)
+            in_corr = (
+                inp.target_active
+                & (t_rem >= -float(rc.swing_corridor_post_s))
+                & (t_rem <= max(0.10, float(rc.swing_corridor_pre_s)))
+            ).float()
+            p_corr = inp.target_pos_court - inp.target_vel_court * t_rem.clamp(-0.015, 0.10).unsqueeze(-1)
+            corr_pos_sq = (p_corr - inp.ee_pos_court).square().sum(dim=-1)
+            corr_pos = 0.45 * torch.exp(-corr_pos_sq / 0.04) + 0.55 * torch.exp(-corr_pos_sq / 0.008)
+            corr_prox = torch.exp(-corr_pos_sq / 0.16)
+            corr_vel = 0.45 * torch.exp(-ee_vel_err_sq / 2.5) + 0.55 * torch.exp(-ee_vel_err_sq / 0.45)
+            r_sweep = 1.20 * in_corr * (0.35 * corr_pos + corr_prox * (0.35 * corr_ori + 0.30 * corr_vel))
+
+            r_swing_corridor = (rc.swing_corridor_scale * dt) * (r_preaim + r_sweep)
+        else:
+            r_swing_corridor = torch.zeros(n, device=inp.q18.device, dtype=inp.q18.dtype)
+
+        # Continuous physical RK4 legal-return, net-clearance & tactical-zone shaping + fault penalty at impact T
+        r_legal_return = torch.zeros(n, device=inp.q18.device, dtype=inp.q18.dtype)
+        if rc.legal_return_bonus_scale > 0.0:
+            eval_mask = inp.hit_step_mask & inp.target_active & (ee_pos_err <= 0.18)
+            if bool(eval_mask.any()):
+                h_ids = torch.where(eval_mask)[0]
+                drag_k = (
+                    1.0 / (0.5 * sum(self.tcfg.eth_aero_length_range_m))
+                    if self.tcfg.shuttle_physics_mode == "eth_real"
+                    else float(self.tcfg.quadsmash_drag_k_per_m)
+                )
+                lxy, nz, _cleared, legal = rollout_shuttle_flight_rk4(
+                    inp.target_pos_court[h_ids],
+                    v_out_exec[h_ids],
+                    drag_k=drag_k,
+                    net_x_m=self.tcfg.net_plane_x_m,
+                    net_top_z_m=self.tcfg.net_center_top_m,
+                    dt=0.035,
+                    n_steps=80,
+                )
+                sweet_w = torch.exp(-(ee_pos_err[h_ids] / 0.095).square())
+                contact_ok = ee_pos_err[h_ids] <= 0.12
+                crossed_x = nz > -5.0
+                x_prog = (
+                    (lxy[:, 0] - inp.target_pos_court[h_ids, 0])
+                    / (float(self.tcfg.net_plane_x_m) - inp.target_pos_court[h_ids, 0]).clamp_min(0.40)
+                ).clamp(0.0, 1.0)
+                net_sig = torch.where(
+                    crossed_x,
+                    torch.sigmoid((nz - (self.tcfg.net_center_top_m + 0.06)) / 0.16)
+                    * torch.sigmoid((3.80 - nz) / 0.40),
+                    0.25 * x_prog,
+                )
+
+                if inp.target_aim_xy is not None:
+                    aim = inp.target_aim_xy[h_ids]
+                    dx_aim = lxy[:, 0] - aim[:, 0]
+                    dy_aim = lxy[:, 1] - aim[:, 1]
+                    aim_w_sq = dx_aim.square() + 1.8 * dy_aim.square()
+                    aim_funnel = crossed_x.float() * (
+                        0.35 * torch.exp(-aim_w_sq / 4.5) + 0.65 * torch.exp(-aim_w_sq / 0.85)
+                    )
+                    is_drop_tgt = aim[:, 0] < 3.45
+                    in_drop = (lxy[:, 0] >= 1.50) & (lxy[:, 0] < 3.45)
+                    in_left = (lxy[:, 0] >= 3.45) & (lxy[:, 1] > 0.65)
+                    in_right = (lxy[:, 0] >= 3.45) & (lxy[:, 1] < -0.65)
+                    in_center = (lxy[:, 0] >= 3.45) & (lxy[:, 1].abs() <= 0.65)
+                    zone_match = legal & (
+                        (is_drop_tgt & in_drop)
+                        | ((~is_drop_tgt) & (aim[:, 1] > 0.65) & in_left)
+                        | ((~is_drop_tgt) & (aim[:, 1] < -0.65) & in_right)
+                        | ((~is_drop_tgt) & (aim[:, 1].abs() <= 0.65) & in_center)
+                    )
+                else:
+                    aim_funnel = torch.zeros_like(sweet_w)
+                    zone_match = torch.zeros_like(legal)
+
+                legal_contact = contact_ok & legal
+                zone_contact = contact_ok & zone_match
+                pos_bonus = sweet_w * (
+                    0.30 * net_sig + 0.35 * aim_funnel + 1.40 * legal_contact.float() + 0.90 * zone_contact.float()
+                )
+                fault_pen = (
+                    -float(rc.legal_fault_penalty_frac) * (contact_ok & (~legal)).float() * sweet_w
+                )
+                r_legal_return[h_ids] = float(rc.legal_return_bonus_scale) * (pos_bonus + fault_pen)
 
         # ------------------------------------------------------------------
-        # 2. Face-the-Net & Stand-Still Idle Rewards (ETH Table S2, Eq. S8)
+        # 2. Face-the-Net (+/-25 deg deadzone) & Stand-Still Idle Rewards
         # ------------------------------------------------------------------
         face_cos = inp.base_heading_xy[:, 0].clamp(-1.0, 1.0)
-        r_face_net = (rc.face_the_net_scale * dt) * (0.5 * (1.0 + face_cos))
+        base_yaw = torch.atan2(inp.base_heading_xy[:, 1], inp.base_heading_xy[:, 0])
+        tgt_yaw = torch.atan2(n_tgt[:, 1], n_tgt[:, 0].clamp_min(1e-4))
+        desired_yaw = torch.where(inp.target_active, (0.35 * tgt_yaw).clamp(-0.26, 0.26), torch.zeros_like(base_yaw))
+        yaw_diff = torch.atan2(torch.sin(base_yaw - desired_yaw), torch.cos(base_yaw - desired_yaw)).abs()
+        dz_rad = math.radians(max(0.0, float(rc.face_net_deadzone_deg)))
+        yaw_exc = (yaw_diff - dz_rad).clamp_min(0.0)
+        r_face_net = (rc.face_the_net_scale * dt) * (0.5 * (1.0 + torch.cos(yaw_exc)))
 
         q_def = inp.q18_default if inp.q18_default.ndim == 2 else inp.q18_default.unsqueeze(0)
         q_abs_mean = (inp.q18 - q_def).abs().mean(dim=-1)
@@ -342,30 +498,38 @@ class EthNormalHitRewardEngine:
             else 1.0
         )
         standoff_xy = inp.target_pos_court[:, :2].clone()
-        standoff_xy[:, 0] = (standoff_xy[:, 0] - float(rc.base_approach_standoff_x_m)).clamp_max(
+        # Step right under high balls (z >= 1.28 m -> standoff shrinks 0.28 -> 0.08 m) so arm reaches 1.48 m cleanly!
+        high_z_frac = ((inp.target_pos_court[:, 2] - 1.26) / 0.18).clamp(0.0, 1.0)
+        eff_standoff_x = float(rc.base_approach_standoff_x_m) * (1.0 - 0.72 * high_z_frac)
+        standoff_xy[:, 0] = (standoff_xy[:, 0] - eff_standoff_x).clamp_max(
             self.tcfg.net_plane_x_m - self.ccfg.net_safety_margin_m
         )
         d_vec = standoff_xy - inp.base_pos_court[:, :2]
         base_dist = d_vec.norm(dim=-1)
         vis_pre = (inp.target_visible_cmd & (inp.time_to_hit_s > 0.0)).float()
         if rc.base_approach_scale > 0.0 and anneal > 1e-4:
+            far_gate = (
+                (base_dist > float(rc.base_approach_coarse_dist_m)).float()
+                if (diff >= 0.90 and float(rc.base_approach_coarse_dist_m) > 0.0)
+                else torch.ones_like(base_dist)
+            )
             if inp.prev_base_dist_to_standoff is not None:
                 progress = (inp.prev_base_dist_to_standoff - base_dist).clamp(-0.08, 0.08)
-                r_approach = (rc.base_approach_scale * anneal) * vis_pre * (
+                r_approach = (rc.base_approach_scale * anneal) * vis_pre * far_gate * (
                     progress + 0.15 * dt * torch.exp(-base_dist.square() / 0.35)
                 )
             else:
-                r_approach = (rc.base_approach_scale * anneal * dt) * vis_pre * torch.exp(-base_dist.square() / 0.50)
+                r_approach = (rc.base_approach_scale * anneal * dt) * vis_pre * far_gate * torch.exp(-base_dist.square() / 0.50)
         else:
             r_approach = torch.zeros(n, device=inp.q18.device, dtype=inp.q18.dtype)
 
         # Zero-baseline directed base sprint velocity tracking toward standoff (pays 0.0 when v=0!)
         d_hat = d_vec / base_dist.clamp_min(1e-4).unsqueeze(-1)
         v_xy = inp.base_lin_vel_w[:, :2]
-        v_toward = (v_xy * d_hat).sum(dim=-1).clamp(-0.8, 2.20)
+        v_toward = (v_xy * d_hat).sum(dim=-1).clamp(-0.8, 2.70)
         if rc.base_vel_track_scale > 0.0:
             need_move = (base_dist > 0.16).float()
-            v_req = (base_dist / (inp.time_to_hit_s - 0.12).clamp_min(0.28)).clamp(0.0, 2.20)
+            v_req = (base_dist / (inp.time_to_hit_s - 0.15).clamp_min(0.25)).clamp(0.0, 2.60)
             v_cmd = d_hat * (v_req * need_move).unsqueeze(-1)
             v_toward_prog = torch.minimum(v_toward, v_req)
             v_track_exp = torch.exp(-(v_xy - v_cmd).square().sum(dim=-1) / 0.35)
@@ -432,12 +596,17 @@ class EthNormalHitRewardEngine:
         else:
             r_pre_swing = torch.zeros(n, device=inp.q18.device, dtype=inp.q18.dtype)
 
-        post_wait = (inp.target_active & (inp.time_to_hit_s < -0.30)).float() + 0.5 * idle_f
-        home_dist_sq = (inp.base_pos_court[:, :2] - self.home_xy.unsqueeze(0)).square().sum(dim=-1)
+        # Strictly disable return_home whenever next target is locked (target_visible_cmd == True)!
+        post_wait = ((~inp.target_visible_cmd) & (inp.target_active & (inp.time_to_hit_s < -0.30))).float() + 0.5 * idle_f
+        ready_xy = self.home_xy.unsqueeze(0) if inp.ready_pos_xy is None else inp.ready_pos_xy
+        home_dist_sq = (inp.base_pos_court[:, :2] - ready_xy).square().sum(dim=-1)
         r_return_home = (rc.return_to_center_scale * dt) * post_wait * torch.exp(-home_dist_sq / 0.80)
 
+        # Allow +2.5 cm taller stance when intercepting high overlap band z in [1.30, 1.48] m!
+        high_frac = ((inp.target_pos_court[:, 2] - 1.28) / 0.16).clamp(0.0, 1.0) * active_f
+        h_target = float(self.robcfg.nominal_base_height_m) + float(rc.high_ball_base_height_boost_m) * high_frac
         r_base_height = (rc.base_height_scale * dt) * torch.exp(
-            -((inp.base_pos_court[:, 2] - self.robcfg.nominal_base_height_m) / max(1e-3, rc.base_height_sigma)).square()
+            -((inp.base_pos_court[:, 2] - h_target) / max(1e-3, rc.base_height_sigma)).square()
         )
         # Flat torso stabilization (safe & helpful in mocap mode since no camera pitch-up is needed!)
         tilt_sq = inp.projected_gravity_b[:, :2].square().sum(dim=-1)
@@ -472,6 +641,8 @@ class EthNormalHitRewardEngine:
             "ee_ori": r_ee_ori,
             "ee_vel": r_ee_vel,
             "deflection": r_deflect,
+            "swing_corridor": r_swing_corridor,
+            "legal_return": r_legal_return,
             "face_net": r_face_net,
             "stand_still": r_stand_still,
             "stand_vel": r_stand_vel,

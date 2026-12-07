@@ -1,0 +1,127 @@
+[INFO][AppLauncher]: Using device: cuda:0
+[INFO][AppLauncher]: Loading experience file: /content/IsaacLab/apps/isaaclab.python.headless.kit
+[Warning] [simulation_app.simulation_app] fast shutdown not supported with jupyter notebooks
+Loading user config located at: '/content/isaac_venv/lib/python3.11/site-packages/isaacsim/kit/data/Kit/Isaac-Sim/5.1/user.config.json'
+[Info] [carb] Logging to file: /content/isaac_venv/lib/python3.11/site-packages/isaacsim/kit/logs/Kit/Isaac-Sim/5.1/kit_20261204_160336.log
+2026-12-04T16:03:36Z [257ms] [Warning] [omni.usd_config.extension] Enable omni.materialx.libs extension to use MaterialX
+2026-12-04T16:03:36Z [472ms] [Error] [omni.ext.plugin] Could not load the dynamic library from /content/isaac_venv/lib/python3.11/site-packages/isaacsim/extscache/omni.iray.libs-0.0.0+69cbf6ad.lx64.r/bin/iray/libneuray.so. Error: libGLU.so.1: cannot open shared object file: No such file or directory (note that this may be caused by a dependent library)
+2026-12-04T16:03:36Z [706ms] [Warning] [omni.platforminfo.plugin] failed to open the default display.  Can't verify X Server version.
+2026-12-04T16:03:37Z [1,149ms] [Warning] [carb] Acquiring non optional plugin interface which is not listed as dependency: [omni::physx::IPhysxBenchmarks v1.0] (plugin: <default plugin>), by client: omni.physics.physx.plugin. Add it to CARB_PLUGIN_IMPL_DEPS() macro of a client.
+2026-12-04T16:03:37Z [1,777ms] [Warning] [omni.isaac.dynamic_control] omni.isaac.dynamic_control is deprecated as of Isaac Sim 4.5. No action is needed from end-users.
+2026-12-04T16:03:43Z [7,499ms] [Error] [omni.ext._impl.custom_importer] Failed to import python module isaaclab_tasks. Error: No module named 'hid'. Traceback:
+Traceback (most recent call last):
+  File "/content/isaac_venv/lib/python3.11/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/custom_importer.py", line 85, in import_module
+    return importlib.import_module(name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/.local/share/uv/python/cpython-3.11.17-linux-x86_64-gnu/lib/python3.11/importlib/__init__.py", line 126, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1204, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1176, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1147, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 690, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 940, in exec_module
+  File "<frozen importlib._bootstrap>", line 241, in _call_with_frames_removed
+  File "/content/IsaacLab/source/isaaclab_tasks/isaaclab_tasks/__init__.py", line 33, in <module>
+    from .utils import import_packages
+  File "/content/IsaacLab/source/isaaclab_tasks/isaaclab_tasks/utils/__init__.py", line 9, in <module>
+    from .parse_cfg import get_checkpoint_path, load_cfg_from_registry, parse_env_cfg
+  File "/content/IsaacLab/source/isaaclab_tasks/isaaclab_tasks/utils/parse_cfg.py", line 16, in <module>
+    from isaaclab.envs import DirectRLEnvCfg, ManagerBasedRLEnvCfg
+  File "/content/IsaacLab/source/isaaclab/isaaclab/envs/__init__.py", line 47, in <module>
+    from .direct_marl_env import DirectMARLEnv
+  File "/content/IsaacLab/source/isaaclab/isaaclab/envs/direct_marl_env.py", line 34, in <module>
+    from .direct_marl_env_cfg import DirectMARLEnvCfg
+  File "/content/IsaacLab/source/isaaclab/isaaclab/envs/direct_marl_env_cfg.py", line 8, in <module>
+    from isaaclab.devices.openxr import XrCfg
+  File "/content/IsaacLab/source/isaaclab/isaaclab/devices/__init__.py", line 27, in <module>
+    from .spacemouse import Se2SpaceMouse, Se2SpaceMouseCfg, Se3SpaceMouse, Se3SpaceMouseCfg
+  File "/content/IsaacLab/source/isaaclab/isaaclab/devices/spacemouse/__init__.py", line 8, in <module>
+    from .se2_spacemouse import Se2SpaceMouse, Se2SpaceMouseCfg
+  File "/content/IsaacLab/source/isaaclab/isaaclab/devices/spacemouse/se2_spacemouse.py", line 8, in <module>
+    import hid
+ModuleNotFoundError: No module named 'hid'
+
+2026-12-04T16:03:43Z [7,500ms] [Error] [carb.scripting-python.plugin] Exception: Extension python module: 'isaaclab_tasks' in '/content/IsaacLab/source/isaaclab_tasks' failed to load.
+
+At:
+  /content/isaac_venv/lib/python3.11/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(222): startup
+  /content/isaac_venv/lib/python3.11/site-packages/isaacsim/kit/kernel/py/omni/ext/_impl/_internal.py(337): startup_extension
+  PythonExtension.cpp::startup()(2): <module>
+  /content/isaac_venv/lib/python3.11/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(534): _start_app
+  /content/isaac_venv/lib/python3.11/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py(270): __init__
+  /content/IsaacLab/source/isaaclab/isaaclab/app/app_launcher.py(811): _create_app
+  /content/IsaacLab/source/isaaclab/isaaclab/app/app_launcher.py(127): __init__
+  /home/autodrive/LZQW/experiments/eth_normal_hit/train_eth_normal_hit.py(550): main
+  /home/autodrive/LZQW/experiments/eth_normal_hit/train_eth_normal_hit.py(958): <module>
+
+2026-12-04T16:03:43Z [7,500ms] [Error] [omni.ext.plugin] [ext: isaaclab_tasks-0.11.6] Failed to startup python extension.
+
+|---------------------------------------------------------------------------------------------|
+| Driver Version: 580.82.07     | Graphics API: Vulkan
+|=============================================================================================|
+| GPU | Name                             | Active | LDA | GPU Memory | Vendor-ID | LUID       |
+|     |                                  |        |     |            | Device-ID | UUID       |
+|     |                                  |        |     |            | Bus-ID    |            |
+|---------------------------------------------------------------------------------------------|
+| 0   | Tesla T4                         | Yes: 0 |     | 15606   MB | 10de      | 0          |
+|     |                                  |        |     |            | 1eb8      | 75adc1bb.. |
+|     |                                  |        |     |            | 0         |            |
+|=============================================================================================|
+| OS: 24.04.4 LTS (Noble Numbat) ubuntu, Version: 24.04.4, Kernel: 6.6.159+
+| Processor: Intel(R) Xeon(R) CPU @ 2.00GHz
+| Cores: 1 | Logical Cores: 2
+|---------------------------------------------------------------------------------------------|
+| Total Memory (MB): 12975 | Free Memory: 11051
+| Total Page/Swap (MB): 0 | Free Page/Swap: 0
+|---------------------------------------------------------------------------------------------|
+cat: '/sys/devices/system/cpu/cpu*/cpufreq/scaling_governor': No such file or directory
+2026-12-04T16:03:44Z [8,676ms] [Warning] [gpu.foundation.plugin] ECC is enabled on physical device 0
+Setting seed: 20261203
+[INFO]: Base environment:
+	Environment device    : cuda:0
+	Environment seed      : 20261203
+	Physics step-size     : 0.001
+	Rendering step-size   : 0.01
+	Environment step-size : 0.01
+[INFO]: Time taken for scene creation : 3.436030 seconds
+[INFO]: Scene manager:  <class InteractiveScene>
+	Number of environments: 512
+	Environment spacing   : 0.0
+	Source prim name      : /World/envs/env_0
+	Global prim paths     : ['/World/Ground']
+	Replicate physics     : True
+[INFO]: Starting the simulation. This may take a few seconds. Please wait...
+[INFO]: Time taken for simulation start : 4.168910 seconds
+[INFO]: Completed setting up the environment...
+[ETH MOCAP] Loaded /content/runs/stage_c1_breakthrough/best.pt (start_iter=0, diff=1.00, actor_only=False)
+  [DEV_VAL it=   0] init(leg= 60.2% <8=51.6%) | zone|leg=33.8% pos=10.5cm ori=11.0deg vel=1.39m/s s12=162.0Nm fall= 0.0%
+[ETH MOCAP] Starting preset=go2_mocap_ppo_wm | envs=512 T=96 iters=0->350 | np3o=False | wm=False | ln=True | decoupled_heads=True | tanh=True | hit_w=4.5x
+[iter    1/350] (  15.7s,   3138 sps) rew=+0.1089 hits=  0 <10cm=  0.0% pos=  nancm ori= nandeg vel= nanm/s vxy=0.35m/s air=59.1% brem= nancm sum12=150.5Nm term=0.00% diff=1.00 wmL=-1.000(0) kl=0.0000 lr=1.0e-04
+[iter   10/350] ( 171.6s,   2834 sps) rew=+1.7931 hits=194 <10cm= 72.2% pos=  8.6cm ori= 9.2deg vel=1.53m/s vxy=0.69m/s air=59.3% brem=42.9cm sum12=156.5Nm term=0.01% diff=1.00 wmL=-1.000(0) kl=0.0000 lr=1.0e-04
+[iter   20/350] ( 343.1s,   2782 sps) rew=+1.8106 hits=221 <10cm= 63.8% pos=  9.9cm ori=11.3deg vel=1.38m/s vxy=0.72m/s air=59.3% brem=42.1cm sum12=169.7Nm term=0.01% diff=1.00 wmL=-1.000(0) kl=0.0139 lr=1.0e-04
+[iter   30/350] ( 520.1s,   2820 sps) rew=+0.1851 hits= 20 <10cm= 75.0% pos=  8.5cm ori=10.7deg vel=1.44m/s vxy=0.25m/s air=59.2% brem=41.6cm sum12=143.3Nm term=0.00% diff=1.00 wmL=-1.000(0) kl=0.0193 lr=9.9e-05
+[iter   40/350] ( 699.3s,   2763 sps) rew=+1.6854 hits=186 <10cm= 64.5% pos=  9.2cm ori= 9.8deg vel=1.42m/s vxy=0.66m/s air=59.5% brem=41.5cm sum12=153.9Nm term=0.00% diff=1.00 wmL=-1.000(0) kl=0.0134 lr=9.8e-05
+[iter   50/350] ( 876.5s,   2606 sps) rew=+1.6675 hits=187 <10cm= 70.1% pos=  9.1cm ori=10.7deg vel=1.49m/s vxy=0.68m/s air=59.4% brem=43.7cm sum12=182.7Nm term=0.00% diff=1.00 wmL=-1.000(0) kl=0.0146 lr=9.8e-05
+  [DEV_VAL it=  50] live(leg= 57.0% <8=50.8%) | ema(leg= 57.0% <8=55.5%) | zone|leg=37.0% pos=10.2cm ori=11.5deg vel=1.29m/s s12=138.5Nm fall= 0.0% *BEST(EMA)*
+[iter   60/350] (1118.5s,   2724 sps) rew=+1.9372 hits=200 <10cm= 73.5% pos=  8.5cm ori= 9.6deg vel=1.40m/s vxy=0.71m/s air=59.2% brem=39.7cm sum12=157.5Nm term=0.02% diff=1.00 wmL=-1.000(0) kl=0.0118 lr=9.6e-05
+[iter   70/350] (1291.9s,   2816 sps) rew=+1.6520 hits=202 <10cm= 62.4% pos=  9.6cm ori=11.2deg vel=1.48m/s vxy=0.71m/s air=59.8% brem=40.1cm sum12=151.5Nm term=0.01% diff=1.00 wmL=-1.000(0) kl=0.0142 lr=9.5e-05
+[iter   80/350] (1467.2s,   2912 sps) rew=+0.2380 hits= 26 <10cm= 57.7% pos=  9.7cm ori=10.0deg vel=1.43m/s vxy=0.25m/s air=58.7% brem=40.5cm sum12=152.7Nm term=0.00% diff=1.00 wmL=-1.000(0) kl=0.0193 lr=9.4e-05
+[iter   90/350] (1642.4s,   2740 sps) rew=+1.8387 hits=199 <10cm= 67.8% pos=  9.3cm ori= 9.9deg vel=1.40m/s vxy=0.68m/s air=59.0% brem=41.9cm sum12=150.1Nm term=0.00% diff=1.00 wmL=-1.000(0) kl=0.0122 lr=9.2e-05
+[iter  100/350] (1815.0s,   2764 sps) rew=+1.8011 hits=195 <10cm= 67.7% pos=  9.2cm ori= 9.0deg vel=1.45m/s vxy=0.70m/s air=59.2% brem=43.3cm sum12=147.8Nm term=0.01% diff=1.00 wmL=-1.000(0) kl=0.0141 lr=9.1e-05
+  [DEV_VAL it= 100] live(leg= 56.2% <8=50.0%) | ema(leg= 57.8% <8=50.8%) | zone|leg=35.1% pos=10.9cm ori=10.9deg vel=1.34m/s s12=142.9Nm fall= 0.0% 
+[iter  110/350] (2052.6s,   2896 sps) rew=+1.7201 hits=188 <10cm= 65.4% pos= 10.1cm ori= 9.5deg vel=1.57m/s vxy=0.70m/s air=59.5% brem=45.5cm sum12=159.4Nm term=0.00% diff=1.00 wmL=-1.000(0) kl=0.0126 lr=8.9e-05
+[iter  120/350] (2221.7s,   2808 sps) rew=+1.8349 hits=213 <10cm= 64.8% pos=  9.7cm ori= 8.8deg vel=1.57m/s vxy=0.69m/s air=59.0% brem=43.8cm sum12=157.6Nm term=0.00% diff=1.00 wmL=-1.000(0) kl=0.0154 lr=8.7e-05
+[iter  130/350] (2392.9s,   2924 sps) rew=+0.1368 hits= 16 <10cm= 62.5% pos= 10.5cm ori=12.6deg vel=1.57m/s vxy=0.25m/s air=58.7% brem=42.9cm sum12=142.3Nm term=0.00% diff=1.00 wmL=-1.000(0) kl=0.0192 lr=8.5e-05
+[iter  140/350] (2566.0s,   2824 sps) rew=+1.5385 hits=195 <10cm= 59.5% pos= 10.7cm ori=11.1deg vel=1.53m/s vxy=0.68m/s air=59.4% brem=42.2cm sum12=162.3Nm term=0.01% diff=1.00 wmL=-1.000(0) kl=0.0127 lr=8.3e-05
+[iter  150/350] (2738.2s,   2705 sps) rew=+1.6045 hits=176 <10cm= 67.6% pos=  9.0cm ori= 9.6deg vel=1.51m/s vxy=0.68m/s air=59.2% brem=41.2cm sum12=144.1Nm term=0.01% diff=1.00 wmL=-1.000(0) kl=0.0131 lr=8.1e-05
+  [DEV_VAL it= 150] live(leg= 57.8% <8=46.9%) | ema(leg= 54.7% <8=44.5%) | zone|leg=24.3% pos=11.0cm ori=10.7deg vel=1.42m/s s12=149.8Nm fall= 0.0% 
+[iter  160/350] (2974.8s,   2830 sps) rew=+1.8093 hits=216 <10cm= 60.6% pos= 11.0cm ori=10.4deg vel=1.52m/s vxy=0.72m/s air=59.0% brem=44.1cm sum12=144.3Nm term=0.00% diff=1.00 wmL=-1.000(0) kl=0.0108 lr=7.8e-05
+[iter  170/350] (3143.8s,   2818 sps) rew=+1.7070 hits=198 <10cm= 64.1% pos= 10.3cm ori=11.0deg vel=1.50m/s vxy=0.69m/s air=59.0% brem=42.6cm sum12=170.5Nm term=0.01% diff=1.00 wmL=-1.000(0) kl=0.0125 lr=7.6e-05
+[iter  180/350] (3319.3s,   2889 sps) rew=+0.2512 hits= 25 <10cm= 56.0% pos= 11.1cm ori= 8.8deg vel=1.74m/s vxy=0.27m/s air=58.7% brem=53.8cm sum12=152.7Nm term=0.00% diff=1.00 wmL=-1.000(0) kl=0.0199 lr=7.4e-05
+[iter  190/350] (3494.8s,   2793 sps) rew=+1.8926 hits=206 <10cm= 68.4% pos=  9.1cm ori=10.0deg vel=1.47m/s vxy=0.69m/s air=59.8% brem=41.2cm sum12=147.5Nm term=0.00% diff=1.00 wmL=-1.000(0) kl=0.0111 lr=7.2e-05
+[iter  200/350] (3674.1s,   2655 sps) rew=+1.5976 hits=192 <10cm= 62.0% pos= 11.1cm ori=11.6deg vel=1.50m/s vxy=0.63m/s air=59.2% brem=41.7cm sum12=171.2Nm term=0.01% diff=1.00 wmL=-1.000(0) kl=0.0122 lr=6.9e-05
+  [DEV_VAL it= 200] live(leg= 57.0% <8=48.4%) | ema(leg= 55.5% <8=44.5%) | zone|leg=28.8% pos=11.3cm ori=10.7deg vel=1.36m/s s12=150.5Nm fall= 0.0% 
+[iter  210/350] (3925.6s,   2809 sps) rew=+1.7946 hits=200 <10cm= 63.5% pos=  9.8cm ori=10.4deg vel=1.50m/s vxy=0.68m/s air=59.2% brem=41.4cm sum12=148.0Nm term=0.00% diff=1.00 wmL=-1.000(0) kl=0.0106 lr=6.7e-05
+[iter  220/350] (4098.3s,   2788 sps) rew=+1.8746 hits=193 <10cm= 73.1% pos=  8.5cm ori= 8.4deg vel=1.47m/s vxy=0.70m/s air=60.0% brem=40.9cm sum12=155.6Nm term=0.01% diff=1.00 wmL=-1.000(0) kl=0.0109 lr=6.5e-05
+=== STAGE C2 END RC=137 2026-12-04T17:15:28Z ===

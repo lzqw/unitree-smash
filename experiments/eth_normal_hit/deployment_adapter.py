@@ -39,6 +39,7 @@ from .shuttle_perception import (
     predict_mocap_interception_rk4,
     quat_inverse_rotate,
     quat_rotate,
+    select_optimal_interception_rk4,
     solve_ballistic_return_command,
 )
 
@@ -299,6 +300,22 @@ class MocapNormalHitCommandPlanner:
         self.cmd_normal_court = torch.tensor([0.85, 0.0, 0.52], device=self.device).expand(self.N, -1).clone()
         self.cmd_vel_court = torch.zeros((self.N, 3), device=self.device)
         self.cmd_hit_time_s = torch.zeros(self.N, device=self.device)
+        self.cmd_score = torch.full((self.N,), -1e9, device=self.device)
+        self.lock_horizon_s = 0.30
+        self.score_hysteresis = 0.25
+        self.use_robot_state_aware_selection = True
+        self.ready_pos_xy = (
+            torch.tensor(cfg.targets.court_home_xy_m, dtype=torch.float32, device=self.device)
+            .unsqueeze(0)
+            .repeat(self.N, 1)
+        )
+
+    def set_ready_pos_xy(self, ready_xy: tuple[float, float] | np.ndarray | torch.Tensor) -> None:
+        """Configure defensive recovery pre-positioning target XY (for multi-rally agility)."""
+        r_xy = torch.as_tensor(ready_xy, dtype=torch.float32, device=self.device)
+        if r_xy.ndim == 1:
+            r_xy = r_xy.view(1, 2).expand(self.N, 2)
+        self.ready_pos_xy.copy_(r_xy)
 
     def set_tactical_goal(
         self,
@@ -339,12 +356,14 @@ class MocapNormalHitCommandPlanner:
             self.cmd_pos_court.zero_()
             self.cmd_vel_court.zero_()
             self.cmd_hit_time_s.zero_()
+            self.cmd_score.fill_(-1e9)
         elif env_ids.numel():
             self.obs_count[env_ids] = 0
             self.has_cmd[env_ids] = False
             self.cmd_pos_court[env_ids] = 0.0
             self.cmd_vel_court[env_ids] = 0.0
             self.cmd_hit_time_s[env_ids] = 0.0
+            self.cmd_score[env_ids] = -1e9
 
     def step(
         self,
@@ -354,10 +373,12 @@ class MocapNormalHitCommandPlanner:
         ball_pos_court: torch.Tensor,
         ball_present: torch.Tensor,
         ball_vel_court: torch.Tensor | None = None,
+        base_pos_court: torch.Tensor | None = None,
+        base_vel_xy: torch.Tensor | None = None,
         external_target_landing_xy: np.ndarray | torch.Tensor | None = None,
         add_noise: bool = False,
     ) -> dict[str, torch.Tensor]:
-        """Update mocap tracker and refresh RK4 interception target command."""
+        """Update mocap tracker and refresh robot-state-aware RK4 interception target command."""
         if external_target_landing_xy is not None:
             self.set_tactical_goal(external_target_landing_xy=external_target_landing_xy)
         m_pos, m_vel, m_pres = self.tracker.observe(
@@ -365,19 +386,41 @@ class MocapNormalHitCommandPlanner:
         )
         self.obs_count = torch.where(m_pres, self.obs_count + 1, torch.zeros_like(self.obs_count))
 
-        # Replan once >= 4 mocap frames give clean incoming velocity
-        replan = m_pres & (self.obs_count >= 4) & (m_vel[:, 0] < -1.0)
+        # Hard target lock once t_to_hit <= 0.30 s to prevent mid-swing target drift!
+        cur_t_rem = self.cmd_hit_time_s - now_s
+        locked = self.has_cmd & (cur_t_rem <= float(self.lock_horizon_s)) & (cur_t_rem >= -0.45)
+
+        # Replan once >= 4 mocap frames give clean incoming velocity and target is not locked
+        replan = m_pres & (~locked) & (self.obs_count >= 4) & (m_vel[:, 0] < -1.0)
         if bool(replan.any()):
-            pred = predict_mocap_interception_rk4(
-                m_pos,
-                m_vel,
-                drag_k=self.drag_k,
-                target_height_z_m=self.target_height_z_m,
-            )
+            tcfg = self.cfg.targets
+            if self.use_robot_state_aware_selection:
+                bp_xy = None if base_pos_court is None else base_pos_court[:, :2]
+                pred = select_optimal_interception_rk4(
+                    m_pos,
+                    m_vel,
+                    drag_k=self.drag_k,
+                    base_pos_xy=bp_xy,
+                    base_vel_xy=base_vel_xy,
+                    target_landing_xy=self.aim_xy,
+                    z_range_m=tcfg.target_z_range_m,
+                    z_sweet_m=float(self.target_height_z_m),
+                    x_range_m=(tcfg.target_x_range_m[0] - 0.25, tcfg.net_plane_x_m - 0.30),
+                    y_abs_max_m=tcfg.target_y_range_m[1] + 0.25,
+                )
+                cand_score = pred["score"]
+            else:
+                pred = predict_mocap_interception_rk4(
+                    m_pos,
+                    m_vel,
+                    drag_k=self.drag_k,
+                    target_height_z_m=self.target_height_z_m,
+                )
+                cand_score = torch.zeros(self.N, device=self.device)
+
             p_hit = pred["pos_court"]
             v_in = pred["vel_court"]
             t_rem = pred["time_to_hit_s"]
-            tcfg = self.cfg.targets
             in_box = (
                 pred["valid"]
                 & (p_hit[:, 0] >= tcfg.target_x_range_m[0] - 0.35)
@@ -386,7 +429,14 @@ class MocapNormalHitCommandPlanner:
                 & (t_rem >= 0.03)
                 & (t_rem <= 2.2)
             )
-            upd = replan & in_box
+            # Compensate for mocap ring latency (`m_pos, m_vel` were measured at `now_s - latency_s`)!
+            latency_s = float(self.tracker.latency) * float(dt_s)
+            cand_hit_t = now_s - latency_s + t_rem
+            # Anti-chatter hysteresis: accept smoothly refined same-T updates (<35 ms shift) OR
+            # genuinely better candidate score exceeding hysteresis threshold
+            same_phase = (cand_hit_t - self.cmd_hit_time_s).abs() < 0.035
+            hyst_ok = (~self.has_cmd) | same_phase | (cand_score > (self.cmd_score + float(self.score_hysteresis)))
+            upd = replan & in_box & hyst_ok
             if bool(upd.any()):
                 aim = self.aim_xy
                 n_cmd, v_cmd = solve_ballistic_return_command(
@@ -397,6 +447,7 @@ class MocapNormalHitCommandPlanner:
                     net_clearance_z_m=tcfg.net_center_top_m + 0.30,
                     drag_k=self.drag_k,
                     restitution=tcfg.shuttle_restitution,
+                    tangential_retention=tcfg.shuttle_tangential_retention,
                     speed_bounds=tcfg.swing_speed_range_mps,
                     elev_deg_bounds=tcfg.normal_elev_deg_range,
                     yaw_deg_bounds=tcfg.normal_yaw_deg_range,
@@ -404,11 +455,14 @@ class MocapNormalHitCommandPlanner:
                 self.cmd_pos_court = torch.where(upd.unsqueeze(-1), p_hit, self.cmd_pos_court)
                 self.cmd_normal_court = torch.where(upd.unsqueeze(-1), n_cmd, self.cmd_normal_court)
                 self.cmd_vel_court = torch.where(upd.unsqueeze(-1), v_cmd, self.cmd_vel_court)
-                self.cmd_hit_time_s = torch.where(upd, now_s + t_rem, self.cmd_hit_time_s)
+                self.cmd_hit_time_s = torch.where(upd, cand_hit_t, self.cmd_hit_time_s)
+                self.cmd_score = torch.where(upd, cand_score, self.cmd_score)
                 self.has_cmd |= upd
 
         t_to_hit = self.cmd_hit_time_s - now_s
-        self.has_cmd &= t_to_hit >= -0.45
+        expired = t_to_hit < -0.45
+        self.has_cmd &= ~expired
+        self.cmd_score = torch.where(expired, torch.full_like(self.cmd_score, -1e9), self.cmd_score)
 
         return {
             "mocap_pos_court": m_pos,
@@ -421,6 +475,7 @@ class MocapNormalHitCommandPlanner:
             "time_to_hit_s": torch.where(self.has_cmd, t_to_hit, torch.zeros_like(t_to_hit)),
             "target_aim_xy": self.aim_xy,
             "tactical_goal_id": self.tactical_goal_id,
+            "ready_pos_xy": self.ready_pos_xy,
         }
 
 
@@ -464,18 +519,14 @@ def assemble_single_actor_obs(
     fwd_w = quat_rotate(q_t, torch.tensor([[1.0, 0.0, 0.0]], dtype=torch.float32))[0]
     h_xy = (fwd_w[:2] / max(1e-6, float(fwd_w[:2].norm().item()))).numpy()
 
+    # WORLD-ABSOLUTE velocities rotated into base orientation frame (matches `cmd_v` & `eth_normal_hit_env.py`!)
     rkt_p_b = quat_inverse_rotate(q_t, torch.from_numpy(ee_p - bp).view(1, 3))[0].numpy()
     rkt_n_b = quat_inverse_rotate(q_t, torch.from_numpy(ee_n).view(1, 3))[0].numpy()
-    rkt_v_b = quat_inverse_rotate(
-        q_t, torch.from_numpy(ee_v - bv_w - np.cross(bw_w, ee_p - bp)).view(1, 3)
-    )[0].numpy()
+    rkt_v_b = quat_inverse_rotate(q_t, torch.from_numpy(ee_v).view(1, 3))[0].numpy()
 
     bp_f = 1.0 if ball_present else 0.0
     ball_p_b = quat_inverse_rotate(q_t, torch.from_numpy(ball_p - bp).view(1, 3))[0].numpy() * bp_f
-    ball_v_b = (
-        quat_inverse_rotate(q_t, torch.from_numpy(ball_v - bv_w - np.cross(bw_w, ball_p - bp)).view(1, 3))[0].numpy()
-        * bp_f
-    )
+    ball_v_b = quat_inverse_rotate(q_t, torch.from_numpy(ball_v).view(1, 3))[0].numpy() * bp_f
     rel_bp = (ball_p_b - rkt_p_b) * bp_f
     rel_bv = (ball_v_b - rkt_v_b) * bp_f
 
@@ -697,12 +748,16 @@ class NormalHitObsAdapter:
         ball_v = raw_mocap.get("ball_vel_court")
         ball_v_t = None if ball_v is None else torch.as_tensor(ball_v, dtype=torch.float32, device=self.device).view(1, 3)
 
+        base_p_t = torch.as_tensor(raw_mocap["base_pos_court"], dtype=torch.float32, device=self.device).view(1, 3)
+        base_v_xy_t = torch.as_tensor(raw_mocap["base_lin_vel_w"][:2], dtype=torch.float32, device=self.device).view(1, 2)
         plan = self.planner.step(
             dt_s=self.runtime.control_dt_s,
             now_s=torch.tensor([float(time_s)], dtype=torch.float32, device=self.device),
             ball_pos_court=ball_p,
             ball_present=ball_pres,
             ball_vel_court=ball_v_t,
+            base_pos_court=base_p_t,
+            base_vel_xy=base_v_xy_t,
             external_target_landing_xy=external_target_landing_xy,
             add_noise=False,
         )

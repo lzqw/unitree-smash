@@ -183,6 +183,15 @@ class MultiTargetSchedule:
         self.target_pos[env_ids] = pos
 
         tids = self.traj_pool.sample_indices(k * self.M).view(k, self.M)
+        # Physically consistent clear flight times: far cross-court balls (>1.25 m step) pair with >=1.10 s arcs!
+        long_pool = torch.where(self.traj_pool.durations_s >= 1.10)[0]
+        if long_pool.numel() > 0:
+            prev_all = torch.cat((self.home_xy.view(1, 1, 2).expand(k, 1, 2), pos[:, :-1, :2]), dim=1)
+            step_dists = (pos[:, :, :2] - prev_all).norm(dim=-1)
+            far_mask = step_dists > 1.25
+            if bool(far_mask.any()):
+                long_tids = long_pool[torch.randint(0, long_pool.numel(), (k, self.M), device=dev)]
+                tids = torch.where(far_mask, long_tids, tids)
         self.traj_ids[env_ids] = tids
         v_in = self.traj_pool.v_at_hit[tids]
         self.incoming_vel[env_ids] = v_in
@@ -213,6 +222,7 @@ class MultiTargetSchedule:
                 net_clearance_z_m=tcfg.net_center_top_m + 0.30,
                 drag_k=drag_k,
                 restitution=tcfg.shuttle_restitution,
+                tangential_retention=tcfg.shuttle_tangential_retention,
                 speed_bounds=(spd_lo, spd_hi),
                 elev_deg_bounds=tcfg.normal_elev_deg_range,
                 yaw_deg_bounds=tcfg.normal_yaw_deg_range,
@@ -256,6 +266,7 @@ class MultiTargetSchedule:
         p_cur = self.target_pos[rows, idx]
         n_cur = self.target_normal[rows, idx]
         v_cur = self.target_vel[rows, idx]
+        aim_cur = self.target_aim_xy[rows, idx]
         vin_cur = self.incoming_vel[rows, idx]
         act_cur = self.target_active[rows, idx]
         tid_cur = self.traj_ids[rows, idx]
@@ -297,6 +308,7 @@ class MultiTargetSchedule:
             "target_pos_est": p_est_cur,
             "target_normal": n_cur,
             "target_vel": v_cur,
+            "target_aim_xy": aim_cur,
             "incoming_vel": vin_cur,
             "target_active": act_cur,
             "target_registered": registered,
@@ -371,28 +383,25 @@ def build_asymmetric_observations(
     n = base_pos_court.shape[0]
     vis_f = target_visible_cmd.float().unsqueeze(-1)
 
-    # Live racket kinematics in base frame (matches `extract_causal_obs90` in clean_residual_policy.py!)
+    # Live racket & shuttlecock kinematics expressed in base orientation frame.
+    # CRITICAL: BOTH `rkt_v_b` and `cmd_v_b` (as well as `m_ball_v_b` and `m_rel_bv`) are
+    # WORLD-ABSOLUTE velocities rotated into base orientation (`R_base^T v^world`), so when
+    # running at speed (`v_racket^world = v_base^world + omega x r + v_arm^rel`), the policy
+    # directly observes & controls true world impact velocity without frame mismatch!
     rkt_p_b = quat_inverse_rotate(base_quat_w, ee_pos_court - base_pos_court)
     rkt_n_b = quat_inverse_rotate(base_quat_w, ee_normal_court)
-    rkt_rel_v_w = ee_vel_court - base_lin_vel_w - torch.linalg.cross(base_ang_vel_w, ee_pos_court - base_pos_court, dim=-1)
-    rkt_v_b = quat_inverse_rotate(base_quat_w, rkt_rel_v_w)
+    rkt_v_b = quat_inverse_rotate(base_quat_w, ee_vel_court)
 
-    # Real-time shuttlecock in base frame (mocap for actor, exact GT for critic)
+    # Real-time shuttlecock in base orientation frame (mocap for actor, exact GT for critic)
     m_pres_f = mocap_ball_present.float().unsqueeze(-1)
     m_ball_p_b = quat_inverse_rotate(base_quat_w, mocap_ball_pos_court - base_pos_court) * m_pres_f
-    m_ball_rel_v_w = mocap_ball_vel_court - base_lin_vel_w - torch.linalg.cross(
-        base_ang_vel_w, mocap_ball_pos_court - base_pos_court, dim=-1
-    )
-    m_ball_v_b = quat_inverse_rotate(base_quat_w, m_ball_rel_v_w) * m_pres_f
+    m_ball_v_b = quat_inverse_rotate(base_quat_w, mocap_ball_vel_court) * m_pres_f
     m_rel_bp = (m_ball_p_b - rkt_p_b) * m_pres_f
     m_rel_bv = (m_ball_v_b - rkt_v_b) * m_pres_f
 
     g_pres_f = gt_ball_present.float().unsqueeze(-1)
     g_ball_p_b = quat_inverse_rotate(base_quat_w, gt_ball_pos_court - base_pos_court) * g_pres_f
-    g_ball_rel_v_w = gt_ball_vel_court - base_lin_vel_w - torch.linalg.cross(
-        base_ang_vel_w, gt_ball_pos_court - base_pos_court, dim=-1
-    )
-    g_ball_v_b = quat_inverse_rotate(base_quat_w, g_ball_rel_v_w) * g_pres_f
+    g_ball_v_b = quat_inverse_rotate(base_quat_w, gt_ball_vel_court) * g_pres_f
     g_rel_bp = (g_ball_p_b - rkt_p_b) * g_pres_f
     g_rel_bv = (g_ball_v_b - rkt_v_b) * g_pres_f
 
@@ -608,6 +617,11 @@ def create_eth_normal_hit_env(cfg: EthNormalHitConfig):
             self.prev_base_dist = torch.zeros(n, device=dev)
             self.feet_air_time = torch.zeros((n, 4), device=dev)
             self.body_contact_now = torch.zeros(n, dtype=torch.bool, device=dev)
+            self.ready_pos_xy = (
+                torch.tensor(eth_cfg.targets.court_home_xy_m, dtype=torch.float32, device=dev)
+                .unsqueeze(0)
+                .repeat(n, 1)
+            )
 
             # Cached mocap & GT shuttle state
             self.last_mocap_ball_pos = torch.zeros((n, 3), device=dev)
@@ -783,9 +797,9 @@ def create_eth_normal_hit_env(cfg: EthNormalHitConfig):
             sched = self.scheduler.current_state(elapsed)
             base_xy = (self.robot.data.root_pos_w - self.scene.env_origins)[:, :2]
             standoff = sched["target_pos"][:, :2].clone()
-            standoff[:, 0] = (
-                standoff[:, 0] - float(self.eth_cfg.rewards.base_approach_standoff_x_m)
-            ).clamp_max(
+            high_z_frac = ((sched["target_pos"][:, 2] - 1.26) / 0.18).clamp(0.0, 1.0)
+            eff_standoff_x = float(self.eth_cfg.rewards.base_approach_standoff_x_m) * (1.0 - 0.72 * high_z_frac)
+            standoff[:, 0] = (standoff[:, 0] - eff_standoff_x).clamp_max(
                 self.eth_cfg.targets.net_plane_x_m - self.eth_cfg.constraints.net_safety_margin_m
             )
             self.prev_base_dist.copy_((base_xy - standoff).norm(dim=-1))
@@ -952,6 +966,8 @@ def create_eth_normal_hit_env(cfg: EthNormalHitConfig):
                 bms_cont_surge_s=bms_surge_s,
                 prev_base_dist_to_standoff=self.prev_base_dist,
                 feet_first_contact_air_s=feet_first_air,
+                target_aim_xy=sched["target_aim_xy"],
+                ready_pos_xy=self.ready_pos_xy,
             )
 
             total_rew, costs, terms, diag = self.reward_engine.compute(
@@ -1068,7 +1084,18 @@ def create_eth_normal_hit_env(cfg: EthNormalHitConfig):
             root[:, :3] += self.scene.env_origins[env_ids]
             root[:, 0] += float(tcfg.court_home_xy_m[0])
             root[:, 1] += float(tcfg.court_home_xy_m[1])
+            self.ready_pos_xy[env_ids, 0] = float(tcfg.court_home_xy_m[0])
+            self.ready_pos_xy[env_ids, 1] = float(tcfg.court_home_xy_m[1])
             if not self.eval_manual_target_override:
+                rjit = float(tcfg.ready_pos_jitter_xy_m)
+                if rjit > 0.0:
+                    self.ready_pos_xy[env_ids, 0] += torch.empty(k, device=dev).uniform_(-rjit, rjit)
+                    self.ready_pos_xy[env_ids, 1] += torch.empty(k, device=dev).uniform_(-rjit, rjit)
+                    self.ready_pos_xy[env_ids, 0].clamp_(
+                        tcfg.target_x_range_m[0] + 0.2,
+                        tcfg.net_plane_x_m - self.eth_cfg.constraints.net_safety_margin_m - 0.15,
+                    )
+                    self.ready_pos_xy[env_ids, 1].clamp_(-1.1, 1.1)
                 jit = float(tcfg.init_xy_jitter_m)
                 root[:, 0] += torch.empty(k, device=dev).uniform_(-jit, jit)
                 root[:, 1] += torch.empty(k, device=dev).uniform_(-jit, jit)

@@ -718,3 +718,188 @@ def test_aligned_interfaces_tactical_zones_overlap_and_pd_ramp(tmp_path: Path):
     )
     for k in ("legal_return", "net_clearance", "p_land_xy", "v_out_xyz", "fall", "bms_violation", "peak_sum12_tau", "T_recovery", "post_robot_state", "transition_jerk"):
         assert k in rec
+
+
+def test_six_upgrades_rk4_shooting_optimal_intercept_world_vel_and_corridor():
+    from eth_normal_hit.shuttle_perception import rollout_shuttle_flight_rk4, select_optimal_interception_rk4
+
+    cfg = build_preset_config("go2_mocap_ppo_wm")
+    # 1. RK4 shooting ballistic command solver: ~100% oracle legal return across all 4 zones incl. front_drop!
+    torch.manual_seed(7)
+    N = 128
+    pool = ShuttleTrajectoryPool(cfg.targets, device="cpu", seed=19)
+    pos = torch.stack(
+        (
+            torch.empty(N).uniform_(*cfg.targets.target_x_range_m),
+            torch.empty(N).uniform_(*cfg.targets.target_y_range_m),
+            torch.empty(N).uniform_(*cfg.targets.target_z_range_m),
+        ),
+        dim=-1,
+    )
+    v_in = pool.v_at_hit[pool.sample_indices(N)]
+    gids, aim_xy = sample_tactical_landing_xy((N,), device="cpu", front_drop_prob=0.25)
+    n_cmd, v_cmd = solve_ballistic_return_command(
+        pos, v_in, aim_xy, drag_k=cfg.targets.quadsmash_drag_k_per_m, restitution=cfg.targets.shuttle_restitution
+    )
+    v_out = compute_outgoing_velocity(v_in, n_cmd, v_cmd, restitution=cfg.targets.shuttle_restitution)
+    lxy, _nz, cleared, legal = rollout_shuttle_flight_rk4(pos, v_out, drag_k=cfg.targets.quadsmash_drag_k_per_m)
+    assert float(legal.float().mean().item()) >= 0.98
+    drop_mask = gids == 3
+    if bool(drop_mask.any()):
+        drop_hits = [classify_landing_zone(float(lxy[i, 0]), float(lxy[i, 1])) == 3 for i in torch.where(drop_mask)[0].tolist()]
+        assert np.mean(drop_hits) >= 0.95
+
+    # 2. Robot-state-aware optimal intercept selector adapts timing/height to robot distance!
+    bp_ball = torch.tensor([[5.8, 0.0, 1.6], [5.8, 0.0, 1.6]], dtype=torch.float32)
+    bv_ball = torch.tensor([[-6.8, 0.0, 4.8], [-6.8, 0.0, 4.8]], dtype=torch.float32)
+    # Robot 0 is right next to intercept; Robot 1 is 1.6 m away laterally -> should wait slightly longer!
+    base_xy = torch.tensor([[0.0, 0.0], [-1.5, 1.6]], dtype=torch.float32)
+    base_vxy = torch.zeros((2, 2), dtype=torch.float32)
+    sel = select_optimal_interception_rk4(
+        bp_ball, bv_ball, drag_k=cfg.targets.quadsmash_drag_k_per_m, base_pos_xy=base_xy, base_vel_xy=base_vxy
+    )
+    assert bool(sel["valid"].all())
+    assert float(sel["time_to_hit_s"][1]) >= float(sel["time_to_hit_s"][0])
+
+    # Planner hard-locks target once t_to_hit <= 0.30 s
+    planner = MocapNormalHitCommandPlanner(1, cfg, target_height_z_m=1.10, device="cpu")
+    p_s = torch.tensor([[5.8, 0.0, 1.5]])
+    v_s = torch.tensor([[-7.0, 0.0, 4.5]])
+    locked_pos = None
+    for s in range(150):
+        out = planner.step(
+            dt_s=0.01,
+            now_s=torch.tensor([s * 0.01]),
+            ball_pos_court=p_s,
+            ball_present=torch.tensor([True]),
+            base_pos_court=torch.tensor([[-0.5, 0.0, 0.315]]),
+            base_vel_xy=torch.zeros((1, 2)),
+        )
+        if bool(out["has_cmd"][0]) and 0.05 < float(out["time_to_hit_s"][0]) <= 0.28:
+            if locked_pos is None:
+                locked_pos = out["cmd_pos_court"][0].clone()
+            else:
+                assert torch.allclose(out["cmd_pos_court"][0], locked_pos, atol=1e-6)
+        p_s, v_s = shuttle_rk4_step(p_s, v_s, 0.01, cfg.targets.quadsmash_drag_k_per_m)
+    assert locked_pos is not None
+
+    # 3. WORLD-ABSOLUTE velocity frame parity between rkt_v_b and cmd_v_b while sprinting sideways!
+    a_obs, _ = build_asymmetric_observations(
+        base_pos_court=torch.tensor([[0.0, 0.0, 0.315]]),
+        base_quat_w=torch.tensor([[1.0, 0.0, 0.0, 0.0]]),
+        base_lin_vel_w=torch.tensor([[1.2, -1.8, 0.0]]),
+        base_ang_vel_w=torch.tensor([[0.0, 0.0, 0.5]]),
+        base_lin_vel_b=torch.tensor([[1.2, -1.8, 0.0]]),
+        base_ang_vel_b=torch.tensor([[0.0, 0.0, 0.5]]),
+        projected_gravity_b=torch.tensor([[0.0, 0.0, -1.0]]),
+        heading_xy=torch.tensor([[1.0, 0.0]]),
+        q18_off=torch.zeros((1, 18)),
+        qd18=torch.zeros((1, 18)),
+        prev_act18=torch.zeros((1, 18)),
+        foot_contact=torch.ones((1, 4), dtype=torch.bool),
+        ee_pos_court=torch.tensor([[0.3, 0.0, 1.0]]),
+        ee_vel_court=torch.tensor([[3.5, -0.4, 2.1]]),
+        ee_normal_court=torch.tensor([[0.8, 0.0, 0.6]]),
+        mocap_ball_pos_court=torch.tensor([[1.0, 0.0, 1.2]]),
+        mocap_ball_vel_court=torch.tensor([[-6.0, 0.2, -3.0]]),
+        mocap_ball_present=torch.tensor([True]),
+        gt_ball_pos_court=torch.tensor([[1.0, 0.0, 1.2]]),
+        gt_ball_vel_court=torch.tensor([[-6.0, 0.2, -3.0]]),
+        gt_ball_present=torch.tensor([True]),
+        est_target_pos_court=torch.tensor([[0.3, 0.0, 1.0]]),
+        gt_target_pos_court=torch.tensor([[0.3, 0.0, 1.0]]),
+        target_normal_court=torch.tensor([[0.8, 0.0, 0.6]]),
+        target_vel_court=torch.tensor([[3.5, -0.4, 2.1]]),
+        time_to_hit=torch.tensor([0.1]),
+        target_visible_cmd=torch.tensor([True]),
+        dr_params5=torch.zeros((1, 5)),
+        t_hidden=torch.zeros(1),
+        t_hidden_next=torch.zeros(1),
+        next_cmd9=torch.zeros((1, 9)),
+        targets_remaining=torch.ones(1),
+        target_active=torch.tensor([True]),
+        next_active=torch.tensor([False]),
+    )
+    # rkt_v_b is at [77:80], cmd_v_b is at [99:102]; with identity base_quat they MUST equal ee_vel_court exactly!
+    assert torch.allclose(a_obs[0, 77:80], torch.tensor([3.5, -0.4, 2.1]), atol=1e-5)
+    assert torch.allclose(a_obs[0, 99:102], torch.tensor([3.5, -0.4, 2.1]), atol=1e-5)
+
+    # 4. PD DR lower bound covers jump-smash kp=25.0 + Rewards corridor/deadzone/return_home/high-ball check
+    assert cfg.domain_rand.leg_kp_scale_range[0] * cfg.robot.go2_kp <= 25.0
+    eng = EthNormalHitRewardEngine(cfg.rewards, cfg.constraints, cfg.targets, cfg.robot, device="cpu")
+    q_def = torch.zeros(18); q_def[8:12] = -1.5
+    q_lim = torch.stack((torch.full((18,), -3.0), torch.full((18,), 3.0)), dim=-1)
+    yaw20 = math.radians(20.0)
+    inp_corr = RewardInputs(
+        base_pos_court=torch.tensor([[-0.5, 0.0, 0.34]]),
+        base_lin_vel_w=torch.zeros((1, 3)),
+        base_ang_vel_w=torch.zeros((1, 3)),
+        projected_gravity_b=torch.tensor([[0.0, 0.0, -1.0]]),
+        base_heading_xy=torch.tensor([[math.cos(yaw20), math.sin(yaw20)]]),
+        q18=q_def.unsqueeze(0),
+        q18_default=q_def,
+        q18_limits=q_lim,
+        qd18=torch.zeros((1, 18)),
+        qdd18=torch.zeros((1, 18)),
+        tau18=torch.zeros((1, 18)),
+        effort_limits18=torch.full((18,), 30.0),
+        vel_limits18=torch.full((18,), 10.0),
+        act18=torch.zeros((1, 18)),
+        prev_act18=torch.zeros((1, 18)),
+        prev_prev_act18=torch.zeros((1, 18)),
+        ee_pos_court=torch.tensor([[0.0, 0.0, 1.44]]) - torch.tensor([[3.2, 0.0, 2.4]]) * 0.02,
+        ee_normal_court=torch.tensor([[0.8, 0.0, 0.6]]),
+        ee_vel_court=torch.tensor([[3.2, 0.0, 2.4]]),
+        incoming_vel_court=torch.tensor([[-6.5, 0.0, -3.5]]),
+        foot_contact=torch.ones((1, 4), dtype=torch.bool),
+        foot_z_w=torch.full((1, 4), 0.02),
+        body_collision=torch.zeros(1, dtype=torch.bool),
+        link_acc_z_sq_sum=torch.zeros(1),
+        target_pos_court=torch.tensor([[0.0, 0.0, 1.44]]),
+        target_normal_court=torch.tensor([[0.8, 0.0, 0.6]]),
+        target_vel_court=torch.tensor([[3.2, 0.0, 2.4]]),
+        time_to_hit_s=torch.tensor([0.02]),  # Inside [T-30ms, T+10ms] corridor!
+        target_active=torch.tensor([True]),
+        target_visible_cmd=torch.tensor([True]),
+        hit_step_mask=torch.tensor([False]),
+        terminated=torch.tensor([False]),
+        target_aim_xy=torch.tensor([[4.8, 0.0]]),
+        ready_pos_xy=torch.tensor([[-0.5, 0.0]]),
+    )
+    _, _, terms_c, _ = eng.compute(inp_corr, difficulty=1.0)
+    assert float(terms_c["swing_corridor"][0]) > 0.1  # Active at T-20ms!
+    assert float(terms_c["face_net"][0]) == pytest.approx(cfg.rewards.face_the_net_scale * 0.01, abs=1e-5)  # 20 deg inside +/-25 deg deadzone!
+    assert float(terms_c["return_home"][0]) == 0.0  # Strictly disabled when target_visible_cmd == True!
+
+    # 5. Unlocked arm scale + continuous RK4 legal/fault shaping monotonicity
+    assert cfg.robot.arm_action_scale_rad >= 2.60
+    assert cfg.domain_rand.leg_kd_scale_range[0] * cfg.robot.go2_kd <= 0.51
+    assert cfg.domain_rand.leg_kd_scale_range[1] * cfg.robot.go2_kd >= 1.50
+    inp_hit_ok = RewardInputs(
+        **{
+            **inp_corr.__dict__,
+            "base_pos_court": torch.tensor([[-0.5, 0.0, 0.315]]),
+            "ee_pos_court": torch.tensor([[0.0, 0.0, 1.05]]),
+            "ee_normal_court": torch.tensor([[0.82, 0.0, 0.572]]),
+            "ee_vel_court": torch.tensor([[2.4, 0.0, 1.8]]),
+            "target_pos_court": torch.tensor([[0.0, 0.0, 1.05]]),
+            "target_normal_court": torch.tensor([[0.82, 0.0, 0.572]]),
+            "target_vel_court": torch.tensor([[2.4, 0.0, 1.8]]),
+            "incoming_vel_court": torch.tensor([[-6.5, 0.0, -3.5]]),
+            "time_to_hit_s": torch.tensor([0.0]),
+            "hit_step_mask": torch.tensor([True]),
+            "target_aim_xy": torch.tensor([[5.3, 0.0]]),
+        }
+    )
+    # Net fault: tilt racket downward so ball hits own floor / net
+    inp_hit_net = RewardInputs(
+        **{
+            **inp_hit_ok.__dict__,
+            "ee_normal_court": torch.tensor([[0.99, 0.0, -0.14]]),
+            "ee_vel_court": torch.tensor([[1.0, 0.0, -1.0]]),
+        }
+    )
+    _, _, terms_ok, _ = eng.compute(inp_hit_ok, difficulty=1.0)
+    _, _, terms_net, _ = eng.compute(inp_hit_net, difficulty=1.0)
+    assert float(terms_ok["legal_return"][0]) > float(cfg.rewards.legal_return_bonus_scale)
+    assert float(terms_net["legal_return"][0]) < 0.0  # Fault explicitly penalized!

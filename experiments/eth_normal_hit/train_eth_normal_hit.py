@@ -86,17 +86,46 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Keep pre_swing_ee homing reward active at diff=1.0 (disable annealing to zero)",
     )
     p.add_argument("--ori-scale", type=float, default=None, help="Override ee_ori_scale (e.g. 2400 in Stage 2)")
-    p.add_argument("--ori-sigma", type=float, default=None, help="Override ee_ori_sigma (e.g. 0.003 for <10 deg polish)")
+    p.add_argument("--ori-sigma", type=float, default=None, help="Override ee_ori_sigma (legacy O(theta^4) kernel)")
+    p.add_argument("--ori-angle-sigma", type=float, default=None, help="Override ee_ori_angle_sigma_rad2 (O(theta^2) kernel)")
+    p.add_argument("--pos-scale", type=float, default=None, help="Override ee_pos_scale (e.g. 8000 for crisp <8 cm)")
+    p.add_argument("--pos-sigma", type=float, default=None, help="Override ee_pos_sigma (e.g. 0.015 for 8 cm sweet spot)")
     p.add_argument("--vel-scale", type=float, default=None, help="Override ee_vel_scale (e.g. 2800 in Stage 2B)")
     p.add_argument("--vel-sigma", type=float, default=None, help="Override ee_vel_sigma (e.g. 0.60 in Stage 2B)")
     p.add_argument("--deflect-scale", type=float, default=None, help="Override deflection_quality_scale (e.g. 4500 in Stage 2B)")
     p.add_argument("--deflect-sigma", type=float, default=None, help="Override deflection_sigma_mps2 (e.g. 3.0 in Stage 2B)")
+    p.add_argument("--deflect-y-weight", type=float, default=None, help="Override deflection_y_weight (lateral precision)")
+    p.add_argument("--corridor-scale", type=float, default=None, help="Override swing_corridor_scale ([T-30ms, T+10ms])")
+    p.add_argument("--legal-bonus", type=float, default=None, help="Override legal_return_bonus_scale at impact T")
+    p.add_argument("--legal-fault-penalty", type=float, default=None, help="Override legal_fault_penalty_frac at impact T")
+    p.add_argument("--arm-action-scale", type=float, default=None, help="Override robot.arm_action_scale_rad")
+    p.add_argument("--leg-action-scale", type=float, default=None, help="Override robot.leg_action_scale_rad")
+    p.add_argument("--high-z-prob", type=float, default=None, help="Override targets.high_overlap_z_prob")
+    p.add_argument("--base-vel-scale", type=float, default=None, help="Override rewards.base_vel_track_scale")
+    p.add_argument("--go2-kp", type=float, default=None, help="Override nominal Go2 leg PD kp")
+    p.add_argument("--go2-kd", type=float, default=None, help="Override nominal Go2 leg PD kd")
+    p.add_argument("--restitution", type=float, default=None, help="Override shuttlecock stringbed restitution e")
+    p.add_argument("--tangential-retention", type=float, default=None, help="Override stringbed tangential retention alpha_t")
+    p.add_argument("--front-drop-prob", type=float, default=None, help="Override front_drop tactical zone sampling probability")
+    p.add_argument("--eval-interval", type=int, default=None, help="Override DEV_VAL evaluation interval (iters)")
+    p.add_argument("--action-delay-prob", type=float, default=None, help="Override domain_rand.action_delay_prob")
     p.add_argument("--num-envs", type=int, default=None, help="Override parallel Isaac Lab env count")
     p.add_argument("--iterations", type=int, default=None, help="Override total training iterations")
     p.add_argument("--steps-per-iter", type=int, default=None, help="Override rollout steps per iter")
     p.add_argument("--physics-dt", type=float, default=None, help="Override PhysX dt (s), e.g. 0.002 or 0.001")
     p.add_argument("--control-dt", type=float, default=None, help="Override policy dt (s), default 0.01 (100 Hz)")
     p.add_argument("--lr", type=float, default=None, help="Override initial learning rate")
+    p.add_argument("--min-lr", type=float, default=None, help="Override minimum learning rate")
+    p.add_argument("--max-lr", type=float, default=None, help="Override maximum adaptive learning rate")
+    p.add_argument("--lr-schedule", choices=("adaptive", "cosine", "fixed"), default=None, help="Override LR schedule")
+    p.add_argument("--desired-kl", type=float, default=None, help="Override adaptive desired KL")
+    p.add_argument("--entropy-coef", type=float, default=None, help="Override initial entropy_coef")
+    p.add_argument(
+        "--critic-warmup-iters",
+        type=int,
+        default=0,
+        help="Freeze actor & EMA for the first N iters (trains Critic + Cost Critics + WM + obs_norm cleanly after --init-actor-only)",
+    )
     p.add_argument("--wm-weight", type=float, default=None, help="Override SuperMimic WM imagined-grad weight (0 disables)")
     p.add_argument("--no-wm", action="store_true", help="Disable SuperMimic 1-step World Model")
     p.add_argument("--no-np3o", action="store_true", help="Disable N-P3O constraints (standard PPO)")
@@ -165,6 +194,17 @@ def resolve_config(args: argparse.Namespace) -> EthNormalHitConfig:
         cfg.robot.control_dt_s = float(args.control_dt)
     if args.lr is not None:
         cfg.np3o.learning_rate = float(args.lr)
+    if getattr(args, "min_lr", None) is not None:
+        cfg.np3o.min_lr = float(args.min_lr)
+    if getattr(args, "max_lr", None) is not None:
+        cfg.np3o.max_lr = float(args.max_lr)
+    if getattr(args, "lr_schedule", None) is not None:
+        cfg.np3o.lr_schedule = str(args.lr_schedule)
+    if getattr(args, "desired_kl", None) is not None:
+        cfg.np3o.desired_kl = float(args.desired_kl)
+    if getattr(args, "entropy_coef", None) is not None:
+        cfg.np3o.entropy_coef = float(args.entropy_coef)
+        cfg.np3o.min_entropy_coef = min(cfg.np3o.min_entropy_coef, float(args.entropy_coef))
     if args.wm_weight is not None:
         cfg.world_model.wm_actor_weight = float(args.wm_weight)
         if cfg.world_model.wm_actor_weight <= 0.0:
@@ -193,6 +233,13 @@ def resolve_config(args: argparse.Namespace) -> EthNormalHitConfig:
         cfg.rewards.ee_ori_scale = float(args.ori_scale)
     if getattr(args, "ori_sigma", None) is not None:
         cfg.rewards.ee_ori_sigma = float(args.ori_sigma)
+    if getattr(args, "ori_angle_sigma", None) is not None:
+        cfg.rewards.ee_ori_use_angle_sq = True
+        cfg.rewards.ee_ori_angle_sigma_rad2 = float(args.ori_angle_sigma)
+    if getattr(args, "pos_scale", None) is not None:
+        cfg.rewards.ee_pos_scale = float(args.pos_scale)
+    if getattr(args, "pos_sigma", None) is not None:
+        cfg.rewards.ee_pos_sigma = float(args.pos_sigma)
     if getattr(args, "vel_scale", None) is not None:
         cfg.rewards.ee_vel_scale = float(args.vel_scale)
     if getattr(args, "vel_sigma", None) is not None:
@@ -201,6 +248,36 @@ def resolve_config(args: argparse.Namespace) -> EthNormalHitConfig:
         cfg.rewards.deflection_quality_scale = float(args.deflect_scale)
     if getattr(args, "deflect_sigma", None) is not None:
         cfg.rewards.deflection_sigma_mps2 = float(args.deflect_sigma)
+    if getattr(args, "deflect_y_weight", None) is not None:
+        cfg.rewards.deflection_y_weight = float(args.deflect_y_weight)
+    if getattr(args, "corridor_scale", None) is not None:
+        cfg.rewards.swing_corridor_scale = float(args.corridor_scale)
+    if getattr(args, "legal_bonus", None) is not None:
+        cfg.rewards.legal_return_bonus_scale = float(args.legal_bonus)
+    if getattr(args, "legal_fault_penalty", None) is not None:
+        cfg.rewards.legal_fault_penalty_frac = float(args.legal_fault_penalty)
+    if getattr(args, "arm_action_scale", None) is not None:
+        cfg.robot.arm_action_scale_rad = float(args.arm_action_scale)
+    if getattr(args, "leg_action_scale", None) is not None:
+        cfg.robot.leg_action_scale_rad = float(args.leg_action_scale)
+    if getattr(args, "high_z_prob", None) is not None:
+        cfg.targets.high_overlap_z_prob = float(args.high_z_prob)
+    if getattr(args, "base_vel_scale", None) is not None:
+        cfg.rewards.base_vel_track_scale = float(args.base_vel_scale)
+    if getattr(args, "go2_kp", None) is not None:
+        cfg.robot.go2_kp = float(args.go2_kp)
+    if getattr(args, "go2_kd", None) is not None:
+        cfg.robot.go2_kd = float(args.go2_kd)
+    if getattr(args, "restitution", None) is not None:
+        cfg.targets.shuttle_restitution = float(args.restitution)
+    if getattr(args, "tangential_retention", None) is not None:
+        cfg.targets.shuttle_tangential_retention = float(args.tangential_retention)
+    if getattr(args, "front_drop_prob", None) is not None:
+        cfg.targets.front_drop_zone_prob = float(args.front_drop_prob)
+    if getattr(args, "eval_interval", None) is not None:
+        cfg.np3o.eval_interval = int(args.eval_interval)
+    if getattr(args, "action_delay_prob", None) is not None:
+        cfg.domain_rand.action_delay_prob = float(args.action_delay_prob)
     if getattr(args, "loco_pretrain", False):
         cfg.rewards.loco_pretrain_mode = True
         cfg.rewards.ee_pos_scale = 0.0
@@ -264,12 +341,20 @@ def build_fixed_dev_val_panel(cfg: EthNormalHitConfig, count: int, seed: int = 9
 
 
 def _evaluate_dev_val_in_env(env, actor, panel: dict[str, np.ndarray]) -> dict[str, float]:
-    """Run deterministic held-out DEV_VAL panel inside existing env (restores training state cleanly)."""
+    """Run deterministic consistent-ballistic held-out DEV_VAL panel inside existing env."""
     import torch
+    from eth_normal_hit.shuttle_perception import (
+        classify_landing_zone,
+        compute_outgoing_velocity,
+        get_tactical_zone_center,
+        rollout_shuttle_flight_rk4,
+        solve_ballistic_return_command,
+    )
 
     n = env.num_envs
     k = min(n, int(panel["pos"].shape[0]))
     dev = env.device
+    tcfg = env.eth_cfg.targets
     old_manual = env.eval_manual_target_override
     old_det = env.eval_deterministic_mocap
 
@@ -279,10 +364,39 @@ def _evaluate_dev_val_in_env(env, actor, panel: dict[str, np.ndarray]) -> dict[s
 
     try:
         env.reset()
-        # Program first k lanes with fixed held-out validation targets
-        env.scheduler.target_pos[:k, 0] = torch.from_numpy(panel["pos"][:k]).to(dev)
-        env.scheduler.target_normal[:k, 0] = torch.from_numpy(panel["normal"][:k]).to(dev)
-        env.scheduler.target_vel[:k, 0] = torch.from_numpy(panel["vel"][:k]).to(dev)
+        # Program first k lanes with 100% consistent ballistic trajectories & balanced 4 tactical zones!
+        pos_t = torch.from_numpy(panel["pos"][:k]).to(dev)
+        tids = (torch.arange(k, device=dev, dtype=torch.long) * 7) % env.traj_pool.pool_size
+        v_in = env.traj_pool.v_at_hit[tids]
+        gids = torch.tensor([i % 4 for i in range(k)], dtype=torch.long, device=dev)
+        centers = torch.tensor([get_tactical_zone_center(i) for i in range(4)], dtype=torch.float32, device=dev)
+        aim_xy = centers[gids]
+        drag_k = (
+            1.0 / (0.5 * sum(tcfg.eth_aero_length_range_m))
+            if tcfg.shuttle_physics_mode == "eth_real"
+            else float(tcfg.quadsmash_drag_k_per_m)
+        )
+        n_cmd, v_cmd = solve_ballistic_return_command(
+            pos_t,
+            v_in,
+            aim_xy,
+            net_x_m=tcfg.net_plane_x_m,
+            net_clearance_z_m=tcfg.net_center_top_m + 0.30,
+            drag_k=drag_k,
+            restitution=tcfg.shuttle_restitution,
+            tangential_retention=tcfg.shuttle_tangential_retention,
+            speed_bounds=tcfg.swing_speed_range_mps,
+            elev_deg_bounds=tcfg.normal_elev_deg_range,
+            yaw_deg_bounds=tcfg.normal_yaw_deg_range,
+        )
+
+        env.scheduler.target_pos[:k, 0] = pos_t
+        env.scheduler.target_normal[:k, 0] = n_cmd
+        env.scheduler.target_vel[:k, 0] = v_cmd
+        env.scheduler.traj_ids[:k, 0] = tids
+        env.scheduler.incoming_vel[:k, 0] = v_in
+        env.scheduler.target_zone_id[:k, 0] = gids
+        env.scheduler.target_aim_xy[:k, 0] = aim_xy
         env.scheduler.target_times[:k, 0] = torch.from_numpy(panel["t_hit"][:k]).to(dev)
         env.scheduler.target_active[:k, 0] = True
         env.scheduler.forecast_lock_delay[:k, 0] = 0.08
@@ -298,6 +412,8 @@ def _evaluate_dev_val_in_env(env, actor, panel: dict[str, np.ndarray]) -> dict[s
         ori_err = torch.full((k,), float("nan"), device=dev)
         vel_err = torch.full((k,), float("nan"), device=dev)
         defl_err = torch.full((k,), float("nan"), device=dev)
+        ee_n_hit = torch.zeros((k, 3), device=dev)
+        ee_v_hit = torch.zeros((k, 3), device=dev)
         fallen = torch.zeros(k, dtype=torch.bool, device=dev)
         max_arm_i = torch.zeros(k, device=dev)
         max_sum12 = torch.zeros(k, device=dev)
@@ -324,13 +440,50 @@ def _evaluate_dev_val_in_env(env, actor, panel: dict[str, np.ndarray]) -> dict[s
                     vel_err.copy_(diag["ee_vel_err_mps"][:k])
                     defl_err.copy_(diag["deflection_err_mps"][:k])
                     base_rem.copy_(diag["base_dist_to_standoff_m"][:k])
+                    if hasattr(env, "ee_normal") and hasattr(env, "ee_vel"):
+                        ee_n_hit.copy_(env.ee_normal[:k])
+                        ee_v_hit.copy_(env.ee_vel[:k])
+                    else:
+                        from eth_normal_hit.shuttle_perception import quat_rotate
+                        d_r = env.robot.data
+                        ee_q = d_r.body_link_quat_w[:k, env.racket_body_id]
+                        ee_n_hit.copy_(quat_rotate(ee_q, env.racket_normal_local.expand(k, -1)))
+                        ee_v_hit.copy_(d_r.body_link_lin_vel_w[:k, env.racket_body_id])
 
+        # Exact physical RK4 legal return & tactical zone accuracy on DEV_VAL!
+        sign_flip = torch.where((ee_n_hit * n_cmd).sum(dim=-1, keepdim=True) < 0.0, -1.0, 1.0)
+        v_out_exec = compute_outgoing_velocity(
+            v_in,
+            ee_n_hit * sign_flip,
+            ee_v_hit,
+            restitution=tcfg.shuttle_restitution,
+            tangential_retention=tcfg.shuttle_tangential_retention,
+        )
+        lxy, _nz, _cl, legal_fl = rollout_shuttle_flight_rk4(
+            pos_t, v_out_exec, drag_k=drag_k, net_x_m=tcfg.net_plane_x_m, net_top_z_m=tcfg.net_center_top_m
+        )
+        contact_ok = (pos_err <= 0.12) & (~fallen)
+        legal_ok = contact_ok & legal_fl
+        zh_cnt = 0
+        lxy_np = lxy.cpu().numpy()
+        gids_np = gids.cpu().numpy()
+        leg_np = legal_ok.cpu().numpy()
+        for i in range(k):
+            if leg_np[i] and classify_landing_zone(float(lxy_np[i, 0]), float(lxy_np[i, 1])) == int(gids_np[i]):
+                zh_cnt += 1
+
+        hit8 = float(((pos_err <= 0.08) & (~fallen)).float().mean().item())
         hit10 = float(((pos_err <= 0.10) & (~fallen)).float().mean().item())
         hit15 = float(((pos_err <= 0.15) & (~fallen)).float().mean().item())
+        legal_rate = float(legal_ok.float().mean().item())
+        zone_rate = float(zh_cnt / max(1, int(legal_ok.sum().item()))) if bool(legal_ok.any()) else 0.0
         return {
             "n_val": k,
+            "hit_8cm": round(hit8, 4),
             "hit_10cm": round(hit10, 4),
             "hit_15cm": round(hit15, 4),
+            "legal_return": round(legal_rate, 4),
+            "zone_given_legal": round(zone_rate, 4),
             "pos_err_cm": round(float(pos_err.nanmean().item() * 100.0), 2),
             "ori_err_deg": round(float(ori_err.nanmean().item()), 2),
             "vel_err_mps": round(float(vel_err.nanmean().item()), 3),
@@ -480,6 +633,32 @@ def _run_training(cfg: EthNormalHitConfig, args: argparse.Namespace, stop_flag: 
             reset_arm_std=getattr(args, "reset_arm_std", None),
             cap_obs_norm_count=getattr(args, "cap_obs_norm_count", None),
         )
+        old_arm_scale = float(
+            ckpt.get("config", {}).get("robot", {}).get("arm_action_scale_rad", cfg.robot.arm_action_scale_rad)
+        )
+        new_arm_scale = float(cfg.robot.arm_action_scale_rad)
+        if fresh_opt and old_arm_scale > 1e-4 and abs(old_arm_scale - new_arm_scale) > 1e-4:
+            ratio = old_arm_scale / new_arm_scale
+            with torch.no_grad():
+                for act_mod in (agent.actor, trainer.ema_actor):
+                    if act_mod.decoupled_leg_arm_heads and act_mod.arm_head is not None:
+                        act_mod.arm_head[-1].weight.mul_(ratio)
+                        act_mod.arm_head[-1].bias.mul_(ratio)
+                    elif act_mod.mean_head is not None:
+                        act_mod.mean_head.weight[12:].mul_(ratio)
+                        act_mod.mean_head.bias[12:].mul_(ratio)
+                    act_mod.obs_norm.mean[61:67].mul_(ratio)
+                    act_mod.obs_norm.var[61:67].mul_(ratio * ratio)
+                    if act_mod.log_std is not None and getattr(args, "reset_arm_std", None) is None:
+                        act_mod.log_std[12:].add_(math.log(ratio))
+                for crit_mod in (agent.critic, agent.cost_critics):
+                    crit_mod.obs_norm.mean[61:67].mul_(ratio)
+                    crit_mod.obs_norm.var[61:67].mul_(ratio * ratio)
+            print(
+                f"[RESUME] Rescaled arm_head & prev_act_arm obs_norm by ratio={ratio:.4f} "
+                f"({old_arm_scale:.3f} -> {new_arm_scale:.3f})",
+                flush=True,
+            )
         if not fresh_opt:
             start_iter = trainer.iteration
             if ckpt.get("curriculum_state"):
@@ -500,6 +679,16 @@ def _run_training(cfg: EthNormalHitConfig, args: argparse.Namespace, stop_flag: 
         device=device,
     )
     dev_val_panel = build_fixed_dev_val_panel(cfg, count=cfg.np3o.dev_val_trials, seed=cfg.np3o.seed + 7777)
+
+    if args.resume is not None and cfg.np3o.eval_interval > 0:
+        v0 = _evaluate_dev_val_in_env(env, agent.actor, dev_val_panel)
+        print(
+            f"  [DEV_VAL it=   0] init(leg={v0.get('legal_return',0)*100:5.1f}% <8={v0.get('hit_8cm',0)*100:4.1f}%) | "
+            f"zone|leg={v0.get('zone_given_legal',0)*100:4.1f}% pos={v0['pos_err_cm']:4.1f}cm "
+            f"ori={v0['ori_err_deg']:4.1f}deg vel={v0['vel_err_mps']:4.2f}m/s "
+            f"s12={v0['max_sum12_nm']:5.1f}Nm fall={v0['fall_rate']*100:4.1f}%",
+            flush=True,
+        )
 
     obs_dict, _ = env.reset()
     actor_obs = obs_dict["policy"]
@@ -625,7 +814,8 @@ def _run_training(cfg: EthNormalHitConfig, args: argparse.Namespace, stop_flag: 
                 cost_gae_lambda=cfg.np3o.cost_gae_lambda,
             )
 
-        upd = trainer.update(storage)
+        critic_warmup_n = int(getattr(args, "critic_warmup_iters", 0))
+        upd = trainer.update(storage, critic_only=(it - start_iter) <= critic_warmup_n)
         iter_s = max(1e-4, time.perf_counter() - t_iter)
         fps = (env.num_envs * cfg.np3o.steps_per_iter) / iter_s
         mean_step_rew = float(storage.raw_rewards.mean().item())
@@ -696,11 +886,12 @@ def _run_training(cfg: EthNormalHitConfig, args: argparse.Namespace, stop_flag: 
                 if cfg.rewards.loco_pretrain_mode:
                     return -0.05 * v["base_rem_cm"] + 0.8 * v["vxy_max_mps"] - 8.0 * v["fall_rate"]
                 return (
-                    3.0 * v["hit_10cm"]
-                    + 1.0 * v["hit_15cm"]
-                    - 0.015 * v["pos_err_cm"]
-                    - 0.010 * v["ori_err_deg"]
-                    - 0.15 * v["vel_err_mps"]
+                    5.0 * v.get("legal_return", 0.0)
+                    + 2.0 * v.get("zone_given_legal", 0.0)
+                    + 2.0 * v.get("hit_8cm", v["hit_10cm"])
+                    + 1.0 * v["hit_10cm"]
+                    - 0.015 * v["ori_err_deg"]
+                    - 0.10 * v["vel_err_mps"]
                     - 8.0 * v["fall_rate"]
                 )
 
@@ -720,11 +911,12 @@ def _run_training(cfg: EthNormalHitConfig, args: argparse.Namespace, stop_flag: 
                     export_numpy_path=args.output / "policy_numpy_best.npz",
                 )
             print(
-                f"  [DEV_VAL it={it:4d}] live<10cm={v_live['hit_10cm']*100:5.1f}% (pos={v_live['pos_err_cm']:4.1f}cm) | "
-                f"ema<10cm={v_ema['hit_10cm']*100:5.1f}% (pos={v_ema['pos_err_cm']:4.1f}cm) | "
+                f"  [DEV_VAL it={it:4d}] live(leg={v_live.get('legal_return',0)*100:5.1f}% <8={v_live.get('hit_8cm',0)*100:4.1f}%) | "
+                f"ema(leg={v_ema.get('legal_return',0)*100:5.1f}% <8={v_ema.get('hit_8cm',0)*100:4.1f}%) | "
+                f"zone|leg={win_v.get('zone_given_legal',0)*100:4.1f}% pos={win_v['pos_err_cm']:4.1f}cm "
                 f"ori={win_v['ori_err_deg']:4.1f}deg vel={win_v['vel_err_mps']:4.2f}m/s "
-                f"vmax={win_v['vxy_max_mps']:4.2f}m/s air={win_v['foot_air_pct']:4.1f}% brem={win_v['base_rem_cm']:4.1f}cm "
-                f"fall={win_v['fall_rate']*100:4.1f}% {'*BEST(' + ('EMA' if use_ema else 'LIVE') + ')*' if is_best else ''}",
+                f"s12={win_v['max_sum12_nm']:5.1f}Nm fall={win_v['fall_rate']*100:4.1f}% "
+                f"{'*BEST(' + ('EMA' if use_ema else 'LIVE') + ')*' if is_best else ''}",
                 flush=True,
             )
             # Reset env cleanly back into training distribution after DEV_VAL
