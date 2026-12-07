@@ -1,0 +1,25 @@
+\begin{table*}[t]
+\centering
+\caption{Exp.~1 Main Results on \texttt{Zone-FIXED128} ($21.47\,\mathrm{kg}$ calibrated Go2+PiPER, exact $16\,\mathrm{kHz}$ PhysX, $N=384$ trials/method). Primary metrics are Complete Strict/Relaxed Smash Success Rate ($\mathrm{CSSR}_{\mathrm{str}} / \mathrm{CSSR}_{\mathrm{rel}}$, \%) with 95\% Wilson confidence intervals. Significance vs.\ Ours (M5) is computed via exact two-sided McNemar paired tests on identical trials ($^{***}p<0.001$, $^{**}p<0.01$, $^{*}p<0.05$, $^{\mathrm{ns}}p\ge 0.05$).}
+\label{tab:exp1_main}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Method} & \textbf{Zone A} $[0,0.30)\,\mathrm{m}$ & \textbf{Zone B} $[0.30,0.80)\,\mathrm{m}$ & \textbf{Zone C1} $[0.80,1.25]\,\mathrm{m}$ & \textbf{Overall} ($N{=}384$) & \textbf{AHR} & \textbf{SRR}$_{\mathrm{str}}$ & \textbf{BMS Safe} \\
+ & $\mathrm{CSSR}_{\mathrm{str}}$ / $\mathrm{CSSR}_{\mathrm{rel}}$ (\%) & $\mathrm{CSSR}_{\mathrm{str}}$ / $\mathrm{CSSR}_{\mathrm{rel}}$ (\%) & $\mathrm{CSSR}_{\mathrm{str}}$ / $\mathrm{CSSR}_{\mathrm{rel}}$ (\%) & $\mathrm{CSSR}_{\mathrm{str}}$ / $\mathrm{CSSR}_{\mathrm{rel}}$ (\%) & (\%) & (\%) & (\%) \\
+\midrule
+\multicolumn{8}{l}{\textit{Zero-Offset Reference Anchors ($d_{xy}^{(0)} = 0\,\mathrm{m}$, Canonical FIXED128, $N=128$)}} \\
+M0a: Official Native Takeoff ($d=0$) & \multicolumn{3}{c}{--- Zero-Offset Stationary Reference ---} & 78.91 / 84.38 & 96.88 & 92.97 & 100.0 \\
+M0b: Standard $0.60\,\mathrm{m}$ Run-In Bridge & \multicolumn{3}{c}{--- Zero-Offset Standard Bridge Reference ---} & 81.25 / 82.81 & 97.66 & 89.84 & 100.0 \\
+\midrule
+\multicolumn{8}{l}{\textit{Dynamic Zone-FIXED128 Comparison ($N=128$ per Zone, $N=384$ Total per Method)}} \\
+M1: Static Jump (No-Move) & 45.31$^{***}$ / 46.88 & 2.34$^{***}$ / 3.12 & 0.00$^{***}$ / 0.00 & 15.89$^{***}$ / 16.67 & 39.32 & 24.48 & 100.0 \\
+M2: 15\,kg Vendor Walk + Bridge & 25.78$^{***}$ / 28.12 & 1.56$^{***}$ / 1.56 & 0.00$^{***}$ / 0.00 & 9.11$^{***}$ / 9.90 & 14.84 & 10.16 & 100.0 \\
+M3a: Walk-Stop Direct $t{=}2\,\mathrm{s}$ (No Bridge) & 0.00$^{***}$ / 0.00 & 0.00$^{***}$ / 0.00 & 0.00$^{***}$ / 0.00 & 0.00$^{***}$ / 0.00 & 11.20 & 0.00 & 100.0 \\
+M3b: Walk-Stop to Origin $t{=}0\,\mathrm{s}$ (No Bridge) & 6.25$^{***}$ / 6.25 & 5.47$^{***}$ / 6.25 & 3.91$^{***}$ / 3.91 & 5.21$^{***}$ / 5.47 & 8.85 & 6.77 & 100.0 \\
+M4: Prior 26J + Bridge & 72.66$^{*}$ / 78.12 & 72.66$^{ns}$ / 78.12 & 72.66$^{ns}$ / 75.78 & 72.66$^{**}$ / 77.34 & 98.96 & 84.64 & 100.0 \\
+\textbf{M5: Ours (Full System)} & \textbf{82.03 / 84.38} & \textbf{78.12 / 80.47} & \textbf{79.69 / 83.59} & \textbf{79.95 / 82.81} & 96.09 & 90.36 & 100.0 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
