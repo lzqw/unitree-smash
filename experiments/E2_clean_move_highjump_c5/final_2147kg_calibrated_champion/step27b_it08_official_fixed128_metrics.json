@@ -1,0 +1,68 @@
+{
+  "policy_ckpt": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step27b_2147kg_move_handoff_pure_rec_2khz/iter_08.pt",
+  "robot_usd_path": "/home/autodrive/LZQW/experiments/eth_normal_hit/assets/Go2_Piper_measured_calibrated.usda",
+  "panel_identity": {
+    "panel_sha256": "0e2c5cf34a165ec7aa6b68d73bbc2f7d27b38a98aad4b3f4b73cfc066365df0d",
+    "case_count": 128
+  },
+  "actuators": {
+    "hw_unlocked": true,
+    "hip_thigh_nm": 23.5,
+    "base_calf_nm": 23.5,
+    "calf_nm": 40.5,
+    "hip_thigh_vel": 30.0,
+    "calf_vel": 30.0,
+    "push_kp": 31.8,
+    "push_kd": 0.44,
+    "push_local_window": [
+      1.04,
+      1.21
+    ]
+  },
+  "REL_c5": 107,
+  "REL_c5_pct": 83.59,
+  "STR_c5": 99,
+  "STR_c5_pct": 77.34,
+  "PA_REL_c5": 58,
+  "PB_REL_c5": 49,
+  "PA_STR_c5": 57,
+  "PB_STR_c5": 42,
+  "qstr": 126,
+  "b_rel": 112,
+  "b_str": 105,
+  "rec_rel": 116,
+  "rec_str": 114,
+  "rnet": 0,
+  "bnet": 8,
+  "loob": 7,
+  "woob": 1,
+  "bg": 6,
+  "numerical_failures": 0,
+  "failure_autopsy_rel": {
+    "no_qstr": 2,
+    "q_noball": 14,
+    "ball_norec": 5
+  },
+  "hardware_telemetry": {
+    "peak_hip_thigh_tau_nm": 23.5,
+    "peak_calf_tau_nm": 40.31,
+    "p95_calf_tau_nm": 37.21,
+    "peak_piper_tau_ratio": 5.04,
+    "median_apex_base_z_m": 0.704,
+    "median_apex_x_m": 0.7,
+    "median_apex_y_m": -0.086,
+    "median_racket_z_m": 1.834,
+    "directed_oblique_jump_enabled": false,
+    "peak_sum12_tau_nm": 239.8,
+    "p95_sum12_tau_nm": 225.5,
+    "max_cont_gt230nm_ms": 10.0,
+    "bms_69soc_safe_count": 128,
+    "bms_30ms_strict_safe_count": 128,
+    "bms_69soc_total": 128
+  },
+  "integrity_sha256": {
+    "v33d_disk_sha256": "a4475d79bec8e51107a716fa7d217df101326a189b92864d5a94b2a561cfde6b",
+    "v37_disk_sha256": "db542764bf76cfb9038386f20d21ebf6512efe035a2aade986b322263239944d"
+  },
+  "wall_s": 1024.9
+}

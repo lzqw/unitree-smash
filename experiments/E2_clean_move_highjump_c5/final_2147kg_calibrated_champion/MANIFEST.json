@@ -1,0 +1,136 @@
+{
+  "package": "final_2147kg_calibrated_champion",
+  "robot_usd": "/home/autodrive/LZQW/experiments/eth_normal_hit/assets/Go2_Piper_measured_calibrated.usda",
+  "robot_usd_sha256": "d1312da4cb4747a30f2abce624cbd206c3d0bdc94662adadd267ef5b574a5359",
+  "robot_mass_kg": 21.4696,
+  "official_fixed128_16khz_gate": {
+    "REL_c5": 103,
+    "REL_c5_pct": 80.47,
+    "STR_c5": 96,
+    "STR_c5_pct": 75.0,
+    "PA_REL_c5": 58,
+    "PB_REL_c5": 45,
+    "PA_STR_c5": 57,
+    "PB_STR_c5": 39,
+    "qstr": 126,
+    "rnet": 0,
+    "bg": 10,
+    "numerical_failures": 0,
+    "bms_safe": "128/128",
+    "peak_sum12_tau_nm": 239.8,
+    "max_cont_gt230nm_ms": 10.0
+  },
+  "baseline_integrity": {
+    "v33d_disk_sha256": "a4475d79bec8e51107a716fa7d217df101326a189b92864d5a94b2a561cfde6b",
+    "v37_disk_sha256": "db542764bf76cfb9038386f20d21ebf6512efe035a2aade986b322263239944d"
+  },
+  "files": {
+    "step26j_2147kg_champion_4regime.pt": {
+      "source": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step26j_2147kg_4regime_pure_rec_2khz/step26j_stitched_rec.pt",
+      "bytes": 9379169,
+      "sha256": "9b17bb802d23f149460dd7b4d94b9594f237422ba1ec0286bc3f636a9ee5095f"
+    },
+    "run_in_bridge_v5_2147kg.pt": {
+      "source": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step26k_bridge_v5_2147kg_polish/run_in_bridge_best.pt",
+      "bytes": 294405,
+      "sha256": "746959983feb141a346ada1ba2ff48d516c9f9cf4737ce25da6d99edb243f8ef"
+    },
+    "run_in_bridge_v4_2147kg.pt": {
+      "source": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step26k_bridge_v4_2147kg_polish/run_in_bridge_best.pt",
+      "bytes": 294405,
+      "sha256": "fa9efc2f659770019e8cd7da7b2268ff3f8689c15c4c236ec39ef302a57c2b4f"
+    },
+    "loco_ppo_v3_sim2real.pt": {
+      "source": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step12a_loco_v3_sim2real/basic_locomotion_best.pt",
+      "bytes": 225403,
+      "sha256": "10aee62f449dbd662039118cce965988a7e514f94c3b2c632516d22864e94d7c"
+    },
+    "nom_ref_16khz_0_200_2147kg.npz": {
+      "source": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step26k_2147kg_nom_ref_16khz_0_200.npz",
+      "bytes": 41572,
+      "sha256": "d2d3a58809a4d62bdbaff5764845fb9730b5f7206585447824516d43d62d67aa"
+    },
+    "official_fixed128_16khz_metrics.json": {
+      "source": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step26j_2147kg_official_fixed128_gate/metrics.json",
+      "bytes": 1836,
+      "sha256": "651a19c03c0f4bf564156025c4d9cc924a2ce60844c20814cf811aede3cde61c"
+    },
+    "move_suite_16khz_batch1_v5_summary.json": {
+      "source": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step26l_2147kg_move_suite_v5_batch1/summary.json",
+      "bytes": 12044,
+      "sha256": "5eaa4424de1439b38006d43e80d393ea88b5e384212a6b5b3758d1b33c5815b5"
+    },
+    "move_suite_16khz_batch2_v5_summary.json": {
+      "source": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step26l_2147kg_move_suite_v5_batch2/summary.json",
+      "bytes": 12049,
+      "sha256": "ac916e0ff12f32c2e01aa65a7606968e277b5d1cdda582cb75655ce202485c59"
+    },
+    "move_official_16khz_v4_armfix_summary.json": {
+      "source": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step26k_2147kg_move_v4_armfix_probe/summary.json",
+      "bytes": 5246,
+      "sha256": "8d82144cd455ca36eb928212bacdbb39362b35e88d5a48c6660d85513b1a12ff"
+    },
+    "step28_it15_move_pb_champion.pt": {
+      "source": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step28_2147kg_move_pb_pure_app_16khz/step28_best_combined.pt",
+      "bytes": 9380065,
+      "sha256": "78d7a706866afe376229c99fb534e58c7da5563694b7f593a11b461bfb65e6f7"
+    },
+    "step28_it15_official_fixed128_native_metrics.json": {
+      "source": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step28_final_official_fixed128_native/metrics.json",
+      "bytes": 1836,
+      "sha256": "de552a44030995819b534b6404136bf92e84f2acfd95f71d7852f128bf7be48f"
+    },
+    "step28_it15_official_fixed128_move_suite_summary.json": {
+      "source": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step28_final_official_fixed128_move_suite/summary.json",
+      "bytes": 12057,
+      "sha256": "591709749985f0f9fd3392bb951f9699900402f2432699ffe1c2460e5b472756"
+    },
+    "step28_val256_progress_summary.json": {
+      "source": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step28_2147kg_move_pb_pure_app_16khz/progress_summary.json",
+      "bytes": 20099,
+      "sha256": "181a051fac3298fd9190c2fce2efa320c2903d680827d437ae106f02df74334d"
+    }
+  },
+  "latest_champion": {
+    "checkpoint": "step28_it15_move_pb_champion.pt",
+    "bridge_recommended": "run_in_bridge_v4_2147kg.pt (with command-based arm slew fix, bridge_anchor_x=-0.030)",
+    "locomotion": "loco_ppo_v3_sim2real.pt",
+    "val256_16khz": {
+      "move_rel_c5": "226/256 (88.28%)",
+      "move_str_c5": "217/256 (84.77%)",
+      "native_rel_c5": "214/256 (83.59%)",
+      "native_str_c5": "208/256 (81.25%)"
+    },
+    "official_fixed128_16khz_native": {
+      "REL_c5": "108/128 (84.38%)",
+      "STR_c5": "101/128 (78.91%)",
+      "PA_PB_REL": "58/64, 50/64",
+      "bg": 4,
+      "rnet": 0,
+      "bms": "128/128 (239.8 Nm, 10.0 ms)"
+    },
+    "official_fixed128_16khz_move_suite_v4_armfix": {
+      "official_fixed128_directed_jump": {
+        "REL_c5": "106/128 (82.81%)",
+        "STR_c5": "100/128 (78.12%)",
+        "bg": 5,
+        "rnet": 0,
+        "arr": "128/128 (fall=0)"
+      },
+      "small_range_robot_f128": {
+        "REL_c5": "106/128 (82.81%)",
+        "STR_c5": "105/128 (82.03%)",
+        "bg": 8,
+        "rnet": 0,
+        "arr": "127/128 (fall=0)"
+      },
+      "perturbation_stress_f128": {
+        "REL_c5": "103/128 (80.47%)",
+        "STR_c5": "102/128 (79.69%)",
+        "bg": 7,
+        "rnet": 1,
+        "arr": "126/128 (fall=0)"
+      }
+    }
+  }
+}
