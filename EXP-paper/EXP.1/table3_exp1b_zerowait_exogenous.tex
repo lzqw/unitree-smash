@@ -1,0 +1,21 @@
+% Required packages: \usepackage{booktabs, multirow, xcolor, array, graphicx}
+\begin{table*}[t]
+\centering
+\caption{\textbf{\textsf{Exp.~1B: Zero-Wait Simultaneous Launch (\texttt{FIXED128}, $t_{\mathrm{launch}}{=}0.00\,\mathrm{s}$) and Exogenous Fixed-Clock Interception ($d \times T_{\mathrm{avail}}$, $N{=}576$, $16\,\mathrm{kHz}$).}}\quad\textbf{\textsf{Bold}} numbers indicate the best exogenous / zero-wait performance.}
+\label{tab:exp1b_paper_styled}
+\setlength{\tabcolsep}{4.2pt}
+\renewcommand{\arraystretch}{1.18}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccccccccc@{}}
+\toprule
+\multirow{2}{*}{\rule{0pt}{2.4ex}Method} & \multirow{2}{*}{\shortstack{Pre-Launch\\Wait$\downarrow$}} & \multicolumn{5}{c}{\textcolor{ZoneBlue}{\textsf{\textbf{Zero-Wait \texttt{FIXED128} ($N=128$, $t_{\mathrm{launch}}=0\,\mathrm{s}$)}}}} & \multicolumn{5}{c}{\textcolor{SummaryAmber}{\textsf{\textbf{Exogenous Clock Grid ($d \times T_{\mathrm{avail}}$, $N=576$)}}}} \\
+\cmidrule(lr){3-7} \cmidrule(lr){8-12}
+& & AHR$\uparrow$ & TSR$_{\mathrm{rel}}$$\uparrow$ & SRR$_{\mathrm{rel}}$$\uparrow$ & CSSR$_{\mathrm{rel}}$$\uparrow$ & CSSR$_{\mathrm{str}}$$\uparrow$ & \shortstack{$T{\le}2.0\,\mathrm{s}$\\CSSR$_{\mathrm{rel}}$$\uparrow$} & \shortstack{$T{\le}2.0\,\mathrm{s}$\\CSSR$_{\mathrm{str}}$$\uparrow$} & \shortstack{All 576\\CSSR$_{\mathrm{rel}}$$\uparrow$} & \shortstack{All 576\\CSSR$_{\mathrm{str}}$$\uparrow$} & BMS$\uparrow$ \\
+\midrule
+M5: \texttt{loco\_v3} + Bridge v4 (Exogenous) & 2.00\,s & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 10.24 & 9.55 & 100.0 \\
+\textbf{M6: Ours Zero-Wait} (\texttt{TempoBridge v4} + Step 29D) & \textbf{0.00\,s} & \textbf{96.88} & \textbf{86.72} & \textbf{85.16} & \textbf{80.47} & \textbf{77.34} & \textbf{29.69} & \textbf{28.91} & \textbf{44.44} & \textbf{43.06} & \textbf{100.0} \\
+\midrule
+\textit{Ref: Native Anchor ($d{=}0$, pre-wait, $N{=}128$)} & \textit{2.00\,s} & \textit{96.88} & \textit{86.72} & \textit{93.75} & \textit{84.38} & \textit{78.91} & --- & --- & --- & --- & \textit{100.0} \\
+\bottomrule
+\end{tabular}}
+\end{table*}
