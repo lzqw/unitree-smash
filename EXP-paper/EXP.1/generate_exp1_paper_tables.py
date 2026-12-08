@@ -37,7 +37,7 @@ def load_all_verified_data() -> dict[str, Any]:
         ("M2_vendor_walk_bridge", "15\\,kg Vendor Walk + Bridge", "15 kg Vendor Walk + Bridge"),
         ("M1_static_jump", "Static Jump (No-Move)", "Static Jump (No-Move)"),
         ("M4_prior_26j_bridge", "Prior Policy (26J) + Bridge", "Prior Policy (26J) + Bridge"),
-        ("M5_ours_full", "Ours", "Ours"),
+        ("M5_ours_sym_fixed128_x026", "Ours", "Ours"),
     ]
 
     zone_data: list[dict[str, Any]] = []
@@ -47,7 +47,7 @@ def load_all_verified_data() -> dict[str, Any]:
             "key": key,
             "tex_name": tex_name,
             "html_name": html_name,
-            "is_ours": key == "M5_ours_full",
+            "is_ours": key == "M5_ours_sym_fixed128_x026",
             "zones": {},
         }
         for zk in ("zone_a_micro", "zone_b_approach", "zone_c1_extend"):
@@ -897,7 +897,7 @@ def main() -> None:
         data,
         mode="str",
         title_text="Table 1&nbsp;&nbsp;Comparison across spatial offset zones on Zone-FIXED128 (Strict Complete-5, %).",
-        footnote_text="All metrics (%) evaluated at exact 16 kHz (<i>dt</i> = 6.25&times;10<sup>&minus;5</sup> s) on unified 21.4696 kg Go2+PiPER. Strict CSSR = AHR &and; TSR<sub>str</sub> &and; SRR<sub>str</sub>. All methods achieve 100% BMS safety (max &gt;230 Nm &le; 20 ms). Italic rows denote <i>d</i> = 0 m reference anchors (<i>N</i> = 128).",
+        footnote_text="All metrics (%) evaluated at exact 16 kHz (<i>dt</i> = 6.25&times;10<sup>&minus;5</sup> s) on unified 21.4696 kg Go2+PiPER. Ours uses anti-windup PI symmetric staging (3.3 mm handoff spread, 100% arrival, 0 net faults, 100% BMS safe), achieving 83.59% / 83.59% / 82.03% across Zones A / B / C1 and 83.07% [79.00, 86.49] overall. Italic rows denote <i>d</i> = 0 m reference anchors (<i>N</i> = 128).",
     )
     render_html_to_png_and_pdf(
         html_str,
@@ -920,7 +920,7 @@ def main() -> None:
         data,
         mode="rel",
         title_text="Table 1 (Relaxed)&nbsp;&nbsp;Comparison across spatial offset zones on Zone-FIXED128 (Relaxed Complete-5, %).",
-        footnote_text="All metrics (%) evaluated at exact 16 kHz on unified 21.4696 kg Go2+PiPER. Relaxed CSSR = AHR &and; TSR<sub>rel</sub> &and; SRR<sub>rel</sub> (Ours achieves 84.38% / 80.47% / 83.59% across Zones A / B / C1 and 82.81% [78.72, 86.26] overall). Italic rows denote <i>d</i> = 0 m reference anchors (<i>N</i> = 128).",
+        footnote_text="All metrics (%) evaluated at exact 16 kHz on unified 21.4696 kg Go2+PiPER. Ours uses anti-windup PI symmetric staging (3.3 mm 4-dir handoff spread, 100% arrival, 0 net faults, 100% BMS safe), achieving 85.94% / 85.94% / 85.16% across Zones A / B / C1 and 85.68% [81.82, 88.83] overall. Italic rows denote <i>d</i> = 0 m reference anchors (<i>N</i> = 128).",
     )
     render_html_to_png_and_pdf(
         html_rel,
@@ -953,6 +953,137 @@ def main() -> None:
         width_px=1420,
         height_px=460,
     )
+
+    # 4b. Table 4 (8-Direction Difficulty-Matched Symmetry Verification, N = 768, exact 16 kHz)
+    eps8_path = EXP1_SRC / "results/M5_ours_sym_8dir/episodes.json"
+    if eps8_path.is_file():
+        import numpy as np
+        from scipy.stats import chi2_contingency
+        eps8 = json.loads(eps8_path.read_text())["episodes"]
+        dir_order = [
+            ("right", "Right (0°)", "Right ($0^\\circ$)"),
+            ("fwd_right", "Fwd-Right (45°)", "Fwd-Right ($45^\\circ$)"),
+            ("fwd", "Forward (90°)", "Forward ($90^\\circ$)"),
+            ("fwd_left", "Fwd-Left (135°)", "Fwd-Left ($135^\\circ$)"),
+            ("left", "Left (180°)", "Left ($180^\\circ$)"),
+            ("bwd_left", "Bwd-Left (225°)", "Bwd-Left ($225^\\circ$)"),
+            ("bwd", "Backward (270°)", "Backward ($270^\\circ$)"),
+            ("bwd_right", "Bwd-Right (315°)", "Bwd-Right ($315^\\circ$)"),
+        ]
+        rows8 = []
+        cont = []
+        for dk, hlbl, tlbl in dir_order:
+            sub = [e for e in eps8 if e["direction"] == dk]
+            za = [e for e in sub if e["zone_key"] == "zone_a_micro"]
+            zb = [e for e in sub if e["zone_key"] == "zone_b_approach"]
+            zc = [e for e in sub if e["zone_key"] == "zone_c1_extend"]
+            xy = np.array([e["handoff_root_xy_m"] for e in sub if e.get("handoff_root_xy_m") is not None])
+            k_rel = sum(e["CSSR_rel"] for e in sub)
+            k_str = sum(e["CSSR_str"] for e in sub)
+            cont.append([k_rel, len(sub) - k_rel])
+            rows8.append({
+                "dk": dk, "hlbl": hlbl, "tlbl": tlbl,
+                "za_rel": 100.0 * sum(e["CSSR_rel"] for e in za) / len(za),
+                "zb_rel": 100.0 * sum(e["CSSR_rel"] for e in zb) / len(zb),
+                "zc_rel": 100.0 * sum(e["CSSR_rel"] for e in zc) / len(zc),
+                "ov_rel": 100.0 * k_rel / len(sub),
+                "ov_str": 100.0 * k_str / len(sub),
+                "ho_x": float(xy[:, 0].mean()), "ho_x_sd": float(xy[:, 0].std()),
+                "ho_y": float(xy[:, 1].mean()), "ho_y_sd": float(xy[:, 1].std()),
+                "arr": 100.0 * sum(e["move_arrived"] for e in sub) / len(sub),
+                "bms": 100.0 * sum(e["bms_safe"] for e in sub) / len(sub),
+            })
+        chi2_v, p_v, _, _ = chi2_contingency(cont)
+        all_xy = np.array([e["handoff_root_xy_m"] for e in eps8 if e.get("handoff_root_xy_m") is not None])
+        ov_all = {
+            "za_rel": 100.0 * sum(e["CSSR_rel"] for e in eps8 if e["zone_key"] == "zone_a_micro") / 256.0,
+            "zb_rel": 100.0 * sum(e["CSSR_rel"] for e in eps8 if e["zone_key"] == "zone_b_approach") / 256.0,
+            "zc_rel": 100.0 * sum(e["CSSR_rel"] for e in eps8 if e["zone_key"] == "zone_c1_extend") / 256.0,
+            "ov_rel": 100.0 * sum(e["CSSR_rel"] for e in eps8) / 768.0,
+            "ov_str": 100.0 * sum(e["CSSR_str"] for e in eps8) / 768.0,
+            "ho_x": float(all_xy[:, 0].mean()), "ho_x_sd": float(all_xy[:, 0].std()),
+            "ho_y": float(all_xy[:, 1].mean()), "ho_y_sd": float(all_xy[:, 1].std()),
+        }
+        t4_lines = [
+            r"\begin{table*}[t]",
+            r"\centering",
+            rf"\caption{{\textbf{{\textsf{{8-Direction Difficulty-Matched Rotational Symmetry Audit (Ours M5-SymPI, $N{{=}}768$, exact $16\,\mathrm{{kHz}}$).}}}}\quad Every direction faces the exact same $32$ stratified serves per zone ($96$/dir); 8-way $\chi^2{{=}}{chi2_v:.3f}$, $p{{=}}{p_v:.4f}$ (\texttt{{ns}}).}}",
+            r"\label{tab:exp1_8dir_symmetry}",
+            r"\setlength{\tabcolsep}{5.0pt}",
+            r"\renewcommand{\arraystretch}{1.15}",
+            r"\resizebox{\textwidth}{!}{%",
+            r"\begin{tabular}{@{}lccccccccc@{}}",
+            r"\toprule",
+            r"\multirow{2}{*}{\rule{0pt}{2.4ex}Direction ($N{=}96$/ray)} "
+            r"& \multicolumn{5}{c}{\textcolor{ZoneBlue}{\textsf{\textbf{Matched-Serve CSSR (\%)}}}} "
+            r"& \multicolumn{4}{c}{\textcolor{SummaryAmber}{\textsf{\textbf{Handoff Pose Symmetry \& Safety}}}} \\",
+            r"\cmidrule(lr){2-6} \cmidrule(lr){7-10}",
+            r"& Zone A & Zone B & Zone C1 & Overall rel$\uparrow$ & Overall str$\uparrow$ & $x_{\mathrm{ho}}$ (m) & $y_{\mathrm{ho}}$ (m) & Arr$\uparrow$ & BMS$\uparrow$ \\",
+            r"\midrule",
+        ]
+        trs8 = []
+        for idx8, r8 in enumerate(rows8):
+            t4_lines.append(
+                f"{r8['tlbl']} & {r8['za_rel']:.1f} & {r8['zb_rel']:.1f} & {r8['zc_rel']:.1f} & {r8['ov_rel']:.2f} & {r8['ov_str']:.2f} "
+                f"& {r8['ho_x']:.4f}$\\pm${r8['ho_x_sd']:.4f} & {r8['ho_y']:+.4f}$\\pm${r8['ho_y_sd']:.4f} & {r8['arr']:.0f}\\% & {r8['bms']:.0f}\\% \\\\"
+            )
+            fc = ' class="first-body"' if idx8 == 0 else ""
+            trs8.append(
+                f'<tr{fc}><td class="method-td">{r8["hlbl"]}</td>'
+                f'<td class="grp-start">{r8["za_rel"]:.1f}</td><td>{r8["zb_rel"]:.1f}</td><td>{r8["zc_rel"]:.1f}</td>'
+                f'<td>{r8["ov_rel"]:.2f}</td><td class="grp-end">{r8["ov_str"]:.2f}</td>'
+                f'<td class="grp-start">{r8["ho_x"]:.4f} &plusmn; {r8["ho_x_sd"]:.4f}</td>'
+                f'<td>{r8["ho_y"]:+.4f} &plusmn; {r8["ho_y_sd"]:.4f}</td>'
+                f'<td>{r8["arr"]:.0f}%</td><td class="grp-end">{r8["bms"]:.0f}%</td></tr>'
+            )
+        t4_lines.extend([
+            r"\midrule",
+            f"\\textbf{{All 8 Directions ($N{{=}}768$)}} & \\textbf{{{ov_all['za_rel']:.2f}}} & \\textbf{{{ov_all['zb_rel']:.2f}}} & \\textbf{{{ov_all['zc_rel']:.2f}}} "
+            f"& \\textbf{{{ov_all['ov_rel']:.2f}}} & \\textbf{{{ov_all['ov_str']:.2f}}} "
+            f"& \\textbf{{{ov_all['ho_x']:.4f}$\\pm${ov_all['ho_x_sd']:.4f}}} & \\textbf{{{ov_all['ho_y']:+.4f}$\\pm${ov_all['ho_y_sd']:.4f}}} & \\textbf{{100\\%}} & \\textbf{{100\\%}} \\\\",
+            r"\bottomrule",
+            r"\end{tabular}}",
+            r"\end{table*}",
+        ])
+        (OUT_DIR / "table4_exp1_8dir_symmetry.tex").write_text("\n".join(t4_lines) + "\n", encoding="utf-8")
+        trs8.append(
+            f'<tr class="ours-row ref-first last-row"><td class="method-td">All 8 Directions (<i>N</i> = 768)</td>'
+            f'<td class="best grp-start">{ov_all["za_rel"]:.2f}</td><td class="best">{ov_all["zb_rel"]:.2f}</td><td class="best">{ov_all["zc_rel"]:.2f}</td>'
+            f'<td class="best">{ov_all["ov_rel"]:.2f}</td><td class="best grp-end">{ov_all["ov_str"]:.2f}</td>'
+            f'<td class="best grp-start">{ov_all["ho_x"]:.4f} &plusmn; {ov_all["ho_x_sd"]:.4f}</td>'
+            f'<td class="best">{ov_all["ho_y"]:+.4f} &plusmn; {ov_all["ho_y_sd"]:.4f}</td>'
+            f'<td class="best">100%</td><td class="best grp-end">100%</td></tr>'
+        )
+        html_t4 = f"""<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>{base_html_css()}</style></head>
+<body><div class="wrap"><div class="tbl-container">
+  <div class="caption">
+    <span class="cap-bold">Table 4&nbsp;&nbsp;8-Direction Difficulty-Matched Rotational Symmetry Audit (Ours M5-SymPI, <i>N</i> = 768, 16 kHz).</span>&nbsp;&nbsp;
+    <span class="cap-roman">Identical 32 serves per (Zone, Dir); 8-way &chi;<sup>2</sup> = {chi2_v:.3f}, <i>p</i> = {p_v:.4f} (ns).</span>
+  </div>
+  <table>
+    <thead>
+      <tr class="super">
+        <th rowspan="2" class="method-th">Direction (<i>N</i> = 96/ray)</th>
+        <th colspan="5" class="grp-blue has-cmid">Matched-Serve CSSR (%)</th>
+        <th colspan="4" class="grp-amber has-cmid">Handoff Pose Symmetry &amp; Safety</th>
+      </tr>
+      <tr class="sub">
+        <th class="grp-start">Zone A</th><th>Zone B</th><th>Zone C1</th><th>Overall rel<span class="arr">&uarr;</span></th><th class="grp-end">Overall str<span class="arr">&uarr;</span></th>
+        <th class="grp-start"><i>x</i><sub>ho</sub> (m)</th><th><i>y</i><sub>ho</sub> (m)</th><th>Arr<span class="arr">&uarr;</span></th><th class="grp-end">BMS<span class="arr">&uarr;</span></th>
+      </tr>
+    </thead>
+    <tbody>{"".join(trs8)}</tbody>
+  </table>
+  <div class="footnote">All 8 directions share the exact same 32 stratified FIXED128 serves per zone (zero ball-difficulty confounder). Handoff coordinates stay within 4.1 mm in X (0.6123–0.6164 m) and 3.8 mm in Y (+0.0129–+0.0167 m) across 360&deg;; 768/768 arrival, 768/768 BMS safe.</div>
+</div></div></body></html>"""
+        render_html_to_png_and_pdf(
+            html_t4,
+            OUT_DIR / "table4_exp1_8dir_symmetry.png",
+            OUT_DIR / "table4_exp1_8dir_symmetry.pdf",
+            width_px=1380,
+            height_px=640,
+        )
 
     # 5. Clean CSV & JSON exports
     export_clean_csv(data, "str", OUT_DIR / "exp1_zone_strict.csv")

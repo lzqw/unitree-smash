@@ -95,6 +95,11 @@ class BasicLocomotionConfig:
     kd_y: float = 0.25
     vy_max: float = 0.38
 
+    # Optional bounded anti-windup integral micro-positioning (default 0.0 preserves legacy behavior bit-for-bit)
+    ki_xy: float = 0.0
+    i_max_mps: float = 0.16
+    i_radius_m: float = 0.18
+
     kp_yaw: float = 1.80
     kd_yaw: float = 0.15
     wz_max: float = 0.70
@@ -371,6 +376,7 @@ class BasicLocomotionPolicy(nn.Module):
         self.register_buffer("last_arm_cmd", torch.zeros((self.num_envs, 6), device=self.device))
         self.register_buffer("arm_cmd_init", torch.zeros(self.num_envs, dtype=torch.bool, device=self.device))
         self.register_buffer("last_vel_cmd", torch.zeros((self.num_envs, 3), device=self.device))
+        self.register_buffer("int_err_xy", torch.zeros((self.num_envs, 2), device=self.device))
         self.register_buffer(
             "q_entry_sym", torch.tensor(q_entry_vals, dtype=torch.float32, device=self.device)
         )
@@ -399,6 +405,7 @@ class BasicLocomotionPolicy(nn.Module):
             self.last_arm_cmd.zero_()
             self.arm_cmd_init.zero_()
             self.last_vel_cmd.zero_()
+            self.int_err_xy.zero_()
         else:
             self.last_raw[ids] = 0.0
             self.tick[ids] = 0
@@ -416,6 +423,7 @@ class BasicLocomotionPolicy(nn.Module):
             self.last_arm_cmd[ids] = 0.0
             self.arm_cmd_init[ids] = False
             self.last_vel_cmd[ids] = 0.0
+            self.int_err_xy[ids] = 0.0
 
     def compute_velocity_command(
         self,
@@ -440,6 +448,18 @@ class BasicLocomotionPolicy(nn.Module):
 
         vx_raw = c.kp_x * err_x_b - c.kd_x * v_b[:, 0]
         vy_raw = c.kp_y * err_y_b - c.kd_y * v_b[:, 1]
+        if c.ki_xy > 0.0:
+            in_i_zone = (pos_err < c.i_radius_m) & (pos_err >= c.deadband_pos_m) & (self.subphase == 0)
+            i_lim = c.i_max_mps / max(c.ki_xy, 1e-6)
+            # Zero-crossing anti-windup reset + gentle leak -> strictly eliminates overshoot
+            same_sign = (self.int_err_xy * d_xy) >= 0.0
+            base_i = torch.where(same_sign, 0.990 * self.int_err_xy, torch.zeros_like(self.int_err_xy))
+            updated_i = (base_i + d_xy * self.dt_s).clamp(-i_lim, i_lim)
+            self.int_err_xy = torch.where(in_i_zone[:, None], updated_i, 0.85 * self.int_err_xy)
+            ix_b = cos_y * self.int_err_xy[:, 0] + sin_y * self.int_err_xy[:, 1]
+            iy_b = -sin_y * self.int_err_xy[:, 0] + cos_y * self.int_err_xy[:, 1]
+            vx_raw = vx_raw + (c.ki_xy * ix_b).clamp(-c.i_max_mps, c.i_max_mps)
+            vy_raw = vy_raw + (c.ki_xy * iy_b).clamp(-c.i_max_mps, c.i_max_mps)
         wz_raw = c.kp_yaw * err_yaw - c.kd_yaw * w_b[:, 2]
 
         vx_fwd = c.vx_max_fwd * torch.tanh(vx_raw / max(c.vx_max_fwd, 1e-4))

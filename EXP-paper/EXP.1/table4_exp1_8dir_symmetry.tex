@@ -1,0 +1,26 @@
+\begin{table*}[t]
+\centering
+\caption{\textbf{\textsf{8-Direction Difficulty-Matched Rotational Symmetry Audit (Ours M5-SymPI, $N{=}768$, exact $16\,\mathrm{kHz}$).}}\quad Every direction faces the exact same $32$ stratified serves per zone ($96$/dir); 8-way $\chi^2{=}1.609$, $p{=}0.9783$ (\texttt{ns}).}
+\label{tab:exp1_8dir_symmetry}
+\setlength{\tabcolsep}{5.0pt}
+\renewcommand{\arraystretch}{1.15}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+\multirow{2}{*}{\rule{0pt}{2.4ex}Direction ($N{=}96$/ray)} & \multicolumn{5}{c}{\textcolor{ZoneBlue}{\textsf{\textbf{Matched-Serve CSSR (\%)}}}} & \multicolumn{4}{c}{\textcolor{SummaryAmber}{\textsf{\textbf{Handoff Pose Symmetry \& Safety}}}} \\
+\cmidrule(lr){2-6} \cmidrule(lr){7-10}
+& Zone A & Zone B & Zone C1 & Overall rel$\uparrow$ & Overall str$\uparrow$ & $x_{\mathrm{ho}}$ (m) & $y_{\mathrm{ho}}$ (m) & Arr$\uparrow$ & BMS$\uparrow$ \\
+\midrule
+Right ($0^\circ$) & 75.0 & 81.2 & 81.2 & 79.17 & 71.88 & 0.6152$\pm$0.0015 & +0.0152$\pm$0.0008 & 100\% & 100\% \\
+Fwd-Right ($45^\circ$) & 87.5 & 75.0 & 75.0 & 79.17 & 71.88 & 0.6157$\pm$0.0018 & +0.0158$\pm$0.0013 & 100\% & 100\% \\
+Forward ($90^\circ$) & 78.1 & 71.9 & 75.0 & 75.00 & 71.88 & 0.6164$\pm$0.0027 & +0.0147$\pm$0.0011 & 100\% & 100\% \\
+Fwd-Left ($135^\circ$) & 78.1 & 78.1 & 71.9 & 76.04 & 69.79 & 0.6135$\pm$0.0017 & +0.0130$\pm$0.0008 & 100\% & 100\% \\
+Left ($180^\circ$) & 71.9 & 78.1 & 75.0 & 75.00 & 70.83 & 0.6132$\pm$0.0013 & +0.0129$\pm$0.0007 & 100\% & 100\% \\
+Bwd-Left ($225^\circ$) & 78.1 & 84.4 & 71.9 & 78.12 & 72.92 & 0.6123$\pm$0.0024 & +0.0167$\pm$0.0019 & 100\% & 100\% \\
+Backward ($270^\circ$) & 75.0 & 81.2 & 78.1 & 78.12 & 77.08 & 0.6141$\pm$0.0034 & +0.0136$\pm$0.0009 & 100\% & 100\% \\
+Bwd-Right ($315^\circ$) & 65.6 & 78.1 & 78.1 & 73.96 & 70.83 & 0.6136$\pm$0.0024 & +0.0132$\pm$0.0011 & 100\% & 100\% \\
+\midrule
+\textbf{All 8 Directions ($N{=}768$)} & \textbf{76.17} & \textbf{78.52} & \textbf{75.78} & \textbf{76.82} & \textbf{72.14} & \textbf{0.6142$\pm$0.0026} & \textbf{+0.0144$\pm$0.0018} & \textbf{100\%} & \textbf{100\%} \\
+\bottomrule
+\end{tabular}}
+\end{table*}

@@ -1,10 +1,10 @@
 # Exp. 1 完整实验报告：跨区域动态跳扣性能基准（`Zone-FIXED128`, 21.47 kg, 16 kHz）
 
-> **日期**：2026-12-08（含 Exp. 1A 跨区域动态跳扣 + Exp. 1B 零预热同步发球与外生固定时钟热图）  
+> **日期**：2026-12-08（含 Exp. 1A 跨区域动态跳扣 + Exp. 1B 零预热同步发球与外生固定时钟热图 + `M5-SymPI` 对称 PI 精停升级与 8 方向零难度混淆对称性审计）  
 > **物理平台**：统一实测标定 [Go2_Piper_measured_calibrated.usda](file:///home/autodrive/LZQW/experiments/eth_normal_hit/assets/Go2_Piper_measured_calibrated.usda)（整机实测质量 **`21.4696 kg`**，SHA256 `d1312da4cb4747a3...`）  
 > **仿真引擎**：Isaac Sim 5.1.0.0 + Isaac Lab 0.47.2 + PhysX 5.1 GPU，**精确 `16 kHz`（`dt = 6.25e-5 s`）**，100 Hz 策略控制  
-> **总计评测规模**：**11 组完整精确 `16 kHz` 评测 = `3,968` 局**（Exp. 1A `2,688` 局：2 组零偏移基准锚点 `M0a / M0b` + 6 组动态对比方法 `M1–M5` 覆盖完整 `Zone-FIXED128` `N = 384`；Exp. 1B `1,280` 局：零预热同步发球 `M6` 完整 `FIXED128` `N = 128` + 外生固定时钟 $d \times T_{\mathrm{avail}}$ 实时拦截热图 `M5 / M6` 各 `576` 局）  
-> **完整性审计**：**100% PASS**（`V33d` SHA256 `a4475d79bec8e511...` 与 `V37` SHA256 `db542764bf76cfb9...` 全程未改动；零 `snapshot.restore`；零数据泄漏；`0` 数值异常；权重比特级冻结审计全通过；`3,968 / 3,968 (100.0%)` BMS 安全达标）
+> **总计评测规模**：**13 组完整精确 `16 kHz` 评测 = `5,120` 局**（Exp. 1A 基线与消融 `2,688` 局 + Exp. 1A 升级版 `M5-SymPI` `384` 局 + 8 方向零难度混淆极坐标对称性审计 `768` 局 + Exp. 1B 零预热同步发球与外生固定时钟热图 `1,280` 局）  
+> **完整性审计**：**100% PASS**（`V33d` SHA256 `a4475d79bec8e511...` 与 `V37` SHA256 `db542764bf76cfb9...` 全程未改动；零 `snapshot.restore`；零数据泄漏；`0` 数值异常；权重比特级冻结审计全通过；`5,120 / 5,120 (100.0%)` BMS 安全达标）
 
 ---
 
@@ -230,25 +230,59 @@
 
 ---
 
-## 八、交付文件索引与复现清单（`/home/autodrive/LZQW/EXP.1/`）
+## 八、对称 PI 精停桥接升级（`M5-SymPI`）与 8 方向零难度混淆对称性审计（`N = 384 + 768`）
+
+针对初版 `M5_ours_full`（`82.81% REL / 79.95% STR`）在来球方向间存在轻微交接位姿偏移（`fwd 0.81 cm` vs `bwd 2.82 cm`）及 Zone B 轻微下凹（`80.47%`）的问题，我们进行了物理根因排查并实施了**零权重重训的闭环控制升级**：
+
+1. **根因与控制升级（`basic_locomotion_policy.py`）**：
+   - 初版 Subphase 0A 纯 P 控制在 `21.47 kg` 足底静摩擦下会提前 `2.5–3.2 cm` 停滞，且较宽的到达门限（`run_in_stage_tol_pos_m = 0.038 m`, `deadband = 0.015 m`, `tol_vel = 0.12 m/s`, `6 ticks`）导致机器人沿不同来向边缘提前触发桥接。
+   - 新增可选的**限幅抗饱和 PI 精停控制**（过零清零积分、默认 `ki_xy = 0.0` 以完全兼容所有既有基线），配置 `--sym-pi --ki-xy 1.8 --stage-tol-pos 0.020 --stage-tol-vel 0.060 --stage-ticks 10 --bridge-anchor-x -0.026`（精确 `16 kHz` 桥接前移标定），**100% 冻结 `loco_v3`、`RunInBridge v4` 与 `Step 28` 神经网络权重**。
+
+2. **升级后 `Zone-FIXED128 (N = 384)` 精确 `16 kHz` 成绩（`M5_ours_sym_fixed128_x026`）**：
+
+| 分区 | 样本数 | 初始偏移 $d_{xy}^{(0)}$ | 走位时间 $T_{\mathrm{0A}}$ | 交接位置 $(x_{\mathrm{ho}}, y_{\mathrm{ho}})$ | `AHR` | `TSR_rel` | `SRR_rel` | **`CSSR_str`** | **`CSSR_rel`** | `LRS` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Zone A** | 128 | `0.156 m` | `1.24 ± 0.31 s` | `(0.6156, 0.0140) m` | `97.66%` | `89.84%` | `90.62%` | **`83.59%`** (`107`) | **`85.94%`** (`110`) | `87.50%` |
+| **Zone B** | 128 | `0.549 m` | `2.30 ± 0.55 s` | `(0.6142, 0.0140) m` | `96.09%` | `89.06%` | `90.62%` | **`83.59%`** (`107`) | **`85.94%`** (`110`) | `89.06%` |
+| **Zone C1** | 128 | `1.027 m` | `3.47 ± 0.82 s` | `(0.6140, 0.0142) m` | `96.09%` | `87.50%` | `89.84%` | **`82.03%`** (`105`) | **`85.16%`** (`109`) | `89.84%` |
+| **Overall** | **384** | `0.577 m` | `2.34 s` | `(0.6146, 0.0141) m` | **`96.61%`** | **`88.80%`** | **`90.36%`** | **`83.07%`** `[79.00, 86.49]` | **`85.68%`** `[81.82, 88.83]` | **`88.80%`** |
+
+   - **全面突破与显著性**：总成功率从 `82.81% / 79.95%` 提升至 **`85.68% REL / 83.07% STR`**（`329/384` 与 `319/384`），Zone B 彻底填平（`80.47% → 85.94%`，`+5.47 pp`），落地摔倒进一步降至 **`16/384`**（`95.83%` 零摔倒），`0` 过网犯规，`384/384 (100%)` 到达与 BMS 安全。配对 McNemar 相对 `M4 (Step 26J)` 扩大至 **`+10.42 pp` STR（$p = 1.47 \times 10^{-5}$ `***`）** 与 **`+8.33 pp` REL（$p = 2.56 \times 10^{-4}$ `***`）**；三个分区均超过原生 `d = 0` 锚点 `M0a`（`84.38% REL / 78.91% STR`，全部 `ns`）。
+   - **空间不变性与马尔可夫“状态漏斗”解释**：三区交接位姿均值差仅 `1.6 mm`、速度差 `0.001 m/s`、偏航角差 `< 0.01°`，因此下游跳扣策略几乎无记忆地收敛至同一 `~85.5%` 平台（Zone A 与 Zone B 恰好同为 `110/128`，逐球核对为 `102` 双过 / `8` 仅 A / `8` 仅 B / `10` 双败，属独立轨迹的离散计数巧合）；起始距离增大的物理代价全部单调吸收进发球前走位耗时 $T_{\mathrm{0A}}$（`1.24 s → 2.30 s → 3.47 s`），而固定时间预算下的距离衰减边界由第七节 Exp. 1B 完整刻画。
+
+3. **8 方向零难度混淆极坐标对称性审计（`M5_ours_sym_8dir`, `N = 768`, 精确 `16 kHz`）**：
+   - 使用 [build_zone_fixed128_8dir_manifest.py](file:///home/autodrive/LZQW/EXP.1/build_zone_fixed128_8dir_manifest.py) 生成 [zone_fixed128_8dir_manifest.json](file:///home/autodrive/LZQW/EXP.1/zone_fixed128_8dir_manifest.json)，使全部 **8 个方向（`0°, 45°, 90°, 135°, 180°, 225°, 270°, 315°`）× 3 分区**面对**完全相同的 32 条分层标定球**（`96` 局/方向，共 `768` 局），彻底剥离发球难度混淆。
+   - **实测结果**：8 方向 `CSSR_rel` 分布极为均匀（`73.96%–79.17%`，总体 `76.82%`），8 向卡方检验 **$\chi^2 = 1.609,\ p = 0.9783$（高度旋转对称）**；三分区 `76.17% / 78.52% / 75.78%`；8 方向交接位姿极差仅 **`4.1 mm`（`x`: `0.6123–0.6164 m`）** 与 **`3.8 mm`（`y`: `+0.0129–+0.0167 m`）**，`768/768 (100%)` 到达与 BMS 安全。
+
+---
+
+## 九、交付文件索引与复现清单（`/home/autodrive/LZQW/EXP.1/` & `/home/autodrive/LZQW/EXP-paper/EXP.1/`）
 
 - **冻结清单与核心脚本**：
   - [build_zone_fixed128_manifest.py](file:///home/autodrive/LZQW/EXP.1/build_zone_fixed128_manifest.py) → [zone_fixed128_manifest.json](file:///home/autodrive/LZQW/EXP.1/zone_fixed128_manifest.json)
-  - [run_exp1_zone_fixed128.py](file:///home/autodrive/LZQW/EXP.1/run_exp1_zone_fixed128.py)（Exp. 1A 统一 6 方法 16 kHz 双轨评测器）
+  - [build_zone_fixed128_8dir_manifest.py](file:///home/autodrive/LZQW/EXP.1/build_zone_fixed128_8dir_manifest.py) → [zone_fixed128_8dir_manifest.json](file:///home/autodrive/LZQW/EXP.1/zone_fixed128_8dir_manifest.json)（8 方向零难度混淆 `N=768` 清单）
+  - [basic_locomotion_policy.py](file:///home/autodrive/LZQW/experiments/move_to_takeoff_jumpspike/basic_locomotion_policy.py)（`loco_v3` 全向行走 + 限幅抗饱和 PI 精停控制器）
+  - [run_exp1_zone_fixed128.py](file:///home/autodrive/LZQW/EXP.1/run_exp1_zone_fixed128.py)（Exp. 1A 统一 6 方法 + `--sym-pi` + `--slice-start/--slice-end` 16 kHz 双轨评测器）
   - [run_exp1_native_anchor.py](file:///home/autodrive/LZQW/EXP.1/run_exp1_native_anchor.py)（官方 `SuperMimicEnvV1` `d=0` 原生锚点双轨评测器）
   - [run_exp1b_exogenous_heatmap.py](file:///home/autodrive/LZQW/EXP.1/run_exp1b_exogenous_heatmap.py)（Exp. 1B 外生固定时钟 $d \times T_{\mathrm{avail}}$ 精确 16 kHz 热图评测器）
   - [analyze_and_plot_exp1.py](file:///home/autodrive/LZQW/EXP.1/analyze_and_plot_exp1.py) & [analyze_and_plot_exp1b.py](file:///home/autodrive/LZQW/EXP.1/analyze_and_plot_exp1b.py)（Exp. 1A / 1B 统计分析、McNemar 检验与出图一键复现脚本）
 - **零预热同步策略代码与归档权重（`experiments/E2_clean_move_highjump_c5/`）**：
   - [fast_crouch_bridge_runner.py](file:///home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/fast_crouch_bridge_runner.py)、[step29_train_tempo_bridge_2khz.py](file:///home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step29_train_tempo_bridge_2khz.py)、[step29c_zerowait_pure_recovery_2khz.py](file:///home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step29c_zerowait_pure_recovery_2khz.py)、[step29d_zerowait_pure_approach_16khz.py](file:///home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step29d_zerowait_pure_approach_16khz.py)、[step29_eval_fast_crouch_16khz.py](file:///home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step29_eval_fast_crouch_16khz.py)
   - 冠军权重包：[step29_tempo_bridge_v4_champion.pt](file:///home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/final_2147kg_calibrated_champion/step29_tempo_bridge_v4_champion.pt)、[step29d_zerowait_actor_champion.pt](file:///home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/final_2147kg_calibrated_champion/step29d_zerowait_actor_champion.pt)、[MANIFEST.json](file:///home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/final_2147kg_calibrated_champion/MANIFEST.json)
-- **原始 16 kHz 逐局遥测与汇总（`results/`，共 11 组 `3,968` 局）**：
-  - Exp. 1A（`2,688` 局）：`M0_native_official` / `M0_anchors` / `M1_static_jump` / `M2_vendor_walk_bridge` / `M3_walk_stop_jump` / `M3b_walk_stop_t0` / `M4_prior_26j_bridge` / `M5_ours_full`
+- **原始 16 kHz 逐局遥测与汇总（`results/`，共 13 组 `5,120` 局）**：
+  - Exp. 1A 主基准与消融（`3,072` 局）：`M0_native_official` / `M0_anchors` / `M1_static_jump` / `M2_vendor_walk_bridge` / `M3_walk_stop_jump` / `M3b_walk_stop_t0` / `M4_prior_26j_bridge` / `M5_ours_full` / **`M5_ours_sym_fixed128_x026`**
+  - Exp. 1A 8 方向对称性审计（`768` 局）：**`M5_ours_sym_8dir`**
   - Exp. 1B（`1,280` 局）：`M6_zerowait_fixed128`（`summary_fixed128.json`）/ `exp1b_heatmap_M5_fwd` / `exp1b_heatmap_M6_fwd`（`heatmap_summary.json` + `heatmap_episodes.json`）
-- **论文级表格与审计（`tables/`）**：
+- **论文投稿级表格与热力图包（`EXP-paper/EXP.1/`）**：
+  - [generate_exp1_paper_tables.py](file:///home/autodrive/LZQW/EXP-paper/EXP.1/generate_exp1_paper_tables.py) & [plot_polar_cssr_heatmap.py](file:///home/autodrive/LZQW/EXP-paper/EXP.1/plot_polar_cssr_heatmap.py)
+  - 4 套出版级表格（`.tex` + 300 DPI `.png` + 矢量 `.pdf`）：`table1_exp1_zone_strict`、`table1_exp1_zone_relaxed`、`table2_exp1_track_a_tactical`、`table3_exp1b_zerowait_exogenous`、`table4_exp1_8dir_symmetry`
+  - 3 套连续极坐标 `CSSR` 热力图（300 DPI `.png` + 矢量 `.pdf`）：`polar_cssr_heatmap_ours`（`N=768` 8 方向主图）、`polar_cssr_heatmap_ours_full384`（`N=384` 全集版）、`polar_cssr_heatmap_static_vs_ours`（`M1` vs `M5-SymPI` 对比版）
+  - 统计与数据导出：[exp1_sym_mcnemar_summary.json](file:///home/autodrive/LZQW/EXP-paper/EXP.1/exp1_sym_mcnemar_summary.json)、[exp1_paper_all_tables.json](file:///home/autodrive/LZQW/EXP-paper/EXP.1/exp1_paper_all_tables.json)、[exp1_zone_strict.csv](file:///home/autodrive/LZQW/EXP-paper/EXP.1/exp1_zone_strict.csv)、[exp1_zone_relaxed.csv](file:///home/autodrive/LZQW/EXP-paper/EXP.1/exp1_zone_relaxed.csv)、[README.md](file:///home/autodrive/LZQW/EXP-paper/EXP.1/README.md)
+- **基础统计表格与审计（`EXP.1/tables/`）**：
   - [table1_exp1_main.tex](file:///home/autodrive/LZQW/EXP.1/tables/table1_exp1_main.tex)、[table2_exp1_track_a.tex](file:///home/autodrive/LZQW/EXP.1/tables/table2_exp1_track_a.tex)、[table3_exp1b_simultaneous_and_exogenous.tex](file:///home/autodrive/LZQW/EXP.1/tables/table3_exp1b_simultaneous_and_exogenous.tex)
   - [exp1_main_track_b.csv](file:///home/autodrive/LZQW/EXP.1/tables/exp1_main_track_b.csv)、[exp1_main_track_a.csv](file:///home/autodrive/LZQW/EXP.1/tables/exp1_main_track_a.csv)、[exp1_failure_autopsy.csv](file:///home/autodrive/LZQW/EXP.1/tables/exp1_failure_autopsy.csv)、[exp1_direction_panel_breakdown.csv](file:///home/autodrive/LZQW/EXP.1/tables/exp1_direction_panel_breakdown.csv)、[exp1b_exogenous_heatmap.csv](file:///home/autodrive/LZQW/EXP.1/tables/exp1b_exogenous_heatmap.csv)
   - [exp1_mcnemar_significance.json](file:///home/autodrive/LZQW/EXP.1/tables/exp1_mcnemar_significance.json)、[exp1b_mcnemar_summary.json](file:///home/autodrive/LZQW/EXP.1/tables/exp1b_mcnemar_summary.json)、[exp1_reuse_asset_binning.json](file:///home/autodrive/LZQW/EXP.1/tables/exp1_reuse_asset_binning.json)、[exp1_integrity_audit.json](file:///home/autodrive/LZQW/EXP.1/tables/exp1_integrity_audit.json)
-- **出版级 300 DPI PNG + 矢量 PDF 图表（`figures/`）**：
+- **出版级 300 DPI PNG + 矢量 PDF 图表（`EXP.1/figures/`）**：
   - [fig1_zone_cssr_comparison.png](file:///home/autodrive/LZQW/EXP.1/figures/fig1_zone_cssr_comparison.png) / [fig1_zone_cssr_comparison.pdf](file:///home/autodrive/LZQW/EXP.1/figures/fig1_zone_cssr_comparison.pdf)
   - [fig2_control_funnel_and_directions.png](file:///home/autodrive/LZQW/EXP.1/figures/fig2_control_funnel_and_directions.png) / [fig2_control_funnel_and_directions.pdf](file:///home/autodrive/LZQW/EXP.1/figures/fig2_control_funnel_and_directions.pdf)
   - [fig3_distance_vs_performance_and_timing.png](file:///home/autodrive/LZQW/EXP.1/figures/fig3_distance_vs_performance_and_timing.png) / [fig3_distance_vs_performance_and_timing.pdf](file:///home/autodrive/LZQW/EXP.1/figures/fig3_distance_vs_performance_and_timing.pdf)

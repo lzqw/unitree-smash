@@ -167,6 +167,13 @@ def main() -> None:
     parser.add_argument("--move-timeout-s", type=float, default=10.0)
     parser.add_argument("--episode-length-s", type=float, default=18.5)
     parser.add_argument("--bridge-anchor-x", type=float, default=-0.030)
+    parser.add_argument("--sym-pi", action="store_true", help="Enable anti-windup PI symmetric staging gate (eliminates directional handoff bias)")
+    parser.add_argument("--ki-xy", type=float, default=1.8)
+    parser.add_argument("--stage-tol-pos", type=float, default=0.020)
+    parser.add_argument("--stage-tol-vel", type=float, default=0.060)
+    parser.add_argument("--stage-ticks", type=int, default=10)
+    parser.add_argument("--slice-start", type=int, default=0, help="Optional trial slice start index")
+    parser.add_argument("--slice-end", type=int, default=0, help="Optional trial slice end index (0=all)")
     parser.add_argument("--seed", type=int, default=882072)
     parser.add_argument("--smoke-n", type=int, default=0, help="If >0, run only first N trials per zone for fast smoke test")
     parser.add_argument("--physics-device", default="cuda:0")
@@ -379,6 +386,10 @@ def main() -> None:
                 })
     else:
         raw_trials = manifest["trials"]
+        if args.slice_end > 0:
+            raw_trials = raw_trials[args.slice_start : args.slice_end]
+        elif args.slice_start > 0:
+            raw_trials = raw_trials[args.slice_start :]
         if args.smoke_n > 0:
             picked = []
             for zk in ("zone_a_micro", "zone_b_approach", "zone_c1_extend"):
@@ -523,6 +534,20 @@ def main() -> None:
             use_crouch_run_in=False, run_in_stage_tol_pos_m=0.042,
             run_in_stage_tol_yaw_rad=0.070, run_in_stage_tol_vel_mps=0.14, run_in_stage_ticks=6,
         )
+    elif args.sym_pi:
+        loco_cfg = BasicLocomotionConfig(
+            kp_x=2.60, kd_x=0.25, vx_max_fwd=0.72, vx_max_bwd=0.52,
+            kp_y=2.60, kd_y=0.25, vy_max=0.46, ki_xy=float(args.ki_xy), i_max_mps=0.18, i_radius_m=0.20,
+            kp_yaw=2.50, kd_yaw=0.20, wz_max=0.85,
+            deadband_pos_m=0.004, deadband_yaw_rad=0.010, ramp_delay_s=0.04, ramp_duration_s=0.18,
+            walk_actor_gain=1.0, thigh_offset_rad=0.0, front_rear_thigh_bias_rad=0.0,
+            calf_offset_rad=0.0, roll_hip_gain=0.0, arm_prepose_mode="neutral",
+            tol_pos_m=0.030, tol_yaw_rad=0.050, tol_vel_mps=0.12, settle_ticks=12,
+            settle_leg_blend_alpha=0.0, move_timeout_s=float(args.move_timeout_s),
+            use_crouch_run_in=False, run_in_stage_tol_pos_m=float(args.stage_tol_pos),
+            run_in_stage_tol_yaw_rad=0.030, run_in_stage_tol_vel_mps=float(args.stage_tol_vel),
+            run_in_stage_ticks=int(args.stage_ticks),
+        )
     else:
         loco_cfg = BasicLocomotionConfig(
             kp_x=2.40, kd_x=0.25, vx_max_fwd=0.72, vx_max_bwd=0.52,
@@ -564,6 +589,7 @@ def main() -> None:
     peak_racket_z = torch.zeros(total_lanes, device=device)
     max_body_x_move = torch.full((total_lanes,), -9.9, device=device)
     t_enter_0b = torch.full((total_lanes,), -1.0, device=device)
+    ho_root_xy_ep0 = torch.full((total_lanes, 2), float("nan"), device=device)
     bms_guard = Go2BMS69SoCGuard(total_lanes, act_state["leg_ids"], device, dt_s=0.01)
 
     cursor = len(env.rally_records)
@@ -620,6 +646,9 @@ def main() -> None:
                 handoff_mask = in_move & ((move_info["settled_ready"] & ((walk_tick % 2) == 0)) | move_info["timed_out"])
                 if bool(handoff_mask.any()):
                     hids = torch.where(handoff_mask)[0]
+                    h_ep0 = hids[ep0_active[hids]]
+                    if h_ep0.numel():
+                        ho_root_xy_ep0[h_ep0] = (env.robot.data.root_link_pos_w[h_ep0, :2] - env.scene.env_origins[h_ep0, :2])
                     env.trigger_handoff(
                         hids, arrived=move_info["settled_ready"][hids],
                         timed_out=move_info["timed_out"][hids] & ~move_info["settled_ready"][hids],
@@ -795,6 +824,7 @@ def main() -> None:
             "case_id": tr["case_id"],
             "panel": tr["panel"],
             "direction": tr["direction"],
+            "direction_deg": tr.get("direction_deg", None),
             "d_xy_m": tr["d_xy_m"],
             "d_ball_ready_m": tr["d_ball_ready_m"],
             "start_xy_m": tr["start_xy_m"],
@@ -829,6 +859,7 @@ def main() -> None:
             "T_pre_total_s": round(t_pre, 3),
             "T_jump_s": round(t_jump_act, 4) if t_jump_act is not None else None,
             "handoff_pos_err_cm": round(ho_err_m * 100.0, 2) if math.isfinite(ho_err_m) else None,
+            "handoff_root_xy_m": [round(float(ho_root_xy_ep0[i, 0].item()), 4), round(float(ho_root_xy_ep0[i, 1].item()), 4)] if torch.isfinite(ho_root_xy_ep0[i]).all() else None,
             "handoff_yaw_err_deg": round(ho_yaw, 2) if math.isfinite(ho_yaw) else None,
             "handoff_vel_mps": round(ho_vel, 3) if math.isfinite(ho_vel) else None,
             "max_body_x_move_m": round(float(max_body_x_move[i].item()), 4) if float(max_body_x_move[i].item()) > -5.0 else 0.0,
@@ -840,6 +871,7 @@ def main() -> None:
         })
 
     # Aggregate by zone, direction, panel, and overall
+    all_dir_keys = list(dict.fromkeys(r["direction"] for r in ep_rows))
     zone_keys = list(dict.fromkeys(r["zone_key"] for r in ep_rows))
     by_zone = {}
     for zk in zone_keys:
@@ -849,7 +881,7 @@ def main() -> None:
             "by_panel": {pnl: summarize_subset([r for r in zrows if r["panel"] == pnl]) for pnl in ("A", "B")},
             "by_direction": {
                 dn: summarize_subset([r for r in zrows if r["direction"] == dn])
-                for dn in ("fwd", "bwd", "left", "right")
+                for dn in all_dir_keys
                 if any(r["direction"] == dn for r in zrows)
             },
         }
@@ -857,7 +889,7 @@ def main() -> None:
     overall_all = summarize_subset(ep_rows)
     by_dir_all = {
         dn: summarize_subset([r for r in ep_rows if r["direction"] == dn])
-        for dn in ("fwd", "bwd", "left", "right")
+        for dn in all_dir_keys
         if any(r["direction"] == dn for r in ep_rows)
     }
 

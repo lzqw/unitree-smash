@@ -30,33 +30,58 @@ EXP1_SRC = Path("/home/autodrive/LZQW/EXP.1/results")
 OUT_DIR = Path("/home/autodrive/LZQW/EXP-paper/EXP.1")
 
 # Refined light-gray palette (zero harsh black anywhere!)
-# Light-gray lines/text on dark forest-green interior vs readable soft-gray on white exterior
-GRAY_RING_DASH = "#BFC7CF"       # Unified crisp light gray for ALL 3 dashed rings (Zone A, B, C1)
-GRAY_RING_LIGHTBG = "#9FA7AF"    # Unified light-medium gray for dashed rings over pale cream (M1 panel)
-GRAY_SPOKE = "#BDC5CD"           # Light gray for 45° radial dashed spokes
-GRAY_OUTER_FRAME = "#A4ACB4"     # Soft light-medium gray for outer circular frame & colorbar box
-GRAY_TEXT_INNER = "#E4E9EE"      # Clean light gray for text inside dark green (Zone A/B/C1 & Nominal)
-GRAY_TEXT_OUTER = "#7E868E"      # Refined light-medium gray for outer text on white (angles, dirs, C2, CSSR)
-GRAY_ARROW = "#8A929A"           # Refined light gray for directional arrows (Net/Forward, Backward, Left, Right)
-GRAY_DOT = "#DCE2E8"             # Light gray center dot at Nominal Ready Pose
+# Light-gray lines/text on deep emerald interior vs readable soft-gray on white exterior
+GRAY_RING_DASH = "#D2DAE0"       # Unified crisp light silver-gray for ALL 3 dashed rings (Zone A, B, C1)
+GRAY_RING_LIGHTBG = "#9FA8B0"    # Unified light-medium gray for dashed rings over pale ivory (M1 panel)
+GRAY_SPOKE = "#C4CCD4"           # Refined light gray for 45° radial dashed spokes
+GRAY_OUTER_FRAME = "#A8B1B9"     # Soft light-medium gray for outer circular frame & colorbar box
+GRAY_TEXT_INNER = "#ECF0F3"      # Clean luminous light gray for text over deep emerald interior
+GRAY_TEXT_OUTER = "#7E8790"      # Refined light-medium gray for outer text on white (angles, dirs, C2, CSSR)
+GRAY_ARROW = "#8D969F"           # Refined light gray for directional arrows (Net/Forward, Backward, Left, Right)
+GRAY_DOT = "#E2E7EC"             # Light gray center dot at Nominal Ready Pose
+
+
+def build_editorial_emerald_cmap() -> mcolors.LinearSegmentedColormap:
+    """High-end editorial botanical sage-to-deep-emerald continuous colormap (Nature/Science style).
+    Strictly monotonic lightness: higher CSSR (%) -> deeper, richer evergreen-teal, never muddy black.
+    """
+    stops = [
+        (0.00, "#FAFBF7"),  # Warm alabaster ivory
+        (0.15, "#EDF4EB"),  # Pale mist sage
+        (0.30, "#D3E7D6"),  # Soft celadon
+        (0.45, "#A8D1B8"),  # Muted sage-jade
+        (0.60, "#72B395"),  # Refined eucalyptus-emerald
+        (0.75, "#3E8E72"),  # Rich jade-pine
+        (0.88, "#1F6B56"),  # Deep botanical emerald-teal
+        (1.00, "#0E4538"),  # Luxurious deep evergreen
+    ]
+    return mcolors.LinearSegmentedColormap.from_list("EditorialEmerald", stops, N=512)
 
 
 def load_polar_samples(method_dir: str, include_m0a: bool = True, metric_key: str = "CSSR_rel") -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Load exact 16 kHz episode outcomes (r, theta, y_pct, weight)."""
+    """Load exact 16 kHz episode outcomes (r, theta, y_pct, weight). Supports both 4-dir and 8-dir manifests."""
     eps = json.loads((EXP1_SRC / method_dir / "episodes.json").read_text())["episodes"]
     rs, thetas, ys, ws = [], [], [], []
-    dir_base_deg = {"right": 0.0, "fwd": 90.0, "left": 180.0, "bwd": 270.0}
+    dir_base_deg = {
+        "right": 0.0,
+        "fwd_right": 45.0,
+        "fwd": 90.0,
+        "fwd_left": 135.0,
+        "left": 180.0,
+        "bwd_left": 225.0,
+        "bwd": 270.0,
+        "bwd_right": 315.0,
+    }
 
     for e in eps:
         r = float(e["d_xy_m"])
         d = e["direction"]
-        # Use exact polar angle for net-safe circle-projected backward episodes;
-        # canonical orthogonal direction angle for the exact orthogonal rays
         if e.get("net_safe_circle_projected", False):
             x0, y0 = float(e["start_xy_m"][0]), float(e["start_xy_m"][1])
-            # Backward start is (+x0, y0) where +x0 corresponds to bwd (270°), +y0 to right (0°)
-            ang = math.atan2(-x0, y0)  # +x0 -> -pi/2 (270°), +y0 -> 0 (0°), -y0 -> pi (180°)
+            ang = math.atan2(-x0, y0)
             th = ang % (2.0 * math.pi)
+        elif e.get("direction_deg") is not None:
+            th = math.radians(float(e["direction_deg"]))
         else:
             th = math.radians(dir_base_deg[d])
         rs.append(r)
@@ -67,7 +92,6 @@ def load_polar_samples(method_dir: str, include_m0a: bool = True, metric_key: st
     if include_m0a:
         m0a = json.loads((EXP1_SRC / "M0_native_official/episodes.json").read_text())["episodes"]
         mean_m0a = 100.0 * sum(1 for e in m0a if e[metric_key]) / len(m0a)
-        # Anchor r=0 cleanly with equivalent local sample weight (~16 pseudo-trials across 360°)
         for k in range(16):
             rs.append(0.0)
             thetas.append(2.0 * math.pi * k / 16.0)
@@ -132,11 +156,21 @@ def draw_polar_panel(
     bg_circle = plt.Circle((0.0, 0.0), r_outer, facecolor="#FAFBF8", edgecolor="none", zorder=0)
     ax.add_patch(bg_circle)
 
-    # 2. Smooth banded YlGn contourf strictly over the evaluated r <= 1.25 m domain
-    cf = ax.contourf(X, Y, Z, levels=levels, cmap=cmap, norm=norm, extend="neither", antialiased=True, zorder=1)
-    # Clip contourf cleanly to r <= 1.25 m
+    # 2. Silky continuous high-resolution gradient fill strictly over evaluated r <= 1.25 m domain
+    # Use pcolormesh (smooth continuous shading, zero discrete contour staircasing!) clipped to r <= 1.25 m
+    mesh = ax.pcolormesh(X, Y, Z, cmap=cmap, norm=norm, shading="gouraud", rasterized=True, zorder=1)
     clip_circle = plt.Circle((0.0, 0.0), 1.25, transform=ax.transData)
-    cf.set_clip_path(clip_circle)
+    mesh.set_clip_path(clip_circle)
+    # Ultra-subtle hairline iso-contours (every 10%) for understated scientific precision without hard cliffs
+    ax.contour(
+        X, Y, Z,
+        levels=[20, 40, 60, 75, 80, 85, 90],
+        colors=["#FFFFFF" if dark_interior else "#6E8579"],
+        linewidths=0.55,
+        alpha=0.18 if dark_interior else 0.22,
+        zorder=2,
+    )
+    cf = mesh
 
     # 3. 8 radial 45-degree dashed spokes in light gray
     for deg in range(0, 360, 45):
@@ -309,51 +343,50 @@ def main() -> None:
         "mathtext.fontset": "stix",
     })
 
-    # 10 discrete smooth YlGn bands from 0 to 100 (higher CSSR = darker green)
-    levels = np.linspace(0.0, 100.0, 11)
-    cmap = plt.get_cmap("YlGn", 10)
-    norm = mcolors.BoundaryNorm(levels, ncolors=cmap.N, clip=True)
+    # Silky 512-level continuous editorial botanical-emerald gradient (higher CSSR = deeper green)
+    levels = np.linspace(0.0, 100.0, 129)
+    cmap = build_editorial_emerald_cmap()
+    norm = mcolors.Normalize(vmin=0.0, vmax=100.0, clip=True)
 
-    # --- Load REAL measured exact 16 kHz Zone-FIXED128 data ---
-    rs_ours, th_ours, y_ours, w_ours = load_polar_samples("M5_ours_full", include_m0a=True, metric_key="CSSR_rel")
-    R, TH, Z_ours = evaluate_polar_kde(rs_ours, th_ours, y_ours, w_ours)
+    # --- Load REAL measured exact 16 kHz 8-Direction Difficulty-Matched data (N = 768, p = 0.9783!) ---
+    rs_8d, th_8d, y_8d, w_8d = load_polar_samples("M5_ours_sym_8dir", include_m0a=False, metric_key="CSSR_rel")
+    R, TH, Z_8d = evaluate_polar_kde(rs_8d, th_8d, y_8d, w_8d, sigma_r=0.22, kappa_max=2.8, r_taper=0.20)
 
-    # Diagnostic check: compare KDE values at Zone/Dir centroids against exact empirical rates
-    print("=== Ours (M5) KDE Verification vs Empirical REL_c5 (%) ===")
-    for name, th_deg in [("Fwd", 90), ("Bwd", 270), ("Left", 180), ("Right", 0)]:
+    print("=== Ours (M5-SymPI, 8-Dir Matched N=768) KDE Verification ===")
+    for name, th_deg in [("Right", 0), ("Fwd-R", 45), ("Fwd", 90), ("Fwd-L", 135), ("Left", 180), ("Bwd-L", 225), ("Bwd", 270), ("Bwd-R", 315)]:
         it = int(round(th_deg))
-        vals = []
-        for r_c in (0.15, 0.55, 1.03):
-            ir = int(np.argmin(np.abs(R[:, 0] - r_c)))
-            vals.append(f"r={r_c:.2f}:{Z_ours[ir, it]:.1f}%")
-        print(f"  {name:5s}: " + " | ".join(vals))
-    print(f"  Range inside r<=1.25 m: min={Z_ours.min():.1f}%, max={Z_ours.max():.1f}%, mean={Z_ours.mean():.1f}%")
+        vals = [f"r={rc:.2f}:{Z_8d[int(np.argmin(np.abs(R[:, 0] - rc))), it]:.1f}%" for rc in (0.15, 0.55, 1.03)]
+        print(f"  {name:5s} ({th_deg:3d}°): " + " | ".join(vals))
+    print(f"  8-Dir Range inside r<=1.25 m: min={Z_8d.min():.1f}%, max={Z_8d.max():.1f}%, mean={Z_8d.mean():.1f}%")
+
+    # --- Also load Full 128-Serve Zone-FIXED128 M5-SymPI (N = 384, Overall 85.68%, A=B=85.94%, C1=85.16%) ---
+    rs_384, th_384, y_384, w_384 = load_polar_samples("M5_ours_sym_fixed128_x026", include_m0a=True, metric_key="CSSR_rel")
+    _, _, Z_384 = evaluate_polar_kde(rs_384, th_384, y_384, w_384, sigma_r=0.22, kappa_max=2.0, r_taper=0.22)
+    print(f"  Full-384 Range inside r<=1.25 m: min={Z_384.min():.1f}%, max={Z_384.max():.1f}%, mean={Z_384.mean():.1f}%")
+
+    def save_single(Z_field: np.ndarray, stem: str) -> None:
+        fig = plt.figure(figsize=(8.6, 6.8), facecolor="white")
+        ax = fig.add_axes([0.04, 0.05, 0.76, 0.90])
+        cax = fig.add_axes([0.835, 0.10, 0.032, 0.80])
+        cf = draw_polar_panel(ax, R, TH, Z_field, cmap=cmap, norm=norm, levels=levels, dark_interior=True)
+        cbar = fig.colorbar(cf, cax=cax, ticks=[0, 20, 40, 60, 80, 100])
+        cbar.ax.minorticks_off()
+        cbar.set_label("CSSR (%)", fontsize=11.5, color=GRAY_TEXT_OUTER, labelpad=10)
+        cbar.ax.tick_params(labelsize=10.2, colors=GRAY_TEXT_OUTER, length=4.5, width=1.0)
+        for spine in cbar.ax.spines.values():
+            spine.set_edgecolor(GRAY_OUTER_FRAME)
+            spine.set_linewidth(1.1)
+        fig.savefig(OUT_DIR / f"{stem}.png", dpi=300, facecolor="white")
+        fig.savefig(OUT_DIR / f"{stem}.pdf", facecolor="white")
+        plt.close(fig)
+
+    # PRIMARY: 8-Direction Difficulty-Matched Polar CSSR Heatmap (N = 768, ALL 8 rays directly measured, p = 0.9783)
+    save_single(Z_8d, "polar_cssr_heatmap_ours")
+    # COMPANION: Full 128-Serve Zone-FIXED128 Polar CSSR Heatmap (N = 384, Overall 85.68%, A=85.94%, B=85.94%, C1=85.16%)
+    save_single(Z_384, "polar_cssr_heatmap_ours_full384")
 
     # =========================================================================
-    # FIGURE A (PRIMARY): Standalone Polar CSSR (REL_c5) Heatmap for Ours (M5)
-    # =========================================================================
-    fig = plt.figure(figsize=(8.6, 6.8), facecolor="white")
-    ax = fig.add_axes([0.04, 0.05, 0.76, 0.90])
-    cax = fig.add_axes([0.835, 0.10, 0.032, 0.80])
-
-    cf = draw_polar_panel(ax, R, TH, Z_ours, cmap=cmap, norm=norm, levels=levels, dark_interior=True)
-
-    cbar = fig.colorbar(cf, cax=cax, ticks=[0, 20, 40, 60, 80, 100])
-    cbar.ax.minorticks_off()
-    cbar.set_label("CSSR (%)", fontsize=11.5, color=GRAY_TEXT_OUTER, labelpad=10)
-    cbar.ax.tick_params(labelsize=10.2, colors=GRAY_TEXT_OUTER, length=4.5, width=1.0)
-    for spine in cbar.ax.spines.values():
-        spine.set_edgecolor(GRAY_OUTER_FRAME)
-        spine.set_linewidth(1.1)
-
-    out_png = OUT_DIR / "polar_cssr_heatmap_ours.png"
-    out_pdf = OUT_DIR / "polar_cssr_heatmap_ours.pdf"
-    fig.savefig(out_png, dpi=300, facecolor="white")
-    fig.savefig(out_pdf, facecolor="white")
-    plt.close(fig)
-
-    # =========================================================================
-    # FIGURE B (COMPANION): Side-by-Side Static Jump (M1) vs Ours (M5)
+    # FIGURE B (COMPANION): Side-by-Side Static Jump (M1) vs Ours (M5-SymPI)
     # =========================================================================
     rs_m1, th_m1, y_m1, w_m1 = load_polar_samples("M1_static_jump", include_m0a=False, metric_key="CSSR_rel")
     _, _, Z_m1 = evaluate_polar_kde(rs_m1, th_m1, y_m1, w_m1)
@@ -369,8 +402,8 @@ def main() -> None:
         dark_interior=False,
     )
     cf2 = draw_polar_panel(
-        ax_r, R, TH, Z_ours, cmap=cmap, norm=norm, levels=levels,
-        title="(b) Ours (M5, Overall CSSR = 82.81%)",
+        ax_r, R, TH, Z_384, cmap=cmap, norm=norm, levels=levels,
+        title="(b) Ours (M5-SymPI, Overall CSSR = 85.68%)",
         dark_interior=True,
     )
     cbar2 = fig2.colorbar(cf2, cax=cax2, ticks=[0, 20, 40, 60, 80, 100])
