@@ -1,122 +1,154 @@
-# 2026-12-03 真机实测任务单（给笔记本端 Antigravity 与现场操作员）
+# 2026-12-08 真机实测任务单（测试工程 6A–6E：机械臂时延根因 + Sim2Real 本体辨识 + 起跳对齐验收）
 
 > **致笔记本端 Antigravity（`lzqw-Inspiron-7591` / `~/quadsmash_real_test`）**：
-> 本文件为**今日最新真机实测总任务单**（对应最新同步代码 commit `cf98990+`）。完整技术参数与历史实测记录见同目录 `HANDOVER.md`（第 12–14 节）及 `REAL_TEST_GUIDE_CN.md`。
-> **核心原则**：在执行任何 `--mode live` / `--mode intercept` 电机上电指令前，**必须**先通过 `./run_probe.sh` 核对硬件状态，并与现场操作员逐项确认场地净空、保护绳与急停遥控就位；**严禁未经现场确认擅自发力起跳**。
+> 本文件为**今日最新真机实测总任务单**（无动捕模式，覆盖 **Test Eng 6A → 6B → 6C-1 → 6C-2 → 6E-Stage A0**）。完整技术细节见 [TEST_ENG6_REAL_ROBOT_FIELD_GUIDE.md](./TEST_ENG6_REAL_ROBOT_FIELD_GUIDE.md) 及历史差异报告 [SIM2REAL_FULL_REPORT.md](./SIM2REAL_FULL_REPORT.md)。
+>
+> **铁律（每一步都必须遵守）**：
+> 1. **严禁未经操作员口头/文字确认场地净空、保护绳与急停遥控器就位即下发任何 `--mode live` 电机驱动命令！**
+> 2. **每跑完一个子阶段，你必须主动读取刚生成的 `_report.md` / `_report.json` / `_summary.json` 并向操作员汇报实测数字 + 询问肉眼观察到的真机表现（异响、过冲、抖动、拖脚、落地稳不稳、拍面到达最高点时机），两项全部核实正常后才允许进入下一步！**
+> 3. **严禁**安装 apt `cyclonedds-dev` / `libddsc0t64`，**严禁**给 `enx9c69d36ff46a` 设默认网关，**严禁**对 PiPER 发送标零指令（`set_zero`）。
 
 ---
 
-## 0. 当前已完成基线（切勿重复踩坑）
-
-- **2026-12-01 真机已验收通过**：
-  - 测试工程 3 小范围移动：`stage8_trot_inplace`、`stage8a`（`+0.758 m`, 横偏 `-0.7 cm`）、`stage8b`（`(+0.765, +0.331) m`, Y 误差 `0.9 cm`），默认对称 `cpg_ik` 步态全项 PASS。
-  - 测试工程 1 高跳阶梯：`stage5a`（`24.7 cm`）、`stage5b`（`25.7 cm`）、`stage6a`（`37.0 cm`, 最大倾角 `12.07°`）、`stage6b`（`43.6 cm`, 最大倾角 `13.88°`, 12 电机总力矩峰值 `279.8 Nm` 持续 `≤ 40 ms`）全项 PASS。
-- **已查明的硬件红线（必须牢记）**：
-  - **69%-SoC Go2 电池 BMS `I²t` 边界**：`stage7a` 叠加 `tau_ff` 在 `69%` 电量下使 `233–273 Nm` 持续 `60 ms` 会触发 BMS 过流断电。**今日新程序（Stage 9 & Stage 10）已全部强制 `tau_ff = 0.0 Nm`，且 Stage 10 内置 100 Hz 实时 BMS 脉冲护栏（`Go2BMS69SoCGuardNumpy`），请勿在低电量重复测试 Stage 7A/7B**。
-- **本机已完成部署校验（已通过离线自检）**：
-  - 纯 NumPy 单元测试 `71 passed, 3 skipped`（零 PyTorch）；全 18 阶段 `./run_dry_run_all.sh` 全部 PASS（`Stage 10A/10B/10C p99 = 0.27 ms`）；
-  - Isaac Sim 6.0.1 有头 RTX 效果视频均已同步至 `sim2real_runs/showcase/`，上机前可直接播放预览预期动作：
-    - `05_test_eng5_step22b_adv_jump_showcase.mp4`（今日主测：新版 Step 22b 进阶三档定向斜跳扣球）
-    - `04_test_eng4_approach_jump_showcase.mp4`（加测可选：移动 + 稳姿落脚 + 高跳扣杀）
-
----
-
-## 1. 上机前必做：硬件连接与只读体检（Step 0）
-
-插好 Go2 有线 USB 网卡（`enx9c69d36ff46a`，静态 IP `192.168.123.99/24`）与 PiPER USB-CAN（`can0`），然后执行：
+## 0. 同步后首次本机离线自检（零硬件风险，先跑一遍！）
 
 ```bash
 cd ~/quadsmash_real_test
-./bringup_can0.sh     # 拉起 can0 @ 1 Mbps（每次重启或重插 USB-CAN 后必跑）
-./run_probe.sh        # 纯只读诊断（零电机驱动），输出 last_probe.json
+PYTHONPATH=. .venv/bin/python -m pytest -q sim2real_test/tests/test_test_eng6_and_sim2real_pipeline.py
+bash sim2real_test/run_test_eng6a_piper_latency.sh dry-run --repeats 1 --l1-duration-s 0.3 --output-dir /tmp/check_6a
+rm -rf /tmp/check_6a
 ```
-
-**上电放行门禁（全部满足方可进入实测）**：
-- [ ] Go2 电量 **`≥ 65%`**（如要连测测试工程 4 移动+起跳，建议 **`≥ 70%`**）；
-- [ ] Go2 12 路电机最高温度 **`< 50°C`**；
-- [ ] PiPER 状态 `NORMAL / STANDBY / Error 0`，球拍安装牢固且**绝对不发标零指令**；
-- [ ] 场地为 **`≥ 2.5 m × 2.5 m`** 高摩擦防滑胶垫，机器人左侧与后侧预留 **`≥ 0.8 m`** 净空（测 `Stage 9` 时靠后放置、前方预留 **`≥ 1.2 m`**）；
-- [ ] **上方松弛保护绳已挂牢**，且现场人员手持 Go2 急停遥控器（`L2+B / L1+L2 / Start` 随时急停；键盘 `SPACE / ESC / Ctrl+C` 与 `./emergency_stop.sh` 同效）。
+- **放行条件**：上述测试全部 `PASSED`（注意笔记本 `.venv` 无 PyTorch，涉及 Torch 的 2 条测试会自动 `skipped`，其余纯 NumPy 测试必须 100% PASS）。
 
 ---
 
-## 2. 今日主任务：测试工程 5 — 新版 Step 22b 进阶三档定向斜跳扣球（`Stage 10A → 10C → 10B`）
-
-> **来源与目标**：冻结 `E2_clean_move_highjump_c5` `step22b_grand_champion.pt` 纯 NumPy 真机移植（当前先不管新旧建模差异），带来五大升级：三档高点专家轨迹融合、着地窗口定向斜向起跳、100 Hz 实时 69%-SoC BMS 护栏（`tau_ff = 0`）、因果 `settle_kd = 1.45` 无反弹落地、以及修复 PiPER 仿真 `4.45x` 超限至真机洁净 `0.60–0.73x` 的真 0g 最高点扣杀（500 Hz + 2000 Hz 压测 **36/36 = 100%**）。
-
-### Rung 1（首测推荐）：`stage10a_adv_highz_smash` — Step 22b 垂直高点起跳扣杀（`4.8 s`）
-- **预期表现**：四脚齐离地 `~38–41 cm`、滞空 `~0.48–0.53 s`、拍心高 `~1.68–1.71 m`（拍顶 `~1.80 m`）、着陆倾角 `< 6°`、终态倾角 `< 1°`、`sum(|tau_est|) ~ 200 Nm`（`>230 Nm` 连续 `0 ms`）。
-- **执行命令**：
-  ```bash
-  ./run_stage10_adv_jump_smash.sh
-  ```
-- **过关检查（通过后再进 Rung 2）**：读取 `live_logs/<ts>_stage10a_adv_highz_smash_summary.json` 与 `.npz`，确认：无摔倒、无软件急停、最高温度 `< 55°C`、BMS 无掉线/无过流、落地平稳直立。
-
-### Rung 2：`stage10c_oblique_back_highz` — 高球后撤斜跳扣杀（`-X` 远离球网，`5.0 s`）
-- **预期表现**：起跳着地窗自动施加前扫大腿与前小腿增刚推离，机身在升至高点的同时**向后远离球网约 `8–12 cm`**，空中高位扣杀后平稳落地（仿真着陆倾角 `1.2°–4.6°`）。
-- **场地提醒**：确认机器人**正后方留有 `≥ 0.8 m`** 胶垫净空与保护绳余量。
-- **执行命令**：
-  ```bash
-  ./run_stage10_adv_jump_smash.sh --stage stage10c_oblique_back_highz
-  ```
-- **过关检查**：核对 `live_logs/` 俯仰角、滞空时间、后撤方向体验是否顺滑、无后仰失衡。
-
-### Rung 3：`stage10b_oblique_left_smash` — 定向左偏斜跳 + 空中偏航扣杀（`+Y` 左跳，`5.0 s`）
-- **预期表现**：起跳着地窗四髋协同侧向剪切 + 对侧右腿小腿抗滚转，机身居中起跳（`J1_ready = 0°`）并**向左斜跳约 `6–10 cm`**，腾空 0g 段偏航左扣（`J1 = +31°`），落地依靠单侧小腿支撑与 `settle_kd = 1.45` 快速水平扶正（仿真着陆倾角 `4.6°–6.0°`）。
-- **场地提醒**：确认机器人**正左侧留有 `≥ 0.8 m`** 胶垫净空，且保护绳可随行略向左移动。
-- **执行命令**：
-  ```bash
-  ./run_stage10_adv_jump_smash.sh --stage stage10b_oblique_left_smash
-  ```
-- **过关检查**：核对 `live_logs/` 横滚峰值（目标 `< 18°`）、落地扶正时间、左移效果与 PiPER 偏航扣杀净空。
-
-### Rung 4（可选进阶）：3D 来球目标实时自适应模式（`--mode intercept`）
-- 仅在 `10A / 10C / 10B` 全部稳定通过后可选测试；支持通过外部 UDP 3D 目标动态切换三档跳高、左/右/后撤斜跳方向与 3D 扣杀姿态：
-  ```bash
-  # 终端 1（真机待命监听）
-  ./run_stage10_adv_jump_smash.sh --mode intercept --stage stage10b_oblique_left_smash --target 0.28,0.14,1.36
-  # 终端 2（现场确认就位后发送一次模拟触发）
-  .venv/bin/python sim2real_test/send_intercept_trigger.py --mode trigger --target 0.28,0.14,1.36
-  ```
-
----
-
-## 3. 顺带可选任务：测试工程 4 — 移动 + 稳姿落脚门控 + 高跳扣杀（`Stage 9A → 9B`）
-
-如现场体力、电量（`≥ 70%`）与电机温度（`< 50°C`）充裕，可一并验收此前已通过 **48/48 (100%)** 压测的移动+起跳闭环（机器人靠后放，**前方预留 `≥ 1.2 m`、左侧 `≥ 0.8 m`**，保护绳需可随行前移 `+0.7 m`）：
+## 1. 上机前硬件只读体检（Step 0）
 
 ```bash
-# Rung 1：+0.65 m 直线逼近 -> 零剪切 IK 落脚门控 -> Stage 6A 高跳扣杀 (8.8 s)
-./run_stage9_approach_jump.sh
-
-# Rung 2（9A 稳健后再测）：前移 + 左移 + 弧线对准 -> 门控落脚 -> Stage 6B 高跳扣杀 (12.0 s)
-./run_stage9_approach_jump.sh --stage stage9b_omni_jump_smash
+cd ~/quadsmash_real_test
+./bringup_can0.sh      # 拉起 can0 @ 1 Mbps（每次重启或重插 USB-CAN 后必跑）
+./run_probe.sh         # 若此时只跑 6A 且 Go2 断电，可跳过此行，直接跑 6A probe！
 ```
-- **内置安全保障**：若行走结束时倾斜 `> 7.5°` 或未刹停，预起跳安全门控会自动转入 `JUMP_ABORTED_STAND` 原地稳站，绝不带歪硬跳。
+
+### 电量排程规则（不必全部满电！）
+- **6A（机械臂时延）**：Go2 不上电/不驱动，PiPER 由 24V DC-DC 供电，电量 **`≥ 35%`**（确认 `bus_vol_v ≥ 23.0 V`）即可。
+- **6B（三姿静站）& 6C-1（腿部 SysID）**：低功率慢速动作，电量 **`≥ 40%`** 即可。
+- **6C-2（`Stage 10A/B/C` 爆发起跳）& 6E-Stage A0（5 连跳）**：**首测建议 `≥ 80%`**；验证稳定后刻意在 **`65%–70%` 复测 1 跳**检验 BMS 护栏；**严禁 `< 55%` 做爆发起跳！**
 
 ---
 
-## 4. 现场实测遥测分析与安全微调指引（笔记本端 Antigravity 必读）
+## 2. 阶段 6A：PiPER 机械臂时延根因测试（最高优先级 · 零 Go2 风险）
 
-每次实机跑完 **1 轮** 后，请立刻分析最新 `live_logs/<ts>_<stage>.npz`（可用 `.venv/bin/python` 写一行脚本打印：滞空时长、起跳/落地俯仰与横滚峰谷值、终态倾角、Go2 12 电机 `sum(|tau_est|)` 峰值与 `>230 Nm` 连续毫秒数、最高电机温度、是否触发 BMS 限幅）。
+> **目的**：彻底查明实机 `J2` 出现 `211–230 ms` 滞后的真实物理/固件/软件根因（①CAN 传输、②固件 EEPROM `0x473/0x47C` 限速限加、③每 10 ms 重发 `MotionCtrl_2`、④上位机 `0.24 s` smoothstep 双重规划、⑤4 关节联动同步、⑥球拍惯量，以及 `0xAD` 高跟随 / `MOVE_CPV 0x05` 能否直接降到 `< 60 ms`）。
 
-**允许的保守微调范围（仅在实测遥测显示需要、且征得操作员同意后修改 `sim2real_test/advanced_jump_smash_controller.py`，改后必跑 `pytest` + `--mode dry-run`）**：
-1. **空中略后仰 / 略低头**：微调 `rl_push_front_calf_bias_rad`（默认 `0.10–0.11`，调整步长 `±0.02`，范围 `[0.06, 0.16]`；增大减低头/抑后仰方向以实测倾角验证为准）。
-2. **`10B` 侧跳滚转偏大或左移幅度需微调**：可保守调小 `lat_hip_rad`（如 `0.072 → 0.055`）或微调对侧抗滚转 `lat_calf_bias_rad`（`0.068 ± 0.015`）。
-3. **`10C` 后撤幅度需微调**：保守调整 `back_fthigh_rad`（默认 `-0.105`，范围 `[-0.12, -0.06]`）与 `back_front_calf_bias_rad`（默认 `0.050`）。
-4. **电量偏低 / 触及 BMS 限幅**：若 `sum(|tau_est|)` 实测超过 `225 Nm` 触发降 `Kp`，属正常保护，可小幅下调 `max_push_kp`（如 `40.5 → 38.5`）或充电至 `≥ 80%`。
+### 场地与安全确认（操作员确认后再执行）
+- [ ] Go2 保持**断电或平趴**（6A 全程绝不碰 Go2 DDS）；
+- [ ] PiPER 上方 `≥ 1.8 m`、四周半径 `≥ 0.9 m` 无人员/灯具/线缆阻挡；R2.1 + AXFORCE80 球拍锁紧；
+- [ ] 操作员手指悬停在键盘 **`SPACE / ESC / Ctrl+C`** 上（按任意键立刻 15% 速度主动锁位，不掉臂）。
 
-**绝对红线（严禁触碰）**：
-- ❌ 严禁把 `go2_tau_ff_nm` 改成非零（防止低电量触发 BMS `I²t` 断电）；
-- ❌ 严禁修改既有 `Stage 0–8B` 参数及 `hardware_contract.py` 中的 Go2/PiPER 轴序与零偏；
-- ❌ 严禁向 PiPER 发送任何重新标零（zero calibration）指令；
-- ❌ 严禁在 Go2 温度 `≥ 60°C` 或未挂保护绳时起跳；
-- ❌ 每次动作结束并直立稳站后，按 `ENTER` 或遥控 `L2+A` 温和缓趴；**关电源前务必托住 PiPER 球拍防止掉电砸机**。
+### 分步执行命令
+```bash
+# 6A-1：只读固件 EEPROM + 400 Hz CAN RX 体检（绝对零运动！）
+bash sim2real_test/run_test_eng6a_piper_latency.sh probe
+
+# 6A-2：带拍运行 L1-L6 标准 MOVE_J 完整根因扫描（约 3 分钟，结束自动出 6 因素毫秒归因表！）
+bash sim2real_test/run_test_eng6a_piper_latency.sh live --racket-state with_racket
+
+# 6A-3（强烈推荐！）：开启 5° 微步金丝雀门控，加测 MOVE_J+0xAD 高跟随 & MOVE_CPV(0x05)
+# 注意：脚本强制先做 5° 微动金丝雀测试，若报错或过冲 > 3.5° 会自动熔断跳过 25° 测试！
+bash sim2real_test/run_test_eng6a_piper_latency.sh live-advanced --subtests L5 --racket-state with_racket
+
+# 6A-4（可选，5 秒快拆球拍后）：空载测 L3+L6，精准剥离球拍惯量毫秒惩罚
+bash sim2real_test/run_test_eng6a_piper_latency.sh live --subtests L3,L6 --racket-state no_racket
+```
+
+### ⚠️ 6A 必做「真机表现核实」清单（Antigravity 逐条读日志并向操作员确认）
+1. **读 `probe` 输出**：记录并高亮汇报 `firmware_version`、EEPROM `motor_max_spd_rad_s`（`0x473`）、`motor_max_acc_rad_s2`（`0x47C`，重点看是否锁在 `≤ 5.0 rad/s²`！）、`collision_protection_level`、`effective_joint_rx_hz`。
+2. **读 `6A-2` 自动生成的 `_report.md`**：重点核实并汇报以下 6 个数字：
+   - `pure_deadtime_ms`（纯通信+起步死区）
+   - `amplitude_scaling_5_to_36deg_ms`（步幅非线性增长）与 `V3_j2_step_36deg` 的 `peak_dq / peak_ddq / peak_effort`
+   - `motionctrl2_every_tick_penalty_ms`（`V2a - V2b`：每拍发 `0x151` 是否拖慢！）
+   - `host_smoothstep_double_plan_penalty_ms`（`V4a - V4e`：双重规划拖慢多少 ms！）
+   - `multijoint_sync_penalty_ms` & `gravity_asymmetry_ms`
+   - `recommended_piper_lead_s`（给下一步 **6C-2** 用的实测提前量！）
+3. **核实真机肉眼观感**：询问操作员在 `L2–L6`（尤其是 `6A-3` 的 `0xAD` / `MOVE_CPV`）中机械臂动作是否顺滑、有无剧烈顿挫/异响/明显回弹过冲、驱动器温度是否 `< 55°C`、有无碰撞报警。
 
 ---
 
-## 5. 测试结束收尾与回传工作站
+## 3. 阶段 6B：整机静态 CoM、四小腿静载与传感器噪声标定（无动捕加 `--udp-port 0`）
 
-测试完成后，请笔记本端 Antigravity 完成以下归档：
-1. 将今日每轮实测数据（阶段、日志时间戳、滞空、离地/高度估计、最大俯仰/横滚、终态倾角、斜跳位移观察、12 电机总力矩峰值及 `>230 Nm` 时长、电机温升、是否 PASS）追加写入 `sim2real_test/LAPTOP_HANDOVER.md`（第 14.4 节）；
-2. 将新增 `sim2real_test/live_logs/20261203_*` 与更新后的 `LAPTOP_HANDOVER.md`（如有微调连同代码与单测结果一并）提交并推送至 `origin/real-robot-test-sync`，方便工作站端同步分析与复盘。
+> **前提**：Go2 接好 `enx9c69d36ff46a` 且 `./run_probe.sh` 确认电机温度 `< 50°C`、电量 `≥ 40%`；胶垫清空、挂松弛保护绳、手持 Go2 遥控器。
+
+```bash
+bash sim2real_test/run_test_eng6b_static_and_leg_sysid.sh static-live --udp-port 0
+```
+*(依次温和保持 `STAND_READY`、`HALF_CROUCH_PRE_TAKEOFF`、`HIGH_SWING_HOLD` 各 45 s，结束自动温和坐下。)*
+
+### ⚠️ 6B 必做「真机表现核实」清单
+1. 读 `sim2real_test/live_logs/test_eng6_sysid/*_test_eng6b_static_live_report.json`：
+   - `STAND_READY` 的 `weight_split_front_rear_pct` 是否稳定在 `40–50% F / 50–60% R`（复核 `21.470 kg` 模型 `45F/55R`）；
+   - `calf_tau_mean_FL_FR_RL_RR_nm`（核对后小腿 `RL/RR` 是否确实 `~11–12.5 Nm` ≈ 前小腿 `2×`）；
+   - `pitch_deg_mean_std` 与 IMU/编码器噪声 std 及 `tcorr`。
+2. 肉眼核实：高举拍保持姿态（`HIGH_SWING_HOLD`）下机身有无明显前倾或晃动、电机有无高频啸叫。
+
+---
+
+## 4. 阶段 6C-1：Go2 腿部执行器频响/摩擦辨识 + `eth_normal_hit` 净空双检
+
+```bash
+# 方式 A（强烈建议先跑！需把 Go2 安全悬空架起，四足完全离地）：测纯电机相移、衰减与库仑/粘性摩擦
+bash sim2real_test/run_test_eng6b_static_and_leg_sysid.sh leg-suspended
+
+# 方式 B（落地防滑胶垫 + 松弛安全绳）：测 Kp=28/35/42 小幅深蹲 + eth_normal_hit 上机前门控
+bash sim2real_test/run_test_eng6b_static_and_leg_sysid.sh leg-grounded
+```
+
+### ⚠️ 6C-1 必做「真机表现核实」清单
+1. 读 `*_test_eng6c_leg_sysid_*_report.json`：
+   - `front_calf_lag_ms` / `rear_calf_lag_ms`（核对 `2.0 Hz` 是否吻合此前测到的 `50–60 ms`）；
+   - `front_calf_gain` / `rear_calf_gain` 与 `rear_calf_dc_sag_deg`（对比 `Kp=28` vs `35` vs `42` 后腿下塌改善幅度）；
+   - `friction_fit_front_calf` 的 `tau_coulomb_nm` / `b_viscous_nm_s_rad`；
+   - **`eth_normal_hit_kp42_gate`** 三项是否全 `true`（后小腿 `< 15 Nm`、`sum12 < 160 Nm`、等效行程 `≥ 5 cm`）。
+2. 肉眼核实：落地深蹲时四足有无明显打滑或单侧歪斜，最高电机温度 `< 55°C`。
+
+---
+
+## 5. 阶段 6C-2：`track_b_calib` 联合起跳验收（6A 提前量 + 25 ms 软起跳 + 足底力收腿）
+
+> **⚠️ 电量门禁**：首测 **`≥ 80%`**；确认稳态后刻意在 **`65%–70%`** 复测 1 跳验收低电 BMS 裕度；**严禁 `< 55%`**！
+> 将下面命令中的 `<LEAD_S>` 替换为 **6A 报告给出的 `recommended_piper_lead_s`**（若未优化 CAN 下发方式，默认填 `0.21`）。
+
+```bash
+# 按 10A -> 10B (左侧留>=0.8m) -> 10C (后方留>=0.8m) 顺序逐级执行，每跳完自动运行 verify_takeoff_log 判分！
+bash sim2real_test/run_test_eng6c_takeoff_and_piper_lead.sh stage10a_adv_highz_smash 0.21
+bash sim2real_test/run_test_eng6c_takeoff_and_piper_lead.sh stage10b_oblique_left_smash 0.21
+bash sim2real_test/run_test_eng6c_takeoff_and_piper_lead.sh stage10c_oblique_back_highz 0.21
+```
+
+### ⚠️ 6C-2 必做「真机表现核实」清单（对比 2026-12-03 旧日志！）
+每跳结束后，立刻检查自动打印的 `verify_takeoff_log` JSON 并与操作员对照现场/慢动作视频：
+- [ ] **`bms_gt230nm_total_ms <= 30 ms`** 且 **`peak_sum12_nm < 255 Nm`**（2026-12-03 旧版为 `281.3 Nm / 40 ms`，核实 25 ms 软起跳是否压低瞬时峰流、零 BMS 掉线！）；
+- [ ] **`pre_liftoff_min_calf_tau_nm > -15 Nm`**（2026-12-03 旧版为 `-38.69 Nm`，核实足底力门控收腿是否彻底消除了离地前反拉刹车！）；
+- [ ] **`airborne_duration_s >= 0.42 s`**（核实消除刹车后跳高是否反升 `+2–5 cm`！）；
+- [ ] **`|piper_smash_vs_apex_err_ms| <= 45 ms`**（2026-12-03 旧版为 `+145 ms` 落地后才打完；肉眼+视频核实**挥拍满展是否真正发生在空中最高点**，且提前起挥期间起跳姿态有无滚转/俯仰扰动！）；
+- [ ] 着陆全程零摔倒、`max_tilt_deg <= 20°`、电机温度 `< 55°C`。
+
+---
+
+## 6. 阶段 6E-Stage A0（无动捕可选进阶）：细线悬吊真羽毛球 5 连跳验收
+
+在 **6C-2** 全部 PASS 后，可用细棉线在机器人正前方目标高度（如 `~1.40–1.55 m`）悬吊一颗真羽毛球，架手机 `240 fps` 慢动作连跑 5 次：
+```bash
+bash sim2real_test/run_test_eng6e_virtual_and_real_ball.sh stage-a0-live 0.21
+# 跑完 5 次后自动过 Stage A0 门控：
+bash sim2real_test/run_test_eng6e_virtual_and_real_ball.sh check-a0 sim2real_test/live_logs/<最近5次StageA0.npz>
+```
+- **核实表现**：5 连跳零摔倒、BMS `≤ 30 ms`、慢动作视频直接确认球拍甜区在最高点稳定击中悬吊球！
+
+---
+
+## 7. 实测完成后：回传文件清单
+请将本次所有新增日志保留在 `~/quadsmash_real_test/sim2real_test/live_logs/`（包含 `piper_latency_diag/` 与 `test_eng6_sysid/` 子目录），并在本任务单或总结回复中汇总：
+1. **6A** 的 `firmware_audit` + 6 因素毫秒归因表 + `0xAD / MOVE_CPV` 实测结果；
+2. **6B / 6C-1** 的 CoM 比例、腿部滞后/摩擦、`eth_normal_hit` 门控结果；
+3. **6C-2 / 6E-A0** 的 `verify_takeoff_log` 4 项指标与现场真机观感备注。

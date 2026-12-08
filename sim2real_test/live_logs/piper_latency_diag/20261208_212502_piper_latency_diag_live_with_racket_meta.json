@@ -1,0 +1,256 @@
+{
+  "schema": "quadsmash-test-eng-6a-piper-latency-v1",
+  "timestamp": "20261208_212502",
+  "mode": "live",
+  "piper_can": "can0",
+  "racket_state": "with_racket",
+  "log_hz": 200.0,
+  "selected_subtests": [
+    "L5"
+  ],
+  "enable_advanced_modes": true,
+  "outcome": "COMPLETED",
+  "error_reason": null,
+  "firmware_audit": {
+    "source": "live_hardware_can",
+    "firmware_version": "S-V1.9-0",
+    "arm_status": {
+      "ctrl_mode": 1,
+      "arm_status": 0,
+      "mode_feed": 1,
+      "motion_status": 0,
+      "teach_status": 0,
+      "hz": 200.0
+    },
+    "motor_max_spd_raw": [
+      0,
+      300,
+      300,
+      300,
+      300,
+      300
+    ],
+    "motor_max_spd_rad_s": [
+      0.0,
+      3.0,
+      3.0,
+      3.0,
+      3.0,
+      3.0
+    ],
+    "motor_angle_limit_deg": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        -180.0,
+        180.0
+      ],
+      [
+        -180.0,
+        180.0
+      ],
+      [
+        -180.0,
+        180.0
+      ],
+      [
+        -180.0,
+        180.0
+      ],
+      [
+        -180.0,
+        180.0
+      ]
+    ],
+    "motor_max_acc_raw": [
+      0,
+      500,
+      500,
+      500,
+      500,
+      500
+    ],
+    "motor_max_acc_rad_s2": [
+      0.0,
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5
+    ],
+    "end_vel_acc": {
+      "end_max_linear_vel_m_s": 1.0,
+      "end_max_angular_vel_rad_s": 0.25,
+      "end_max_linear_acc_m_s2": 1.5,
+      "end_max_angular_acc_rad_s2": 0.3
+    },
+    "collision_protection_level": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ]
+  },
+  "l1_can_probe": null,
+  "trials": [
+    {
+      "trial_idx": 0,
+      "subtest_id": "L5_speed_and_mode_sweep",
+      "variant_id": "V5_movej_spd_035",
+      "description": "Standard MOVE_J (0x00) speed_pct=35% on J2 +25 deg",
+      "active_joint": 1,
+      "step_deg": 25.0,
+      "dispatch_pattern": "oneshot",
+      "cmd_hz": 100.0,
+      "ramp_s": 0.0,
+      "lead_s": 0.0,
+      "speed_pct": 35,
+      "move_mode": 1,
+      "is_mit_mode": 0,
+      "repeat_idx": 0,
+      "is_canary": false,
+      "canary_passed": null,
+      "status": "OK"
+    },
+    {
+      "trial_idx": 1,
+      "subtest_id": "L5_speed_and_mode_sweep",
+      "variant_id": "V5_movej_spd_060",
+      "description": "Standard MOVE_J (0x00) speed_pct=60% on J2 +25 deg",
+      "active_joint": 1,
+      "step_deg": 25.0,
+      "dispatch_pattern": "oneshot",
+      "cmd_hz": 100.0,
+      "ramp_s": 0.0,
+      "lead_s": 0.0,
+      "speed_pct": 60,
+      "move_mode": 1,
+      "is_mit_mode": 0,
+      "repeat_idx": 0,
+      "is_canary": false,
+      "canary_passed": null,
+      "status": "OK"
+    },
+    {
+      "trial_idx": 2,
+      "subtest_id": "L5_speed_and_mode_sweep",
+      "variant_id": "V5_movej_spd_080",
+      "description": "Standard MOVE_J (0x00) speed_pct=80% on J2 +25 deg",
+      "active_joint": 1,
+      "step_deg": 25.0,
+      "dispatch_pattern": "oneshot",
+      "cmd_hz": 100.0,
+      "ramp_s": 0.0,
+      "lead_s": 0.0,
+      "speed_pct": 80,
+      "move_mode": 1,
+      "is_mit_mode": 0,
+      "repeat_idx": 0,
+      "is_canary": false,
+      "canary_passed": null,
+      "status": "OK"
+    },
+    {
+      "trial_idx": 3,
+      "subtest_id": "L5_speed_and_mode_sweep",
+      "variant_id": "V5_movej_spd_100",
+      "description": "Standard MOVE_J (0x00) speed_pct=100% on J2 +25 deg",
+      "active_joint": 1,
+      "step_deg": 25.0,
+      "dispatch_pattern": "oneshot",
+      "cmd_hz": 100.0,
+      "ramp_s": 0.0,
+      "lead_s": 0.0,
+      "speed_pct": 100,
+      "move_mode": 1,
+      "is_mit_mode": 0,
+      "repeat_idx": 0,
+      "is_canary": false,
+      "canary_passed": null,
+      "status": "OK"
+    },
+    {
+      "trial_idx": 4,
+      "subtest_id": "L5_speed_and_mode_sweep",
+      "variant_id": "V5_high_follow_0xAD_5deg_canary",
+      "description": "CANARY 5 deg step: MOVE_J + is_mit_mode=0xAD (high-follow)",
+      "active_joint": 1,
+      "step_deg": 5.0,
+      "dispatch_pattern": "mc2_once_jctrl_stream",
+      "cmd_hz": 100.0,
+      "ramp_s": 0.0,
+      "lead_s": 0.0,
+      "speed_pct": 100,
+      "move_mode": 1,
+      "is_mit_mode": 173,
+      "repeat_idx": 0,
+      "is_canary": true,
+      "canary_passed": true,
+      "status": "OK"
+    },
+    {
+      "trial_idx": 5,
+      "subtest_id": "L5_speed_and_mode_sweep",
+      "variant_id": "V5_high_follow_0xAD_25deg",
+      "description": "J2 +25 deg: MOVE_J + is_mit_mode=0xAD (high-follow)",
+      "active_joint": 1,
+      "step_deg": 25.0,
+      "dispatch_pattern": "mc2_once_jctrl_stream",
+      "cmd_hz": 100.0,
+      "ramp_s": 0.0,
+      "lead_s": 0.0,
+      "speed_pct": 100,
+      "move_mode": 1,
+      "is_mit_mode": 173,
+      "repeat_idx": 0,
+      "is_canary": false,
+      "canary_passed": null,
+      "status": "OK"
+    },
+    {
+      "trial_idx": 6,
+      "subtest_id": "L5_speed_and_mode_sweep",
+      "variant_id": "V5_move_cpv_0x05_5deg_canary",
+      "description": "CANARY 5 deg step: MOVE_CPV (move_mode=0x05, V1.8-1+)",
+      "active_joint": 1,
+      "step_deg": 5.0,
+      "dispatch_pattern": "mc2_once_jctrl_stream",
+      "cmd_hz": 100.0,
+      "ramp_s": 0.0,
+      "lead_s": 0.0,
+      "speed_pct": 100,
+      "move_mode": 5,
+      "is_mit_mode": 0,
+      "repeat_idx": 0,
+      "is_canary": true,
+      "canary_passed": true,
+      "status": "OK"
+    },
+    {
+      "trial_idx": 7,
+      "subtest_id": "L5_speed_and_mode_sweep",
+      "variant_id": "V5_move_cpv_0x05_25deg",
+      "description": "J2 +25 deg: MOVE_CPV (move_mode=0x05, V1.8-1+)",
+      "active_joint": 1,
+      "step_deg": 25.0,
+      "dispatch_pattern": "mc2_once_jctrl_stream",
+      "cmd_hz": 100.0,
+      "ramp_s": 0.0,
+      "lead_s": 0.0,
+      "speed_pct": 100,
+      "move_mode": 5,
+      "is_mit_mode": 0,
+      "repeat_idx": 0,
+      "is_canary": false,
+      "canary_passed": null,
+      "status": "OK"
+    }
+  ],
+  "total_samples": 1440,
+  "npz_file": "sim2real_test/live_logs/piper_latency_diag/20261208_212502_piper_latency_diag_live_with_racket.npz",
+  "meta_file": "sim2real_test/live_logs/piper_latency_diag/20261208_212502_piper_latency_diag_live_with_racket_meta.json"
+}

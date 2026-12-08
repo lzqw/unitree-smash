@@ -1,0 +1,138 @@
+{
+  "schema": "quadsmash-test-eng-6a-piper-latency-v1",
+  "timestamp": "20261208_211819",
+  "mode": "probe",
+  "piper_can": "can0",
+  "racket_state": "with_racket",
+  "log_hz": 200.0,
+  "selected_subtests": [
+    "L1",
+    "L2",
+    "L3",
+    "L4",
+    "L5",
+    "L6"
+  ],
+  "enable_advanced_modes": false,
+  "outcome": "PROBE_OK",
+  "error_reason": null,
+  "firmware_audit": {
+    "source": "live_hardware_can",
+    "firmware_version": "S-V1.9-0",
+    "arm_status": {
+      "ctrl_mode": 0,
+      "arm_status": 0,
+      "mode_feed": 0,
+      "motion_status": 0,
+      "teach_status": 0,
+      "hz": 200.0
+    },
+    "motor_max_spd_raw": [
+      0,
+      300,
+      300,
+      300,
+      300,
+      300
+    ],
+    "motor_max_spd_rad_s": [
+      0.0,
+      3.0,
+      3.0,
+      3.0,
+      3.0,
+      3.0
+    ],
+    "motor_angle_limit_deg": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        -180.0,
+        180.0
+      ],
+      [
+        -180.0,
+        180.0
+      ],
+      [
+        -180.0,
+        180.0
+      ],
+      [
+        -180.0,
+        180.0
+      ],
+      [
+        -180.0,
+        180.0
+      ]
+    ],
+    "motor_max_acc_raw": [
+      0,
+      500,
+      500,
+      500,
+      500,
+      500
+    ],
+    "motor_max_acc_rad_s2": [
+      0.0,
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5
+    ],
+    "end_vel_acc": {
+      "end_max_linear_vel_m_s": 1.0,
+      "end_max_angular_vel_rad_s": 0.25,
+      "end_max_linear_acc_m_s2": 1.5,
+      "end_max_angular_acc_rad_s2": 0.3
+    },
+    "collision_protection_level": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ]
+  },
+  "l1_can_probe": {
+    "poll_hz_target": 400.0,
+    "samples": 1200,
+    "duration_s": 2.998,
+    "unique_joint_updates": 608,
+    "duplicate_poll_ratio": 0.4929,
+    "effective_joint_rx_hz": 202.67,
+    "sdk_reported_joint_hz_mean": 200.33,
+    "sdk_reported_hispd_hz_mean": 100.33,
+    "inter_update_dt_ms": {
+      "p50": 5.0,
+      "p95": 5.044,
+      "max": 7.044
+    },
+    "static_encoder_noise_std_deg": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "static_q_mean_model_deg": [
+      10.68,
+      -0.154,
+      -0.555,
+      4.436,
+      23.74,
+      -169.48
+    ]
+  },
+  "trials": [],
+  "total_samples": 0,
+  "npz_file": null,
+  "meta_file": "sim2real_test/live_logs/piper_latency_diag/20261208_211819_piper_latency_diag_probe_with_racket_meta.json"
+}

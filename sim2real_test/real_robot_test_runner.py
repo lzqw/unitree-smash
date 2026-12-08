@@ -89,6 +89,91 @@ from sim2real_test.safe_motion_controller import (
     SafetyGuardConfig,
     get_commissioning_stages,
 )
+from sim2real_test.obs_packer import (
+    CausalJointVelocityFilter,
+    VelocityFilterConfig,
+    racket_fk_and_jacobian_body,
+)
+from sim2real_test.dual_track_controller import (
+    LowDimRealCalibConfig,
+    RouteB1CalibratedController,
+    Step28OnlineDeployController,
+)
+
+
+def _git_commit_short() -> str:
+    try:
+        import subprocess
+
+        out = subprocess.check_output(
+            ["git", "-C", str(ROOT), "rev-parse", "--short=12", "HEAD"],
+            stderr=subprocess.DEVNULL,
+            timeout=1.5,
+        )
+        return out.decode("utf-8").strip()
+    except Exception:
+        return "unknown"
+
+
+def _extract_bms_telemetry(lowstate_msg: Any, tau_leg_12: np.ndarray, dq_leg_12: np.ndarray) -> dict[str, float]:
+    bms = getattr(lowstate_msg, "bms_state", None)
+    v_bus = float("nan")
+    i_batt = float("nan")
+    soc_pct = float("nan")
+    if bms is not None:
+        raw_v = getattr(bms, "cell_vol", None)
+        if raw_v is not None and len(raw_v) > 0:
+            # Go2 BMS reports cell voltages in mV -> sum / 1000.0 gives pack bus voltage
+            v_sum = float(sum(float(x) for x in raw_v if float(x) > 0.0))
+            if v_sum > 100.0:
+                v_bus = v_sum * 1e-3
+            elif v_sum > 5.0:
+                v_bus = v_sum
+        if not math.isfinite(v_bus):
+            v_direct = getattr(bms, "voltage", None)
+            if v_direct is not None:
+                v_bus = float(v_direct) * (1e-3 if float(v_direct) > 100.0 else 1.0)
+        cur = getattr(bms, "current", None)
+        if cur is not None:
+            i_batt = float(cur) * (1e-3 if abs(float(cur)) > 200.0 else 1.0)
+        soc = getattr(bms, "soc", None)
+        if soc is not None:
+            soc_pct = float(soc)
+    power_proxy_w = float(np.sum(np.abs(tau_leg_12 * dq_leg_12)))
+    return {
+        "v_bus": v_bus,
+        "i_batt": i_batt,
+        "soc_pct": soc_pct,
+        "power_proxy_w": power_proxy_w,
+    }
+
+
+def _extract_piper_diag(piper: Any) -> tuple[np.ndarray, np.ndarray]:
+    """Read optional PiPER per-joint driver temperatures & effort/current feedback (NaN fallback)."""
+    drv_temp = np.full(6, np.nan, dtype=np.float64)
+    effort = np.full(6, np.nan, dtype=np.float64)
+    if piper is None:
+        return drv_temp, effort
+    try:
+        if hasattr(piper, "GetArmHighSpdInfoMsgs"):
+            hi = piper.GetArmHighSpdInfoMsgs()
+            for idx in range(6):
+                m = getattr(hi, f"motor_{idx + 1}", None)
+                if m is not None:
+                    eff_v = getattr(m, "effort", getattr(m, "current", None))
+                    if eff_v is not None:
+                        effort[idx] = float(eff_v) * 1e-3
+        if hasattr(piper, "GetArmLowSpdInfoMsgs"):
+            lo = piper.GetArmLowSpdInfoMsgs()
+            for idx in range(6):
+                m = getattr(lo, f"motor_{idx + 1}", None)
+                if m is not None:
+                    t_v = getattr(m, "foc_temp", getattr(m, "motor_temp", None))
+                    if t_v is not None:
+                        drv_temp[idx] = float(t_v)
+    except Exception:
+        pass
+    return drv_temp, effort
 
 
 def _create_stage_controller(
@@ -96,8 +181,31 @@ def _create_stage_controller(
     *,
     start_from_ready_arm: bool = False,
     walk_gait_mode: str | None = None,
+    track: str = "track_b",
+    policy_ckpt: Path | None = None,
+    calib_cfg: LowDimRealCalibConfig | None = None,
+    piper_lead_s: float = 0.21,
 ) -> tuple[Any, Any]:
-    """Instantiate SafeMotionFlowController (0..5B), RLV33dHybridController (6A..7B), SmallAreaWalkController (8-0..8B), ApproachJumpController (9A/9B), or AdvancedJumpSmashController (10A..10C)."""
+    """Instantiate Track-A (Step 28/29 online actor) or Track-B (Stage 0..10C / Route B1 calibrated)."""
+    if track == "track_a":
+        if policy_ckpt is None:
+            raise ValueError("--track track_a requires --policy-ckpt pointing to a Step 28/29 .pt checkpoint")
+        ctrl = Step28OnlineDeployController(
+            policy_ckpt,
+            calib=calib_cfg,
+            device="cpu",
+        )
+        return ctrl.stage, ctrl
+    if track == "track_b_calib":
+        adv_stages = get_adv_jump_smash_stages()
+        base_name = stage_name if stage_name in adv_stages else "stage10a_adv_highz_smash"
+        ctrl = RouteB1CalibratedController(
+            base_name,
+            piper_lead_s=float(piper_lead_s),
+            calib=calib_cfg,
+            start_from_ready_arm=start_from_ready_arm,
+        )
+        return ctrl.stage, ctrl
     adv_stages = get_adv_jump_smash_stages()
     if stage_name in adv_stages:
         ctrl = AdvancedJumpSmashController(
@@ -198,10 +306,20 @@ def run_dry_run(
     output_json: Path | None = None,
     intercept_target_xyz: tuple[float, float, float] | None = None,
     walk_gait_mode: str | None = None,
+    track: str = "track_b",
+    policy_ckpt: Path | None = None,
+    calib_cfg: LowDimRealCalibConfig | None = None,
+    piper_lead_s: float = 0.21,
 ) -> dict[str, Any]:
     """Execute a complete 100 Hz offline dry-run verifying packet encoding, limits, and E-stop."""
     stage_cfg, ctrl = _create_stage_controller(
-        stage_name, start_from_ready_arm=False, walk_gait_mode=walk_gait_mode
+        stage_name,
+        start_from_ready_arm=False,
+        walk_gait_mode=walk_gait_mode,
+        track=track,
+        policy_ckpt=policy_ckpt,
+        calib_cfg=calib_cfg,
+        piper_lead_s=piper_lead_s,
     )
     intercept_plan_dict: dict[str, Any] | None = None
     if intercept_target_xyz is not None or stage_name == "stage4_triggered_intercept":
@@ -625,9 +743,51 @@ def _save_live_telemetry(
     if "foot_force" in records[0]:
         npz_kwargs["foot_force"] = np.array([r["foot_force"] for r in records], dtype=np.float64)
 
+    # Optional v3 identification-grade telemetry channels (Section 1.3):
+    # preserves exact v2 schema when called with legacy records, upgrades to v3 when present!
+    v3_optional_keys = (
+        "t_meas_ball",
+        "t_rx_ball",
+        "t_ctrl_start",
+        "t_can_tx",
+        "ball_seq",
+        "ball_age_ms",
+        "ball_valid",
+        "dt_ctrl_actual",
+        "a_raw_18d",
+        "a_filtered_18d",
+        "q_cmd_clipped_18d",
+        "can_tx_go2_q_12d",
+        "can_tx_go2_kp_12d",
+        "can_tx_go2_kd_12d",
+        "can_tx_go2_tau_ff_12d",
+        "can_tx_piper_mdeg_6d",
+        "can_tx_piper_speed_pct",
+        "dq_meas",
+        "dq_arm_filt",
+        "imu_quat",
+        "piper_drv_temp",
+        "piper_effort",
+        "bms_v_bus",
+        "bms_i_batt",
+        "bms_soc_pct",
+        "bms_power_proxy_w",
+        "fk_p_sweet",
+        "fk_n_face",
+        "fk_v_sweet",
+        "ball_p_world",
+        "ball_v_world",
+        "ball_t_hit_abs",
+        "ball_p_hit_pred",
+    )
+    has_v3 = any(k in records[0] for k in v3_optional_keys)
+    for k in v3_optional_keys:
+        if k in records[0]:
+            npz_kwargs[k] = np.array([r[k] for r in records], dtype=np.float64)
+
     np.savez_compressed(npz_path, **npz_kwargs)
     summary: dict[str, Any] = {
-        "schema": "quadsmash-real-robot-live-telemetry-v2",
+        "schema": "quadsmash-real-robot-live-telemetry-v3" if has_v3 else "quadsmash-real-robot-live-telemetry-v2",
         "timestamp": ts,
         "stage": stage_name,
         "outcome": outcome,
@@ -641,6 +801,18 @@ def _save_live_telemetry(
         "motor_temp_end_max_c": round(float(temps[-1].max()), 1),
         "npz_file": str(npz_path),
     }
+    if has_v3:
+        summary["git_commit"] = _git_commit_short()
+        if "bms_power_proxy_w" in npz_kwargs:
+            summary["peak_bms_power_proxy_w"] = round(float(np.nanmax(npz_kwargs["bms_power_proxy_w"])), 1)
+        if "bms_v_bus" in npz_kwargs and np.isfinite(npz_kwargs["bms_v_bus"]).any():
+            summary["min_bms_v_bus_v"] = round(float(np.nanmin(npz_kwargs["bms_v_bus"])), 2)
+        if "dt_ctrl_actual" in npz_kwargs:
+            dts = npz_kwargs["dt_ctrl_actual"]
+            summary["dt_ctrl_ms_mean_p99"] = [
+                round(float(np.nanmean(dts) * 1000.0), 3),
+                round(float(np.nanpercentile(dts, 99) * 1000.0), 3),
+            ]
     if "tau_est" in npz_kwargs:
         summary["max_go2_tau_est_nm"] = round(float(np.abs(npz_kwargs["tau_est"]).max()), 2)
     if "foot_force" in npz_kwargs:
@@ -965,6 +1137,12 @@ def run_live_hardware(
     release_high_level: bool = False,
     log_dir: Path | None = None,
     walk_gait_mode: str | None = None,
+    track: str = "track_b",
+    policy_ckpt: Path | None = None,
+    calib_cfg: LowDimRealCalibConfig | None = None,
+    piper_lead_s: float = 0.21,
+    zone_id: str = "",
+    trial_id: str = "",
 ) -> None:
     """Live 100 Hz real-robot execution bridge (Unitree Go2 SDK2 DDS + optional AgileX PiPER CAN).
 
@@ -981,7 +1159,7 @@ def run_live_hardware(
         then performs a gentle `sit_down_s` (2.5 s) controlled squat before damping.
       - On Ctrl+C, SIGTERM, or ANY E-stop/guard trip: immediately locks PiPER at its current measured joint
         angles (active hold, no motor drop) while sending Go2 pure-damping (`q=PosStopF, kp=0, kd=2.0`) for 0.6 s.
-      - Persists per-tick telemetry (.npz + _summary.json) unconditionally in `finally`.
+      - Persists per-tick identification-grade telemetry (.npz + _summary.json) unconditionally in `finally`.
     """
     from unitree_sdk2py.comm.motion_switcher.motion_switcher_client import MotionSwitcherClient
     from unitree_sdk2py.core.channel import ChannelPublisher, ChannelSubscriber
@@ -990,7 +1168,13 @@ def run_live_hardware(
     from unitree_sdk2py.utils.crc import CRC
 
     stage_cfg, ctrl = _create_stage_controller(
-        stage_name, start_from_ready_arm=True, walk_gait_mode=walk_gait_mode
+        stage_name,
+        start_from_ready_arm=True,
+        walk_gait_mode=walk_gait_mode,
+        track=track,
+        policy_ckpt=policy_ckpt,
+        calib_cfg=calib_cfg,
+        piper_lead_s=piper_lead_s,
     )
     guard = RealRobotSafetyGuard(SafetyGuardConfig())
     crc = CRC()
@@ -1072,6 +1256,18 @@ def run_live_hardware(
     if latest_state["msg"] is None:
         raise TimeoutError(f"No Go2 rt/lowstate received on interface {go2_iface!r} within 3.0s")
 
+    arm_vel_filter_live = CausalJointVelocityFilter(
+        num_joints=6,
+        cfg=VelocityFilterConfig(method="butter2_diff", cutoff_hz=22.0, sample_hz=1.0 / CONTROL_DT_S),
+    )
+    last_state_meta_live: dict[str, Any] = {
+        "imu_quat": np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64),
+        "piper_drv_temp": np.full(6, np.nan, dtype=np.float64),
+        "piper_effort": np.full(6, np.nan, dtype=np.float64),
+        "bms": {"v_bus": float("nan"), "i_batt": float("nan"), "soc_pct": float("nan"), "power_proxy_w": 0.0},
+        "t_prev_ctrl": time.monotonic(),
+    }
+
     def _read_robot_state():
         msg = latest_state["msg"]
         age = time.monotonic() - float(latest_state["ts"])
@@ -1097,9 +1293,17 @@ def run_live_hardware(
                 np.array([jm.joint_1, jm.joint_2, jm.joint_3, jm.joint_4, jm.joint_5, jm.joint_6], dtype=np.float64) * 1e-3
             )
             q_arm = piper_sdk_to_quad_arm(q_arm_sdk)
+            dq_arm = arm_vel_filter_live.update(q_arm, dt_s=CONTROL_DT_S)
+            p_temp, p_eff = _extract_piper_diag(piper)
         else:
             q_arm = DEFAULT_QUAD_Q18_RAD[12:].copy()
-        dq_arm = np.zeros(6, dtype=np.float64)
+            dq_arm = arm_vel_filter_live.update(q_arm, dt_s=CONTROL_DT_S)
+            p_temp = np.full(6, np.nan, dtype=np.float64)
+            p_eff = np.full(6, np.nan, dtype=np.float64)
+        last_state_meta_live["imu_quat"] = quat
+        last_state_meta_live["piper_drv_temp"] = p_temp
+        last_state_meta_live["piper_effort"] = p_eff
+        last_state_meta_live["bms"] = _extract_bms_telemetry(msg, tau_leg, dq_leg)
         return (
             age,
             grav,
@@ -1124,19 +1328,80 @@ def run_live_hardware(
     run_error: str | None = None
     t_wall0 = time.monotonic()
 
-    def _record_tick(phase: str, sim_t: float, grav, gyro, q_meas, q_cmd, temps, verdict, tau_est, foot_force) -> None:
+    def _record_tick(
+        phase: str,
+        sim_t: float,
+        grav,
+        gyro,
+        q_meas,
+        q_cmd,
+        temps,
+        verdict,
+        tau_est,
+        foot_force,
+        *,
+        dq_meas=None,
+        pkt=None,
+        piper_speed_pct: int = 0,
+    ) -> None:
+        t_now = time.monotonic()
+        dt_actual = max(0.0, t_now - float(last_state_meta_live["t_prev_ctrl"]))
+        last_state_meta_live["t_prev_ctrl"] = t_now
+        q_m = np.asarray(q_meas, dtype=np.float64)
+        dq_m = np.zeros(18, dtype=np.float64) if dq_meas is None else np.asarray(dq_meas, dtype=np.float64)
+        p_sweet, n_face, _, j_v, _ = racket_fk_and_jacobian_body(q_m[12:])
+        v_sweet = j_v @ dq_m[12:]
+        bms_d = last_state_meta_live["bms"]
+        a_raw = (
+            ctrl.last_raw_action_18
+            if hasattr(ctrl, "last_raw_action_18")
+            else np.zeros(18, dtype=np.float64)
+        )
         telemetry_records.append(
             {
                 "phase": phase,
                 "sim_t": float(sim_t),
-                "wall_t": float(time.monotonic() - t_wall0),
+                "wall_t": float(t_now - t_wall0),
+                "t_meas_ball": float("nan"),
+                "t_rx_ball": float("nan"),
+                "t_ctrl_start": float(t_now),
+                "t_can_tx": float(t_now),
+                "ball_seq": 0.0,
+                "ball_age_ms": float("nan"),
+                "ball_valid": 0.0,
+                "dt_ctrl_actual": float(dt_actual),
                 "grav": np.asarray(grav, dtype=np.float64).copy(),
                 "gyro": np.asarray(gyro, dtype=np.float64).copy(),
-                "q_meas": np.asarray(q_meas, dtype=np.float64).copy(),
+                "imu_quat": np.asarray(last_state_meta_live["imu_quat"], dtype=np.float64).copy(),
+                "q_meas": q_m.copy(),
+                "dq_meas": dq_m.copy(),
+                "dq_arm_filt": dq_m[12:].copy(),
                 "q_cmd": np.asarray(q_cmd, dtype=np.float64).copy(),
+                "a_raw_18d": np.asarray(a_raw, dtype=np.float64).copy(),
+                "a_filtered_18d": np.asarray(q_cmd, dtype=np.float64).copy(),
+                "q_cmd_clipped_18d": np.asarray(q_cmd, dtype=np.float64).copy(),
+                "can_tx_go2_q_12d": np.asarray(pkt.go2_q_sdk_rad, dtype=np.float64) if pkt is not None else np.zeros(12),
+                "can_tx_go2_kp_12d": np.asarray(pkt.go2_kp, dtype=np.float64) if pkt is not None else np.zeros(12),
+                "can_tx_go2_kd_12d": np.asarray(pkt.go2_kd, dtype=np.float64) if pkt is not None else np.zeros(12),
+                "can_tx_go2_tau_ff_12d": np.asarray(pkt.go2_tau_ff_nm, dtype=np.float64) if pkt is not None else np.zeros(12),
+                "can_tx_piper_mdeg_6d": np.asarray(pkt.piper_q_sdk_mdeg, dtype=np.float64) if pkt is not None else np.zeros(6),
+                "can_tx_piper_speed_pct": float(piper_speed_pct),
                 "temps": np.asarray(temps, dtype=np.float64).copy(),
                 "tau_est": np.asarray(tau_est, dtype=np.float64).copy(),
                 "foot_force": np.asarray(foot_force, dtype=np.float64).copy(),
+                "piper_drv_temp": np.asarray(last_state_meta_live["piper_drv_temp"], dtype=np.float64).copy(),
+                "piper_effort": np.asarray(last_state_meta_live["piper_effort"], dtype=np.float64).copy(),
+                "bms_v_bus": float(bms_d["v_bus"]),
+                "bms_i_batt": float(bms_d["i_batt"]),
+                "bms_soc_pct": float(bms_d["soc_pct"]),
+                "bms_power_proxy_w": float(bms_d["power_proxy_w"]),
+                "fk_p_sweet": p_sweet,
+                "fk_n_face": n_face,
+                "fk_v_sweet": v_sweet,
+                "ball_p_world": np.full(3, np.nan, dtype=np.float64),
+                "ball_v_world": np.full(3, np.nan, dtype=np.float64),
+                "ball_t_hit_abs": float("nan"),
+                "ball_p_hit_pred": np.full(3, np.nan, dtype=np.float64),
                 "tilt_deg": float(verdict.tilt_deg),
                 "track_err_deg": float(verdict.max_tracking_err_deg),
             }
@@ -1236,7 +1501,11 @@ def run_live_hardware(
                     signal_reasons=signal_estop_reasons,
                 )
                 obs = build_onboard_obs_1x794(gyro_b=gyro, gravity_b=grav, q_quad_18=q_meas, dq_quad_18=dq_meas, sim_t=sim_t)
-                if hasattr(ctrl, "bms_guard"):
+                if hasattr(ctrl, "foot_force_tuck_gate_n"):
+                    pkt, q_cmd = ctrl.step_hardware_packet(
+                        tick, sim_t, obs, prev_target_q_18=prev_q, tau_est_12=tau_est, foot_force_4=foot_force
+                    )
+                elif hasattr(ctrl, "bms_guard"):
                     pkt, q_cmd = ctrl.step_hardware_packet(
                         tick, sim_t, obs, prev_target_q_18=prev_q, tau_est_12=tau_est
                     )
@@ -1273,7 +1542,21 @@ def run_live_hardware(
                     max_tracking_err_deg_override=(75.0 if in_dynamic_walk else None),
                     external_estop_reason=manual_estop,
                 )
-                _record_tick(pkt.phase_name, sim_t, grav, gyro, q_meas, q_cmd, temps, v, tau_est, foot_force)
+                _record_tick(
+                    pkt.phase_name,
+                    sim_t,
+                    grav,
+                    gyro,
+                    q_meas,
+                    q_cmd,
+                    temps,
+                    v,
+                    tau_est,
+                    foot_force,
+                    dq_meas=dq_meas,
+                    pkt=pkt,
+                    piper_speed_pct=swing_speed_pct if stage_cfg.enable_swing else 0,
+                )
                 if not v.safe:
                     raise RuntimeError(f"E-STOP at t={sim_t:.2f}s: {v.reason}")
                 prev_q = q_cmd.copy()
@@ -1429,6 +1712,13 @@ def run_live_hardware(
             records=telemetry_records,
             outcome=run_outcome,
             error_reason=run_error,
+            extra_summary={
+                "controller_track": track,
+                "policy_sha256": getattr(ctrl, "ckpt_sha256", ctrl.provenance.get("policy_sha256", "")),
+                "zone_id": zone_id,
+                "trial_id": trial_id,
+                "calib_params": calib_cfg.to_dict() if calib_cfg is not None else None,
+            },
         )
         if saved_summary is not None:
             print(f"[LIVE] Saved telemetry log: {saved_summary}", flush=True)
@@ -1451,6 +1741,12 @@ def run_intercept_hardware(
     auto_trigger_s: float | None = None,
     max_shots: int = 1,
     drag_vterm: float = 6.8,
+    track: str = "track_b",
+    policy_ckpt: Path | None = None,
+    calib_cfg: LowDimRealCalibConfig | None = None,
+    piper_lead_s: float = 0.21,
+    zone_id: str = "",
+    trial_id: str = "",
 ) -> None:
     """Route B1: 100 Hz Externally-Triggered & 3D Target-Adaptive Overhead Interception Runner.
 
@@ -1472,7 +1768,14 @@ def run_intercept_hardware(
     from unitree_sdk2py.idl.unitree_go.msg.dds_ import LowCmd_, LowState_
     from unitree_sdk2py.utils.crc import CRC
 
-    stage_cfg, ctrl = _create_stage_controller(stage_name, start_from_ready_arm=True)
+    stage_cfg, ctrl = _create_stage_controller(
+        stage_name,
+        start_from_ready_arm=True,
+        track=track,
+        policy_ckpt=policy_ckpt,
+        calib_cfg=calib_cfg,
+        piper_lead_s=piper_lead_s,
+    )
     guard = RealRobotSafetyGuard(SafetyGuardConfig())
     crc = CRC()
 
@@ -1575,6 +1878,18 @@ def run_intercept_hardware(
     if latest_state["msg"] is None:
         raise TimeoutError(f"No Go2 rt/lowstate received on interface {go2_iface!r} within 3.0s")
 
+    arm_vel_filter_int = CausalJointVelocityFilter(
+        num_joints=6,
+        cfg=VelocityFilterConfig(method="butter2_diff", cutoff_hz=22.0, sample_hz=1.0 / CONTROL_DT_S),
+    )
+    last_state_meta_int: dict[str, Any] = {
+        "imu_quat": np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64),
+        "piper_drv_temp": np.full(6, np.nan, dtype=np.float64),
+        "piper_effort": np.full(6, np.nan, dtype=np.float64),
+        "bms": {"v_bus": float("nan"), "i_batt": float("nan"), "soc_pct": float("nan"), "power_proxy_w": 0.0},
+        "t_prev_ctrl": time.monotonic(),
+    }
+
     def _read_robot_state():
         msg = latest_state["msg"]
         age = time.monotonic() - float(latest_state["ts"])
@@ -1600,9 +1915,17 @@ def run_intercept_hardware(
                 np.array([jm.joint_1, jm.joint_2, jm.joint_3, jm.joint_4, jm.joint_5, jm.joint_6], dtype=np.float64) * 1e-3
             )
             q_arm = piper_sdk_to_quad_arm(q_arm_sdk)
+            dq_arm = arm_vel_filter_int.update(q_arm, dt_s=CONTROL_DT_S)
+            p_temp, p_eff = _extract_piper_diag(piper)
         else:
             q_arm = DEFAULT_QUAD_Q18_RAD[12:].copy()
-        dq_arm = np.zeros(6, dtype=np.float64)
+            dq_arm = arm_vel_filter_int.update(q_arm, dt_s=CONTROL_DT_S)
+            p_temp = np.full(6, np.nan, dtype=np.float64)
+            p_eff = np.full(6, np.nan, dtype=np.float64)
+        last_state_meta_int["imu_quat"] = quat
+        last_state_meta_int["piper_drv_temp"] = p_temp
+        last_state_meta_int["piper_effort"] = p_eff
+        last_state_meta_int["bms"] = _extract_bms_telemetry(msg, tau_leg, dq_leg)
         return (
             age,
             grav,
@@ -1628,19 +1951,84 @@ def run_intercept_hardware(
     run_error: str | None = None
     t_wall0 = time.monotonic()
 
-    def _record_tick(phase: str, sim_t: float, grav, gyro, q_meas, q_cmd, temps, verdict, tau_est, foot_force) -> None:
+    def _record_tick(
+        phase: str,
+        sim_t: float,
+        grav,
+        gyro,
+        q_meas,
+        q_cmd,
+        temps,
+        verdict,
+        tau_est,
+        foot_force,
+        *,
+        dq_meas=None,
+        pkt=None,
+        piper_speed_pct: int = 0,
+    ) -> None:
+        t_now = time.monotonic()
+        dt_actual = max(0.0, t_now - float(last_state_meta_int["t_prev_ctrl"]))
+        last_state_meta_int["t_prev_ctrl"] = t_now
+        q_m = np.asarray(q_meas, dtype=np.float64)
+        dq_m = np.zeros(18, dtype=np.float64) if dq_meas is None else np.asarray(dq_meas, dtype=np.float64)
+        p_sweet, n_face, _, j_v, _ = racket_fk_and_jacobian_body(q_m[12:])
+        v_sweet = j_v @ dq_m[12:]
+        bms_d = last_state_meta_int["bms"]
+        st = scheduler.state
+        ball_p = np.asarray(st.last_ball_pos_w, dtype=np.float64) if st.last_ball_pos_w is not None else np.full(3, np.nan)
+        ball_v = np.asarray(st.last_ball_vel_w, dtype=np.float64) if st.last_ball_vel_w is not None else np.full(3, np.nan)
+        hit_p = np.asarray(st.arm_plan.target_xyz_w, dtype=np.float64) if st.arm_plan is not None else np.full(3, np.nan)
+        a_raw = (
+            ctrl.last_raw_action_18
+            if hasattr(ctrl, "last_raw_action_18")
+            else np.zeros(18, dtype=np.float64)
+        )
         telemetry_records.append(
             {
                 "phase": phase,
                 "sim_t": float(sim_t),
-                "wall_t": float(time.monotonic() - t_wall0),
+                "wall_t": float(t_now - t_wall0),
+                "t_meas_ball": float(st.t_meas_last_s) if st.t_meas_last_s is not None else float("nan"),
+                "t_rx_ball": float(st.t_rx_last_s) if st.t_rx_last_s is not None else float("nan"),
+                "t_ctrl_start": float(t_now),
+                "t_can_tx": float(t_now),
+                "ball_seq": float(st.ball_seq),
+                "ball_age_ms": float(st.ball_age_ms),
+                "ball_valid": 1.0 if st.ball_valid else 0.0,
+                "dt_ctrl_actual": float(dt_actual),
                 "grav": np.asarray(grav, dtype=np.float64).copy(),
                 "gyro": np.asarray(gyro, dtype=np.float64).copy(),
-                "q_meas": np.asarray(q_meas, dtype=np.float64).copy(),
+                "imu_quat": np.asarray(last_state_meta_int["imu_quat"], dtype=np.float64).copy(),
+                "q_meas": q_m.copy(),
+                "dq_meas": dq_m.copy(),
+                "dq_arm_filt": dq_m[12:].copy(),
                 "q_cmd": np.asarray(q_cmd, dtype=np.float64).copy(),
+                "a_raw_18d": np.asarray(a_raw, dtype=np.float64).copy(),
+                "a_filtered_18d": np.asarray(q_cmd, dtype=np.float64).copy(),
+                "q_cmd_clipped_18d": np.asarray(q_cmd, dtype=np.float64).copy(),
+                "can_tx_go2_q_12d": np.asarray(pkt.go2_q_sdk_rad, dtype=np.float64) if pkt is not None else np.zeros(12),
+                "can_tx_go2_kp_12d": np.asarray(pkt.go2_kp, dtype=np.float64) if pkt is not None else np.zeros(12),
+                "can_tx_go2_kd_12d": np.asarray(pkt.go2_kd, dtype=np.float64) if pkt is not None else np.zeros(12),
+                "can_tx_go2_tau_ff_12d": np.asarray(pkt.go2_tau_ff_nm, dtype=np.float64) if pkt is not None else np.zeros(12),
+                "can_tx_piper_mdeg_6d": np.asarray(pkt.piper_q_sdk_mdeg, dtype=np.float64) if pkt is not None else np.zeros(6),
+                "can_tx_piper_speed_pct": float(piper_speed_pct),
                 "temps": np.asarray(temps, dtype=np.float64).copy(),
                 "tau_est": np.asarray(tau_est, dtype=np.float64).copy(),
                 "foot_force": np.asarray(foot_force, dtype=np.float64).copy(),
+                "piper_drv_temp": np.asarray(last_state_meta_int["piper_drv_temp"], dtype=np.float64).copy(),
+                "piper_effort": np.asarray(last_state_meta_int["piper_effort"], dtype=np.float64).copy(),
+                "bms_v_bus": float(bms_d["v_bus"]),
+                "bms_i_batt": float(bms_d["i_batt"]),
+                "bms_soc_pct": float(bms_d["soc_pct"]),
+                "bms_power_proxy_w": float(bms_d["power_proxy_w"]),
+                "fk_p_sweet": p_sweet,
+                "fk_n_face": n_face,
+                "fk_v_sweet": v_sweet,
+                "ball_p_world": ball_p,
+                "ball_v_world": ball_v,
+                "ball_t_hit_abs": float(st.t_hit_abs_s) if st.t_hit_abs_s is not None else float("nan"),
+                "ball_p_hit_pred": hit_p,
                 "tilt_deg": float(verdict.tilt_deg),
                 "track_err_deg": float(verdict.max_tracking_err_deg),
             }
@@ -1946,7 +2334,11 @@ def run_intercept_hardware(
                     obs = build_onboard_obs_1x794(
                         gyro_b=gyro, gravity_b=grav, q_quad_18=q_meas, dq_quad_18=dq_meas, sim_t=sim_t
                     )
-                    if hasattr(ctrl, "bms_guard"):
+                    if hasattr(ctrl, "foot_force_tuck_gate_n"):
+                        pkt, q_cmd = ctrl.step_hardware_packet(
+                            global_tick, sim_t, obs, prev_target_q_18=prev_q, tau_est_12=tau_est, foot_force_4=foot_force
+                        )
+                    elif hasattr(ctrl, "bms_guard"):
                         pkt, q_cmd = ctrl.step_hardware_packet(
                             global_tick, sim_t, obs, prev_target_q_18=prev_q, tau_est_12=tau_est
                         )
@@ -1968,7 +2360,21 @@ def run_intercept_hardware(
                         check_tracking_err=(not in_dynamic_jump),
                         external_estop_reason=manual_estop,
                     )
-                    _record_tick(pkt.phase_name, sim_t, grav, gyro, q_meas, q_cmd, temps, v, tau_est, foot_force)
+                    _record_tick(
+                    pkt.phase_name,
+                    sim_t,
+                    grav,
+                    gyro,
+                    q_meas,
+                    q_cmd,
+                    temps,
+                    v,
+                    tau_est,
+                    foot_force,
+                    dq_meas=dq_meas,
+                    pkt=pkt,
+                    piper_speed_pct=swing_speed_pct if stage_cfg.enable_swing else 0,
+                )
                     if not v.safe:
                         raise RuntimeError(f"E-STOP during shot {shots_done + 1} at t={sim_t:.2f}s: {v.reason}")
                     prev_q = q_cmd.copy()
@@ -2219,6 +2625,13 @@ def run_intercept_hardware(
             error_reason=run_error,
             extra_summary={
                 "mode": "intercept",
+                "controller_track": track,
+                "policy_sha256": getattr(ctrl, "ckpt_sha256", ctrl.provenance.get("policy_sha256", "")),
+                "zone_id": zone_id,
+                "trial_id": trial_id,
+                "calib_params": calib_cfg.to_dict() if calib_cfg is not None else None,
+                "clock_sync_residual_ms": round(float(scheduler.clock_sync.residual_ms), 3),
+                "clock_sync_ok": bool(scheduler.clock_sync.sync_ok),
                 "udp_port": int(bound_port),
                 "lead_time_s": float(lead_time_s),
                 "drag_vterm": float(drag_vterm),
@@ -2322,11 +2735,23 @@ def main() -> None:
         help="For --mode estop: send PiPER CAN EmergencyStop(0x01) instead of active current-position hold.",
     )
     parser.add_argument(
+        "--track",
+        choices=("track_b", "track_b_calib", "track_a"),
+        default="track_b",
+        help="Controller track: track_b (verified Stage 0-10C), track_b_calib (Route B1 + 210ms PiPER lead + low-dim calib), or track_a (Step 28/29 online 794D actor).",
+    )
+    parser.add_argument("--policy-ckpt", type=Path, default=None, help="Step 28/29 .pt checkpoint path (required for --track track_a).")
+    parser.add_argument("--calib-json", type=Path, default=None, help="Optional LowDimRealCalibConfig JSON path (3-5D physical residuals).")
+    parser.add_argument("--piper-lead-s", type=float, default=0.21, help="PiPER servo lead compensation (s) for --track track_b_calib.")
+    parser.add_argument("--zone-id", type=str, default="", help="Experiment zone tag for telemetry metadata (e.g. zone_a, zone_b, zone_c1).")
+    parser.add_argument("--trial-id", type=str, default="", help="Trial identifier for telemetry metadata (e.g. s1_a1_t01).")
+    parser.add_argument(
         "--i-understand-hardware-risk",
         action="store_true",
         help="Required confirmation flag to allow --mode live / intercept / piper-test physical robot actuation.",
     )
     args = parser.parse_args()
+    calib_cfg = LowDimRealCalibConfig.load_json(args.calib_json) if args.calib_json is not None else None
 
     if args.mode == "dry-run":
         tgt = _parse_target_xyz(args.intercept_target) if (args.intercept_target or args.stage == "stage4_triggered_intercept") else None
@@ -2336,6 +2761,10 @@ def main() -> None:
             output_json=args.output,
             intercept_target_xyz=tgt,
             walk_gait_mode=args.walk_gait_mode,
+            track=args.track,
+            policy_ckpt=args.policy_ckpt,
+            calib_cfg=calib_cfg,
+            piper_lead_s=float(args.piper_lead_s),
         )
         plan_note = ""
         if "intercept_plan" in summary:
@@ -2412,6 +2841,12 @@ def main() -> None:
             auto_trigger_s=args.auto_trigger_s,
             max_shots=int(args.max_shots),
             drag_vterm=float(args.drag_vterm),
+            track=args.track,
+            policy_ckpt=args.policy_ckpt,
+            calib_cfg=calib_cfg,
+            piper_lead_s=float(args.piper_lead_s),
+            zone_id=args.zone_id,
+            trial_id=args.trial_id,
         )
         return
 
@@ -2431,6 +2866,12 @@ def main() -> None:
         release_high_level=bool(args.release_high_level),
         log_dir=args.log_dir,
         walk_gait_mode=args.walk_gait_mode,
+        track=args.track,
+        policy_ckpt=args.policy_ckpt,
+        calib_cfg=calib_cfg,
+        piper_lead_s=float(args.piper_lead_s),
+        zone_id=args.zone_id,
+        trial_id=args.trial_id,
     )
 
 

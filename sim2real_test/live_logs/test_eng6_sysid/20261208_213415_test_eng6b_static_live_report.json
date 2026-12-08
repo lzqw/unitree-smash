@@ -1,0 +1,196 @@
+{
+  "schema": "quadsmash-test-eng-6b-static-audit-v1",
+  "postures": {
+    "STAND_READY": {
+      "samples": 4500,
+      "duration_s": 45.0,
+      "pitch_deg_mean_std": [
+        16.825,
+        0.127
+      ],
+      "roll_deg_mean_std": [
+        0.761,
+        0.03
+      ],
+      "foot_force_mean_FR_FL_RR_RL": [
+        17.91,
+        16.09,
+        33.99,
+        34.72
+      ],
+      "weight_split_front_rear_pct": [
+        33.11,
+        66.89
+      ],
+      "weight_split_left_right_pct": [
+        49.47,
+        50.53
+      ],
+      "front_to_rear_ratio": 0.495,
+      "calf_tau_mean_FL_FR_RL_RR_nm": [
+        4.72,
+        4.2,
+        26.75,
+        28.1
+      ],
+      "sum12_abs_tau_mean_p95_nm": [
+        97.67,
+        97.91
+      ],
+      "sensor_noise": {
+        "gyro_std_rad_s": [
+          0.00765,
+          0.00795,
+          0.00632
+        ],
+        "gyro_tcorr_s": [
+          0.0062,
+          0.0044,
+          0.0049
+        ],
+        "pitch_tcorr_s": 1.8839,
+        "leg_enc_std_deg_mean_max": [
+          0.0184,
+          0.0429
+        ],
+        "arm_enc_std_deg_mean_max": [
+          0.0,
+          0.0
+        ],
+        "arm_enc_tcorr_s": 0.0
+      }
+    },
+    "HALF_CROUCH_PRE_TAKEOFF": {
+      "samples": 4500,
+      "duration_s": 45.0,
+      "pitch_deg_mean_std": [
+        8.108,
+        0.109
+      ],
+      "roll_deg_mean_std": [
+        0.12,
+        0.025
+      ],
+      "foot_force_mean_FR_FL_RR_RL": [
+        32.0,
+        27.76,
+        41.0,
+        41.99
+      ],
+      "weight_split_front_rear_pct": [
+        41.86,
+        58.14
+      ],
+      "weight_split_left_right_pct": [
+        48.86,
+        51.14
+      ],
+      "front_to_rear_ratio": 0.72,
+      "calf_tau_mean_FL_FR_RL_RR_nm": [
+        3.28,
+        3.33,
+        12.12,
+        13.47
+      ],
+      "sum12_abs_tau_mean_p95_nm": [
+        58.34,
+        58.58
+      ],
+      "sensor_noise": {
+        "gyro_std_rad_s": [
+          0.00669,
+          0.00776,
+          0.00608
+        ],
+        "gyro_tcorr_s": [
+          0.0011,
+          0.0028,
+          0.0039
+        ],
+        "pitch_tcorr_s": 2.4356,
+        "leg_enc_std_deg_mean_max": [
+          0.0082,
+          0.0174
+        ],
+        "arm_enc_std_deg_mean_max": [
+          0.0,
+          0.0
+        ],
+        "arm_enc_tcorr_s": 0.0
+      }
+    },
+    "HIGH_SWING_HOLD": {
+      "samples": 4500,
+      "duration_s": 45.0,
+      "pitch_deg_mean_std": [
+        16.12,
+        0.108
+      ],
+      "roll_deg_mean_std": [
+        1.094,
+        0.022
+      ],
+      "foot_force_mean_FR_FL_RR_RL": [
+        22.0,
+        21.0,
+        31.03,
+        33.0
+      ],
+      "weight_split_front_rear_pct": [
+        40.18,
+        59.82
+      ],
+      "weight_split_left_right_pct": [
+        50.45,
+        49.55
+      ],
+      "front_to_rear_ratio": 0.672,
+      "calf_tau_mean_FL_FR_RL_RR_nm": [
+        6.21,
+        5.38,
+        25.95,
+        26.48
+      ],
+      "sum12_abs_tau_mean_p95_nm": [
+        96.38,
+        96.61
+      ],
+      "sensor_noise": {
+        "gyro_std_rad_s": [
+          0.00659,
+          0.00767,
+          0.00598
+        ],
+        "gyro_tcorr_s": [
+          0.0011,
+          0.0011,
+          0.003
+        ],
+        "pitch_tcorr_s": 5.8301,
+        "leg_enc_std_deg_mean_max": [
+          0.0025,
+          0.0068
+        ],
+        "arm_enc_std_deg_mean_max": [
+          0.0,
+          0.0
+        ],
+        "arm_enc_tcorr_s": 0.0
+      }
+    }
+  },
+  "clock_sync": {
+    "samples": 0,
+    "offset_s": null,
+    "p50_abs_residual_ms": null,
+    "p95_abs_residual_ms": null,
+    "max_abs_residual_ms": null,
+    "sync_ok": true
+  },
+  "gates": {
+    "com_rear_bias_matches_2147kg_model": false,
+    "clock_sync_le_2ms": true
+  },
+  "mode": "live",
+  "timestamp": "20261208_213415"
+}

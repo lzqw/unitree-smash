@@ -322,6 +322,10 @@ class PredictedIntercept:
     hit_vel_w: tuple[float, float, float]
     arm_plan: InterceptArmPlan | None
     reason: str = "ok"
+    t_meas_s: float | None = None
+    t_hit_abs_s: float | None = None
+    ball_age_ms: float = 0.0
+    ball_valid: bool = True
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -331,7 +335,57 @@ class PredictedIntercept:
             "hit_vel_w": self.hit_vel_w,
             "arm_plan": self.arm_plan.to_dict() if self.arm_plan is not None else None,
             "reason": self.reason,
+            "t_meas_s": None if self.t_meas_s is None else round(float(self.t_meas_s), 6),
+            "t_hit_abs_s": None if self.t_hit_abs_s is None else round(float(self.t_hit_abs_s), 6),
+            "ball_age_ms": round(float(self.ball_age_ms), 2),
+            "ball_valid": bool(self.ball_valid),
         }
+
+
+class ClockSyncTracker:
+    """Aligns external wall/mocap timestamps to local `time.monotonic()` and monitors residual drift.
+
+    Tracks `offset_s = t_local_mono - t_ext_epoch` with low-pass residual monitoring (`|residual| <= 2 ms`).
+    If incoming timestamps are already in local monotonic domain (close to `now_s`), passes through with
+    zero offset.
+    """
+
+    def __init__(self, max_residual_ms: float = 2.0):
+        self.max_residual_ms = float(max_residual_ms)
+        self.offset_s: float | None = None
+        self.residual_ms: float = 0.0
+        self.samples: int = 0
+
+    def reset(self) -> None:
+        self.offset_s = None
+        self.residual_ms = 0.0
+        self.samples = 0
+
+    def to_local_monotonic(self, ext_stamp_s: float, rx_mono_s: float, *, assumed_transport_s: float = 0.0) -> float:
+        ext = float(ext_stamp_s)
+        rx = float(rx_mono_s)
+        # If ext_stamp is already near rx_mono_s (within +/-60 s), treat as already on local monotonic clock
+        if abs(ext - rx) <= 60.0 and self.offset_s is None:
+            self.offset_s = 0.0
+            self.residual_ms = 0.0
+            self.samples += 1
+            return ext
+        est_offset = (rx - float(assumed_transport_s)) - ext
+        if self.offset_s is None:
+            self.offset_s = est_offset
+            self.residual_ms = 0.0
+        else:
+            err_s = est_offset - self.offset_s
+            self.residual_ms = float(err_s * 1000.0)
+            # Slow PLL update only on smooth drift (reject single-packet network delay spikes)
+            if abs(err_s) < 0.020:
+                self.offset_s += 0.05 * err_s
+        self.samples += 1
+        return ext + self.offset_s
+
+    @property
+    def sync_ok(self) -> bool:
+        return abs(self.residual_ms) <= self.max_residual_ms
 
 
 class ShuttlecockTrajectoryPredictor:
@@ -440,8 +494,19 @@ class ShuttlecockTrajectoryPredictor:
         *,
         min_dt_s: float = 0.10,
         horizon_s: float = 2.0,
+        t_meas_s: float | None = None,
+        now_s: float | None = None,
     ) -> PredictedIntercept:
-        """Find best future intercept inside the robot's overhead strike box and solve safe IK."""
+        """Find best future intercept inside the robot's overhead strike box and solve safe IK.
+
+        When `t_meas_s` (sensor exposure/sample timestamp in monotonic domain) is provided,
+        integrates RK4 strictly from `t_meas_s` and computes the absolute impact timestamp:
+            `t_hit_abs_s = t_meas_s + dt_RK4(p(t_meas), v(t_meas))`
+        so downstream controllers read `t_go = t_hit_abs_s - t_now` with single age compensation.
+        """
+        age_ms = 0.0
+        if t_meas_s is not None and now_s is not None:
+            age_ms = max(0.0, (float(now_s) - float(t_meas_s)) * 1000.0)
         ts, ps, vs = self.propagate(pos_w, vel_w, horizon_s=horizon_s, dt_s=0.005)
         in_box = (
             (ts >= min_dt_s)
@@ -461,6 +526,10 @@ class ShuttlecockTrajectoryPredictor:
                 hit_vel_w=(0.0, 0.0, 0.0),
                 arm_plan=None,
                 reason="trajectory_misses_strike_box",
+                t_meas_s=t_meas_s,
+                t_hit_abs_s=None,
+                ball_age_ms=age_ms,
+                ball_valid=(age_ms <= 50.0),
             )
         # Prefer points close to the robot's highest-margin strike sweet spot (0.58, 0, 1.24)
         cand_p = ps[idxs]
@@ -469,14 +538,20 @@ class ShuttlecockTrajectoryPredictor:
         best_i = int(idxs[int(np.argmin(dists))])
         hit_p = ps[best_i]
         hit_v = vs[best_i]
+        dt_rk4 = float(ts[best_i])
+        t_hit_abs = (float(t_meas_s) + dt_rk4) if t_meas_s is not None else None
         plan = solve_safe_overhead_strike(hit_p)
         return PredictedIntercept(
             reachable=plan.feasible,
-            dt_to_hit_s=float(ts[best_i]),
+            dt_to_hit_s=dt_rk4,
             hit_xyz_w=(round(float(hit_p[0]), 4), round(float(hit_p[1]), 4), round(float(hit_p[2]), 4)),
             hit_vel_w=(round(float(hit_v[0]), 4), round(float(hit_v[1]), 4), round(float(hit_v[2]), 4)),
             arm_plan=plan,
             reason=plan.reason,
+            t_meas_s=t_meas_s,
+            t_hit_abs_s=t_hit_abs,
+            ball_age_ms=age_ms,
+            ball_valid=(age_ms <= 50.0),
         )
 
 
@@ -490,6 +565,18 @@ class TriggerScheduleState:
     scheduled_hit_wall_t: float | None = None
     launch_wall_t: float | None = None
     arm_plan: InterceptArmPlan | None = None
+    # Monotonic clock & commitment latch telemetry (Section 1.2)
+    t_meas_last_s: float | None = None
+    t_rx_last_s: float | None = None
+    t_hit_abs_s: float | None = None
+    ball_seq: int = 0
+    ball_age_ms: float = 0.0
+    ball_valid: bool = False
+    commitment_latched: bool = False
+    out_of_order_dropped: int = 0
+    stale_packets_seen: int = 0
+    last_ball_pos_w: tuple[float, float, float] | None = None
+    last_ball_vel_w: tuple[float, float, float] | None = None
 
 
 class InterceptTriggerScheduler:
@@ -498,6 +585,10 @@ class InterceptTriggerScheduler:
     In our calibrated real-robot Stage 3 controller (`t_crouch0=0.80s`, `crouch=0.248s`,
     `push=0.158s`, unidirectional swing passing through `q_hit` near `t_takeoff + 0.10s`):
       - Total lead time from firing jump (`sim_t = 0.80s`) to airborne strike is `lead_time_s ≈ 0.50s`.
+
+    Enforces monotonic absolute impact timestamps (`t_hit_abs = t_meas + dt_RK4`, `t_go = t_hit_abs - t_now`),
+    out-of-order rejection, stale-ball extrapolation (`> 50 ms`), and swing commitment latching
+    (`t_go <= 180 ms` or executing -> ±15 mm target trust region only).
     """
 
     def __init__(
@@ -506,10 +597,17 @@ class InterceptTriggerScheduler:
         lead_time_s: float = DEFAULT_LEAD_TIME_S,
         default_target_xyz: tuple[float, float, float] = DEFAULT_INTERCEPT_TARGET_XYZ,
         predictor: ShuttlecockTrajectoryPredictor | None = None,
+        max_ball_age_ms: float = 50.0,
+        commitment_window_s: float = 0.180,
+        commitment_trust_radius_m: float = 0.015,
     ):
         self.lead_time_s = float(lead_time_s)
         self.default_target_xyz = tuple(float(v) for v in default_target_xyz)
         self.predictor = predictor or ShuttlecockTrajectoryPredictor()
+        self.max_ball_age_ms = float(max_ball_age_ms)
+        self.commitment_window_s = float(commitment_window_s)
+        self.commitment_trust_radius_m = float(commitment_trust_radius_m)
+        self.clock_sync = ClockSyncTracker(max_residual_ms=2.0)
         self.state = TriggerScheduleState(
             mode="ARMED_WAIT",
             arm_plan=solve_safe_overhead_strike(self.default_target_xyz),
@@ -527,6 +625,44 @@ class InterceptTriggerScheduler:
         """Height-aware lead time: top-down overhead swing crosses high z earlier & low z later."""
         dz_offset = float(np.clip(0.85 * (1.24 - float(target_z_m)), -0.15, 0.10))
         return max(0.36, self.lead_time_s + dz_offset)
+
+    def time_to_go(self, now_s: float) -> float | None:
+        """Exact remaining time `t_go = t_hit_abs - now_s` (single-compensation monotonic subtraction)."""
+        t_hit = self.state.t_hit_abs_s if self.state.t_hit_abs_s is not None else self.state.scheduled_hit_wall_t
+        if t_hit is None:
+            return None
+        return float(t_hit) - float(now_s)
+
+    def refresh_ball_freshness(self, now_s: float) -> tuple[bool, float]:
+        """Update `ball_age_ms` and `ball_valid` at `now_s`; never zeroes out extrapolated state."""
+        if self.state.t_meas_last_s is None:
+            self.state.ball_valid = False
+            self.state.ball_age_ms = float("inf")
+            return False, self.state.ball_age_ms
+        age_ms = max(0.0, (float(now_s) - float(self.state.t_meas_last_s)) * 1000.0)
+        self.state.ball_age_ms = age_ms
+        self.state.ball_valid = bool(age_ms <= self.max_ball_age_ms)
+        t_go = self.time_to_go(now_s)
+        if t_go is not None and t_go <= self.commitment_window_s and self.state.mode in ("COUNTDOWN", "LAUNCH_NOW", "EXECUTING"):
+            self.state.commitment_latched = True
+        return self.state.ball_valid, age_ms
+
+    def extrapolate_ball_at(self, now_s: float) -> tuple[np.ndarray, np.ndarray] | None:
+        """Propagate last valid `(p, v)` forward via RK4 from `t_meas_last_s` to `now_s` (stale-packet fallback)."""
+        if (
+            self.state.t_meas_last_s is None
+            or self.state.last_ball_pos_w is None
+            or self.state.last_ball_vel_w is None
+        ):
+            return None
+        dt_extrap = max(0.0, float(now_s) - float(self.state.t_meas_last_s))
+        p0 = np.asarray(self.state.last_ball_pos_w, dtype=np.float64)
+        v0 = np.asarray(self.state.last_ball_vel_w, dtype=np.float64)
+        if dt_extrap <= 1e-5:
+            return p0, v0
+        dt_step = min(0.005, dt_extrap)
+        ts, ps, vs = self.predictor.propagate(p0, v0, horizon_s=dt_extrap, dt_s=dt_step)
+        return ps[-1].copy(), vs[-1].copy()
 
     def handle_manual_trigger(
         self,
@@ -548,18 +684,22 @@ class InterceptTriggerScheduler:
         self.state.trigger_source = source
         hit_t = float(now_s) + max(0.0, float(lead_s))
         self.state.scheduled_hit_wall_t = hit_t
+        self.state.t_hit_abs_s = hit_t
         eff_lead = self.effective_lead_time_s(plan.target_xyz_w[2])
         self.state.launch_wall_t = hit_t - eff_lead
         if self.state.launch_wall_t <= float(now_s) + 1e-4:
             self.state.mode = "LAUNCH_NOW"
+            self.state.commitment_latched = True
         else:
             self.state.mode = "COUNTDOWN"
+            if (hit_t - float(now_s)) <= self.commitment_window_s:
+                self.state.commitment_latched = True
         return self.state
 
     def handle_pre_aim(self, target_xyz: tuple[float, float, float]) -> InterceptArmPlan:
         """Update pre-takeoff arm aim (`q_ready_deg`) while staying in calm `ARMED_WAIT`."""
         plan = solve_safe_overhead_strike(target_xyz)
-        if plan.feasible and self.state.mode in ("ARMED_WAIT", "COUNTDOWN"):
+        if plan.feasible and self.state.mode in ("ARMED_WAIT", "COUNTDOWN") and not self.state.commitment_latched:
             self.state.arm_plan = plan
         return plan
 
@@ -570,23 +710,85 @@ class InterceptTriggerScheduler:
         pos_xyz: np.ndarray | list[float],
         vel_xyz: np.ndarray | list[float] | None = None,
         stamp_s: float | None = None,
+        seq: int | None = None,
         source: str = "udp_ball",
     ) -> PredictedIntercept | None:
-        """Ingest a 3D shuttlecock measurement, predict intercept, pre-aim arm, and arm countdown."""
-        if self.state.mode == "EXECUTING":
+        """Ingest a 3D shuttlecock measurement using monotonic `t_meas` -> `t_hit_abs = t_meas + dt_RK4`.
+
+        Enforces:
+          1. Single data-age compensation via `t_meas_mono` (eliminating `now_s + dt_to_hit_s` drift).
+          2. Out-of-order rejection (`t_meas_mono < t_meas_last_s`).
+          3. Stale-data protection (`age > 50 ms` sets `ball_valid = False` and keeps last RK4 trajectory).
+          4. Swing commitment latch (`mode == EXECUTING` or `t_go <= 180 ms`): never resets launch phase;
+             allows only bounded `±15 mm` target refinement inside trust region.
+        """
+        now_f = float(now_s)
+        if stamp_s is None:
+            t_meas_mono = now_f
+        else:
+            t_meas_mono = self.clock_sync.to_local_monotonic(float(stamp_s), now_f)
+
+        # 1. Reject strictly out-of-order (backward timestamp) packets
+        if self.state.t_meas_last_s is not None and t_meas_mono < self.state.t_meas_last_s - 1e-6:
+            self.state.out_of_order_dropped += 1
+            self.refresh_ball_freshness(now_f)
             return None
+
+        # 2. Check data age against stale threshold (default 50 ms)
+        age_ms = max(0.0, (now_f - t_meas_mono) * 1000.0)
+        self.state.ball_age_ms = age_ms
+        self.state.t_rx_last_s = now_f
+        self.state.ball_seq = int(seq) if seq is not None else (self.state.ball_seq + 1)
+        if age_ms > self.max_ball_age_ms:
+            self.state.ball_valid = False
+            self.state.stale_packets_seen += 1
+            return None
+
+        self.state.t_meas_last_s = t_meas_mono
+        self.state.ball_valid = True
+
         p = np.asarray(pos_xyz, dtype=np.float64).reshape(3)
         if vel_xyz is None:
-            v = self.predictor.update_position_only(p, now_s if stamp_s is None else float(stamp_s))
+            v = self.predictor.update_position_only(p, t_meas_mono)
             if v is None:
+                self.state.last_ball_pos_w = (float(p[0]), float(p[1]), float(p[2]))
                 return None
         else:
             v = np.asarray(vel_xyz, dtype=np.float64).reshape(3)
-        pred = self.predictor.predict_intercept(p, v, min_dt_s=0.12)
+
+        self.state.last_ball_pos_w = (float(p[0]), float(p[1]), float(p[2]))
+        self.state.last_ball_vel_w = (float(v[0]), float(v[1]), float(v[2]))
+
+        # Compute RK4 prediction strictly from sensor sampling instant `t_meas_mono`!
+        pred = self.predictor.predict_intercept(p, v, min_dt_s=0.12, t_meas_s=t_meas_mono, now_s=now_f)
+
+        # Check commitment window (`EXECUTING` or `t_go <= 180 ms`)
+        cur_t_go = self.time_to_go(now_f)
+        committed = (
+            self.state.commitment_latched
+            or self.state.mode == "EXECUTING"
+            or (cur_t_go is not None and cur_t_go <= self.commitment_window_s and self.state.mode in ("COUNTDOWN", "LAUNCH_NOW"))
+        )
+        if committed:
+            self.state.commitment_latched = True
+            # Inside commitment window: NEVER reset launch/swing phase; allow ONLY ±15 mm target trim!
+            if pred.reachable and self.state.arm_plan is not None:
+                prev_xyz = np.asarray(self.state.arm_plan.target_xyz_w, dtype=np.float64)
+                cand_xyz = np.asarray(pred.hit_xyz_w, dtype=np.float64)
+                delta = cand_xyz - prev_xyz
+                norm_d = float(np.linalg.norm(delta))
+                if norm_d > self.commitment_trust_radius_m:
+                    delta = delta * (self.commitment_trust_radius_m / norm_d)
+                refined_xyz = prev_xyz + delta
+                refined_plan = solve_safe_overhead_strike(refined_xyz)
+                if refined_plan.feasible:
+                    self.state.arm_plan = refined_plan
+            return pred
+
         if pred.reachable and pred.arm_plan is not None:
             raw_hit_xyz = np.asarray(pred.hit_xyz_w, dtype=np.float64)
-            raw_hit_t = float(now_s) + pred.dt_to_hit_s
-            # Lightweight EMA denoising on predicted impact point & time (eliminates single-frame sensor jitter!)
+            # Exact absolute impact timestamp from t_meas (NO double age bias!)
+            raw_hit_t = float(t_meas_mono) + float(pred.dt_to_hit_s)
             if self.predictor._filt_hit_xyz is None or self.predictor._filt_hit_wall_t is None:
                 filt_xyz = raw_hit_xyz
                 filt_t = raw_hit_t
@@ -603,27 +805,35 @@ class InterceptTriggerScheduler:
             self.state.arm_plan = plan
             self.state.trigger_source = source
             self.state.scheduled_hit_wall_t = filt_t
+            self.state.t_hit_abs_s = filt_t
             self.state.launch_wall_t = filt_t - self.effective_lead_time_s(float(filt_xyz[2]))
-            if self.state.launch_wall_t <= float(now_s) + 0.005:
+            t_go_new = filt_t - now_f
+            if t_go_new <= self.commitment_window_s:
+                self.state.commitment_latched = True
+            if self.state.launch_wall_t <= now_f + 0.005:
                 self.state.mode = "LAUNCH_NOW"
+                self.state.commitment_latched = True
             else:
                 self.state.mode = "COUNTDOWN"
         return pred
 
     def cancel_pending(self) -> None:
-        if self.state.mode == "COUNTDOWN":
+        if self.state.mode == "COUNTDOWN" and not self.state.commitment_latched:
             self.state.mode = "ARMED_WAIT"
             self.state.scheduled_hit_wall_t = None
+            self.state.t_hit_abs_s = None
             self.state.launch_wall_t = None
 
     def poll_launch(self, now_s: float) -> bool:
         """Return True on the exact 100 Hz tick when jump+swing execution must start."""
         if self.state.mode == "LAUNCH_NOW":
             self.state.mode = "EXECUTING"
+            self.state.commitment_latched = True
             return True
         if self.state.mode == "COUNTDOWN" and self.state.launch_wall_t is not None:
             if float(now_s) >= self.state.launch_wall_t - 0.002:
                 self.state.mode = "EXECUTING"
+                self.state.commitment_latched = True
                 return True
         return False
 

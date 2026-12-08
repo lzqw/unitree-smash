@@ -238,7 +238,7 @@ def get_adv_jump_smash_stages() -> dict[str, AdvJumpSmashConfig]:
             target_dy_m=0.00,
             target_dz_m=0.065,
             directed_oblique_enabled=False,
-            max_push_kp=40.5,
+            max_push_kp=39.5,
             rl_push_front_calf_bias_rad=0.11,
             intercept_target_xyz=(0.28, 0.00, 1.38),
             arm_max_speed_rad_s=2.45,
@@ -264,8 +264,8 @@ def get_adv_jump_smash_stages() -> dict[str, AdvJumpSmashConfig]:
             rl_push_front_calf_bias_rad=0.11,
             lat_hip_rad=0.18,
             lat_calf_bias_rad=0.075,
-            lat_calf_kp_delta=3.0,
-            lat_near_calf_kp_delta=-7.5,
+            lat_calf_kp_delta=3.8,
+            lat_near_calf_kp_delta=-6.0,
             # Zero-roll spine-centered launch (J1=0) -> true-0g apex-synced left-wide 3D overhead smash!
             intercept_target_xyz=(0.28, 0.14, 1.36),
             arm_max_speed_rad_s=2.55,
@@ -288,13 +288,13 @@ def get_adv_jump_smash_stages() -> dict[str, AdvJumpSmashConfig]:
             oblique_push_lo_s=0.26,
             oblique_push_hi_s=0.46,
             max_push_kp=38.5,
-            rl_push_front_calf_bias_rad=0.10,
+            rl_push_front_calf_bias_rad=0.145,
             back_fthigh_rad=-0.12,
             back_rthigh_rad=-0.30,
             back_crouch_thigh_shift_rad=-0.20,
-            back_front_calf_bias_rad=0.050,
-            back_front_calf_kp_delta=3.5,
-            back_rear_calf_kp_delta=-12.0,
+            back_front_calf_bias_rad=0.080,
+            back_front_calf_kp_delta=4.2,
+            back_rear_calf_kp_delta=-13.0,
             intercept_target_xyz=(0.24, 0.00, 1.42),
             arm_max_speed_rad_s=2.45,
         ),
@@ -595,7 +595,12 @@ class AdvancedJumpSmashController:
             kd_s = float(self.cfg.catch_leg_kd) + u_settle * (
                 float(self.cfg.settle_leg_kd) - float(self.cfg.catch_leg_kd)
             )
-            return np.full(12, kp_s, dtype=np.float64), np.full(12, kd_s, dtype=np.float64)
+            kp_arr = np.full(12, kp_s, dtype=np.float64)
+            if dt_land < 0.45:
+                u_impact = 1.0 - _smoothstep((dt_land - 0.25) / 0.20)
+                kp_arr[4:6] += 4.5 * u_impact   # Extra front-thigh authority against single-foot impact buckling
+                kp_arr[8:10] += 3.5 * u_impact  # Extra front-calf catch support during initial touchdown
+            return kp_arr, np.full(12, kd_s, dtype=np.float64)
 
         return (
             np.full(12, float(self.cfg.stand_leg_kp), dtype=np.float64),
@@ -708,6 +713,7 @@ class AdvancedJumpSmashController:
                         float(self.cfg.anti_buckle_gain) * (gx - 0.10),
                     )
                     q_legs[8:10] += brace
+                    q_legs[4:6] -= 0.30 * brace
                 elif gx < -0.10:
                     brace = ab_fade * min(
                         float(self.cfg.anti_buckle_max_rad),
@@ -729,6 +735,15 @@ class AdvancedJumpSmashController:
                     q_legs[10] += r_brace
                     q_legs[0] += 0.35 * r_brace
                     q_legs[2] += 0.35 * r_brace
+                # Kinematic anti-sweep-under-belly lock: when front thighs are compressed (> 0.82 rad = 47 deg),
+                # never allow calf extension to exceed -(q_thigh_meas + 0.35 rad), guaranteeing front feet
+                # remain strictly ahead of CoM instead of kicking backward under the robot's belly!
+                if obs.size >= 21:
+                    q_fthigh_meas = self._default_q18[4:6] + obs[13:15]
+                    deep_mask = q_fthigh_meas > 0.82
+                    if np.any(deep_mask):
+                        max_safe_fcalf = -(q_fthigh_meas + 0.35)
+                        q_legs[8:10] = np.where(deep_mask, np.minimum(q_legs[8:10], max_safe_fcalf), q_legs[8:10])
             q_legs = np.clip(q_legs, self._leg_lo, self._leg_hi)
 
         # 2. Real-PiPER-clean (<0.90x) apex-synced 0g overhead smash
