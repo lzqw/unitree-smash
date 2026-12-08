@@ -1,0 +1,15 @@
+\begin{table}[t]
+\centering
+\caption{Exp.~1B: Zero-Wait Simultaneous Launch (\texttt{FIXED128}, $t_{\mathrm{launch}}{=}0.00\,\mathrm{s}$) and Exogenous Fixed-Clock Interception ($d \times T_{\mathrm{avail}}$, $N{=}576$, exact $16\,\mathrm{kHz}$, $21.47\,\mathrm{kg}$).}
+\label{tab:exp1b_exogenous}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+Method & Pre-Launch Wait & \texttt{FIXED128} $\mathrm{AHR}$ & \texttt{FIXED128} $\mathrm{CSSR}_{\mathrm{rel}}$ & \texttt{FIXED128} $\mathrm{CSSR}_{\mathrm{str}}$ & Exo. $T_{\mathrm{avail}}{\le}2.0\,\mathrm{s}$ ($\mathrm{rel/str}$) & Exo. All $576$ ($\mathrm{rel}$) \\
+\midrule
+M0a: Native Anchor ($d{=}0$) & $2.00\,\mathrm{s}$ & 96.88\% & 84.38\% & 78.91\% & --- & --- \\
+M5: \texttt{loco\_v3} + Bridge v4 (Exogenous) & $2.00\,\mathrm{s}$ & 0.00\% & 0.00\% & 0.00\% & 0.00\% / 0.00\% & 10.24\% \\
+\textbf{M6: Ours Zero-Wait (\texttt{TempoBridge v4} + Step 29D)} & \textbf{0.00\,s} & \textbf{96.88\%} & \textbf{80.47\%} & \textbf{77.34\%} & \textbf{29.69\% / 28.91\%} & \textbf{44.44\%} \\
+\bottomrule
+\end{tabular}}
+\end{table}

@@ -89,6 +89,16 @@
       "source": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step28_2147kg_move_pb_pure_app_16khz/progress_summary.json",
       "bytes": 20099,
       "sha256": "181a051fac3298fd9190c2fce2efa320c2903d680827d437ae106f02df74334d"
+    },
+    "step29_tempo_bridge_v4_champion.pt": {
+      "source": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step29_tempo_bridge_v4_polish/tempo_bridge_best.pt (t_min_exec=25)",
+      "bytes": 566103,
+      "sha256": "7e948bfcc44f2ea5d51eb71e8e30f824ba87778ebc2847a2abe2106be7236293"
+    },
+    "step29d_zerowait_actor_champion.pt": {
+      "source": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step29d_tempo_v4_pure_app_16khz/step29d_best_combined.pt",
+      "bytes": 9382307,
+      "sha256": "e69ae370444dae42870bfbdc641a69cf8a4762c87180b4b179729afeb20f203d"
     }
   },
   "latest_champion": {
@@ -131,6 +141,25 @@
         "rnet": 1,
         "arr": "126/128 (fall=0)"
       }
+    }
+  },
+  "latest_zero_wait_simultaneous_champion": {
+    "bridge_checkpoint": "step29_tempo_bridge_v4_champion.pt",
+    "actor_checkpoint": "step29d_zerowait_actor_champion.pt",
+    "locomotion": "loco_ppo_v3_sim2real.pt",
+    "pre_launch_wait_s": 0.0,
+    "causal_tempo_handoff_s": "[0.25, 0.34] s (post-launch, t_min_exec=25 selected strictly on non-FIXED128 val128)",
+    "official_fixed128_16khz_zerowait": {
+      "AHR": "124/128 (96.88%)",
+      "b_rel": "111/128 (86.72%)",
+      "b_str": "106/128 (82.81%)",
+      "REL_c5": "103/128 (80.47%)",
+      "STR_c5": "99/128 (77.34%)",
+      "PA_REL_STR": "63/64 (98.44%), 62/64 (96.88%)",
+      "PB_REL_STR": "40/64 (62.50%), 37/64 (57.81%)",
+      "bg": 10,
+      "rnet": 0,
+      "bms": "128/128 (240.1 Nm, 10.0 ms)"
     }
   }
 }

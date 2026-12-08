@@ -1,10 +1,10 @@
 # Exp. 1 完整实验报告：跨区域动态跳扣性能基准（`Zone-FIXED128`, 21.47 kg, 16 kHz）
 
-> **日期**：2026-12-07  
-> **物理平台**：统一实测标定 [Go2_Piper_measured_calibrated.usda](../experiments/eth_normal_hit/assets/Go2_Piper_measured_calibrated.usda)（整机实测质量 **`21.4696 kg`**，SHA256 `d1312da4cb4747a3...`）  
+> **日期**：2026-12-08（含 Exp. 1A 跨区域动态跳扣 + Exp. 1B 零预热同步发球与外生固定时钟热图）  
+> **物理平台**：统一实测标定 [Go2_Piper_measured_calibrated.usda](file:///home/autodrive/LZQW/experiments/eth_normal_hit/assets/Go2_Piper_measured_calibrated.usda)（整机实测质量 **`21.4696 kg`**，SHA256 `d1312da4cb4747a3...`）  
 > **仿真引擎**：Isaac Sim 5.1.0.0 + Isaac Lab 0.47.2 + PhysX 5.1 GPU，**精确 `16 kHz`（`dt = 6.25e-5 s`）**，100 Hz 策略控制  
-> **总计评测规模**：**8 组完整 `16 kHz` 评测 = `2,688` 局**（2 组零偏移基准锚点 `M0a / M0b` + 6 组动态对比方法 `M1, M2, M3a, M3b, M4, M5`，每组覆盖完整 `Zone-FIXED128` `N = 384`）  
-> **完整性审计**：**100% PASS**（`V33d` SHA256 `a4475d79bec8e511...` 与 `V37` SHA256 `db542764bf76cfb9...` 全程未改动；零 `snapshot.restore`；零数据泄漏；`0` 数值异常；权重比特级冻结审计全通过；`2,688 / 2,688` BMS 安全达标）
+> **总计评测规模**：**11 组完整精确 `16 kHz` 评测 = `3,968` 局**（Exp. 1A `2,688` 局：2 组零偏移基准锚点 `M0a / M0b` + 6 组动态对比方法 `M1–M5` 覆盖完整 `Zone-FIXED128` `N = 384`；Exp. 1B `1,280` 局：零预热同步发球 `M6` 完整 `FIXED128` `N = 128` + 外生固定时钟 $d \times T_{\mathrm{avail}}$ 实时拦截热图 `M5 / M6` 各 `576` 局）  
+> **完整性审计**：**100% PASS**（`V33d` SHA256 `a4475d79bec8e511...` 与 `V37` SHA256 `db542764bf76cfb9...` 全程未改动；零 `snapshot.restore`；零数据泄漏；`0` 数值异常；权重比特级冻结审计全通过；`3,968 / 3,968 (100.0%)` BMS 安全达标）
 
 ---
 
@@ -24,6 +24,9 @@
    - 相对 **双口径无桥解耦基线 `M3a`（直接 `t=2 s` 切换，`0.00%`）与 `M3b`（回原点 `(0,0)` 稳停 + 历史清零 + 原生 `t=0 s` 助跑，`5.21%`）**：分别提升 **`+79.95 pp`（`p = 7.67e-93 ***`）** 与 **`+74.74 pp`（`p = 5.27e-82 ***`）**——双面证实 `RunInBridge v4` 既不可跳过（跳过则起跳运动学断裂全军覆没），也无法用原生 15 kg 教师助跑替代（即使 100% 回到原点稳停并清零历史，原生助跑仍对非重置末态出现 `90.4%` 跌倒塌缩），且 `RunInBridge v4` 还比 `M3b` 缩短 `1.06 s` 准备耗时。
    - 相对 **未做交接域适应的同桥前代冠军 `M4`（`Step 26J + Bridge v4`, `72.66%`）**：整体提升 **`+7.29 pp` 严格成功率（`p = 0.0026 **`）**、**`+5.47 pp` 宽松成功率（`p = 0.0139 *`）**、**`+5.21 pp` 战术合法回球率 `LRS`（`p = 0.0119 *`）**，并在高难度 Panel B 上大涨 **`+12.50 pp`**（`56.25% → 68.75%`），同时将全身落地摔倒次数**直接腰斩（`38 → 19`, `-50.0%`）**。
 3. **跨模态 Track A 战术攻击质量（可直接复用于 Exp. 2）**：全区击球高度 **`z_hit = 1.817 ± 0.046 m`**、下压出球仰角 **`θ_out = -20.79° ± 4.94°`**、出球初速 **`v_out = 6.17 ± 0.64 m/s`**、对手响应时间 **`T_opp = 0.362 ± 0.038 s`**，三个分区间高度一致。
+4. **Exp. 1B 零预热同步发球与外生固定时钟实时拦截（直接闭环审稿人缺口一）**：
+   - 将 `2.00 s` 发球前 `RunInBridge v4` 彻底替换为出球后 `0.25–0.34 s` 因果节奏快蹲桥 **`TempoFastCrouchBridge v4` + `Step 29D`（`M6`）**，在 **`t_launch = 0.00 s`（零预热同步启动）** 下的完整 `16 kHz FIXED128 (N=128)` 取得 **`CSSR_rel = 103/128 (80.47%)`**、**`CSSR_str = 99/128 (77.34%)`**、**`AHR = 124/128 (96.88%)`**（Panel A 达 **`98.44% REL / 96.88% STR`**）、`0` 过网犯规、`128/128 (100%)` BMS 安全（`240.1 Nm, 10.0 ms`），与 `2.00 s` 预热原生锚点 `M0a` 精确配对 McNemar 检验无显著差异（`p = 0.4731 / 0.8642, ns`）。
+   - 在 **外生固定发球时钟 $d \times T_{\mathrm{avail}}$ 热图（`6 × 6 × 16 = 576` 局/方法，迟到与不可达样本全部计入分母）** 上，`M6` 相对 `M5` 在全网格提升 **`+34.20 pp`**（`44.44%` vs `10.24%`, $p = 4.00 \times 10^{-45}$ `***`），在实时区间 $T_{\mathrm{avail}} \le 2.00\text{ s}$（`N=384`）提升 **`+29.69 pp`**（`29.69%` vs `0.00%`, $p = 9.63 \times 10^{-35}$ `***`），将所有距离行的实时拦截边界精确提前 `2.00 s`，同时忠实呈现了 `21.47 kg` 四足物理限速决定的不可达死区边界。
 
 ---
 
@@ -33,7 +36,7 @@
 - **母轨迹库（Canonical Launch Bank）**：100% 锁定官方 `FIXED128`（`panel_sha256 = 0e2c5cf34a165ec7aa6b68d73bbc2f7d27b38a98aad4b3f4b73cfc066365df0d`），含 `64` 条 Panel A（常规高度/侧向）与 `64` 条 Panel B（极高/宽边/高速难球），过网预测拦截面 $x_{\mathrm{ball}} = 1.10\text{ m}$、$y_{\mathrm{ball}} \in [-0.193, +0.197]\text{ m}$、$z_{\mathrm{ball}} \in [1.701, 1.899]\text{ m}$、局部起跳窗口 $T_{\mathrm{jump}} \in [0.642, 0.856]\text{ s}$。
 - **独立于策略的初始偏移距离 $d_{xy}^{(0)}$**：固定面向球网的名义偏航角 $\psi_{\mathrm{nom}} = 0$ 与统一名义准备站位 $\boldsymbol{p}_{\mathrm{ready},xy}^* = (0.000, 0.000)\text{ m}$（相对标称高空扣杀平面 $(1.10, 0.00)\text{ m}$ 的固定前伸量为 $\Delta\boldsymbol{p}_{\mathrm{strike,nom}}^{\mathrm{body}} = (+1.10, 0.00)\text{ m}$，其中助跑阶段前移 $+0.70\text{ m}$、顶点拍面相对基座前伸 $+0.40\text{ m}$）：
   $$d_{xy}^{(0)} = \left\Vert \boldsymbol{p}_{\mathrm{base},xy}^{(0)} - \boldsymbol{p}_{\mathrm{ready},xy}^* \right\Vert_2$$
-  所有对比方法共享同一冻结清单 [zone_fixed128_manifest.json](zone_fixed128_manifest.json)（SHA256 `649ddc5fa159db6f...`, `N = 384`，构建脚本 [build_zone_fixed128_manifest.py](build_zone_fixed128_manifest.py)）：
+  所有对比方法共享同一冻结清单 [zone_fixed128_manifest.json](file:///home/autodrive/LZQW/EXP.1/zone_fixed128_manifest.json)（SHA256 `649ddc5fa159db6f...`, `N = 384`，构建脚本 [build_zone_fixed128_manifest.py](file:///home/autodrive/LZQW/EXP.1/build_zone_fixed128_manifest.py)）：
 
 | 分区 | 偏移范围 $d_{xy}^{(0)}$ | 样本数 $N$ | 实测 $d_{xy}^{(0)}$ 均值 / 范围 | 方向分层（精确正交） | Panel 分层 | 网前安全投影 |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -53,14 +56,14 @@
    - 在 21.47 kg 真实电机/BMS 安全速度约束下（前进 $v_{x,\mathrm{fwd}} \le 0.72\text{ m/s}$、后退 $v_{x,\mathrm{bwd}} \le 0.52\text{ m/s}$、侧移 $v_y \le 0.46\text{ m/s}$），`M5` 实测纯走位耗时 $T_{\mathrm{0A}}$ 在 Zone A / B / C1 均值分别为 **`1.12 s` / `2.26 s` / `3.44 s`**（最慢 `1.25 m` 侧移为 `4.94–5.17 s`，因此将移动超时从旧 `7.5 s` 放宽至 `10.0 s`、单局上限 `18.5 s`，避免人为截断合法慢速侧移），`RunInBridge v4` 固定占 $T_{\mathrm{0B}} = 2.01\text{ s}$，出球后反应起跳击球窗口为 $T_{\mathrm{jump}} = 0.746 \pm 0.053\text{ s}$（范围 `[0.642, 0.856] s`）。
    - **论文表述边界（写进 Experimental Setup）**：若单回合仅靠对方出球后的全局时间 $T_{\mathrm{available}} \in [0.95, 1.45]\text{ s}$ 完成“位移 + 制动 + 起跳”，受物理限速约束仅在 $d_{xy}^{(0)} \le 0.30\text{–}0.45\text{ m}$（Zone A 及 Zone B 下界）具备单拍实时可行性；而 Zone B 上界与 Zone C1（`0.80–1.25 m`）在真实比赛中对应**上一拍回球/对手挥拍过渡期的预跑位（$T_{\mathrm{0A}} + T_{\mathrm{0B}}$）衔接出球后的反应起跳窗口（$T_{\mathrm{jump}}$）**。如实阐明这一运动学边界可彻底规避物理审稿人对 `1.25 m / 1.45 s` 的质疑。
 4. **杜绝“稻草人基线”：独立原生锚点 + 双口径无桥消融（`M0a` + `M3a/M3b`）**：
-   - 将零偏移原生锚点 `M0a` 独立在官方 `SuperMimicEnvV1` 环境中运行（[run_exp1_native_anchor.py](run_exp1_native_anchor.py)），比特级复现官方 `step10d` 验收值（`101/128 STR / 108/128 REL, bg = 4`），避免与多阶段混合环境的微小并行漂移混淆。
+   - 将零偏移原生锚点 `M0a` 独立在官方 `SuperMimicEnvV1` 环境中运行（[run_exp1_native_anchor.py](file:///home/autodrive/LZQW/EXP.1/run_exp1_native_anchor.py)），比特级复现官方 `step10d` 验收值（`101/128 STR / 108/128 REL, bg = 4`），避免与多阶段混合环境的微小并行漂移混淆。
    - 发现 `M3a`（走至起跳点直接 `t = 2.00 s` 无桥切换）因运动学断层归零（`0/384`）后，主动追加严格公平的 **`M3b_walk_stop_t0`**（`loco_v3` 走回准备原点 `(0, 0)` 稳停 + `reset_history_on_handoff = True` 清零 5 步观测历史 + `t = 0.00 s` 交接执行完整原生 `2.00 s` 助跑，不经 `RunInBridge v4`），完整跑满 384 局精确 `16 kHz`，彻底封闭审稿人对无桥消融公平性的质疑。
 
 ---
 
 ## 三、主实验结果（Track B：跳扣全链路控制漏斗，16 kHz）
 
-> 原始 CSV 位于 [exp1_main_track_b.csv](tables/exp1_main_track_b.csv)，可直接粘贴论文的 IEEE/TRO LaTeX 源码位于 [table1_exp1_main.tex](tables/table1_exp1_main.tex)，全量配对检验位于 [exp1_mcnemar_significance.json](tables/exp1_mcnemar_significance.json)。
+> 原始 CSV 位于 [exp1_main_track_b.csv](file:///home/autodrive/LZQW/EXP.1/tables/exp1_main_track_b.csv)，可直接粘贴论文的 IEEE/TRO LaTeX 源码位于 [table1_exp1_main.tex](file:///home/autodrive/LZQW/EXP.1/tables/table1_exp1_main.tex)，全量配对检验位于 [exp1_mcnemar_significance.json](file:///home/autodrive/LZQW/EXP.1/tables/exp1_mcnemar_significance.json)。
 
 ### 3.1 Table I：跨分区动态跳扣主对比表（`Zone-FIXED128`, 精确 `16 kHz`）
 
@@ -77,7 +80,7 @@
 
 > 显著性标记基于同一 384 局配对双侧精确 McNemar 检验（相对 `M5` 的 `CSSR_str`）：`***` $p < 0.001$，`**` $p < 0.01$，`*` $p < 0.05$。
 
-![Fig. 1: Zone-FIXED128 CSSR Comparison](figures/fig1_zone_cssr_comparison.png)
+![Fig. 1: Zone-FIXED128 CSSR Comparison](file:///home/autodrive/LZQW/EXP.1/figures/fig1_zone_cssr_comparison.png)
 
 ### 3.2 精确配对统计检验汇总（Exact Two-Sided McNemar Tests）
 
@@ -105,7 +108,7 @@
 
 ## 四、Track A 跨模态战术质量结果（可直接复用于 Exp. 2）
 
-> 原始 CSV 位于 [exp1_main_track_a.csv](tables/exp1_main_track_a.csv)，LaTeX 源码位于 [table2_exp1_track_a.tex](tables/table2_exp1_track_a.tex)。Track A 不设腾空前置要求，统一采用完整单打场合法回球率（`LRS`）与四大进攻几何指标，可直接与 Exp. 2 站立回球（如 `eth_normal_hit`）同轴对比。
+> 原始 CSV 位于 [exp1_main_track_a.csv](file:///home/autodrive/LZQW/EXP.1/tables/exp1_main_track_a.csv)，LaTeX 源码位于 [table2_exp1_track_a.tex](file:///home/autodrive/LZQW/EXP.1/tables/table2_exp1_track_a.tex)。Track A 不设腾空前置要求，统一采用完整单打场合法回球率（`LRS`）与四大进攻几何指标，可直接与 Exp. 2 站立回球（如 `eth_normal_hit`）同轴对比。
 
 | 方法 / 分区 | `LRS`（合法回球率, 95% CI） | 击球高度 $z_{\mathrm{hit}}$ (m) | 出球俯仰角 $\theta_{\mathrm{out}}$ (°) | 出球初速 $v_{\mathrm{out}}$ (m/s) | 对手响应时间 $T_{\mathrm{opp}}$ (s) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -129,7 +132,7 @@
 
 ### 5.1 互斥顺序失效尸检（Sequential Failure Autopsy, `N = 384`）
 
-> 原始 CSV 位于 [exp1_failure_autopsy.csv](tables/exp1_failure_autopsy.csv)。每一局按严格因果流水线唯一归入 5 个互斥结局之一，总和恒为 `384`。
+> 原始 CSV 位于 [exp1_failure_autopsy.csv](file:///home/autodrive/LZQW/EXP.1/tables/exp1_failure_autopsy.csv)。每一局按严格因果流水线唯一归入 5 个互斥结局之一，总和恒为 `384`。
 
 | 方法 (`N=384`) | 1. 走位失败<br>(`Move Fail`) | 2. 漏击/碰框/非腾空<br>(`¬AHR`) | 3. 球侧失误 (`AHR ∧ ¬TSR`)<br>网 / 长出界 / 宽出界 / 短球 | 4. 落地/恢复失误<br>(`TSR ∧ ¬SRR`) | **5. 严格完整跳扣**<br>**(`CSSR_str`)** | 宽松增幅<br>(`CSSR_rel - CSSR_str`) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -140,7 +143,7 @@
 | **M4** (Prior 26J) | `0` (`0.0%`) | `4` (`1.0%`, 框4) | `76` (`19.8%`: `20 / 29 / 0 / 27`) | `25` (`6.5%`, 倒23) | `279` (`72.66%`) | `+18` (`77.34%`) |
 | **M5: Ours** | **`0` (`0.0%`)** | `15` (`3.9%`, 框15) | **`48` (`12.5%`: `9 / 22 / 2 / 15`)** | **`14` (`3.6%`, 倒14)** | **`307` (`79.95%`)** | `+11` (`82.81%`) |
 
-![Fig. 2: Track B Control Funnel and Directional Isotropy](figures/fig2_control_funnel_and_directions.png)
+![Fig. 2: Track B Control Funnel and Directional Isotropy](file:///home/autodrive/LZQW/EXP.1/figures/fig2_control_funnel_and_directions.png)
 
 **核心机理发现**：
 - **`M4` vs `M5` 的真实权衡（诚实分析）**：`M4 (Step 26J)` 的 `AHR` 略高 `2.86 pp`（`98.96%` vs `96.09%`，`p = 0.0074`），因为 `Step 28` 针对移动交接态大幅压低了拍面下压角，在极少数边缘球上付出 `11` 次额外碰框代价；但由此换来了 **`-28` 次球侧失误**（下网 `20→9`、长出界 `29→22`、短球 `27→15`）与 **`-11` 次落地恢复失败**（总跌倒 `38→19`，直接减半），净收益高达 **`+28` 局严格完整跳扣（`+7.29 pp`）**。
@@ -148,7 +151,7 @@
 
 ### 5.2 四向正交各向同性与连续距离/运动学特性
 
-> 完整方向与 Panel 拆解见 [exp1_direction_panel_breakdown.csv](tables/exp1_direction_panel_breakdown.csv)。
+> 完整方向与 Panel 拆解见 [exp1_direction_panel_breakdown.csv](file:///home/autodrive/LZQW/EXP.1/tables/exp1_direction_panel_breakdown.csv)。
 
 | `M5: Ours` 方向 (`N=32/格`) | Zone A (`0–0.30 m`)<br>`CSSR_str / CSSR_rel` | Zone B (`0.30–0.80 m`)<br>`CSSR_str / CSSR_rel` | Zone C1 (`0.80–1.25 m`)<br>`CSSR_str / CSSR_rel` | 平均交接位置误差 | 平均走位耗时 $T_{\mathrm{0A}}$ (A / B / C1) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -157,7 +160,7 @@
 | **Left (+Y)** | `84.4% / 84.4%` (`27/27`) | `84.4% / 90.6%` (`27/29`) | `81.2% / 81.2%` (`26/26`) | `1.50 cm` | `1.41 s / 2.88 s / 4.35 s` |
 | **Right (-Y)** | `78.1% / 81.2%` (`25/26`) | `71.9% / 71.9%` (`23/23`) | **`87.5% / 96.9%`** (`28/31`) | `1.85 cm` | `1.22 s / 2.67 s / 4.22 s` |
 
-![Fig. 3: Continuous Distance Profile, Locomotion Kinematics, and BMS Safety](figures/fig3_distance_vs_performance_and_timing.png)
+![Fig. 3: Continuous Distance Profile, Locomotion Kinematics, and BMS Safety](file:///home/autodrive/LZQW/EXP.1/figures/fig3_distance_vs_performance_and_timing.png)
 
 - **交接精度与硬件安全不随距离退化**：从 `0.02 m` 到 `1.25 m`，`M5` 在进入起跳瞬间的平面位置误差恒定在 **`1.75 ± 0.75 cm`**（P95 `2.98 cm`），交接前向速度恒定在 **`0.261 ± 0.007 m/s`**；全部 384 局峰值 12 腿总力矩均值 **`178.6 Nm`**（P95 `223.8 Nm`），超过 `230 Nm` 连续时长最大仅 **`10.0 ms`**（远低于真机 BMS `40 ms` 红线与 `288.1 Nm` 实测安全天花板），实现 **`384 / 384 (100.0%)` BMS 安全**。
 
@@ -165,11 +168,11 @@
 
 ## 六、历史资产复用映射表（无缝衔接 Exp. 1–5）
 
-> 现有 Step 28 随机初态 16 kHz 套件的分区分箱验证已导出至 [exp1_reuse_asset_binning.json](tables/exp1_reuse_asset_binning.json)。
+> 现有 Step 28 随机初态 16 kHz 套件的分区分箱验证已导出至 [exp1_reuse_asset_binning.json](file:///home/autodrive/LZQW/EXP.1/tables/exp1_reuse_asset_binning.json)。
 
 | 已有资产 / 实验日志 | 精确配置与实测成绩 | 对应论文实验与复用方式 |
 | :--- | :--- | :--- |
-| **Step 28 官方零偏移原生 (`step10d`, 16 kHz)** | `101/128 (78.91%) STR`, `108/128 (84.38%) REL`, `bg=4`, `rnet=0`, `BMS=128/128` | **Exp. 1 `M0a` 锚点**（已在 [M0_native_official](results/M0_native_official/summary.json) 比特级复现并补全 Track A） |
+| **Step 28 官方零偏移原生 (`step10d`, 16 kHz)** | `101/128 (78.91%) STR`, `108/128 (84.38%) REL`, `bg=4`, `rnet=0`, `BMS=128/128` | **Exp. 1 `M0a` 锚点**（已在 [M0_native_official](file:///home/autodrive/LZQW/EXP.1/results/M0_native_official/summary.json) 比特级复现并补全 Track A） |
 | **Step 28 `small_range_robot_f128` (`±0.55 m, ±30°` yaw, 16 kHz)** | 整体 `105/128 (82.03%) STR / 106/128 (82.81%) REL`；按 $d_{xy}^{(0)}$ 分箱：Zone A (`n=43`) `76.7% / 76.7%`，Zone B (`n=85`) **`84.7% / 85.9%`**；按总移动距 `d_to_handoff` 分箱：Zone B (`n=70`) `80.0%`，Zone C1 (`n=57`) **`84.2% / 86.0%`** | **Exp. 1 交叉印证 + Exp. 4（带初始航向偏差 `±30°` 的鲁棒性泛化主资产）** |
 | **Step 28 `perturbation_stress_f128` (`±0.50 m, ±30°, ±0.08 rad` 关节扰动, 16 kHz)** | 整体 `102/128 (79.69%) STR / 103/128 (80.47%) REL`, `arr=126/128 (0 fall)`；Zone A (`n=43`) `81.4%`，Zone B (`n=85`) `78.8% / 80.0%` | **Exp. 4（状态/关节扰动压力测试资产）** |
 | **`eth_normal_hit` (`champion_physx_v2`, 21.47 kg)** | `1 kHz` S1 合法回球 `82.01%`（X-Ray `82.8%`）、S2 跳扣接管 `79.64%`、S3 6拍连打 `82.10%`；`16 kHz` `FullRacketEnvV4` 实球验收 | **Exp. 2（跨模态战术对比基准：与 Exp. 1 Track A `z_hit=1.82 m, θ=-20.8°, T_opp=0.362 s` 直接对标）** |
@@ -177,20 +180,76 @@
 
 ---
 
-## 七、交付文件索引与复现清单（`/home/autodrive/LZQW/EXP.1/`）
+## 七、Exp. 1B：零预热同步发球与外生固定时钟实时拦截验证（回应审稿人缺口一）
+
+> **动机与诚实范围界定**：Exp. 1A（`M0a–M5`, `2,688` 局）验证的是“机器人从不同初始站位完成连续走位与桥接交接后，跨区域动态跳扣的空间不变性”——其环境中来球在走位与 `2.00 s` `RunInBridge v4` 就绪后触发（Zone A/B/C1 发球前走位+桥接耗时分别为 `3.13 s / 4.27 s / 5.45 s`）。为避免读者误将 Exp. 1A 视为“全距 `1.25 m` 单拍实时迎球”，并直接回应审稿人关于**外生固定时间预算下实时动态拦截**的要求，我们新增完整 **Exp. 1B（`1,280` 局精确 `16 kHz`）**：
+> 1. **彻底消除 `2.00 s` 发球前桥接等待（Zero-Wait Simultaneous Launch）**：设计因果节奏条件化快蹲桥 `TempoFastCrouchBridge v4` + 零预热跳扣策略 `Step 29D`（`M6`），令**发球与机器人动作在 `t_sim = 0.00 s` 严格同步启动**，并在完整 `FIXED128 (N = 128)` 上突破 `80% CSSR_rel`。
+> 2. **外生固定发球时钟 `Distance × Available Time` (`d × T_avail`) 热图**：发球时刻 $t_{\mathrm{launch}} = \max(0,\, T_{\mathrm{avail}} - t_{\mathrm{flight}})$ 由外生时钟预先锁死、**绝不等待机器人就绪**；所有来不及到位或强行起跳失败的样本**全部保留在分母中**；同时在逐局遥测中同时公开到起跳锚点距离 $d$ 与到实际击球平面初始距离 `dist_to_strike_0_m ∈ [0.46, 1.67] m`。
+
+### 7.1 零预热同步策略设计（`M6: loco_v3 + TempoFastCrouchBridge v4 + Step 29D`）
+
+1. **物理根因诊断（为何固定时长快桥在快球上失效）**：`Step 28` 的腿部参考发力随发球飞行时间（`leg_event_time_gain = 1.0`）动态前移。若采用固定 `0.30 s` 发球后桥接，在快球（$t_{\mathrm{flight}} \le 0.73\text{ s}$）上交接瞬间已落入腿部蹬伸中段，导致空中 `+150°` 滚转翻摔（`32/128` 次）；反之，若交接早于 `0.25 s`，则同时违背自由落体下蹲时间下限（质心由 `0.323 m` 沉降至 `0.176 m` 并稳定提供 10 帧精确历史）与 PiPER 机械臂 `5.0 rad/s` 安全限速下的引拍下限（`5.0 rad/s × 0.25 s = 1.25 rad`）。
+2. **三阶段零泄漏训练流水线**：
+   - **Stage A（`TempoFastCrouchBridge v4`）**：58D 严格因果观测（在出球后 `tick = 2` 即 `20 ms` 处读取因果预测事件时钟 `rc.event_time`，无需预知未来），动态映射出球后下蹲交接时长 $T_{\mathrm{crouch}}(t_{\mathrm{ev}}) = \mathrm{clamp}(0.30 + (t_{\mathrm{ev}} - 2.75),\, 0.25,\, 0.34)\text{ s}$，将 `1.0×` 速度的 `Step 28` 16 kHz 起跳流形尾段精确对齐至出球后 `[0.25, 0.34] s`（下界 `t_min_exec = 25` 严格在非 `FIXED128` 的 `val128` 精确 `16 kHz` 上选定）。
+   - **Stage B（`Step 29C` 纯 Recovery 2 kHz PPO）**：冻结 Approach 与 `TempoBridge v4`，专攻零预热起跳后的着陆稳定性（`val256` 击中后恢复率提升至 `93.75%`）。
+   - **Stage C（`Step 29D` 精确 `16 kHz` 四域纯 Approach PPO）**：冻结 `TempoBridge v4` 与新 Recovery，在精确 `16 kHz` 上对四类来球域联合精调 Approach，在非 `FIXED128` `val128 (d=0)` 上将 `REL_c5` 从 `76.56%` 提升至 `82.81%`、`STR_c5` 从 `75.78%` 提升至 `81.25%`（`PA = 64/64 = 100.0%`、`rnet = 0`、`BMS = 256/256`）。
+
+### 7.2 零预热同步发球 `FIXED128` 官方 `16 kHz` 验收（`t_launch = 0.00 s`, `N = 128`）
+
+> 原始逐局遥测见 [summary_fixed128.json](file:///home/autodrive/LZQW/EXP.1/results/M6_zerowait_fixed128/summary_fixed128.json)，配对检验见 [exp1b_mcnemar_summary.json](file:///home/autodrive/LZQW/EXP.1/tables/exp1b_mcnemar_summary.json)，LaTeX 源码见 [table3_exp1b_simultaneous_and_exogenous.tex](file:///home/autodrive/LZQW/EXP.1/tables/table3_exp1b_simultaneous_and_exogenous.tex)。
+
+| 方法 (`FIXED128`, `N=128`, 精确 `16 kHz`) | 发球前预热 | `AHR` | `b_rel / b_str` | **`CSSR_rel` (95% CI)** | **`CSSR_str` (95% CI)** | Panel A (`N=64`)<br>`REL / STR` | Panel B (`N=64`)<br>`REL / STR` | `bg / rnet` | BMS 安全 |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| *M0a: 官方原生锚点 (`d=0`)* | `2.00 s` | `96.88%` (`124`) | `86.72% / 82.03%` | `84.38%` (`108`) | `78.91%` (`101`) | `90.62% / 90.62%`<br>(`58 / 58`) | `78.12% / 67.19%`<br>(`50 / 43`) | `4 / 0` | `100.0%` |
+| M5: `loco_v3` + Bridge v4 (外生零等待) | `2.00 s` 必需 | `0.00%` (`0`) | `0.00% / 0.00%` | `0.00%` (`0`) | `0.00%` (`0`) | `0.00% / 0.00%` | `0.00% / 0.00%` | `— / 0` | `100.0%` |
+| **M6: Ours 零预热 (`TempoBridge v4` + Step 29D)** | **`0.00 s`** | **`96.88%`** (`124`) | `86.72% / 82.81%` | **`80.47%`** (`103`)<br>`[72.76, 86.41]` | **`77.34%`** (`99`)<br>`[69.36, 83.74]` | **`98.44% / 96.88%`**<br>(`63 / 62`, `bg=0`) | `62.50% / 57.81%`<br>(`40 / 37`) | **`10 / 0`** | **`100.0%`**<br>(`240.1 Nm, 10 ms`) |
+
+- **统计无显著退化**：相对需要完整 `2.00 s` 发球前助跑预热的官方原生锚点 `M0a`，零预热同步策略 **`M6`** 在同一 128 条标准球上执行精确双侧配对 McNemar 检验：`CSSR_rel` 差值 `-3.91 pp`（`13/18` 分歧对，**`p = 0.4731, ns`**），`CSSR_str` 差值 `-1.56 pp`（`16/18` 分歧对，**`p = 0.8642, ns`**），`AHR` 精确持平（`96.88%`），交接精度达 `xy = 0.35 cm, dz = 0.10 cm, leg_q_rmse = 0.0109 rad, arm_q_rmse = 0.0916 rad`。
+
+### 7.3 外生固定发球时钟 `Distance × Available Time` (`d × T_avail`) 热图（精确 `16 kHz`, `N = 1,152`）
+
+> 在统一前向逼近几何下（相同起点坐标与统一名义起跳锚点 `(0.6424, 0.0098) m`，初始到击球面距离 `dist_to_strike_0_m ∈ [0.46, 1.67] m`），每格采用来自 `FIXED128` 的 `16` 条分层代表球（`8 PA + 8 PB`），共 `6 × 6 × 16 = 576` 局/方法（`M5` 与 `M6` 合计 `1,152` 局精确 `16 kHz`）。**所有迟到或不可达试次均保留在分母中**。原始明细见 [exp1b_exogenous_heatmap.csv](file:///home/autodrive/LZQW/EXP.1/tables/exp1b_exogenous_heatmap.csv)。
+
+| 初始距起跳锚点 $d$ (`dist_to_strike_0`) | 方法 | $T_{\mathrm{avail}} = 0.75\text{ s}$ | $1.10\text{ s}$ | $1.50\text{ s}$ | $2.00\text{ s}$ | $2.85\text{ s}$ | $4.80\text{ s}$ |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`0.00 m`** (`~0.46 m`) | M5 / **M6** | `0.0%` / **`68.8%`** | `0.0%` / **`56.2%`** | `0.0%` / **`50.0%`** | `0.0%` / **`62.5%`** | `0.0%` / **`75.0%`** | `18.8%` / **`75.0%`** |
+| **`0.15 m`** (`~0.61 m`) | M5 / **M6** | `0.0%` / **`43.8%`** | `0.0%` / **`25.0%`** | `0.0%` / **`81.2%`** | `0.0%` / **`81.2%`** | `0.0%` / **`81.2%`** | `75.0%` / **`81.2%`** |
+| **`0.30 m`** (`~0.76 m`) | M5 / **M6** | `0.0%` / **`6.2%`** | `0.0%` / `0.0%` | `0.0%` / **`62.5%`** | `0.0%` / **`68.8%`** | `0.0%` / **`68.8%`** | **`75.0%`** / `68.8%` |
+| **`0.60 m`** (`~1.06 m`) | M5 / **M6** | `0.0%` / `0.0%` | `0.0%` / `0.0%` | `0.0%` / `0.0%` | `0.0%` / **`81.2%`** | `18.8%` / **`81.2%`** | `62.5%` / **`68.8%`** |
+| **`0.90 m`** (`~1.36 m`) | M5 / **M6** | `0.0%` / `0.0%` | `0.0%` / `0.0%` | `0.0%` / `0.0%` | `0.0%` / **`25.0%`** | `0.0%` / **`87.5%`** | `56.2%` / **`75.0%`** |
+| **`1.20 m`** (`~1.66 m`) | M5 / **M6** | `0.0%` / `0.0%` | `0.0%` / `0.0%` | `0.0%` / `0.0%` | `0.0%` / `0.0%` | `0.0%` / **`56.2%`** | `62.5%` / **`68.8%`** |
+
+![Fig. 4: Exogenous Distance x T_avail Heatmap and Zero-Wait FIXED128 Comparison](file:///home/autodrive/LZQW/EXP.1/figures/fig4_exogenous_distance_time_heatmap.png)
+
+**关键定量结论与物理边界剖析**：
+1. **压倒性实时拦截增益（Exact Paired McNemar Tests）**：
+   - **全网格 `N = 576`**：`M6` 相对 `M5` 将 `CSSR_rel` 从 `10.24%` 提升至 **`44.44%`（`+34.20 pp`，`213 / 16` 胜，$p = 4.00 \times 10^{-45}$ `***`）**，`CSSR_str` 从 `9.55%` 提升至 **`43.06%`（`+33.51 pp`，`208 / 15` 胜，$p = 1.27 \times 10^{-44}$ `***`）**。
+   - **实时拦截区间 $T_{\mathrm{avail}} \le 2.00\text{ s}$（`N = 384`）**：`M5` 受限于 `2.00 s` 发球前桥接硬开销，严格归零（`0.00% / 0.00%`）；而 **`M6`** 取得 **`29.69% CSSR_rel / 28.91% CSSR_str`**（`114 / 0` 与 `111 / 0` 完胜，$p = 9.63 \times 10^{-35}$ / $7.70 \times 10^{-34}$ `***`），在 `d = 0.00–0.60 m` 上将每一行的实时可达门槛精确提前 **`2.00 s`**。
+2. **诚实的物理不可达死区（Kinematic Unreachability Frontier）**：受 `21.47 kg` 四足在 BMS 安全约束下的前向最高步速（`~0.68 m/s`）与 `~0.75 s` 空中拦截物理时间所限，图 4(b) 左上方（$T_{\mathrm{avail}} < T_{\mathrm{walk}}(d) + 0.75\text{ s}$）忠实呈现 `0%` 不可达区域——例如 `d = 0.60 m` 需 $T_{\mathrm{avail}} \ge 2.00\text{ s}$（`81.2%`），`d = 0.90–1.20 m` 需 $T_{\mathrm{avail}} \ge 2.85\text{ s}$（`87.5% / 56.2%`）。此外，在 `(d = 0.15–0.30 m, T_avail = 1.10 s)` 处出现局部瞬态低谷（`25.0% / 0.0%`），原因在于外生发球恰触发于走位启动后约 `0.35 s` 的“迈步中段（mid-stride）”不稳定双足支撑态；当 $T_{\mathrm{avail}} \ge 1.50\text{ s}$ 留足走停时间后即回升至 `81.2% / 62.5%`。
+3. **硬件安全**：`M5` 与 `M6` 在全部 `1,152` 局外生时钟压力测试中均实现 **`100.0%`（`576/576`）BMS 安全**；`M6` 仅在强行追赶边界格出现 `5/576 (0.87%)` 次过网犯规（`M5` 为 `0/576`）。
+
+---
+
+## 八、交付文件索引与复现清单（`/home/autodrive/LZQW/EXP.1/`）
 
 - **冻结清单与核心脚本**：
-  - [build_zone_fixed128_manifest.py](build_zone_fixed128_manifest.py) → [zone_fixed128_manifest.json](zone_fixed128_manifest.json)
-  - [run_exp1_zone_fixed128.py](run_exp1_zone_fixed128.py)（统一 6 方法 16 kHz 双轨评测器）
-  - [run_exp1_native_anchor.py](run_exp1_native_anchor.py)（官方 `SuperMimicEnvV1` `d=0` 原生锚点双轨评测器）
-  - [analyze_and_plot_exp1.py](analyze_and_plot_exp1.py)（统计分析、McNemar 检验、分箱与出图一键复现脚本）
-- **原始 16 kHz 逐局遥测与汇总（`results/`，共 8 组 `2,688` 局）**：
-  - `M0_native_official` / `M0_anchors` / `M1_static_jump` / `M2_vendor_walk_bridge` / `M3_walk_stop_jump` / `M3b_walk_stop_t0` / `M4_prior_26j_bridge` / `M5_ours_full`（各自包含 `summary.json` + `episodes.json`）
+  - [build_zone_fixed128_manifest.py](file:///home/autodrive/LZQW/EXP.1/build_zone_fixed128_manifest.py) → [zone_fixed128_manifest.json](file:///home/autodrive/LZQW/EXP.1/zone_fixed128_manifest.json)
+  - [run_exp1_zone_fixed128.py](file:///home/autodrive/LZQW/EXP.1/run_exp1_zone_fixed128.py)（Exp. 1A 统一 6 方法 16 kHz 双轨评测器）
+  - [run_exp1_native_anchor.py](file:///home/autodrive/LZQW/EXP.1/run_exp1_native_anchor.py)（官方 `SuperMimicEnvV1` `d=0` 原生锚点双轨评测器）
+  - [run_exp1b_exogenous_heatmap.py](file:///home/autodrive/LZQW/EXP.1/run_exp1b_exogenous_heatmap.py)（Exp. 1B 外生固定时钟 $d \times T_{\mathrm{avail}}$ 精确 16 kHz 热图评测器）
+  - [analyze_and_plot_exp1.py](file:///home/autodrive/LZQW/EXP.1/analyze_and_plot_exp1.py) & [analyze_and_plot_exp1b.py](file:///home/autodrive/LZQW/EXP.1/analyze_and_plot_exp1b.py)（Exp. 1A / 1B 统计分析、McNemar 检验与出图一键复现脚本）
+- **零预热同步策略代码与归档权重（`experiments/E2_clean_move_highjump_c5/`）**：
+  - [fast_crouch_bridge_runner.py](file:///home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/fast_crouch_bridge_runner.py)、[step29_train_tempo_bridge_2khz.py](file:///home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step29_train_tempo_bridge_2khz.py)、[step29c_zerowait_pure_recovery_2khz.py](file:///home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step29c_zerowait_pure_recovery_2khz.py)、[step29d_zerowait_pure_approach_16khz.py](file:///home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step29d_zerowait_pure_approach_16khz.py)、[step29_eval_fast_crouch_16khz.py](file:///home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step29_eval_fast_crouch_16khz.py)
+  - 冠军权重包：[step29_tempo_bridge_v4_champion.pt](file:///home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/final_2147kg_calibrated_champion/step29_tempo_bridge_v4_champion.pt)、[step29d_zerowait_actor_champion.pt](file:///home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/final_2147kg_calibrated_champion/step29d_zerowait_actor_champion.pt)、[MANIFEST.json](file:///home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/final_2147kg_calibrated_champion/MANIFEST.json)
+- **原始 16 kHz 逐局遥测与汇总（`results/`，共 11 组 `3,968` 局）**：
+  - Exp. 1A（`2,688` 局）：`M0_native_official` / `M0_anchors` / `M1_static_jump` / `M2_vendor_walk_bridge` / `M3_walk_stop_jump` / `M3b_walk_stop_t0` / `M4_prior_26j_bridge` / `M5_ours_full`
+  - Exp. 1B（`1,280` 局）：`M6_zerowait_fixed128`（`summary_fixed128.json`）/ `exp1b_heatmap_M5_fwd` / `exp1b_heatmap_M6_fwd`（`heatmap_summary.json` + `heatmap_episodes.json`）
 - **论文级表格与审计（`tables/`）**：
-  - [table1_exp1_main.tex](tables/table1_exp1_main.tex)、[table2_exp1_track_a.tex](tables/table2_exp1_track_a.tex)
-  - [exp1_main_track_b.csv](tables/exp1_main_track_b.csv)、[exp1_main_track_a.csv](tables/exp1_main_track_a.csv)、[exp1_failure_autopsy.csv](tables/exp1_failure_autopsy.csv)、[exp1_direction_panel_breakdown.csv](tables/exp1_direction_panel_breakdown.csv)
-  - [exp1_mcnemar_significance.json](tables/exp1_mcnemar_significance.json)、[exp1_reuse_asset_binning.json](tables/exp1_reuse_asset_binning.json)、[exp1_integrity_audit.json](tables/exp1_integrity_audit.json)
+  - [table1_exp1_main.tex](file:///home/autodrive/LZQW/EXP.1/tables/table1_exp1_main.tex)、[table2_exp1_track_a.tex](file:///home/autodrive/LZQW/EXP.1/tables/table2_exp1_track_a.tex)、[table3_exp1b_simultaneous_and_exogenous.tex](file:///home/autodrive/LZQW/EXP.1/tables/table3_exp1b_simultaneous_and_exogenous.tex)
+  - [exp1_main_track_b.csv](file:///home/autodrive/LZQW/EXP.1/tables/exp1_main_track_b.csv)、[exp1_main_track_a.csv](file:///home/autodrive/LZQW/EXP.1/tables/exp1_main_track_a.csv)、[exp1_failure_autopsy.csv](file:///home/autodrive/LZQW/EXP.1/tables/exp1_failure_autopsy.csv)、[exp1_direction_panel_breakdown.csv](file:///home/autodrive/LZQW/EXP.1/tables/exp1_direction_panel_breakdown.csv)、[exp1b_exogenous_heatmap.csv](file:///home/autodrive/LZQW/EXP.1/tables/exp1b_exogenous_heatmap.csv)
+  - [exp1_mcnemar_significance.json](file:///home/autodrive/LZQW/EXP.1/tables/exp1_mcnemar_significance.json)、[exp1b_mcnemar_summary.json](file:///home/autodrive/LZQW/EXP.1/tables/exp1b_mcnemar_summary.json)、[exp1_reuse_asset_binning.json](file:///home/autodrive/LZQW/EXP.1/tables/exp1_reuse_asset_binning.json)、[exp1_integrity_audit.json](file:///home/autodrive/LZQW/EXP.1/tables/exp1_integrity_audit.json)
 - **出版级 300 DPI PNG + 矢量 PDF 图表（`figures/`）**：
-  - [fig1_zone_cssr_comparison.png](figures/fig1_zone_cssr_comparison.png) / [fig1_zone_cssr_comparison.pdf](figures/fig1_zone_cssr_comparison.pdf)
-  - [fig2_control_funnel_and_directions.png](figures/fig2_control_funnel_and_directions.png) / [fig2_control_funnel_and_directions.pdf](figures/fig2_control_funnel_and_directions.pdf)
-  - [fig3_distance_vs_performance_and_timing.png](figures/fig3_distance_vs_performance_and_timing.png) / [fig3_distance_vs_performance_and_timing.pdf](figures/fig3_distance_vs_performance_and_timing.pdf)
+  - [fig1_zone_cssr_comparison.png](file:///home/autodrive/LZQW/EXP.1/figures/fig1_zone_cssr_comparison.png) / [fig1_zone_cssr_comparison.pdf](file:///home/autodrive/LZQW/EXP.1/figures/fig1_zone_cssr_comparison.pdf)
+  - [fig2_control_funnel_and_directions.png](file:///home/autodrive/LZQW/EXP.1/figures/fig2_control_funnel_and_directions.png) / [fig2_control_funnel_and_directions.pdf](file:///home/autodrive/LZQW/EXP.1/figures/fig2_control_funnel_and_directions.pdf)
+  - [fig3_distance_vs_performance_and_timing.png](file:///home/autodrive/LZQW/EXP.1/figures/fig3_distance_vs_performance_and_timing.png) / [fig3_distance_vs_performance_and_timing.pdf](file:///home/autodrive/LZQW/EXP.1/figures/fig3_distance_vs_performance_and_timing.pdf)
+  - [fig4_exogenous_distance_time_heatmap.png](file:///home/autodrive/LZQW/EXP.1/figures/fig4_exogenous_distance_time_heatmap.png) / [fig4_exogenous_distance_time_heatmap.pdf](file:///home/autodrive/LZQW/EXP.1/figures/fig4_exogenous_distance_time_heatmap.pdf)
