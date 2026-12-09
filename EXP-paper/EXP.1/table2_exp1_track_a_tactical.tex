@@ -1,30 +1,29 @@
-% Required packages: \usepackage{booktabs, multirow, xcolor, array, graphicx}
 \begin{table*}[t]
 \centering
-\caption{\textbf{\textsf{Track A: Cross-Modal Tactical Return Quality on Zone-FIXED128 ($21.47\,\mathrm{kg}$, $16\,\mathrm{kHz}$).}}\quad\textbf{\textsf{Bold}} numbers indicate the best performance among $N{=}384$ methods.}
-\label{tab:exp1_track_a_paper}
-\setlength{\tabcolsep}{6.0pt}
-\renewcommand{\arraystretch}{1.16}
+\caption{\textbf{\textsf{Track A Tactical Return Quality, Physical Safety \& Paired Significance ($t{=}0$ Simultaneous \texttt{Zone-HighClear128}, $16\,\mathrm{kHz}$).}}\quad Exact two-sided paired McNemar $p$-values compare each baseline against \textbf{Ours} on $\mathrm{CSSR}_{\mathrm{rel}}$ ($N{=}384$).}
+\label{tab:exp1_sim_track_a}
+\setlength{\tabcolsep}{4.8pt}
+\renewcommand{\arraystretch}{1.15}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}lcccccc@{}}
+\begin{tabular}{@{}lccccccccc@{}}
 \toprule
-\multirow{2}{*}{\rule{0pt}{2.4ex}Method / Scope} & \multicolumn{2}{c}{\textcolor{ZoneBlue}{\textsf{\textbf{Legal Return Success}}}} & \multicolumn{4}{c}{\textcolor{SummaryAmber}{\textsf{\textbf{Tactical Attack Kinematics (Valid Hits)}}}} \\
-\cmidrule(lr){2-3} \cmidrule(lr){4-7}
-& LRS$\uparrow$ (\%) & 95\% CI (\%) & $z_{\mathrm{hit}}\uparrow$ (m) & $\theta_{\mathrm{out}}\downarrow$ ($^\circ$) & $v_{\mathrm{out}}\uparrow$ (m/s) & $T_{\mathrm{opp}}\downarrow$ (s) \\
+\multirow{2}{*}{\rule{0pt}{2.4ex}Method / Scope} & \multicolumn{2}{c}{\textcolor{ZoneBlue}{\textsf{\textbf{Legal Return (Track A)}}}} & \multicolumn{3}{c}{\textcolor{ZoneBlue}{\textsf{\textbf{Attack Kinematics (Valid Hits)}}}} & \multicolumn{4}{c}{\textcolor{SummaryAmber}{\textsf{\textbf{Safety \& Paired Significance}}}} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-6} \cmidrule(lr){7-10}
+& LRS$\uparrow$ (\%) & 95\% CI & $z_{\mathrm{hit}}\uparrow$ (m) & $\theta_{\mathrm{out}}\downarrow$ ($^\circ$) & $v_{\mathrm{out}}\uparrow$ (m/s) & Falls$\downarrow$ & Net$\downarrow$ & BMS$\uparrow$ & McNemar $p$ \\
 \midrule
-Walk-Stop Direct (t=2\,s) & 0.00 & [0.00, 0.99] & 1.812$\pm$0.084 & -37.78$\pm$14.50 & 5.00$\pm$1.38 & --- \\
-Walk-Stop Origin (t=0\,s) & 7.03 & [4.88, 10.04] & 1.832$\pm$0.054 & -18.88$\pm$5.35 & 6.31$\pm$0.89 & 0.374$\pm$0.038 \\
-15\,kg Vendor Walk + Bridge & 10.16 & [7.52, 13.58] & 1.800$\pm$0.098 & -23.41$\pm$8.42 & 6.15$\pm$0.63 & 0.358$\pm$0.031 \\
-Static Jump (No-Move) & 23.70 & [19.72, 28.20] & 1.805$\pm$0.058 & -20.09$\pm$11.56 & 6.44$\pm$0.92 & 0.365$\pm$0.061 \\
-Prior Policy (26J) + Bridge & 83.85 & [79.84, 87.20] & 1.810$\pm$0.045 & -19.50$\pm$5.90 & 5.89$\pm$0.60 & 0.373$\pm$0.044 \\
-\textbf{Ours — Overall ($N{=}384$)} & \textbf{88.80} & \textbf{[85.26, 91.58]} & 1.818$\pm$0.046 & -20.91$\pm$5.02 & 6.14$\pm$0.62 & 0.363$\pm$0.038 \\
+Walk-Stop Direct (No Bridge) & 0.00 & [0.00, 0.99] & 1.750$\pm$0.117 & -58.94$\pm$21.52 & 10.00$\pm$0.44 & 302 & 2 & 100\% & $2.35\times 10^{-38}$ \\
+Prior Sequential 2.0\,s Bridge (M5) & 0.00 & [0.00, 0.99] & 1.477$\pm$0.149 & -65.11$\pm$13.36 & 10.72$\pm$1.00 & 375 & 1 & 100\% & $2.35\times 10^{-38}$ \\
+15\,kg Vendor Walk + Fast Bridge & 0.26 & [0.05, 1.46] & 1.838$\pm$0.065 & -45.15$\pm$8.69 & 9.24$\pm$0.65 & 365 & 14 & 100\% & $1.50\times 10^{-36}$ \\
+Static Jump (No-Move) & 8.33 & [5.96, 11.53] & 1.832$\pm$0.056 & -32.17$\pm$8.96 & 9.96$\pm$0.73 & 291 & 5 & 100\% & $1.98\times 10^{-22}$ \\
+Unadapted Step 29D + Fast Bridge & 24.22 & [20.20, 28.75] & 1.840$\pm$0.052 & -30.80$\pm$7.12 & 9.59$\pm$0.64 & 112 & 2 & 100\% & $1.73\times 10^{-5}$ \\
+\textbf{Ours (Simultaneous + Causal Handoff)} & \textbf{40.36} & \textbf{[35.58, 45.34]} & 1.857$\pm$0.038 & -28.83$\pm$6.54 & 9.95$\pm$0.64 & \textbf{78} & 4 & \textbf{100\%} & --- \\
 \midrule
-Ours — Zone A ($[0,0.30)\,\mathrm{m}, N{=}128$) & 87.50 & [80.66, 92.16] & 1.818$\pm$0.046 & -21.05$\pm$4.85 & 6.12$\pm$0.62 & 0.363$\pm$0.038 \\
-Ours — Zone B ($[0.30,0.80)\,\mathrm{m}, N{=}128$) & 89.06 & [82.48, 93.37] & 1.817$\pm$0.047 & -21.14$\pm$4.74 & 6.17$\pm$0.62 & 0.361$\pm$0.036 \\
-Ours — Zone C1 ($[0.80,1.25]\,\mathrm{m}, N{=}128$) & 89.84 & [83.40, 93.97] & 1.818$\pm$0.046 & -20.54$\pm$5.43 & 6.13$\pm$0.63 & 0.364$\pm$0.039 \\
+Ours --- Zone A ($[0,0.30)\,\mathrm{m}, N{=}128$) & 69.53 & [61.08, 76.84] & 1.856$\pm$0.034 & -29.39$\pm$6.00 & 9.89$\pm$0.65 & 15 & 1 & 100\% & --- \\
+Ours --- Zone B ($[0.30,0.80)\,\mathrm{m}, N{=}128$) & 39.84 & [31.78, 48.50] & 1.853$\pm$0.040 & -27.65$\pm$6.16 & 9.96$\pm$0.58 & 46 & 2 & 100\% & --- \\
+Ours --- Zone C1 ($[0.80,1.25]\,\mathrm{m}, N{=}128$) & 11.72 & [7.23, 18.44] & 1.884$\pm$0.040 & -30.74$\pm$9.91 & 10.30$\pm$0.71 & 17 & 1 & 100\% & --- \\
+Ours --- Zone C2 ($(1.25,1.60]\,\mathrm{m}, N{=}128$) & 0.78 & [0.14, 4.29] & 1.873$\pm$0.010 & -30.64$\pm$4.00 & 10.11$\pm$0.29 & 7 & 0 & 100\% & --- \\
 \midrule
-\textit{Native Anchor ($d{=}0$, $N{=}128$)} & \textit{90.62} & \textit{[84.33, 94.56]} & \textit{1.819$\pm$0.045} & \textit{-21.88$\pm$4.68} & \textit{6.35$\pm$0.82} & \textit{0.354$\pm$0.034} \\
-\textit{0.60\,m Bridge Anchor ($d{=}0$, $N{=}128$)} & \textit{87.50} & \textit{[80.66, 92.16]} & \textit{1.818$\pm$0.046} & \textit{-21.32$\pm$5.26} & \textit{6.10$\pm$0.59} & \textit{0.360$\pm$0.041} \\
+\textit{Ours Simultaneous Anchor ($d{=}0$, $N{=}128$)} & \textit{78.12} & \textit{[70.20, 84.41]} & \textit{1.871$\pm$0.037} & \textit{-31.33$\pm$5.33} & \textit{9.67$\pm$0.53} & \textit{11} & \textit{0} & \textit{100\%} & --- \\
 \bottomrule
 \end{tabular}}
 \end{table*}

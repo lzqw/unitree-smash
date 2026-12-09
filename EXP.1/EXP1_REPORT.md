@@ -1,5 +1,8 @@
 # Exp. 1 完整实验报告：跨区域动态跳扣性能基准（`Zone-FIXED128`, 21.47 kg, 16 kHz）
 
+> [!IMPORTANT]
+> **2026-12-09 物理契约重大升级**：本文档记录早期 **Exp. 1A（顺序预走位 `Zone-FIXED128`）** 与 **Exp. 1B（零预热与外生时钟）** 完整审计。物理自洽的 **$t = 0$ 同步发球与静止起步主实验（`Zone-HighClear128`，4,608 局精确 16 kHz，含 6 组基线对比、41 节点镜像极坐标扫描与物理球网边界）** 完整报告已独立归档至 [EXP1_SIMULTANEOUS_REPORT.md](file:///home/autodrive/LZQW/EXP.1/EXP1_SIMULTANEOUS_REPORT.md)，对应论文表格与热力图已同步更新至 [EXP-paper/EXP.1/](file:///home/autodrive/LZQW/EXP-paper/EXP.1/README.md)。
+
 > **日期**：2026-12-08（含 Exp. 1A 跨区域动态跳扣 + Exp. 1B 零预热同步发球与外生固定时钟热图 + `M5-SymPI` 对称 PI 精停升级与 8 方向零难度混淆对称性审计）  
 > **物理平台**：统一实测标定 [Go2_Piper_measured_calibrated.usda](file:///home/autodrive/LZQW/experiments/eth_normal_hit/assets/Go2_Piper_measured_calibrated.usda)（整机实测质量 **`21.4696 kg`**，SHA256 `d1312da4cb4747a3...`）  
 > **仿真引擎**：Isaac Sim 5.1.0.0 + Isaac Lab 0.47.2 + PhysX 5.1 GPU，**精确 `16 kHz`（`dt = 6.25e-5 s`）**，100 Hz 策略控制  

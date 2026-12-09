@@ -1,0 +1,22 @@
+\begin{table*}[t]
+\centering
+\caption{\textbf{\textsf{Evaluation Contract Diagnosis: Sequential Pre-Positioning (Exp.~1A) vs.\ Simultaneous $t{=}0$ Launch \& Move (Exp.~1B-HighClear, $16\,\mathrm{kHz}$).}}\quad Decoupling locomotion from ball flight produces a flat plateau and hides the rigid $2.0\,\mathrm{s}$ bridge failure ($85.68\% \to 0.00\%$); simultaneous $t{=}0$ launch recovers the true physical distance-decay envelope.}
+\label{tab:exp1_contract_diagnosis}
+\setlength{\tabcolsep}{4.8pt}
+\renewcommand{\arraystretch}{1.15}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llccccccl@{}}
+\toprule
+\multirow{2}{*}{\rule{0pt}{2.4ex}Contract} & \multirow{2}{*}{\rule{0pt}{2.4ex}Method} & \multicolumn{4}{c}{\textcolor{ZoneBlue}{\textsf{\textbf{Spatial Zone $\mathrm{CSSR}_{\mathrm{rel}}$ (\%)}}}} & \multicolumn{3}{c}{\textcolor{SummaryAmber}{\textsf{\textbf{Overall A+B+C1 ($N=384$) \& Physical Regime}}}} \\
+\cmidrule(lr){3-6} \cmidrule(lr){7-9}
+& & Zone A & Zone B & Zone C1 & Zone C2 & CSSR$\uparrow$ & 95\% CI & Key Diagnostic Finding \\
+\midrule
+Exp. 1A (Sequential Pre-Pos.) & Static Jump (No-Move) & 46.88 & 3.12 & 0.00 & --- & 16.67 & [13.27, 20.72] & Flat-arc FIXED128; no walk \\
+Exp. 1A (Sequential Pre-Pos.) & Prior M5 (2.0 s Run-In Bridge) & 85.94 & 85.94 & 85.16 & --- & 85.68 & [81.82, 88.83] & Wait-then-launch plateau \\
+\midrule
+Exp. 1B (Simultaneous t = 0) & Prior M5 (2.0 s Run-In Bridge) & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & [0.00, 0.99] & 2.0 s bridge misses live clock \\
+Exp. 1B (Simultaneous t = 0) & Static Jump (No-Move) & 23.44 & 0.00 & 0.00 & 0.00 & 7.81 & [5.53, 10.93] & Zero reach beyond Zone A \\
+\textbf{Exp. 1B (Simultaneous t = 0)} & \textbf{Ours (Fast Bridge + Causal Handoff)} & \textbf{59.38} & \textbf{32.81} & \textbf{6.25} & \textbf{0.78} & \textbf{32.81} & \textbf{[28.31, 37.66]} & \textbf{True physical decay (d=0: 67.2%)} \\
+\bottomrule
+\end{tabular}}
+\end{table*}
