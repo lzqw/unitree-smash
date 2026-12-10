@@ -334,10 +334,12 @@ def query_live_piper_firmware_audit(piper: Any) -> dict[str, Any]:
 
     # Actively request EEPROM limits & end V/acc & collision rating (strictly read-only queries)
     try:
-        if hasattr(piper, "SearchAllMotorMaxAngleSpd"):
-            piper.SearchAllMotorMaxAngleSpd()
-        if hasattr(piper, "SearchAllMotorMaxAccLimit"):
-            piper.SearchAllMotorMaxAccLimit()
+        for _ in range(2):
+            if hasattr(piper, "SearchAllMotorMaxAngleSpd"):
+                piper.SearchAllMotorMaxAngleSpd()
+            if hasattr(piper, "SearchAllMotorMaxAccLimit"):
+                piper.SearchAllMotorMaxAccLimit()
+            time.sleep(0.06)
         if hasattr(piper, "ArmParamEnquiryAndConfig"):
             piper.ArmParamEnquiryAndConfig(param_enquiry=0x01)
             time.sleep(0.05)
@@ -372,9 +374,13 @@ def query_live_piper_firmware_audit(piper: Any) -> dict[str, Any]:
                 max_ang: list[float] = []
                 min_ang: list[float] = []
                 for idx in range(1, 7):
-                    m = motors[idx] if isinstance(motors, dict) else getattr(motors, f"motor_{idx}", None)
-                    if m is None and isinstance(motors, (list, tuple)) and len(motors) >= idx:
-                        m = motors[idx - 1]
+                    if isinstance(motors, dict):
+                        m = motors.get(idx)
+                    elif isinstance(motors, (list, tuple)):
+                        # piper_sdk stores 1-indexed motor[1..6] in a 7-element list (index 0 is dummy)!
+                        m = motors[idx] if len(motors) >= 7 else (motors[idx - 1] if len(motors) >= idx else None)
+                    else:
+                        m = getattr(motors, f"motor_{idx}", None)
                     if m is not None:
                         raw_spd.append(int(getattr(m, "max_joint_spd", 0)))
                         max_ang.append(round(float(getattr(m, "max_angle_limit", 0)) * 0.1, 2))
@@ -387,7 +393,7 @@ def query_live_piper_firmware_audit(piper: Any) -> dict[str, Any]:
     except Exception as exc:
         audit["motor_max_spd_error"] = str(exc)
 
-    # Read per-joint max accel limit (0x47C; unit 0.001 rad/s^2)
+    # Read per-joint max accel limit (0x47C; S-V1.9-0 protocol unit is 0.01 rad/s^2, raw=500 -> 5.0 rad/s^2)
     try:
         if hasattr(piper, "GetAllMotorMaxAccLimit"):
             acc_msg = piper.GetAllMotorMaxAccLimit()
@@ -396,13 +402,17 @@ def query_live_piper_firmware_audit(piper: Any) -> dict[str, Any]:
             if motors is not None:
                 raw_acc: list[int] = []
                 for idx in range(1, 7):
-                    m = motors[idx] if isinstance(motors, dict) else getattr(motors, f"motor_{idx}", None)
-                    if m is None and isinstance(motors, (list, tuple)) and len(motors) >= idx:
-                        m = motors[idx - 1]
+                    if isinstance(motors, dict):
+                        m = motors.get(idx)
+                    elif isinstance(motors, (list, tuple)):
+                        m = motors[idx] if len(motors) >= 7 else (motors[idx - 1] if len(motors) >= idx else None)
+                    else:
+                        m = getattr(motors, f"motor_{idx}", None)
                     if m is not None:
                         raw_acc.append(int(getattr(m, "max_joint_acc", 0)))
                 audit["motor_max_acc_raw"] = raw_acc
-                audit["motor_max_acc_rad_s2"] = [round(v * 0.001, 3) for v in raw_acc]
+                acc_scale = 0.001 if (raw_acc and max(raw_acc) > 1000) else 0.01
+                audit["motor_max_acc_rad_s2"] = [round(v * acc_scale, 3) for v in raw_acc]
     except Exception as exc:
         audit["motor_max_acc_error"] = str(exc)
 

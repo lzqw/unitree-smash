@@ -6,9 +6,10 @@
 #   - Full v3 identification-grade telemetry + automated post-jump apex & BMS verifier!
 #
 # Usage:
-#   bash sim2real_test/run_test_eng6c_takeoff_and_piper_lead.sh stage10a_adv_highz_smash 0.21
-#   bash sim2real_test/run_test_eng6c_takeoff_and_piper_lead.sh stage10b_oblique_left_smash 0.21
-#   bash sim2real_test/run_test_eng6c_takeoff_and_piper_lead.sh stage10c_oblique_back_highz 0.21
+#   bash sim2real_test/run_test_eng6c_takeoff_and_piper_lead.sh stage10a_adv_highz_smash 0.20
+#   bash sim2real_test/run_test_eng6c_takeoff_and_piper_lead.sh stage10a_adv_highz_smash 0.11 --piper-high-follow
+#   bash sim2real_test/run_test_eng6c_takeoff_and_piper_lead.sh stage10b_oblique_left_smash 0.20
+#   bash sim2real_test/run_test_eng6c_takeoff_and_piper_lead.sh stage10c_oblique_back_highz 0.20
 #   bash sim2real_test/run_test_eng6c_takeoff_and_piper_lead.sh dry-run
 set -euo pipefail
 ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
@@ -23,7 +24,7 @@ if [[ ! -x "$PY" ]]; then PY="$(command -v python3)"; fi
 IFACE="${GO2_IFACE:-enx9c69d36ff46a}"
 CAN="${PIPER_CAN:-can0}"
 STAGE="${1:-stage10a_adv_highz_smash}"
-LEAD_S="${2:-0.21}"
+LEAD_S="${2:-0.20}"
 shift || true
 shift || true
 

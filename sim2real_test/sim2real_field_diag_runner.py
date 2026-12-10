@@ -119,8 +119,14 @@ from sim2real_test.real_robot_test_runner import (
     _quat_wxyz_to_projected_gravity,
 )
 
-# Static postures for Test Eng 6B (QuadSmash 18-DoF order: 12 legs + 6 arm)
-STAND_LEG_Q12 = DEFAULT_QUAD_Q18_RAD[:12].copy()
+# Static postures for Test Eng 6B / 6C-1 (QuadSmash 18-DoF order: 12 legs + 6 arm)
+# - SYMMETRIC: legacy DEFAULT_QUAD_Q18_RAD (thigh=45.8 deg front/rear -> triggers high-CoM nose-up sag!)
+# - LEVELED (default since 2026-12-08): rear-thigh pitch-leveled stance matching Stage 10A (~+3..4 deg pitch, 45F/55R)
+STAND_LEG_Q12_SYMMETRIC = DEFAULT_QUAD_Q18_RAD[:12].copy()
+STAND_LEG_Q12_LEVELED = np.deg2rad(
+    np.array([5.7, -5.7, 5.7, -5.7, 44.8, 44.8, 55.0, 55.0, -84.0, -84.0, -81.2, -81.2], dtype=np.float64)
+)
+STAND_LEG_Q12 = STAND_LEG_Q12_LEVELED.copy()
 HALF_CROUCH_LEG_Q12 = STAND_LEG_Q12.copy()
 HALF_CROUCH_LEG_Q12[4:8] += 0.18   # thighs flex slightly
 HALF_CROUCH_LEG_Q12[8:12] -= 0.34  # calves flex slightly
@@ -971,6 +977,33 @@ def verify_takeoff_and_apex_log(npz_path: Path) -> dict[str, Any]:
     if apex_t is not None and t_j2_75 is not None:
         apex_err_ms = (t_j2_75 - apex_t) * 1000.0
         report["piper_smash_vs_apex_err_ms"] = round(apex_err_ms, 1)
+
+    # Peak airborne sweet-spot speed & exact Stage A0 hanging-shuttle target coordinates
+    if "fk_v_sweet" in d.files and "fk_p_sweet" in d.files:
+        m_sw = (t >= 1.25) & (t <= 1.75)
+        if np.any(m_sw):
+            v_arr = d["fk_v_sweet"][m_sw]
+            p_arr = d["fk_p_sweet"][m_sw]
+            n_arr = d["fk_n_face"][m_sw] if "fk_n_face" in d.files else np.zeros_like(p_arr)
+            v_mag = np.linalg.norm(v_arr, axis=1)
+            if np.isfinite(v_mag).any():
+                k_pk = int(np.nanargmax(v_mag))
+                t_vpk = float(t[m_sw][k_pk])
+                p_pk = p_arr[k_pk]
+                n_pk = n_arr[k_pk]
+                # Estimate apex world base Z (~0.30 standing + apex rise from airborne duration)
+                z_base_apex = 0.30 + 0.5 * 9.81 * (0.5 * max(0.0, airborne_s)) ** 2
+                report["peak_sweet_spot_strike"] = {
+                    "t_peak_v_s": round(t_vpk, 3),
+                    "peak_v_sweet_mps": round(float(v_mag[k_pk]), 2),
+                    "p_sweet_body_m": [round(float(x), 3) for x in p_pk],
+                    "n_face_body": [round(float(x), 3) for x in n_pk],
+                    "recommended_stage_a0_hang_world_xyz_m": [
+                        round(float(p_pk[0]), 3),
+                        round(float(p_pk[1]), 3),
+                        round(float(p_pk[2] + z_base_apex), 3),
+                    ],
+                }
 
     report["gates"] = {
         "bms_gt230nm_le_30ms": bool(math.isfinite(gt230_ms) and gt230_ms <= 35.0),

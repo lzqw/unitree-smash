@@ -152,3 +152,32 @@ bash sim2real_test/run_test_eng6e_virtual_and_real_ball.sh check-a0 sim2real_tes
 1. **6A** 的 `firmware_audit` + 6 因素毫秒归因表 + `0xAD / MOVE_CPV` 实测结果；
 2. **6B / 6C-1** 的 CoM 比例、腿部滞后/摩擦、`eth_normal_hit` 门控结果；
 3. **6C-2 / 6E-A0** 的 `verify_takeoff_log` 4 项指标与现场真机观感备注。
+
+---
+
+## 8. 2026-12-08 晚间代码升级补丁（供下一场次 6E-Stage A0 直接使用）
+
+基于 2026-12-08 全部 13 份实测日志 + 扩展坞连接件实测 `0.600 kg`（整机标定质量更新为 `21.4850 kg`），同步后的新代码包含以下 5 项真机直接生效的修复：
+1. **真正前下扣杀腕角修复**：`arm_smash_deg` 由旧版上挑拍面 `(0, 88, -118, 0, -38, 0)` 升级为 6A 实测验证的 `(0, 88, -108, 0, -14, 0)`（消除最高点拍面朝上问题）；
+2. **起跳前 `PRE_STAND` 机身俯仰自动调平检查**：若防滑胶垫锁死导致站立抬头 `> 6.5°`，自动执行 `0.50 s` 后大腿温和调平（避免 10A 首次起跳高抬头引发 `307.9 Nm` 瞬态尖峰）；
+3. **Stage 10C 落地前撑补强**：`catch_front_bias = -0.155`（压低 `-23..-27°` 落地俯仰至 `< 18°`）；
+4. **窗口化 `0xAD` 高跟随挥拍开关（`--piper-high-follow`）**：仅在腾空挥拍窗 `[t_sw0 - 0.02, t_sw1 + 0.08]` 切入 `0xAD`（峰值拍速 `6.0–6.45 m/s`，比 `0x00` 翻倍；`J2` 自动留 `86°` 过冲安全裕度），站立/落地/急停全程强制 `0x00`；
+5. **`verify_takeoff_log` 自动输出峰值拍速点挂球坐标**：新增 `peak_sweet_spot_strike` 字段，直接给出真实最大拍速时刻的 `recommended_stage_a0_hang_world_xyz_m`。
+
+### 下一场次建议顺序
+```bash
+# 1) 同步后先跑纯 NumPy 自检
+cd ~/quadsmash_real_test && PYTHONPATH=. .venv/bin/python -m pytest -q sim2real_test/tests/test_test_eng6_and_sim2real_pipeline.py
+
+# 2) 先空跳 1 次 10A（0x00, lead=0.20）确认 J5=-14° 真正前下压拍 + 记录新 peak_sweet_spot_strike 挂球坐标
+bash sim2real_test/run_test_eng6c_takeoff_and_piper_lead.sh stage10a_adv_highz_smash 0.20
+
+# 3)（可选）空跳 1 次 10A 窗口化 0xAD 高跟随（lead=0.11），核实零抖动、高拍速与最高点对齐
+bash sim2real_test/run_test_eng6c_takeoff_and_piper_lead.sh stage10a_adv_highz_smash 0.11 --piper-high-follow
+
+# 4) 悬吊羽毛球 6E-Stage A0 五连跳验收（按第 2/3 步输出的挂球坐标挂球）
+bash sim2real_test/run_test_eng6e_virtual_and_real_ball.sh stage-a0-live 0.20
+# 或开启窗口化 0xAD 爆杀版：
+# bash sim2real_test/run_test_eng6e_virtual_and_real_ball.sh stage-a0-live 0.11 --piper-high-follow
+```
+

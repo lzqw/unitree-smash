@@ -202,5 +202,33 @@
     },
     "acceptance_gate_pass": false,
     "recommend_body_wm_residual": true
+  },
+  "robot_mass_kg": 21.485,
+  "go2_leg_actuator": {
+    "tau_delay_s": 0.013,
+    "t_lag_s": 0.01,
+    "coulomb_tau_nm": 0.97,
+    "coulomb_omega0": 0.12,
+    "viscous_b_nm_s_rad": 0.038,
+    "rotor_armature_kgm2": 0.015,
+    "source_sysid": "real_robot_20261208_6c1_suspended_1p10ms_rmse"
+  },
+  "go2_leg_sysid_fit_rmse": {
+    "lag_rmse_ms_12seg": 1.1,
+    "gain_rmse_12seg": 0.0258
+  },
+  "static_sensors_20261208_6b": {
+    "source": "20261208_213415_test_eng6b_static_live",
+    "leg_encoder_sigma_rad": 0.00032,
+    "arm_encoder_sigma_rad": 0.0,
+    "imu_gyro_sigma_rad_s": 0.0072,
+    "imu_gyro_t_corr_s": 0.006,
+    "level_body_com_front_rear_pct": [
+      48.5,
+      51.5
+    ],
+    "inverted_pendulum_slope_pct_per_sin_pitch": -57.9,
+    "robot_calibrated_mass_kg": 21.485,
+    "mount_plate_weighed_kg": 0.6
   }
 }

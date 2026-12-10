@@ -206,9 +206,10 @@ class AdvJumpSmashConfig:
     roll_landing_brace_gain: float = 1.15  # Down-side calf extension + outward hip brace on oblique landings
     airborne_guard_window_s: float = 0.65
     dynamic_jump_window_s: float = 0.95
-    # Real-PiPER-clean (<0.95x real torque envelope!) true-0g apex-synced overhead smash
+    # Real-PiPER-clean (<0.95x real torque envelope!) true-0g apex-synced downward overhead smash
+    # 2026-12-08 verified J3=-108, J5=-14 (6A V6c-V6i zero fault) for true forward-downward smash normal!
     arm_ready_deg: tuple[float, ...] = (0.0, 52.0, -143.0, 0.0, -54.0, 0.0)
-    arm_smash_deg: tuple[float, ...] = (0.0, 88.0, -118.0, 0.0, -38.0, 0.0)
+    arm_smash_deg: tuple[float, ...] = (0.0, 88.0, -108.0, 0.0, -14.0, 0.0)
     intercept_target_xyz: tuple[float, float, float] | None = None
     arm_max_speed_rad_s: float = 2.45
     piper_swing_speed_pct: int = 100
@@ -295,6 +296,7 @@ def get_adv_jump_smash_stages() -> dict[str, AdvJumpSmashConfig]:
             back_front_calf_bias_rad=0.080,
             back_front_calf_kp_delta=4.2,
             back_rear_calf_kp_delta=-13.0,
+            catch_front_bias=-0.155,  # Extra front catch brace to reduce 10C landing pitch (-23..-27 -> <18 deg)
             intercept_target_xyz=(0.24, 0.00, 1.42),
             arm_max_speed_rad_s=2.45,
         ),
