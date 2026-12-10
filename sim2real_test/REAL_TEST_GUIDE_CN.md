@@ -66,6 +66,16 @@ cat last_probe.json
 | **测试工程 5 · 新版高跳扣球 (10A)** | `./run_stage10_adv_jump_smash.sh` | **Step 22b 首测推荐**：三档高点专家 RL 轨迹 + 实时 69%-SoC BMS 护栏 + `settle_kd=1.45` + 真 0g 最高点扣杀（4.8 s） | **36/36 全通关**；离地 `38–41 cm`，拍心 **`1.68–1.71 m`**，PiPER `≤ 0.70x`，BMS `0 ms >230 Nm` |
 | **测试工程 5 · 后撤斜跳扣球 (10C)** | `./run_stage10_adv_jump_smash.sh --stage stage10c_oblique_back_highz` | Step 22b 高球后撤斜跳（着地前扫大腿 + 前小腿推离，远离球网 `-10 cm`）+ 高点扣杀（5.0 s） | **36/36 全通关**；着陆倾角 `1.2°–4.6°`，终倾 `≤ 0.6°`，PiPER `≤ 0.73x` |
 | **测试工程 5 · 左偏斜跳扣球 (10B)** | `./run_stage10_adv_jump_smash.sh --stage stage10b_oblique_left_smash` | Step 22b 定向左偏斜跳（四髋着地剪切 + 对侧小腿抗滚转，净左移 `+8.7 cm`）+ 空中 `J1=+31°` 偏航扣杀（5.0 s） | **36/36 全通关**；拍心 **`1.70–1.72 m`**，着陆倾角 `≤ 6.0°`，终倾 `≤ 0.5°`，PiPER `≤ 0.69x` |
+| **测试工程 7 · 站立体检 (11-0)** | `./run_stage11_normal_hit.sh` | **普通击球首测必跑**：21.485 kg 标定零漂移静站（`Kp=38, Kd=1.45, tau_ff=0`）+ 腕部 `±6°` 0xAD 通信体检（4.0 s） | **8/8 PASS**；倾角 `≤ 2.2°`，里程计漂移 `≤ 1.0 cm`，`sum12 = 54–55 Nm` |
+| **测试工程 7 · 中位正手 (11A)** | `./run_stage11_normal_hit.sh --stage stage11a_mid_center_clear` | 中位正手高远回中（`z=1.08 m → deep_center`，4.2 s，冻结 `champion_physx_v2` 纯 NumPy 100 Hz） | **动捕 4/4 & 纯机载无动捕 4/4 合法回球**；误差 `2.9–7.5 cm`，PiPER `≤ 0.65x` |
+| **测试工程 7 · 低球挑高 (11B)** | `./run_stage11_normal_hit.sh --stage stage11b_low_lift` | 低球屈膝挑后场（`z=0.82 m → deep_center`，4.2 s） | **8/8 零摔倒/零触地**；标称 4/4 落区命中，压测 3/4 合法回球 |
+| **测试工程 7 · 高球高击 (11C)** | `./run_stage11_normal_hit.sh --stage stage11c_high_clear` | 高球重叠带原地伸腿仰拍高击（`z=1.40 m → deep_center`，不跳跃，4.2 s） | **动捕 4/4 & 纯机载无动捕 4/4 合法回球**；误差 `3.7–8.0 cm`，BMS `≤ 124 Nm` |
+| **测试工程 7 · 左移斜线 (11D)** | `./run_stage11_normal_hit.sh --stage stage11d_forehand_left_crosscourt` | 左侧移正手大斜线回左后场（`Δy=+0.42 m → deep_left`，4.5 s） | **动捕 4/4 & 纯机载无动捕 4/4 合法回球**；误差 `3.9–7.5 cm`，倾角 `≤ 16.0°` |
+| **测试工程 7 · 右移反手 (11E)** | `./run_stage11_normal_hit.sh --stage stage11e_backhand_right_crosscourt` | 右侧移反手大斜线回右后场（`Δy=-0.42 m → deep_right`，4.5 s） | **8/8 零摔倒/零触地**；动捕 4/4 击中（2/4 合法），精打建议动捕 |
+| **测试工程 7 · 上网放网 (11F)** | `./run_stage11_normal_hit.sh --stage stage11f_front_net_drop` | 上网前移缓冲搓放网前小球（`Δx=+0.55 m → front_drop`，4.5 s） | **动捕 4/4 击中（3/4 合法）& 纯机载无动捕 4/4 合法回球**；误差 `5.7–8.2 cm` |
+| **测试工程 7 · 后撤深球 (11G)** | `./run_stage11_normal_hit.sh --stage stage11g_backcourt_retreat_clear` | 后撤步底线深球回击（`Δx=-0.38 m → deep_center`，4.5 s） | **8/8 零摔倒/零触地**；标称 4/4 合法，对 10ms 时延敏感（建议调 `lead`） |
+| **测试工程 7 · 双侧跨步 (11H)** | `./run_stage11_normal_hit.sh --stage stage11h_wide_lunge_left_right` | 宽幅双侧跨步大变线救球 2 拍连击（左 `+0.65 m` 斜右 → 右 `-0.55 m` 斜左，7.0 s） | **8/8 零摔倒/零触地**；动捕 6/8 & 纯机载无动捕 6/8 合法，倾角 `≤ 15.5°` |
+| **测试工程 7 · 4 拍拉锯 (11I)** | `./run_stage11_normal_hit.sh --stage stage11i_rally_4shot_medley` | 全场 4 拍连续拉锯综合检验（中位 → 网前 → 左斜 → 高球，10.8 s） | **动捕 16/16 (100%) 合法回球**（误差 `5.2 cm`）& 纯机载无动捕 **12/16 (75%)** 合法 |
 
 ### 常用可选参数
 - **仅测 Go2 移动不带 PiPER（Stage 8A/8B 首测排障可选）**：
@@ -99,6 +109,11 @@ cat last_probe.json
    `./run_probe.sh` → `./run_dry_run_all.sh` → `./run_stage9_approach_jump.sh`（9A 直线 `+0.65 m` 逼近 + 37 cm 高跳扣杀）→ 检查 `live_logs/` 落脚倾角与滞空 → `./run_stage9_approach_jump.sh --stage stage9b_omni_jump_smash`（9B 全向走位 + 43 cm 高跳扣杀）。
 4. **新版 Step 22b 进阶三档斜跳扣球专场（测试工程 5，电量 `≥ 65%` 即可安全测试，全程自带 69%-SoC 实时 BMS 护栏）**：
    `./run_probe.sh` → `./run_dry_run_all.sh` → `./run_stage10_adv_jump_smash.sh`（10A 垂直高点扣杀 + `settle_kd=1.45`）→ `./run_stage10_adv_jump_smash.sh --stage stage10c_oblique_back_highz`（10C 高球后撤斜跳 `-X`）→ `./run_stage10_adv_jump_smash.sh --stage stage10b_oblique_left_smash`（10B 定向左偏斜跳 `+Y` + 空中偏航扣杀）。
+5. **普通击球全 10 类动作可行性验证专场（测试工程 7，`Stage 11_0 ~ 11I`，冻结 `champion_physx_v2` 纯 NumPy 100 Hz，默认启用 PiPER `0xAD` 高跟随与 69%-SoC BMS 护栏，全程零起跳峰值力矩仅 `≤ 137 Nm`）**：
+   - 先做 10 阶段零动作离线自检：`./run_stage11_normal_hit.sh --all-dry-run`
+   - 推荐上机递进顺序（`≥ 2.5 m × 2.5 m` 防滑垫 + 松弛保护绳，前留 `0.8 m` / 左右留 `0.9 m` / 后留 `1.0 m`）：
+     `stage11_0_standby`（零漂移静站 + 腕部 `0xAD` 体检）→ `stage11a_mid_center_clear`（中位正手高远）→ `stage11c_high_clear`（`1.40 m` 高球伸腿高击）→ `stage11b_low_lift`（`0.82 m` 低球屈膝挑高）→ `stage11d_forehand_left_crosscourt`（左侧移正手斜线）→ `stage11f_front_net_drop`（上网搓放小球）→ `stage11e_backhand_right_crosscourt` / `stage11g_backcourt_retreat_clear`（右移反手 / 后撤深球步法验证）→ `stage11h_wide_lunge_left_right`（宽幅双侧跨步 2 拍）→ `stage11i_rally_4shot_medley`（全场 4 拍连续拉锯终极体检）。
+   - 如接入外部动捕 / UDP 3D 球点实时拦截：`./run_stage11_normal_hit.sh --mode intercept --stage stage11a_mid_center_clear --target 0.30,0.20,1.10`。
 
 ---
 
@@ -106,6 +121,7 @@ cat last_probe.json
 
 - **完整技术交接文档**：`~/quadsmash_real_test/HANDOVER.md`（含 Stage 0 ~ Stage 10C 全参数与历史日志）
 - **核心代码与冻结权重**：
+  - `sim2real_test/normal_hit_controller.py` + `sim2real_test/weights/eth_normal_hit_champion_physx_v2.npz`（测试工程 7：普通击球全 10 类动作纯 NumPy 控制器 + `0.00 mm` 标定 FK + RK4 虚拟发球机 + 实时 BMS 护栏）
   - `sim2real_test/advanced_jump_smash_controller.py` + `sim2real_test/weights/step22b_triband_jump_profiles.npz`（测试工程 5：Step 22b 三档高点斜跳扣杀 + 实时 BMS 护栏 + `settle_kd=1.45`）
   - `sim2real_test/approach_jump_controller.py`（测试工程 4：移动+零剪切 IK 门控落脚+防 BMS 过流高跳扣杀）
   - `sim2real_test/small_area_walk_controller.py` + `sim2real_test/weights/go2_walk_baryn_mlp.npz`（测试工程 3）
@@ -113,6 +129,7 @@ cat last_probe.json
   - `sim2real_test/safe_motion_controller.py` + `sim2real_test/weights/g04_elite_metrics.json`（Stage 0–5B）
   - `sim2real_test/real_robot_test_runner.py`（100 Hz 真机调度、多通道急停与 v2 遥测落盘）
 - **PhysX 双频压测报告**：`sim2real_test/reports/`
+  - 测试工程 7：`test_eng7_normal_hit_REPORT.md` / `test_eng7_normal_hit_summary.json`（1000 Hz 全 10 类动作 × 4 工况 = 80 车道，100% 零摔倒/零触地/BMS 安全）
   - 测试工程 5：`test_eng5_step22b_adv_jump_REPORT.md` / `test_eng5_step22b_adv_jump_2khz_REPORT.md`
   - 测试工程 4：`test_eng4_approach_jump_REPORT.md` / `test_eng4_approach_jump_2khz_REPORT.md`
   - 测试工程 3：`test_eng3_small_walk_REPORT.md` / `test_eng3_small_walk_2khz_REPORT.md`
@@ -125,7 +142,9 @@ cat last_probe.json
     - `03_test_eng3_small_walk_showcase.mp4`（测试工程 3：20.71 kg 满载小范围移动）
     - `04_test_eng4_approach_jump_showcase.mp4`（测试工程 4：20.71 kg 满载移动+稳姿落脚+高跳扣杀）
     - `05_test_eng5_step22b_adv_jump_showcase.mp4`（测试工程 5：Step 22b 进阶三档定向斜跳扣球）
+    - `06_test_eng7_normal_hit_showcase.mp4`（测试工程 7：普通击球全动作可行性合集 — 4 拍拉锯/中位/低挑/高击/左斜/放网/宽幅双侧跨步）
   - 完整分段视频与关键帧目录：
+    - `sim2real_runs/20261211_test_eng7_normal_hit/video/`
     - `sim2real_runs/20261203_test_eng5_step22b_adv_jump/video/`
     - `sim2real_runs/20261201_test_eng4_approach_jump/video/`
     - `sim2real_runs/20261201_test_eng3_small_walk/video/`

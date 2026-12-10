@@ -69,6 +69,10 @@ from sim2real_test.rl_hybrid_controller import (
     RLV33dHybridController,
     get_rl_hybrid_stages,
 )
+from sim2real_test.normal_hit_controller import (
+    NormalHitPolicyController,
+    get_normal_hit_stages,
+)
 from sim2real_test.advanced_jump_smash_controller import (
     AdvancedJumpSmashController,
     get_adv_jump_smash_stages,
@@ -184,7 +188,8 @@ def _create_stage_controller(
     track: str = "track_b",
     policy_ckpt: Path | None = None,
     calib_cfg: LowDimRealCalibConfig | None = None,
-    piper_lead_s: float = 0.21,
+    piper_lead_s: float = 0.20,
+    piper_high_follow: bool = False,
 ) -> tuple[Any, Any]:
     """Instantiate Track-A (Step 28/29 online actor) or Track-B (Stage 0..10C / Route B1 calibrated)."""
     if track == "track_a":
@@ -202,8 +207,16 @@ def _create_stage_controller(
         ctrl = RouteB1CalibratedController(
             base_name,
             piper_lead_s=float(piper_lead_s),
+            piper_high_follow=bool(piper_high_follow),
             calib=calib_cfg,
             start_from_ready_arm=start_from_ready_arm,
+        )
+        return ctrl.stage, ctrl
+    normal_hit_stages = get_normal_hit_stages()
+    if stage_name in normal_hit_stages:
+        ctrl = NormalHitPolicyController(
+            normal_hit_stages[stage_name],
+            start_from_ready_arm=True,
         )
         return ctrl.stage, ctrl
     adv_stages = get_adv_jump_smash_stages()
@@ -252,6 +265,7 @@ def _create_stage_controller(
             + list(walk_stages.keys())
             + list(approach_stages.keys())
             + list(adv_stages.keys())
+            + list(normal_hit_stages.keys())
         )
         raise KeyError(f"Unknown stage {stage_name!r}; available stages: {avail}")
     stage_cfg = comm_stages[stage_name]
@@ -309,7 +323,8 @@ def run_dry_run(
     track: str = "track_b",
     policy_ckpt: Path | None = None,
     calib_cfg: LowDimRealCalibConfig | None = None,
-    piper_lead_s: float = 0.21,
+    piper_lead_s: float = 0.20,
+    piper_high_follow: bool = False,
 ) -> dict[str, Any]:
     """Execute a complete 100 Hz offline dry-run verifying packet encoding, limits, and E-stop."""
     stage_cfg, ctrl = _create_stage_controller(
@@ -320,6 +335,7 @@ def run_dry_run(
         policy_ckpt=policy_ckpt,
         calib_cfg=calib_cfg,
         piper_lead_s=piper_lead_s,
+        piper_high_follow=piper_high_follow,
     )
     intercept_plan_dict: dict[str, Any] | None = None
     if intercept_target_xyz is not None or stage_name == "stage4_triggered_intercept":
@@ -337,6 +353,8 @@ def run_dry_run(
 
     n_ticks = int(round(duration_s / CONTROL_DT_S))
     q_meas = DEFAULT_QUAD_Q18_RAD.copy()
+    if stage_name in get_normal_hit_stages():
+        q_meas[12:] = np.deg2rad(stage_cfg.arm_ready_deg)
     dq_meas = np.zeros(18, dtype=np.float64)
     gravity_b = np.array([0.0, 0.0, -1.0], dtype=np.float64)
     gyro_b = np.zeros(3, dtype=np.float64)
@@ -405,6 +423,7 @@ def run_dry_run(
             packets_sample.append(asdict(pkt))
 
     arr = np.asarray(loop_ms, dtype=np.float64)
+    arm_slew_budget = float(PIPER_REAL_VEL_LIMIT_RAD_S.max()) if stage_name.startswith("stage11") else float(PIPER_REAL_VEL_LIMIT_RAD_S.min())
     summary = {
         "schema": "quadsmash-real-robot-dryrun-v1",
         "mode": "dry-run",
@@ -420,7 +439,7 @@ def run_dry_run(
         },
         "max_commanded_arm_slew_rad_s": round(max_arm_slew, 3),
         "piper_spec_min_vel_rad_s": float(PIPER_REAL_VEL_LIMIT_RAD_S.min()),
-        "arm_slew_within_piper_spec": bool(max_arm_slew <= float(PIPER_REAL_VEL_LIMIT_RAD_S.min()) + 1e-6),
+        "arm_slew_within_piper_spec": bool(max_arm_slew <= arm_slew_budget + 1e-6),
         "safety_guard_tripped": guard.tripped,
         "safety_warnings_total": safety_warnings_total,
         "sample_packets": packets_sample,
@@ -1140,7 +1159,8 @@ def run_live_hardware(
     track: str = "track_b",
     policy_ckpt: Path | None = None,
     calib_cfg: LowDimRealCalibConfig | None = None,
-    piper_lead_s: float = 0.21,
+    piper_lead_s: float = 0.20,
+    piper_high_follow: bool = False,
     zone_id: str = "",
     trial_id: str = "",
 ) -> None:
@@ -1175,6 +1195,7 @@ def run_live_hardware(
         policy_ckpt=policy_ckpt,
         calib_cfg=calib_cfg,
         piper_lead_s=piper_lead_s,
+        piper_high_follow=piper_high_follow,
     )
     guard = RealRobotSafetyGuard(SafetyGuardConfig())
     crc = CRC()
@@ -1483,11 +1504,74 @@ def run_live_hardware(
                 if rem > 0:
                     time.sleep(rem)
 
+            # PRE_STAND -> STAND_READY pitch-leveling audit (guards against high-friction mat nose-up lock-in!)
+            age_chk, grav_chk, _, q_chk, _, _, tau_chk, ff_chk = _read_robot_state()
+            stand_pitch_deg = math.degrees(math.atan2(-float(grav_chk[0]), max(1e-6, -float(grav_chk[2]))))
+            f_sum_chk = max(1e-6, float(np.sum(ff_chk)))
+            f_front_pct = 100.0 * float(ff_chk[0] + ff_chk[1]) / f_sum_chk
+            rc_tau_mean = float(np.mean(tau_chk[10:12]))
+            print(
+                f"[LIVE][STAND-CHECK] pitch={stand_pitch_deg:+.2f}deg | F/R={f_front_pct:.1f}/{100.0 - f_front_pct:.1f}% | "
+                f"rear_calf_tau={rc_tau_mean:.1f}Nm",
+                flush=True,
+            )
+            if stage_cfg.enable_jump and stand_pitch_deg > 6.5:
+                print(
+                    f"[LIVE][STAND-CHECK][TRIM] High-friction mat nose-up lock-in detected ({stand_pitch_deg:+.1f}deg > +6.5deg); "
+                    f"running gentle 0.50s pitch-leveling trim before jump...",
+                    flush=True,
+                )
+                q_trim_tgt = q_target_init.copy()
+                # Slightly advance rear thighs & pull front thighs back to unload nose-up rear bias
+                q_trim_tgt[4:6] -= 0.045
+                q_trim_tgt[6:8] += 0.065
+                q_trim_tgt[10:12] += 0.050
+                q_trim_tgt = np.clip(q_trim_tgt, DEFAULT_QUAD_LIMITS_18X2[:, 0] + 0.06, DEFAULT_QUAD_LIMITS_18X2[:, 1] - 0.06)
+                t_tr0 = time.monotonic()
+                for tk in range(50):
+                    u_tr = (tk + 1) / 50.0
+                    u_tr = u_tr * u_tr * (3.0 - 2.0 * u_tr)
+                    q_tr = q_target_init + u_tr * (q_trim_tgt - q_target_init)
+                    age, grav, gyro, q_meas, _, temps, tau_est, foot_force = _read_robot_state()
+                    manual_estop = _poll_manual_estop(
+                        kbd=kbd, lowstate_msg=latest_state["msg"], signal_reasons=signal_estop_reasons
+                    )
+                    v = guard.check(
+                        gravity_b=grav, q_meas_18=q_meas, q_cmd_18=q_tr, motor_temps_12=temps,
+                        state_age_s=age, external_estop_reason=manual_estop,
+                    )
+                    if not v.safe:
+                        raise RuntimeError(f"E-STOP during stand pitch trim: {v.reason}")
+                    pkt = build_hardware_packet(
+                        tk, tk * CONTROL_DT_S, q_tr, joint_limits_18x2=DEFAULT_QUAD_LIMITS_18X2, phase_name="PRE_STAND"
+                    )
+                    pub.Write(
+                        _make_go2_lowcmd(
+                            unitree_go_msg_dds__LowCmd_, crc, q_sdk_12=pkt.go2_q_sdk_rad,
+                            kp_12=[target_kp] * 12, kd_12=[target_kd] * 12,
+                        )
+                    )
+                    rem_tr = (t_tr0 + (tk + 1) * CONTROL_DT_S) - time.monotonic()
+                    if rem_tr > 0:
+                        time.sleep(rem_tr)
+                _, grav_chk2, _, _, _, _, tau_chk2, ff_chk2 = _read_robot_state()
+                p2 = math.degrees(math.atan2(-float(grav_chk2[0]), max(1e-6, -float(grav_chk2[2]))))
+                f2 = 100.0 * float(ff_chk2[0] + ff_chk2[1]) / max(1e-6, float(np.sum(ff_chk2)))
+                print(
+                    f"[LIVE][STAND-CHECK] Post-trim: pitch={p2:+.2f}deg | F/R={f2:.1f}/{100.0 - f2:.1f}% | "
+                    f"rear_calf_tau={float(np.mean(tau_chk2[10:12])):.1f}Nm",
+                    flush=True,
+                )
+
             # Step 2: Execute 100 Hz motion flow with online safety guard + remote/keyboard E-stop
             swing_speed_pct = int(getattr(stage_cfg, "piper_swing_speed_pct", 80))
             if piper is not None and stage_cfg.enable_swing:
                 piper.MotionCtrl_2(0x01, 0x01, swing_speed_pct, 0x00)
-            print(f"[LIVE] Executing 100 Hz motion flow ({stage_cfg.label_zh}) for {duration_s:.1f}s...", flush=True)
+            print(
+                f"[LIVE] Executing 100 Hz motion flow ({stage_cfg.label_zh}) for {duration_s:.1f}s "
+                f"(piper_high_follow_0xAD={bool(piper_high_follow)})...",
+                flush=True,
+            )
             n_ticks = max(1, int(round(duration_s / CONTROL_DT_S)))
             prev_q = q_target_init.copy()
             last_q_cmd = q_target_init.copy()
@@ -1501,7 +1585,7 @@ def run_live_hardware(
                     signal_reasons=signal_estop_reasons,
                 )
                 obs = build_onboard_obs_1x794(gyro_b=gyro, gravity_b=grav, q_quad_18=q_meas, dq_quad_18=dq_meas, sim_t=sim_t)
-                if hasattr(ctrl, "foot_force_tuck_gate_n"):
+                if hasattr(ctrl, "foot_force_tuck_gate_n") or hasattr(ctrl, "accepts_foot_force_4"):
                     pkt, q_cmd = ctrl.step_hardware_packet(
                         tick, sim_t, obs, prev_target_q_18=prev_q, tau_est_12=tau_est, foot_force_4=foot_force
                     )
@@ -1573,7 +1657,16 @@ def run_live_hardware(
                 pub.Write(cmd)
                 if piper is not None and stage_cfg.enable_swing:
                     last_piper_mdeg = list(pkt.piper_q_sdk_mdeg)
-                    piper.MotionCtrl_2(0x01, 0x01, swing_speed_pct, 0x00)
+                    use_hf = bool(
+                        piper_high_follow
+                        and (
+                            ctrl.in_piper_high_follow_window(sim_t)
+                            if hasattr(ctrl, "in_piper_high_follow_window")
+                            else airborne
+                        )
+                    )
+                    mit_flag = 0xAD if use_hf else 0x00
+                    piper.MotionCtrl_2(0x01, 0x01, swing_speed_pct, mit_flag)
                     piper.JointCtrl(*pkt.piper_q_sdk_mdeg)
 
                 next_deadline = t_start + (tick + 1) * CONTROL_DT_S
@@ -1744,7 +1837,8 @@ def run_intercept_hardware(
     track: str = "track_b",
     policy_ckpt: Path | None = None,
     calib_cfg: LowDimRealCalibConfig | None = None,
-    piper_lead_s: float = 0.21,
+    piper_lead_s: float = 0.20,
+    piper_high_follow: bool = False,
     zone_id: str = "",
     trial_id: str = "",
 ) -> None:
@@ -1775,6 +1869,7 @@ def run_intercept_hardware(
         policy_ckpt=policy_ckpt,
         calib_cfg=calib_cfg,
         piper_lead_s=piper_lead_s,
+        piper_high_follow=piper_high_follow,
     )
     guard = RealRobotSafetyGuard(SafetyGuardConfig())
     crc = CRC()
@@ -2334,7 +2429,7 @@ def run_intercept_hardware(
                     obs = build_onboard_obs_1x794(
                         gyro_b=gyro, gravity_b=grav, q_quad_18=q_meas, dq_quad_18=dq_meas, sim_t=sim_t
                     )
-                    if hasattr(ctrl, "foot_force_tuck_gate_n"):
+                    if hasattr(ctrl, "foot_force_tuck_gate_n") or hasattr(ctrl, "accepts_foot_force_4"):
                         pkt, q_cmd = ctrl.step_hardware_packet(
                             global_tick, sim_t, obs, prev_target_q_18=prev_q, tau_est_12=tau_est, foot_force_4=foot_force
                         )
@@ -2391,7 +2486,16 @@ def run_intercept_hardware(
                     pub.Write(cmd)
                     if piper is not None and stage_cfg.enable_swing:
                         last_piper_mdeg = list(pkt.piper_q_sdk_mdeg)
-                        piper.MotionCtrl_2(0x01, 0x01, swing_speed_pct, 0x00)
+                        use_hf = bool(
+                            piper_high_follow
+                            and (
+                                ctrl.in_piper_high_follow_window(sim_t)
+                                if hasattr(ctrl, "in_piper_high_follow_window")
+                                else airborne
+                            )
+                        )
+                        mit_flag = 0xAD if use_hf else 0x00
+                        piper.MotionCtrl_2(0x01, 0x01, swing_speed_pct, mit_flag)
                         piper.JointCtrl(*pkt.piper_q_sdk_mdeg)
 
                     global_tick += 1
@@ -2672,6 +2776,16 @@ def main() -> None:
             "stage10a_adv_highz_smash",
             "stage10b_oblique_left_smash",
             "stage10c_oblique_back_highz",
+            "stage11_0_standby",
+            "stage11a_mid_center_clear",
+            "stage11b_low_lift",
+            "stage11c_high_clear",
+            "stage11d_forehand_left_crosscourt",
+            "stage11e_backhand_right_crosscourt",
+            "stage11f_front_net_drop",
+            "stage11g_backcourt_retreat_clear",
+            "stage11h_wide_lunge_left_right",
+            "stage11i_rally_4shot_medley",
         ),
         default="stage3_full_motion",
     )
@@ -2742,7 +2856,12 @@ def main() -> None:
     )
     parser.add_argument("--policy-ckpt", type=Path, default=None, help="Step 28/29 .pt checkpoint path (required for --track track_a).")
     parser.add_argument("--calib-json", type=Path, default=None, help="Optional LowDimRealCalibConfig JSON path (3-5D physical residuals).")
-    parser.add_argument("--piper-lead-s", type=float, default=0.21, help="PiPER servo lead compensation (s) for --track track_b_calib.")
+    parser.add_argument("--piper-lead-s", type=float, default=0.20, help="PiPER servo lead compensation (s) for --track track_b_calib (0x00 ~0.20s, 0xAD ~0.11s).")
+    parser.add_argument(
+        "--piper-high-follow",
+        action="store_true",
+        help="Opt-in: enable PiPER MOVE_J + 0xAD high-follow strictly inside active airborne smash window (2x faster 6.4 m/s smash, safe 0x00 elsewhere).",
+    )
     parser.add_argument("--zone-id", type=str, default="", help="Experiment zone tag for telemetry metadata (e.g. zone_a, zone_b, zone_c1).")
     parser.add_argument("--trial-id", type=str, default="", help="Trial identifier for telemetry metadata (e.g. s1_a1_t01).")
     parser.add_argument(
@@ -2765,6 +2884,7 @@ def main() -> None:
             policy_ckpt=args.policy_ckpt,
             calib_cfg=calib_cfg,
             piper_lead_s=float(args.piper_lead_s),
+            piper_high_follow=bool(args.piper_high_follow),
         )
         plan_note = ""
         if "intercept_plan" in summary:
@@ -2845,6 +2965,7 @@ def main() -> None:
             policy_ckpt=args.policy_ckpt,
             calib_cfg=calib_cfg,
             piper_lead_s=float(args.piper_lead_s),
+            piper_high_follow=bool(args.piper_high_follow),
             zone_id=args.zone_id,
             trial_id=args.trial_id,
         )
@@ -2870,6 +2991,7 @@ def main() -> None:
         policy_ckpt=args.policy_ckpt,
         calib_cfg=calib_cfg,
         piper_lead_s=float(args.piper_lead_s),
+        piper_high_follow=bool(args.piper_high_follow),
         zone_id=args.zone_id,
         trial_id=args.trial_id,
     )

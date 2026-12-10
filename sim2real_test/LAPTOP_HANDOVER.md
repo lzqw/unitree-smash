@@ -560,6 +560,65 @@ cd ~/quadsmash_real_test
 - **6C-2（`track_b_calib` 联合起跳与最高点挥拍对齐）**：完成 `foot_force_4` 补传、`J1` 偏航与 `J2/J3/J5` 俯仰解耦、最高点后 `0.42 s` 快速收臂、前腿防后踢几何锁 `q_calf ≤ -(q_thigh_meas + 0.35)` 及 `10C` 抬头偏置优化后，`10A (215256)`、`10B (221041)`、`10C (221658 / 221729)` 全部 `completed_clean` 零摔倒通过（`10B/10C` `piper_smash_vs_apex_err_ms = -20 ~ -40 ms ≤ 45 ms` ✅，`pre_liftoff_min_calf_tau_nm = -2.47 ~ -9.44 Nm > -15 Nm` ✅，`bms_gt230nm = 20–30 ms ≤ 30 ms` ✅）。
 - **待续**：**6E-Stage A0（细线悬吊真羽毛球 5 连跳验收）** 已标定真机甜区挂球位置（起跳中心前方 `60–63 cm`、中线 `0 cm`、离地 `1.30–1.38 m`，`lead = 0.20 s`），留待下一场次执行；全量纯 NumPy 单测 **`82 passed, 5 skipped`**。
 
+---
+
+## 16. 2026-12-11 测试工程 7：普通击球全 10 类动作可行性验证工程 (`Stage 11_0` & `Stage 11A..11I`)
+
+> **完整 1000 Hz PhysX 可行性报告**：[`sim2real_test/reports/test_eng7_normal_hit_REPORT.md`](./reports/test_eng7_normal_hit_REPORT.md)（80 车道全量原始数据见 [`test_eng7_normal_hit_summary.json`](./reports/test_eng7_normal_hit_summary.json)）。
+
+### 16.1 核心架构与硬件保真度（零训练 / 零 PyTorch / 双模兼容）
+- **冻结冠军策略**：直接复用 `eth_normal_hit` 最新 1 kHz PhysX 冠军 `champion_physx_v2`（16 kHz `96.88%` 合法回球、1 kHz S1 `82.01%` / 6 拍 `82.10%`、`0.0%` BMS 超限），权重拷贝固化于 `sim2real_test/weights/eth_normal_hit_champion_physx_v2.npz`（SHA256 `ed0e0eb61e9edfc8...`，`training_performed = False`）。
+- **位级一致纯 NumPy 100 Hz 引擎**（`sim2real_test/normal_hit_controller.py`）：
+  - 与 PyTorch `champion_physx_v2.pt`（`actor_state_dict`）最大误差 **`6.56 × 10⁻⁷`**；CPU 单步耗时均值 **`1.04 ms`**、`p99 = 1.34 ms`（远小于 10 ms 实时红线）。
+  - **精确标定 PiPER + 球拍正运动学**：直接对齐 `Go2_Piper_measured_calibrated.usda`（`21.4850 kg`），与 PhysX `Racket` 刚体实时校验位置误差均值 **`0.00 mm`**、最大 **`0.01 mm`**、拍面法向误差 **`0.06°`**。
+  - **同时支持两种真机运行模式**：
+    1. **纯机载无动捕模式（默认）**：仅用 Go2 IMU + 12 腿编码器 + 足端力 + `RobustOnboardLegOdometry` + `0.00 mm` 标定 FK + RK4 虚拟来球发球机，零动捕即可现场验证全部 10 类击球动作与步法；
+    2. **外部动捕 / UDP 拦截模式（`--mode intercept`）**：实时接收外部 3D 球点并求解 RK4 弹道目标。
+  - **硬件安全护栏**：Go2 腿采用已验证的 `settle_kp38_kd145`（`Kp = 38.0, Kd = 1.45, tau_ff = 0.0 Nm`）+ 实时 69%-SoC BMS 护栏；PiPER 自动在主动挥拍窗切换 **`0xAD` 高跟随模式**，指令速度严格限制在 `[3.10, 3.10, 3.10, 3.85, 3.85, 3.85] rad/s`（100% 落在真机 `[3.14, 3.92] rad/s` 规格内）。
+
+### 16.2 1000 Hz PhysX 全 10 类动作可行性验收表（`21.4850 kg` 实测标定模型，80 车道）
+跨 4 大工况（`mocap_nominal` / `mocap_real_sim2real` / `onboard_no_mocap` / `real_combined_sim2real`）× 10 动作 × 2 试次共 **80 车道**：
+- **零摔倒**：**`80 / 80 (100.0%)`** | **严格零机身/腿杆触地**：**`80 / 80 (100.0%)`** | **69%-SoC BMS 安全**：**`80 / 80 (100.0%)`**（峰值 `sum12 = 137.2 Nm`，`>230 Nm = 0.0 ms`） | **PiPER 峰值力矩比**：`0.13x – 0.90x`（零力矩/速度超限）。
+- **全动作回球命中率**：动捕模式 **`90.4%` 击中 / `82.7%` 合法过网回球**；纯机载零动捕模式 **`76.9%` 击中 / `76.9%` 合法过网回球**。
+
+| 阶段 | 中文动作名称与靶区 | 动捕 (标称+压测) | 纯机载无动捕 (标称+压测) | 倾角 / 占地 / 里程计漂移 | 实机测试建议 |
+|---|---|---|---|---|---|
+| `stage11_0_standby` | 站立待机 + 腕部 `±6°` `0xAD` 体检 | **PASS (零漂移)** | **PASS (零漂移)** | `≤ 2.2°` / `±(0.07,0.00)m` / `≤ 1.0cm` | **首测必跑，零漂移直测** |
+| `stage11a_mid_center_clear` | 中位正手高远 (`z=1.08m → deep_center`) | **PASS (4/4 合法)** | **PASS (4/4 合法)** | `≤ 19.8°` / `±(0.50,0.34)m` / `≤ 9.1cm` | **可直测纯机载无动捕 & 动捕** |
+| `stage11b_low_lift` | 低球屈膝挑后场 (`z=0.82m → deep_center`) | **FEASIBLE (3/4 合法)** | **FEASIBLE (3/4 合法)** | `≤ 15.0°` / `±(0.57,0.32)m` / `≤ 11.2cm` | **可直测纯机载无动捕 & 动捕** |
+| `stage11c_high_clear` | 高球重叠带伸腿高击 (`z=1.40m → deep_center`) | **PASS (4/4 合法)** | **PASS (4/4 合法)** | `≤ 21.4°` / `±(0.35,0.48)m` / `≤ 6.6cm` | **可直测纯机载无动捕 & 动捕** |
+| `stage11d_forehand_left_crosscourt` | 左侧移正手斜线 (`Δy=+0.42m → deep_left`) | **PASS (4/4 合法)** | **PASS (4/4 合法)** | `≤ 16.0°` / `±(0.53,0.41)m` / `≤ 8.6cm` | **可直测纯机载无动捕 & 动捕** |
+| `stage11e_backhand_right_crosscourt` | 右侧移反手斜线 (`Δy=-0.42m → deep_right`) | **FEASIBLE (4/4 击中, 2/4 合法)** | **SAFE_PARTIAL (1/4 合法, 零摔倒)** | `≤ 14.9°` / `±(0.64,0.70)m` / `≤ 11.0cm` | **动作安全；精打建议动捕** |
+| `stage11f_front_net_drop` | 上网前移缓冲搓放 (`Δx=+0.55m → front_drop`) | **FEASIBLE (4/4 击中, 3/4 合法)** | **PASS (4/4 合法)** | `≤ 18.5°` / `±(0.34,0.38)m` / `≤ 7.9cm` | **可直测纯机载无动捕 & 动捕** |
+| `stage11g_backcourt_retreat_clear` | 后撤步底线深球 (`Δx=-0.38m → deep_center`) | **SAFE_PARTIAL (标称 2/2, 压测 0/2)** | **SAFE_PARTIAL (标称 2/2, 压测 0/2)** | `≤ 19.1°` / `±(0.91,0.31)m` / `≤ 13.9cm` | **零摔倒；对时延敏感，先调 lead** |
+| `stage11h_wide_lunge_left_right` | 宽幅双侧跨步大变线 2 拍连击 | **FEASIBLE (6/8 击中, 5/8 合法)** | **FEASIBLE (6/8 击中, 6/8 合法)** | `≤ 15.5°` / `±(0.63,0.75)m` / `≤ 10.1cm` | **可直测纯机载无动捕 & 动捕** |
+| `stage11i_rally_4shot_medley` | 全场 4 拍连续拉锯（中→网→左→高） | **PASS (16/16 合法, 误差 5.2cm)** | **FEASIBLE (12/16 合法)** | `≤ 20.9°` / `±(0.38,0.53)m` / `≤ 13.8cm` | **可直测纯机载无动捕 & 动捕** |
+
+### 16.3 笔记本真机渐进启动命令（`~/quadsmash_real_test`）
+```bash
+# 0. 全 10 动作离线零驱动自检（验证 100 Hz p99 < 2 ms 与 PiPER 规格）
+./sim2real_test/run_stage11_normal_hit.sh --all-dry-run
+
+# 1. Rung 0（必跑）：零漂移静站 + 腕部 ±6° 0xAD 通信体检
+./sim2real_test/run_stage11_normal_hit.sh
+
+# 2. 原地高度三档（中位 -> 高球重叠带 -> 低球屈膝挑高）
+./sim2real_test/run_stage11_normal_hit.sh --stage stage11a_mid_center_clear
+./sim2real_test/run_stage11_normal_hit.sh --stage stage11c_high_clear
+./sim2real_test/run_stage11_normal_hit.sh --stage stage11b_low_lift
+
+# 3. 步法移位与四区变线（左移斜线 -> 上网搓放 -> 右移反手 -> 后撤深球）
+./sim2real_test/run_stage11_normal_hit.sh --stage stage11d_forehand_left_crosscourt
+./sim2real_test/run_stage11_normal_hit.sh --stage stage11f_front_net_drop
+./sim2real_test/run_stage11_normal_hit.sh --stage stage11e_backhand_right_crosscourt
+./sim2real_test/run_stage11_normal_hit.sh --stage stage11g_backcourt_retreat_clear
+
+# 4. 多拍连击综合验收（双侧大跨步 2 拍 -> 全场 4 拍拉锯）
+./sim2real_test/run_stage11_normal_hit.sh --stage stage11h_wide_lunge_left_right
+./sim2real_test/run_stage11_normal_hit.sh --stage stage11i_rally_4shot_medley
+```
+
+
 
 
 

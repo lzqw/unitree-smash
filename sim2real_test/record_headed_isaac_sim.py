@@ -47,6 +47,7 @@ def build_animated_usd(
     ball_free: bool = False,
     small_walk: bool = False,
     approach_jump: bool = False,
+    normal_hit: bool = False,
 ) -> dict[str, Any]:
     """Create a clean single-env animated USD scene for Isaac Sim 6.0.1 RTX rendering."""
     from pxr import Gf, Sdf, Usd, UsdGeom, UsdLux, UsdPhysics, UsdShade
@@ -150,7 +151,106 @@ def build_animated_usd(
     if ground_prim.IsValid():
         UsdShade.MaterialBindingAPI(ground_prim).Bind(mat_floor_outer)
 
-    if ball_free:
+    if normal_hit:
+        # Regulation badminton court + suspended 1.524m net + 2.4m lab mat border + glowing shuttle & trail!
+        mat_safety_line = make_material("/World/Looks/SafetyLine", (0.96, 0.84, 0.22), roughness=0.42, emissive=(0.12, 0.09, 0.01))
+        mat_shuttle = make_material("/World/Looks/ShuttleGlow", (1.0, 0.94, 0.14), roughness=0.18, emissive=(0.55, 0.48, 0.02))
+        mat_trail = make_material("/World/Looks/ShuttleTrail", (1.0, 0.60, 0.08), roughness=0.25, emissive=(0.75, 0.36, 0.02))
+        mat_net_post = make_material("/World/Looks/NetPost", (0.20, 0.23, 0.28), roughness=0.4, metallic=0.6)
+
+        # Full green court mat centered on net x=1.5m: x in [-5.2, +8.2], y in [-3.05, +3.05]
+        court_mat = UsdGeom.Cube.Define(stage, "/World/CourtMat")
+        court_mat.CreateSizeAttr(1.0)
+        cm_x = UsdGeom.Xformable(court_mat)
+        cm_x.AddTranslateOp().Set(Gf.Vec3d(1.5, 0.0, 0.0004))
+        cm_x.AddScaleOp().Set(Gf.Vec3d(13.6, 6.4, 0.0008))
+        UsdShade.MaterialBindingAPI(court_mat).Bind(mat_court_green)
+
+        # Crisp white regulation court lines + yellow 2.4m x 2.4m lab mat around home (-0.50, 0.00)
+        for bname, pos, scl, mat_b in [
+            ("CourtEdgeBackOwn", (-5.2, 0.0, 0.0018), (0.045, 6.14, 0.0018), mat_line_white),
+            ("CourtEdgeBackOpp", (8.2, 0.0, 0.0018), (0.045, 6.14, 0.0018), mat_line_white),
+            ("CourtEdgeLeft", (1.5, 3.05, 0.0018), (13.44, 0.045, 0.0018), mat_line_white),
+            ("CourtEdgeRight", (1.5, -3.05, 0.0018), (13.44, 0.045, 0.0018), mat_line_white),
+            ("CourtServiceOwn", (-0.48, 0.0, 0.0018), (0.04, 6.10, 0.0018), mat_line_white),
+            ("CourtServiceOpp", (3.48, 0.0, 0.0018), (0.04, 6.10, 0.0018), mat_line_white),
+            ("CourtCenterLine", (1.5, 0.0, 0.0018), (13.40, 0.035, 0.0018), mat_line_white),
+            ("LabMatFront", (0.70, 0.0, 0.0022), (0.035, 2.44, 0.0020), mat_safety_line),
+            ("LabMatBack", (-1.70, 0.0, 0.0022), (0.035, 2.44, 0.0020), mat_safety_line),
+            ("LabMatLeft", (-0.50, 1.20, 0.0022), (2.44, 0.035, 0.0020), mat_safety_line),
+            ("LabMatRight", (-0.50, -1.20, 0.0022), (2.44, 0.035, 0.0020), mat_safety_line),
+        ]:
+            bar = UsdGeom.Cube.Define(stage, f"/World/{bname}")
+            bar.CreateSizeAttr(1.0)
+            bx = UsdGeom.Xformable(bar)
+            bx.AddTranslateOp().Set(Gf.Vec3d(*pos))
+            bx.AddScaleOp().Set(Gf.Vec3d(*scl))
+            UsdShade.MaterialBindingAPI(bar).Bind(mat_b)
+
+        # Regulation suspended net at x=1.50 m, top tape z=1.524 m, mesh height 0.76 m
+        net_mesh = UsdGeom.Cube.Define(stage, "/World/RegNetMesh")
+        net_mesh.CreateSizeAttr(1.0)
+        nm_x = UsdGeom.Xformable(net_mesh)
+        nm_x.AddTranslateOp().Set(Gf.Vec3d(1.50, 0.0, 1.144))
+        nm_x.AddScaleOp().Set(Gf.Vec3d(0.012, 6.10, 0.72))
+        UsdShade.MaterialBindingAPI(net_mesh).Bind(mat_net_band)
+
+        net_tape = UsdGeom.Cube.Define(stage, "/World/RegNetTopTape")
+        net_tape.CreateSizeAttr(1.0)
+        nt_x = UsdGeom.Xformable(net_tape)
+        nt_x.AddTranslateOp().Set(Gf.Vec3d(1.50, 0.0, 1.514))
+        nt_x.AddScaleOp().Set(Gf.Vec3d(0.022, 6.12, 0.045))
+        UsdShade.MaterialBindingAPI(net_tape).Bind(mat_net_tape)
+
+        for pname_post, py in (("RegNetPostLeft", 3.07), ("RegNetPostRight", -3.07)):
+            post = UsdGeom.Cylinder.Define(stage, f"/World/{pname_post}")
+            post.CreateRadiusAttr(0.028)
+            post.CreateHeightAttr(1.55)
+            post.CreateAxisAttr("Z")
+            px = UsdGeom.Xformable(post)
+            px.AddTranslateOp().Set(Gf.Vec3d(1.50, py, 0.775))
+            UsdShade.MaterialBindingAPI(post).Bind(mat_net_post)
+
+        # Glowing virtual incoming + physical return shuttlecock sphere & trajectory trail
+        if shuttle_pos is not None:
+            shuttle_vis = UsdGeom.Sphere.Define(stage, "/World/VisualShuttle")
+            shuttle_vis.CreateRadiusAttr(0.048)
+            UsdShade.MaterialBindingAPI(shuttle_vis).Bind(mat_shuttle)
+            sv_xform = UsdGeom.Xformable(shuttle_vis)
+            sv_t = sv_xform.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble, "vis")
+            for f_idx, src_idx in enumerate(sample_indices):
+                p = shuttle_pos[src_idx]
+                sv_t.Set(Gf.Vec3d(float(p[0]), float(p[1]), float(p[2])), f_idx)
+
+            trail = UsdGeom.Points.Define(stage, "/World/ShuttleTrail")
+            trail.CreateWidthsAttr()
+            trail.SetWidthsInterpolation(UsdGeom.Tokens.vertex)
+            UsdShade.MaterialBindingAPI(trail).Bind(mat_trail)
+            for f_idx, src_idx in enumerate(sample_indices):
+                if shuttle_pos[src_idx, 2] < 0.0:
+                    pts = [Gf.Vec3f(0.0, 0.0, -5.0)]
+                    widths = [0.001]
+                else:
+                    s0 = max(0, src_idx - 65)
+                    seg = [
+                        shuttle_pos[k]
+                        for k in range(s0, src_idx + 1, 2)
+                        if shuttle_pos[k, 2] >= 0.0
+                    ]
+                    if len(seg) == 0:
+                        pts = [Gf.Vec3f(0.0, 0.0, -5.0)]
+                        widths = [0.001]
+                    else:
+                        pts = [Gf.Vec3f(float(p[0]), float(p[1]), float(p[2])) for p in seg]
+                        widths = [0.016 + 0.016 * (k / max(1, len(pts) - 1)) for k in range(len(pts))]
+                trail.GetPointsAttr().Set(pts, f_idx)
+                trail.GetWidthsAttr().Set(widths, f_idx)
+
+        cam_specs = (
+            ("BroadcastCamera", (-2.65, -4.55, 2.08), (0.65, 0.0, 0.95), 18.2),
+            ("CloseProfileCamera", (-0.85, -3.15, 1.32), (-0.30, 0.0, 0.92), 20.5),
+        )
+    elif ball_free:
         # Clean ball-free real-robot laboratory test arena centered at (0, 0)
         for remove_path in ("/World/envs/env_0/Shuttle", "/World/envs/env_0/Court", "/World/envs/env_0/Net"):
             if stage.GetPrimAtPath(remove_path).IsValid():
@@ -422,6 +522,9 @@ def _draw_hud(
         "PLANT_CENTER": (196, 138, 24),
         "JUMP_ABORTED_STAND": (172, 112, 24),
         "CALM_STAND": (28, 158, 86),
+        "APPROACH_PREP": (28, 138, 206),
+        "NORMAL_STRIKE": (224, 68, 42),
+        "FOLLOW_THROUGH": (182, 54, 168),
         "CROUCH_JUMP": (212, 134, 18),
         "RL_CROUCH_JUMP": (212, 134, 18),
         "AIRBORNE_SWING": (224, 68, 42),
@@ -462,9 +565,10 @@ def main() -> None:
     args = parser.parse_args()
 
     manifest = json.loads(args.manifest.read_text())
+    normal_hit = bool(manifest.get("normal_hit", False)) or (manifest.get("mode") == "normal_hit")
     approach_jump = bool(manifest.get("approach_jump", False)) or (manifest.get("mode") == "approach_jump")
     small_walk = bool(manifest.get("small_walk", False)) or approach_jump or (manifest.get("mode") == "small_area_walk")
-    ball_free = bool(manifest.get("ball_free", False)) or small_walk or (manifest.get("mode") == "safe_motion_nofall")
+    ball_free = (not normal_hit) and (bool(manifest.get("ball_free", False)) or small_walk or (manifest.get("mode") == "safe_motion_nofall"))
     base_usd = Path(manifest["base_scene_usd"])
     if not base_usd.is_file():
         raise FileNotFoundError(f"Missing base_scene.usd: {base_usd}")
@@ -527,6 +631,7 @@ def main() -> None:
                 ball_free=ball_free,
                 small_walk=small_walk,
                 approach_jump=approach_jump,
+                normal_hit=normal_hit,
             )
             print(f"[ISAAC_GUI] Prepared {usd_out} ({built_scenes[pname]['frames']} frames @ {args.fps} fps)", flush=True)
 
@@ -671,7 +776,22 @@ def main() -> None:
                 labels_en = phase_recalc["frame_labels_en"]
 
             summ = trace_meta["summary"]
-            if small_walk:
+            if normal_hit:
+                zero_fall = bool(summ.get("zero_fall", False))
+                hw_clean = bool(summ.get("hardware_envelope_clean", True))
+                bms_ok = bool(summ.get("bms_69soc_safe", True))
+                tot_s = int(summ.get("total_shots", 0))
+                leg_s = int(summ.get("legal_return_count", 0))
+                if zero_fall and hw_clean and bms_ok and (tot_s == 0 or leg_s == tot_s):
+                    badge_text = "LEGAL HIT PASS" if tot_s > 0 else "STANDBY PASS"
+                    badge_color = (26, 148, 78)
+                elif zero_fall and hw_clean:
+                    badge_text = f"SAFE {leg_s}/{tot_s} LEG"
+                    badge_color = (26, 120, 185)
+                else:
+                    badge_text = "STRESS TEST"
+                    badge_color = (186, 110, 22)
+            elif small_walk:
                 zero_fall = bool(summ.get("zero_fall", False))
                 no_body = bool(summ.get("no_body_contact", False))
                 hw_clean = bool(summ.get("hw_clean", True))
@@ -715,7 +835,19 @@ def main() -> None:
             key_targets: dict[str, int] = {}
             if save_keyframes_prefix:
                 n_sched = len(frame_schedule)
-                if approach_jump:
+                if normal_hit:
+                    ht_list = summ.get("hit_times_s") or []
+                    dur_total = float(times_s[-1])
+                    t_h0 = float(ht_list[0]) if len(ht_list) > 0 else 2.0
+                    t_h_last = float(ht_list[-1]) if len(ht_list) > 1 else min(dur_total - 0.5, t_h0 + 0.55)
+                    kf_specs = (
+                        ("01_ready_stance", 0.50),
+                        ("02_approach_prep", max(0.80, t_h0 - 0.45)),
+                        ("03_strike_impact", t_h0),
+                        ("04_post_return", min(dur_total - 0.35, t_h_last + 0.35)),
+                        ("05_recovery", max(0.0, dur_total - 0.15)),
+                    )
+                elif approach_jump:
                     t_j0 = _finite_pos(summ.get("t_jump_start_s"), 4.60)
                     apex_idx = int(np.argmax(root_pos[:, 2]))
                     t_apex = float(times_s[apex_idx])
@@ -787,7 +919,10 @@ def main() -> None:
 
                 if follow_robot:
                     rp = root_pos[src_idx]
-                    if approach_jump:
+                    if normal_hit:
+                        eye = Gf.Vec3d(float(rp[0]) - 0.45, float(rp[1]) - 3.15, 1.35)
+                        target = Gf.Vec3d(float(rp[0]) + 0.25, float(rp[1]), 0.94)
+                    elif approach_jump:
                         eye = Gf.Vec3d(float(rp[0]) - 1.15, float(rp[1]) - 3.45, max(1.26, float(rp[2]) + 0.68))
                         target = Gf.Vec3d(float(rp[0]) + 0.12, float(rp[1]), max(0.88, float(rp[2]) + 0.44))
                     elif small_walk:
@@ -818,7 +953,33 @@ def main() -> None:
                     arm_tau = float(np.abs(joint_torque[src_idx, 12:]).max())
                 feet_n = int(foot_contact[src_idx].sum())
                 gate_str = "ON" if bool(rec_gate[src_idx]) else "OFF"
-                if approach_jump:
+                if normal_hit:
+                    metrics_line = (
+                        f"t={times_s[src_idx]:4.2f}s | XY=({root_pos[src_idx, 0]:+.2f},{root_pos[src_idx, 1]:+.2f})m | "
+                        f"拍Z={racket_z[src_idx]:.2f}m | 拍速={racket_spd[src_idx]:3.1f}m/s | "
+                        f"倾角={tilt_deg[src_idx]:4.1f}° | 足={feet_n}/4 | 腿/臂={leg_tau:4.1f}/{arm_tau:4.1f}Nm"
+                    )
+                    lbl_short = str(trace_meta["label_zh"]).split("(")[0].strip()
+                    title_top = f"测试工程7 普通击球 — {lbl_short}"
+                    tot_s = int(summ.get("total_shots", 0))
+                    if tot_s > 0:
+                        shot_str = (
+                            f"击中 {summ['hit_12cm_count']}/{tot_s} · 合法过网 {summ['legal_return_count']}/{tot_s} · "
+                            f"落区 {summ['zone_hit_count']}/{tot_s} · 误差 {summ['mean_hit_err_cm']:.1f}cm"
+                        )
+                    else:
+                        shot_str = "零漂移静站待机 + 腕部 0xAD 体检"
+                    subtitle = (
+                        f"21.485 kg 标定 · 零训练 | {shot_str} | "
+                        f"PiPER {summ['piper_ratio_max']:.2f}x · BMS峰 {summ['peak_sum12_tau_nm']:.0f}Nm"
+                    )
+                    footer_line = str(
+                        manifest.get(
+                            "hud_footer",
+                            "Isaac Sim 6.0.1 Headed RTX | 21.485kg Calibrated Go2+PiPER | champion_physx_v2 (Zero Training)",
+                        )
+                    )
+                elif approach_jump:
                     metrics_line = (
                         f"t={times_s[src_idx]:4.2f}s | XY=({root_pos[src_idx, 0]:+.2f},{root_pos[src_idx, 1]:+.2f})m | "
                         f"Z={root_pos[src_idx, 2]:.2f}m | 拍Z={racket_z[src_idx]:.2f}m | "
@@ -892,11 +1053,12 @@ def main() -> None:
                         f"严格恢复 {summ['strict_recovery_s']:.2f}s"
                     )
                     footer_line = "Isaac Sim 6.0.1 Headed RTX | Measured PhysX Rollout (No Training / Pretrained Weights)"
+                phase_zh_disp = labels_zh[src_idx].split("(")[0].strip() if normal_hit else labels_zh[src_idx]
                 img = _draw_hud(
                     img,
                     title_top=title_top,
                     subtitle=subtitle,
-                    phase_zh=labels_zh[src_idx],
+                    phase_zh=phase_zh_disp,
                     phase_en=labels_en[src_idx],
                     metrics_line=metrics_line,
                     badge_text=badge_text,
@@ -959,7 +1121,7 @@ def main() -> None:
                 timeline.pause()
 
                 times_s = trace_data["times_s"]
-                if ball_free:
+                if ball_free or normal_hit:
                     start_f = 0
                 else:
                     # Trim inactive early standing (show t=1.2s..8.0s so jump->swing->recover is brisk and gripping!)
@@ -1015,7 +1177,16 @@ def main() -> None:
 
                 # 2. For the primary (first) profile, add a Close-Up Follow-Cam highlight!
                 if p_idx == 0:
-                    if approach_jump:
+                    if normal_hit:
+                        ht_list = trace_meta["summary"].get("hit_times_s") or []
+                        t_h0 = float(ht_list[0]) if len(ht_list) > 0 else 2.0
+                        slo_t0 = max(0.0, t_h0 - 0.70)
+                        slo_t1 = min(float(times_s[-1]), t_h0 + 0.60)
+                        slo_start_f = next((i for i, si in enumerate(sample_indices) if times_s[si] >= slo_t0), start_f)
+                        slo_end_f = next((i for i, si in enumerate(sample_indices) if times_s[si] >= slo_t1), n_frames - 1)
+                        slo_sched = [f for f in range(slo_start_f, slo_end_f + 1) for _ in range(3)]
+                        closeup_tag = "0.33x 挥拍击球近景特写"
+                    elif approach_jump:
                         # 0.33x slow-motion close-up follow-cam highlighting Plant -> Jump -> Overhead Smash -> Landing!
                         t_j0 = float(trace_meta["summary"].get("t_jump_start_s") or 4.50)
                         slo_t0 = max(0.0, t_j0 - 0.40)

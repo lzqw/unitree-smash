@@ -38,6 +38,7 @@ from sim2real_test.piper_latency_diag_runner import (
     ARM_SAFE_MIN_RAD,
     clamp_safe_arm_model_rad,
     main as piper_diag_main,
+    query_live_piper_firmware_audit,
     run_piper_latency_diagnostics,
 )
 from sim2real_test.real_calib_and_registration import (
@@ -391,3 +392,155 @@ def test_p1_piper_servo_and_noise_dr_invariants():
     out2 = noise_eng.perturb(clean)
     assert float(out1[:, 45].min()) > 1.0
     assert float(out2[:, 45].min()) > 1.0
+
+
+# =============================================================================
+# 5. 2026-12-08 Real-Robot Calibration & Bugfix Regression Tests
+# =============================================================================
+def test_20261208_eeprom_0x473_0x47c_1indexed_parsing_and_unit():
+    from types import SimpleNamespace
+
+    class _MockPiper:
+        def GetPiperFirmwareVersion(self):
+            return "S-V1.9-0"
+
+        def SearchAllMotorMaxAngleSpd(self):
+            pass
+
+        def SearchAllMotorMaxAccLimit(self):
+            pass
+
+        def GetArmStatus(self):
+            return SimpleNamespace(
+                Hz=200.0,
+                arm_status=SimpleNamespace(
+                    ctrl_mode=1, arm_status=0, mode_feed=1, motion_status=0, teach_status=0
+                ),
+            )
+
+        def GetAllMotorAngleLimitMaxSpd(self):
+            # piper_sdk stores 7 elements: index 0 is dummy, index 1..6 are J1..J6
+            motors = [SimpleNamespace(max_joint_spd=0, max_angle_limit=0, min_angle_limit=0)]
+            for s in (300, 300, 300, 392, 392, 392):
+                motors.append(SimpleNamespace(max_joint_spd=s, max_angle_limit=1500, min_angle_limit=-1500))
+            return SimpleNamespace(all_motor_angle_limit_max_spd=SimpleNamespace(motor=motors))
+
+        def GetAllMotorMaxAccLimit(self):
+            motors = [SimpleNamespace(max_joint_acc=0)] + [SimpleNamespace(max_joint_acc=500) for _ in range(6)]
+            return SimpleNamespace(all_motor_max_acc_limit=SimpleNamespace(motor=motors))
+
+    audit = query_live_piper_firmware_audit(_MockPiper())
+    assert audit["motor_max_spd_raw"] == [300, 300, 300, 392, 392, 392]
+    assert audit["motor_max_spd_rad_s"][0] == pytest.approx(3.0, abs=1e-3)
+    assert audit["motor_max_acc_raw"] == [500, 500, 500, 500, 500, 500]
+    assert audit["motor_max_acc_rad_s2"] == [5.0, 5.0, 5.0, 5.0, 5.0, 5.0]
+
+
+def test_20261208_0xAD_windowed_high_follow_downward_smash_and_peak_speed_audit():
+    from sim2real_test.advanced_jump_smash_controller import get_adv_jump_smash_stages
+
+    # Stage 10C landing brace upgrade + true downward smash J5=-14 deg
+    cfg_10c = get_adv_jump_smash_stages()["stage10c_oblique_back_highz"]
+    assert cfg_10c.catch_front_bias <= -0.15
+    assert cfg_10c.arm_smash_deg[4] == pytest.approx(-14.0, abs=0.5)
+
+    # RouteB1CalibratedController in 0xAD windowed high-follow mode
+    c_ad = RouteB1CalibratedController(
+        "stage10a_adv_highz_smash",
+        piper_lead_s=0.11,
+        piper_high_follow=True,
+        start_from_ready_arm=True,
+    )
+    assert c_ad.in_piper_high_follow_window(0.50) is False  # Standing: safe 0x00!
+    assert c_ad.in_piper_high_follow_window(1.35) is True   # Airborne smash window: 0xAD!
+    assert c_ad.in_piper_high_follow_window(2.10) is False  # Landing/recovery: back to safe 0x00!
+    # Overshoot margin on J2 (<= 86 deg) and downward follow-through on J5 (-14 deg)
+    q_sm_eff = c_ad.provenance["arm_smash_deg_eff"]
+    assert q_sm_eff[1] <= 86.0 + 1e-6
+    assert q_sm_eff[2] >= -108.0 - 1e-6
+    assert q_sm_eff[4] == pytest.approx(-14.0, abs=0.2)
+    # Also verify margins hold after dynamic apply_target_3d()
+    c_ad.apply_target_3d((0.36, 0.05, 1.50), update_oblique=False)
+    assert math.degrees(float(c_ad.ctrl._q_smash_arm[1])) <= 86.0 + 1e-6
+    assert math.degrees(float(c_ad.ctrl._q_smash_arm[4])) >= -14.0 - 1e-6
+
+    # Dry-run 100 Hz verification with --piper-high-follow enabled
+    dr = run_dry_run(
+        "stage10a_adv_highz_smash",
+        duration_s=4.8,
+        track="track_b_calib",
+        piper_lead_s=0.11,
+        piper_high_follow=True,
+    )
+    assert dr["loop_latency_ms"]["realtime_100hz_ok"] is True
+    assert dr["safety_guard_tripped"] is False
+
+    # Verify peak_sweet_spot_strike extraction on archived 2026-12-08 Stage 10A live log
+    log_10a = _SIM2REAL_ROOT / "sim2real_test" / "live_logs" / "20261208_215256_stage10a_adv_highz_smash.npz"
+    if log_10a.is_file():
+        audit = verify_takeoff_and_apex_log(log_10a)
+        pk = audit.get("peak_sweet_spot_strike")
+        assert pk is not None
+        assert pk["peak_v_sweet_mps"] > 2.5
+        assert len(pk["recommended_stage_a0_hang_world_xyz_m"]) == 3
+        assert all(math.isfinite(x) for x in pk["recommended_stage_a0_hang_world_xyz_m"])
+
+
+def test_20261208_go2_leg_actuator_0xAD_v2_json_and_0p6kg_mount_mass():
+    import json
+
+    sysid_v2 = _SIM2REAL_ROOT / "sim2real_test" / "reports" / "sysid_calibrated_params_0xAD_v2.json"
+    assert sysid_v2.is_file()
+    raw = json.loads(sysid_v2.read_text(encoding="utf-8"))
+    assert raw["robot_mass_kg"] == pytest.approx(21.485, abs=0.002)
+    assert raw["static_sensors"]["mount_plate_weighed_kg"] == pytest.approx(0.600, abs=0.001)
+    assert raw["go2_leg_actuator"]["tau_delay_s"] == pytest.approx(0.013, abs=1e-4)
+    assert raw["go2_leg_actuator"]["t_lag_s"] == pytest.approx(0.010, abs=1e-4)
+    assert raw["go2_leg_actuator"]["coulomb_tau_nm"] == pytest.approx(0.97, abs=0.02)
+
+    weights_json = _LZQW_ROOT / "experiments" / "eth_normal_hit" / "assets" / "measured_weights.json"
+    if weights_json.is_file():
+        w = json.loads(weights_json.read_text(encoding="utf-8"))
+        assert w["components"]["mount_plate_total_override_kg"] == pytest.approx(0.600, abs=1e-6)
+
+    exp_dir = _LZQW_ROOT / "experiments" / "E2_clean_move_highjump_c5"
+    if not exp_dir.exists():
+        pytest.skip("E2_clean_move_highjump_c5 experiment dir not present")
+    if str(exp_dir) not in sys.path:
+        sys.path.insert(0, str(exp_dir))
+    torch = pytest.importorskip("torch")
+    from actuator_models.piper_pos_servo import (
+        PIPER_HARD_VEL_LIMIT_RAD_S,
+        Go2LegActuatorConfig,
+        Go2LegActuatorTorch,
+        PiperPosServoConfig,
+    )
+
+    s_cfg = PiperPosServoConfig.load_json(sysid_v2)
+    l_cfg = Go2LegActuatorConfig.load_json(sysid_v2)
+    assert PIPER_HARD_VEL_LIMIT_RAD_S[4] >= 5.10
+    assert s_cfg.dq_max_rad_s[4] >= 3.50
+    assert s_cfg.ddq_max_rad_s2[1] >= 75.0
+    assert l_cfg.tau_delay_s == pytest.approx(0.013, abs=1e-4)
+
+    leg_act = Go2LegActuatorTorch(num_envs=4, device="cpu", cfg=l_cfg, dt_ctrl=0.01)
+    q0 = torch.zeros((4, 12), dtype=torch.float32)
+    q1 = torch.ones((4, 12), dtype=torch.float32)
+    leg_act.reset(q_init_12=q0, dr_scale=0.0)
+    # After 1 tick (10 ms < 13 ms delay), output must still be at q0
+    r1 = leg_act.advance_control_step(q1)
+    assert float(r1.abs().max()) < 1e-6
+    # After 3 ticks (30 ms > 13 ms delay), output smoothly rises toward q1
+    r2 = leg_act.advance_control_step(q1)
+    r3 = leg_act.advance_control_step(q1)
+    assert float(r2.min()) > 0.0 and float(r3.min()) > float(r2.max()) and float(r3.max()) < 1.0
+
+    # Friction strictly opposes joint velocity sign and matches Coulomb + viscous formula
+    dq_pos = torch.full((4, 12), 5.0, dtype=torch.float32)
+    dq_neg = -dq_pos
+    tau_p = leg_act.compute_friction_torque(dq_pos)
+    tau_n = leg_act.compute_friction_torque(dq_neg)
+    expected = -(0.97 + 0.038 * 5.0)
+    assert float((tau_p - expected).abs().max()) < 1e-3
+    assert float((tau_n + expected).abs().max()) < 1e-3
+

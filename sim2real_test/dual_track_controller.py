@@ -158,7 +158,8 @@ class RouteB1CalibratedController:
         self,
         base_stage_name: str = "stage10a_adv_highz_smash",
         *,
-        piper_lead_s: float = 0.21,
+        piper_lead_s: float = 0.20,
+        piper_high_follow: bool = False,
         yaw_lead_cap_s: float = 0.04,
         takeoff_ramp_s: float = 0.035,
         foot_force_tuck_gate_n: float = 25.0,
@@ -170,14 +171,19 @@ class RouteB1CalibratedController:
         if base_stage_name not in stages:
             raise KeyError(f"Unknown Track-B base stage {base_stage_name!r}; expected {sorted(stages)}")
         base_cfg = stages[base_stage_name]
+        self.piper_high_follow = bool(piper_high_follow)
         lead_ticks = int(round(float(piper_lead_s) / CONTROL_DT_S))
-        # Advance pitch swing start by piper_lead_s so real PiPER (~200-220 ms servo lag) peaks at apex!
+        # Advance pitch swing start by piper_lead_s (0x00 ~0.20 s; 0xAD high-follow ~0.11 s!)
         new_sw_ticks = max(8, int(base_cfg.swing_start_offset_ticks) - lead_ticks)
         yaw_lead_eff = min(float(piper_lead_s), max(0.0, float(yaw_lead_cap_s)))
         yaw_sw_ticks = max(8, int(base_cfg.swing_start_offset_ticks) - int(round(yaw_lead_eff / CONTROL_DT_S)))
         cfg_dict = base_cfg.to_dict()
         cfg_dict["swing_start_offset_ticks"] = new_sw_ticks
-        if float(piper_lead_s) >= 0.10:
+        if self.piper_high_follow:
+            # 0xAD unlocks real 3.09 rad/s J2 & 4.5+ rad/s J5 -> crisp 0.20 s airborne smash!
+            cfg_dict["arm_max_speed_rad_s"] = max(float(base_cfg.arm_max_speed_rad_s), 3.10)
+            cfg_dict["swing_dur_s"] = min(float(base_cfg.swing_dur_s), 0.20)
+        if float(piper_lead_s) >= 0.08:
             cfg_dict["retract_start_s"] = max(1.54, float(base_cfg.retract_start_s) - float(piper_lead_s) - 0.04)
             cfg_dict["retract_dur_s"] = min(float(base_cfg.retract_dur_s), 0.42)
         else:
@@ -188,6 +194,10 @@ class RouteB1CalibratedController:
             start_from_ready_arm=start_from_ready_arm,
             intercept_target_xyz=intercept_target_xyz,
         )
+        # Ensure true downward wrist snap (J3=-108, J5=-14) instead of legacy upward-facing J5=-38!
+        # Preserve IK-solved J1 yaw (e.g. +28 deg on 10B) while enforcing forward-downward smash follow-through.
+        self._enforce_smash_posture_margins()
+
         self.stage = self.ctrl.stage
         self.bms_guard = self.ctrl.bms_guard
         self.t_crouch0_s = self.ctrl.t_crouch0_s
@@ -210,6 +220,8 @@ class RouteB1CalibratedController:
             **self.ctrl.provenance,
             "track": self.track_name,
             "piper_lead_s": self.piper_lead_s,
+            "piper_high_follow": self.piper_high_follow,
+            "arm_smash_deg_eff": [round(float(x), 2) for x in np.rad2deg(self.ctrl._q_smash_arm)],
             "yaw_lead_cap_s": self.yaw_lead_cap_s,
             "swing_start_offset_ticks": new_sw_ticks,
             "yaw_swing_start_offset_ticks": self._yaw_sw_ticks,
@@ -217,6 +229,36 @@ class RouteB1CalibratedController:
             "foot_force_tuck_gate_n": self.foot_force_tuck_gate_n,
             "low_dim_calib": self.calib.to_dict(),
         }
+
+    def _enforce_smash_posture_margins(self) -> None:
+        """Ensure true downward smash wrist angle (J3 >= -108 deg, J5 >= -14 deg) and 0xAD overshoot margin."""
+        q_sm_deg = np.rad2deg(self.ctrl._q_smash_arm).astype(np.float64, copy=True)
+        q_sm_deg[2] = max(float(q_sm_deg[2]), -108.0)
+        q_sm_deg[4] = max(float(q_sm_deg[4]), -14.0)
+        if self.piper_high_follow:
+            # Keep >=6-8 deg margin from joint hard limits to absorb 0xAD's measured 4.0-4.6 deg overshoot
+            q_sm_deg[1] = min(float(q_sm_deg[1]), 86.0)
+            q_sm_deg[4] = min(float(q_sm_deg[4]), -14.0)
+        self.ctrl._q_smash_arm = np.clip(np.deg2rad(q_sm_deg), self.ctrl._arm_lo, self.ctrl._arm_hi)
+        if hasattr(self, "provenance"):
+            self.provenance["arm_smash_deg_eff"] = [round(float(x), 2) for x in np.rad2deg(self.ctrl._q_smash_arm)]
+
+    def in_piper_high_follow_window(self, sim_t: float) -> bool:
+        """Return True strictly during active airborne smash sweep when `piper_high_follow=True`.
+
+        Outside this ~0.32 s window (standing, crouch, retract, post-hold, sit-down, E-stop),
+        the runner stays in safe standard MOVE_J (0x00) mode.
+        """
+        if not self.piper_high_follow:
+            return False
+        xi = self._active_xi
+        t_sw0_p = (
+            self.t_takeoff_s
+            + (int(self._base_cfg.swing_start_offset_ticks) - self.ctrl.idx_takeoff) * CONTROL_DT_S
+            + xi["dt_swing_s"]
+        )
+        t_sw1_p = t_sw0_p + float(self._base_cfg.swing_dur_s)
+        return bool((t_sw0_p - 0.02) <= float(sim_t) <= (t_sw1_p + 0.08))
 
     def set_real_calib(self, calib: LowDimRealCalibConfig, z_hit_m: float | None = None, t_go_s: float | None = None) -> dict[str, float]:
         self.calib = calib
@@ -238,7 +280,9 @@ class RouteB1CalibratedController:
             float(target_xyz[1]),
             float(target_xyz[2]) + xi["dz_hit_m"],
         )
-        return self.ctrl.apply_target_3d(shifted, update_oblique=update_oblique)
+        res = self.ctrl.apply_target_3d(shifted, update_oblique=update_oblique)
+        self._enforce_smash_posture_margins()
+        return res
 
     def apply_arm_targets_deg(self, arm_ready_deg, arm_peak_deg, arm_smash_deg) -> None:
         self.ctrl.apply_arm_targets_deg(arm_ready_deg, arm_peak_deg, arm_smash_deg)
