@@ -16,7 +16,6 @@ Unified calibrated **`21.4696 kg` (`21.485 kg` PhysX)** Unitree Go2 EDU + AgileX
 
 - **完整高清视频（1920×1080, 50 fps, 44.8 s, 22 MB）**：
   - GitHub Release 高速直链：[demo_jump_smash_all_modes_shuttlecock.mp4](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261211/demo_jump_smash_all_modes_shuttlecock.mp4)
-  - 仓库文件：[docs/homepage_showcase/demo_jump_smash_all_modes_shuttlecock.mp4](docs/homepage_showcase/demo_jump_smash_all_modes_shuttlecock.mp4)
 
 ---
 
@@ -28,7 +27,6 @@ Unified calibrated **`21.4696 kg` (`21.485 kg` PhysX)** Unitree Go2 EDU + AgileX
 
 - **完整高清视频（1920×1080, 50 fps, 54.4 s, 29 MB）**：
   - GitHub Release 高速直链：[01_normal_hit_all_actions_headed.mp4](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261211/01_normal_hit_all_actions_headed.mp4)
-  - 仓库文件：[docs/homepage_showcase/01_normal_hit_all_actions_headed.mp4](docs/homepage_showcase/01_normal_hit_all_actions_headed.mp4)
 
 ---
 
@@ -40,7 +38,6 @@ Unified calibrated **`21.4696 kg` (`21.485 kg` PhysX)** Unitree Go2 EDU + AgileX
 
 - **完整高清视频（1280×720, 30 fps, 43.6 s, 6.1 MB）**：
   - GitHub Release 高速直链：[06_test_eng7_normal_hit_showcase.mp4](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261211/06_test_eng7_normal_hit_showcase.mp4)
-  - 仓库文件：[docs/homepage_showcase/06_test_eng7_normal_hit_showcase.mp4](docs/homepage_showcase/06_test_eng7_normal_hit_showcase.mp4)
 
 ---
 
