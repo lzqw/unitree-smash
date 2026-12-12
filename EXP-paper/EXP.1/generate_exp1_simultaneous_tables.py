@@ -1,62 +1,143 @@
 #!/usr/bin/env python3
-"""Generate publication-grade LaTeX tables and matching 300-DPI PNG / vector PDF images
-for Exp. 1 under the physically self-consistent t = 0 Simultaneous Launch & Move contract
-(Zone-HighClear128, exact 16 kHz PhysX, unified 21.4696 kg Go2+PiPER).
+"""Generate publication-grade LaTeX tables + matching 300-DPI PNG / vector PDF images for
+Exp. 1 (t = 0 simultaneous serve + move, held-out HighClear128, exact PhysX) -- v3 locked contract.
 
-Exact visual style matches top-tier robotics / graphics booktabs tables:
-  - Steel-blue (#0F5C91) and warm-amber (#C46A00) sans-serif super-headers
-  - Clean inset cmidrule breaks, Computer Modern / STIX serif numerals, bold best-in-column
-  - Italic reference anchor row(s) separated by midrule
+FULLY DATA-DRIVEN: every number, zone bound, sample size, physics rate and caption statistic is read
+from the run directories under ``SIM_SRC`` (``summary.json`` + ``episodes.json``).  Run directories that
+do not exist yet are skipped gracefully, so the script can be re-run while the suite is still producing.
 
-All values are computed directly from verified 16 kHz JSON artifacts under:
-  /home/autodrive/LZQW/EXP.1/results_sim_highclear/
+Outputs (in ``OUT_DIR``):
+  table1_exp1_zone_relaxed.{tex,png,pdf}     Main comparison (Relaxed Complete-5)
+  table1_exp1_zone_strict.{tex,png,pdf}      Main comparison (Strict Complete-5)
+  table2_exp1_ablation.{tex,png,pdf}         Component ablations + exact paired McNemar vs. Ours
+  table3_exp1_polar_anisotropy.{tex,png,pdf} polar41 ring x direction CSSR, L-R mirror, front/back
+  table4_exp1_version_progression.{tex,png,pdf}  v1 legacy -> v2 -> v3 final
+  exp1_zone_relaxed.csv / exp1_zone_strict.csv / exp1_ablation.csv / exp1_polar_anisotropy.csv /
+  exp1_version_progression.csv / exp1_sim_mcnemar_summary.json / exp1_paper_all_tables.json
+
+Visual style: steel-blue (#0F5C91) zone super-headers, warm-amber (#C46A00) overall header, booktabs
+rules, STIX serif numerals, bold best-per-column, italic d = 0 anchor reference row.
 """
 from __future__ import annotations
 
 import csv
 import json
 import math
+import re
 import subprocess
+import sys
 import tempfile
 from collections import defaultdict
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 from PIL import Image, ImageChops
 from scipy.stats import binomtest
 
-SIM_SRC = Path("/home/autodrive/LZQW/EXP.1/results_sim_highclear")
-EXP1_LEGACY = Path("/home/autodrive/LZQW/EXP.1/results")
+SIM_SRC = Path("/home/autodrive/LZQW/EXP.1/results_sim_highclear_v3")
+VERSION_SRCS = [  # (version tag, directory) for Table 4 progression (oldest first)
+    ("v1", Path("/home/autodrive/LZQW/EXP.1/results_sim_highclear")),
+    ("v2", Path("/home/autodrive/LZQW/EXP.1/results_sim_highclear_v2")),
+    ("v3", SIM_SRC),
+]
 OUT_DIR = Path("/home/autodrive/LZQW/EXP-paper/EXP.1")
 FONT_DIR = Path("/home/autodrive/anaconda3/envs/jax/lib/python3.11/site-packages/matplotlib/mpl-data/fonts/ttf")
+
+# Contract metadata (not results): nominal calibrated USD mass of the Go2+PiPER platform.
+NOMINAL_MASS_KG = 21.4696
 
 BLUE_HEX = "#0F5C91"
 AMBER_HEX = "#C46A00"
 
+ZONE_KEYS = ("zone_a_micro", "zone_b_approach", "zone_c1_extend", "zone_c2_outer")
+ABC1_KEYS = ZONE_KEYS[:3]
+ZONE_SHORT = {"zone_a_micro": "A", "zone_b_approach": "B", "zone_c1_extend": "C1", "zone_c2_outer": "C2"}
+OURS_KEY = "M_ours_sim"
+ANCHOR_KEY = "M0_d0_anchor"
+POLAR_KEY = "polar41_ours_sim"
 
-def fmt_num(v: float, nd: int = 2) -> str:
-    return f"{v:.{nd}f}"
+# Table 1 rows (baselines first, Ours last).  Names are descriptive labels only.
+MAIN_SPECS = [
+    ("M_static_jump", "Static Jump (No-Move)", "Static Jump (No-Move)"),
+    ("M_vendor_walk", "15 kg Vendor Walk + Fast Bridge", r"15\,kg Vendor Walk + Fast Bridge"),
+    ("M_no_bridge", "Walk-Stop Direct (No Bridge)", "Walk-Stop Direct (No Bridge)"),
+    ("M_m5_2s_bridge", "Prior Sequential 2.0 s Bridge (M5)", r"Prior Sequential 2.0\,s Bridge (M5)"),
+    ("M_step29d_unadapted", "Unadapted Step 29D + Fast Bridge", "Unadapted Step 29D + Fast Bridge"),
+    (OURS_KEY, None, None),  # name generated from the actor checkpoint
+]
+ABLATION_KEYS = ["M_ours_vertical", "M_ours_no_downaim", "M_ours_single_gain", "M_ours_v1_stack", "M_step29d_unadapted"]
+
+WARNINGS: list[str] = []
 
 
-def fmt_ci(ci: list[float]) -> str:
-    return f"[{ci[0]:.2f}, {ci[1]:.2f}]"
+def warn(msg: str) -> None:
+    WARNINGS.append(msg)
+    print(f"[WARN] {msg}", file=sys.stderr)
 
 
-def fmt_p_tex(p: float) -> str:
-    if p >= 0.05:
-        return f"{p:.3f} (ns)"
-    exp = int(math.floor(math.log10(max(p, 1e-300))))
-    mant = p / (10.0 ** exp)
-    return f"${mant:.2f}\\times 10^{{{exp}}}$"
+# ---------------------------------------------------------------------------
+# Formatting helpers
+# ---------------------------------------------------------------------------
+
+def f2(v: float | None, nd: int = 2) -> str:
+    return "—" if v is None else f"{v:.{nd}f}"
 
 
-def fmt_p_html(p: float) -> str:
-    if p >= 0.05:
-        return f"{p:.3f} (ns)"
-    exp = int(math.floor(math.log10(max(p, 1e-300))))
-    mant = p / (10.0 ** exp)
-    return f"{mant:.2f}&times;10<sup>&minus;{abs(exp)}</sup>"
+def fmt_ci(ci: list[float] | tuple[float, float] | None, nd: int = 2) -> str:
+    return "—" if ci is None else f"[{ci[0]:.{nd}f}, {ci[1]:.{nd}f}]"
+
+
+def fmt_b(x: float) -> str:  # bound formatting: 0 -> "0", 0.06 -> "0.06"
+    return "0" if abs(x) < 1e-12 else f"{x:.2f}"
+
+
+def fmt_p_tex(p: float | None) -> str:
+    if p is None:
+        return "---"
+    if p >= 0.001:
+        s = f"{p:.3f}"
+        return s + (" (ns)" if p >= 0.05 else "")
+    e = int(math.floor(math.log10(max(p, 1e-300))))
+    return f"${p / 10.0 ** e:.2f}\\times 10^{{{e}}}$"
+
+
+def fmt_p_html(p: float | None) -> str:
+    if p is None:
+        return "—"
+    if p >= 0.001:
+        s = f"{p:.3f}"
+        return s + (" (ns)" if p >= 0.05 else "")
+    e = int(math.floor(math.log10(max(p, 1e-300))))
+    return f"{p / 10.0 ** e:.2f}&times;10<sup>&minus;{abs(e)}</sup>"
+
+
+def fmt_signed(v: float | None, nd: int = 1) -> str:
+    if v is None:
+        return "—"
+    return ("+" if v > 0 else ("&minus;" if v < 0 else "&plusmn;")) + f"{abs(v):.{nd}f}"
+
+
+def fmt_signed_tex(v: float | None, nd: int = 1) -> str:
+    if v is None:
+        return "---"
+    return ("$+$" if v > 0 else ("$-$" if v < 0 else "$\\pm$")) + f"{abs(v):.{nd}f}"
+
+
+def html_to_tex(s: str) -> str:
+    """Minimal converter for the generated caption/footnote HTML fragments."""
+    rep = [
+        ("<i>N</i>", "$N$"), ("<i>d</i>", "$d$"), ("<i>t</i>", "$t$"), ("<i>p</i>", "$p$"), ("<i>r</i>", "$r$"),
+        ("<i>x</i>", "$x$"), ("<b>", "\\textbf{"), ("</b>", "}"), ("<i>", "\\textit{"), ("</i>", "}"),
+        ("<sub>", "$_{\\mathrm{"), ("</sub>", "}}$"), ("<sup>", "$^{"), ("</sup>", "}$"),
+        ("&times;", "$\\times$"), ("&minus;", "-"), ("&plusmn;", "$\\pm$"), ("&le;", "$\\le$"), ("&ge;", "$\\ge$"),
+        ("&gt;", "$>$"), ("&lt;", "$<$"), ("&rarr;", "$\\rightarrow$"), ("&deg;", "$^\\circ$"), ("&Delta;", "$\\Delta$"),
+        ("&phi;", "$\\phi$"), ("&isin;", "$\\in$"), ("&nbsp;", "~"), ("&ndash;", "--"), ("&mdash;", "---"),
+        ("—", "---"), ("–", "--"), ("%", "\\%"), ("&amp;", "\\&"),
+    ]
+    for a, b in rep:
+        s = s.replace(a, b)
+    return s
 
 
 def cls_attr(classes: list[str] | str) -> str:
@@ -64,906 +145,910 @@ def cls_attr(classes: list[str] | str) -> str:
     return f' class="{s}"' if s else ""
 
 
+def wilson(k: int, n: int, z: float = 1.959963984540054) -> tuple[float, float]:
+    if n == 0:
+        return (0.0, 0.0)
+    p = k / n
+    den = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / den
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / den
+    return (round(100 * max(0.0, c - h), 2), round(100 * min(1.0, c + h), 2))
+
+
+def step_name(ckpt: str | None) -> str:
+    if not ckpt:
+        return "—"
+    m = re.search(r"step(\d+)([a-z]*)", Path(ckpt).name, re.I)
+    return f"Step {m.group(1)}{m.group(2).upper()}" if m else Path(ckpt).stem
+
+
+def ckpt_short(ckpt: str | None) -> str:
+    if not ckpt:
+        return "loco_v3"
+    s = Path(ckpt).stem
+    s = re.sub(r"^step\d+[a-z]*_", "", s)
+    s = re.sub(r"_(champion|sim2real)$", "", s)
+    return s
+
+
+# ---------------------------------------------------------------------------
+# HTML / rendering pipeline (unchanged style)
+# ---------------------------------------------------------------------------
+
 def base_html_css() -> str:
     return f"""
-    @font-face {{
-      font-family: 'STIXSerif';
-      src: url('file://{FONT_DIR}/STIXGeneral.ttf') format('truetype');
-      font-weight: 400; font-style: normal;
-    }}
-    @font-face {{
-      font-family: 'STIXSerif';
-      src: url('file://{FONT_DIR}/STIXGeneralBol.ttf') format('truetype');
-      font-weight: 700; font-style: normal;
-    }}
-    @font-face {{
-      font-family: 'STIXSerif';
-      src: url('file://{FONT_DIR}/STIXGeneralItalic.ttf') format('truetype');
-      font-weight: 400; font-style: italic;
-    }}
-    @font-face {{
-      font-family: 'STIXSerif';
-      src: url('file://{FONT_DIR}/STIXGeneralBolIta.ttf') format('truetype');
-      font-weight: 700; font-style: italic;
-    }}
+    @font-face {{ font-family: 'STIXSerif'; src: url('file://{FONT_DIR}/STIXGeneral.ttf') format('truetype'); font-weight: 400; font-style: normal; }}
+    @font-face {{ font-family: 'STIXSerif'; src: url('file://{FONT_DIR}/STIXGeneralBol.ttf') format('truetype'); font-weight: 700; font-style: normal; }}
+    @font-face {{ font-family: 'STIXSerif'; src: url('file://{FONT_DIR}/STIXGeneralItalic.ttf') format('truetype'); font-weight: 400; font-style: italic; }}
+    @font-face {{ font-family: 'STIXSerif'; src: url('file://{FONT_DIR}/STIXGeneralBolIta.ttf') format('truetype'); font-weight: 700; font-style: italic; }}
     * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-    html, body {{
-      background: #ffffff;
-      color: #111111;
-      font-family: 'STIXSerif', 'Liberation Serif', serif;
-      -webkit-font-smoothing: antialiased;
-      text-rendering: geometricPrecision;
-    }}
-    .wrap {{
-      display: inline-block;
-      padding: 20px 24px 18px 24px;
-      background: #ffffff;
-    }}
-    .tbl-container {{
-      display: inline-flex;
-      flex-direction: column;
-      align-items: stretch;
-    }}
-    .caption {{
-      text-align: center;
-      font-size: 13.0px;
-      line-height: 1.42;
-      margin-bottom: 8px;
-      color: #111111;
-    }}
-    .cap-bold {{
-      font-family: 'Liberation Sans', 'DejaVu Sans', sans-serif;
-      font-weight: 700;
-      font-size: 12.1px;
-      letter-spacing: -0.01em;
-    }}
-    .cap-roman {{
-      font-family: 'STIXSerif', serif;
-      font-weight: 400;
-      font-size: 13.0px;
-    }}
-    table {{
-      border-collapse: separate;
-      border-spacing: 0;
-      font-size: 12.5px;
-      line-height: 1.32;
-      color: #111111;
-      font-variant-numeric: tabular-nums;
-      width: 100%;
-    }}
-    thead tr.super th {{
-      border-top: 1.2px solid #222222;
-      padding: 6px 6px 4px 6px;
-      font-family: 'Liberation Sans', 'DejaVu Sans', sans-serif;
-      font-weight: 700;
-      font-size: 11.4px;
-      text-align: center;
-      white-space: nowrap;
-      position: relative;
-    }}
-    thead tr.super th.method-th {{
-      font-family: 'STIXSerif', serif;
-      font-weight: 400;
-      font-size: 12.6px;
-      text-align: left;
-      vertical-align: middle;
-      padding: 6px 12px 5px 4px;
-      border-bottom: 0.7px solid #333333;
-    }}
+    html, body {{ background: #ffffff; color: #111111; font-family: 'STIXSerif', 'Liberation Serif', serif;
+      -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }}
+    .wrap {{ display: inline-block; padding: 20px 24px 18px 24px; background: #ffffff; }}
+    .tbl-container {{ display: inline-flex; flex-direction: column; align-items: stretch; }}
+    .caption {{ text-align: center; font-size: 13.0px; line-height: 1.42; margin-bottom: 8px; color: #111111;
+      width: 0; min-width: 100%; }}
+    .cap-bold {{ font-family: 'Liberation Sans', 'DejaVu Sans', sans-serif; font-weight: 700; font-size: 12.1px; letter-spacing: -0.01em; }}
+    .cap-roman {{ font-family: 'STIXSerif', serif; font-weight: 400; font-size: 13.0px; }}
+    table {{ border-collapse: separate; border-spacing: 0; font-size: 12.5px; line-height: 1.32; color: #111111;
+      font-variant-numeric: tabular-nums; width: 100%; }}
+    thead tr.super th {{ border-top: 1.2px solid #222222; padding: 6px 6px 4px 6px;
+      font-family: 'Liberation Sans', 'DejaVu Sans', sans-serif; font-weight: 700; font-size: 11.4px;
+      text-align: center; white-space: nowrap; position: relative; }}
+    thead tr.super th.method-th {{ font-family: 'STIXSerif', serif; font-weight: 400; font-size: 12.6px; text-align: left;
+      vertical-align: middle; padding: 6px 12px 5px 4px; border-bottom: 0.7px solid #333333; }}
     thead tr.super th.grp-blue {{ color: {BLUE_HEX}; }}
     thead tr.super th.grp-amber {{ color: {AMBER_HEX}; }}
-    thead tr.super th.has-cmid::after {{
-      content: "";
-      position: absolute;
-      left: 5px;
-      right: 5px;
-      bottom: 0;
-      height: 0.65px;
-      background: #444444;
-    }}
-    thead tr.sub th {{
-      padding: 4px 5.5px 5px 5.5px;
-      font-family: 'STIXSerif', serif;
-      font-weight: 400;
-      font-size: 11.8px;
-      text-align: center;
-      white-space: nowrap;
-      border-bottom: 0.7px solid #333333;
-    }}
+    thead tr.super th.has-cmid::after {{ content: ""; position: absolute; left: 5px; right: 5px; bottom: 0; height: 0.65px; background: #444444; }}
+    thead tr.sub th {{ padding: 4px 5.5px 5px 5.5px; font-family: 'STIXSerif', serif; font-weight: 400; font-size: 11.8px;
+      text-align: center; white-space: nowrap; border-bottom: 0.7px solid #333333; }}
     thead tr.sub th.grp-start, tbody td.grp-start {{ padding-left: 10px; }}
     thead tr.sub th.grp-end, tbody td.grp-end {{ padding-right: 10px; }}
-    .arr {{
-      font-family: 'STIXSerif', 'DejaVu Sans', sans-serif;
-      font-size: 10.6px;
-      margin-left: 0.5px;
-    }}
-    tbody td {{
-      padding: 3.6px 5.5px;
-      text-align: center;
-      white-space: nowrap;
-      font-family: 'STIXSerif', serif;
-      font-size: 12.4px;
-    }}
-    tbody td.method-td {{
-      text-align: left;
-      padding-left: 4px;
-      padding-right: 12px;
-    }}
+    .arr {{ font-family: 'STIXSerif', 'DejaVu Sans', sans-serif; font-size: 10.6px; margin-left: 0.5px; }}
+    tbody td {{ padding: 3.6px 5.5px; text-align: center; white-space: nowrap; font-family: 'STIXSerif', serif; font-size: 12.4px; }}
+    tbody td.method-td {{ text-align: left; padding-left: 4px; padding-right: 12px; }}
     tbody td.muted {{ color: #8B939B; font-style: italic; font-size: 11.5px; }}
     tbody tr.first-body td {{ padding-top: 6px; }}
-    tbody tr.ours-row td {{ padding-bottom: 5.5px; }}
-    tbody tr.ours-row td.method-td {{
-      font-family: 'Liberation Sans', 'DejaVu Sans', sans-serif;
-      font-weight: 700;
-      font-size: 11.5px;
-    }}
-    tbody td.best {{
-      font-family: 'Liberation Sans', 'DejaVu Sans', sans-serif;
-      font-weight: 700;
-      font-size: 11.2px;
-    }}
-    tbody tr.ref-first td {{
-      border-top: 0.65px solid #555555;
-      padding-top: 5.5px;
-    }}
-    tbody tr.ref-row td {{
-      font-style: italic;
-      color: #444444;
-      font-size: 12.0px;
-    }}
-    tbody tr.last-row td {{
-      border-bottom: 1.2px solid #222222;
-      padding-bottom: 6px;
-    }}
-    .footnote {{
-      margin-top: 6px;
-      font-size: 10.6px;
-      line-height: 1.40;
-      color: #444444;
-      text-align: left;
-      font-family: 'STIXSerif', serif;
-      width: 0;
-      min-width: 100%;
-    }}
+    tbody tr.ours-row td {{ padding-bottom: 5.5px; background: #F3F8F6; }}
+    tbody tr.ours-row td.method-td {{ font-family: 'Liberation Sans', 'DejaVu Sans', sans-serif; font-weight: 700; font-size: 11.5px; }}
+    tbody td.best {{ font-family: 'Liberation Sans', 'DejaVu Sans', sans-serif; font-weight: 700; font-size: 11.2px; }}
+    tbody tr.ref-first td {{ border-top: 0.65px solid #555555; padding-top: 5.5px; }}
+    tbody tr.ref-row td {{ font-style: italic; color: #444444; font-size: 12.0px; }}
+    tbody tr.last-row td {{ border-bottom: 1.2px solid #222222; padding-bottom: 6px; }}
+    .footnote {{ margin-top: 6px; font-size: 10.6px; line-height: 1.40; color: #444444; text-align: left;
+      font-family: 'STIXSerif', serif; width: 0; min-width: 100%; }}
     """
 
 
-def render_html_to_png_and_pdf(html: str, png_path: Path, pdf_path: Path, width_px: int = 1650, height_px: int = 640) -> None:
+def render_html_to_png_and_pdf(html: str, png_path: Path, pdf_path: Path, width_px: int = 2400, height_px: int = 1100) -> None:
     with tempfile.TemporaryDirectory() as td:
         html_file = Path(td) / "table.html"
         raw_png = Path(td) / "raw.png"
         html_file.write_text(html, encoding="utf-8")
         subprocess.run(
-            [
-                "google-chrome", "--headless=new", "--disable-gpu", "--no-sandbox",
-                "--hide-scrollbars", "--force-device-scale-factor=4",
-                f"--window-size={width_px},{height_px}", f"--screenshot={raw_png}",
-                f"file://{html_file}",
-            ],
+            ["google-chrome", "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
+             "--force-device-scale-factor=4", f"--window-size={width_px},{height_px}", f"--screenshot={raw_png}",
+             f"file://{html_file}"],
             check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
         im = Image.open(raw_png).convert("RGB")
-        bg = Image.new("RGB", im.size, (255, 255, 255))
-        diff = ImageChops.difference(im, bg)
-        bbox = diff.getbbox()
+        bbox = ImageChops.difference(im, Image.new("RGB", im.size, (255, 255, 255))).getbbox()
         if bbox:
+            if bbox[2] >= im.width - 2 or bbox[3] >= im.height - 2:
+                warn(f"{png_path.name}: content touches the render window edge (possible clipping)")
             pad_x, pad_y = 64, 52
-            im = im.crop((
-                max(0, bbox[0] - pad_x), max(0, bbox[1] - pad_y),
-                min(im.width, bbox[2] + pad_x), min(im.height, bbox[3] + pad_y),
-            ))
+            im = im.crop((max(0, bbox[0] - pad_x), max(0, bbox[1] - pad_y),
+                          min(im.width, bbox[2] + pad_x), min(im.height, bbox[3] + pad_y)))
         im.save(png_path, dpi=(300, 300))
-
         w_in = (im.width / 4.0) / 96.0 + 0.08
         h_in = (im.height / 4.0) / 96.0 + 0.08
         pdf_html = html.replace(
-            "</style>",
-            f"@page {{ size: {w_in:.3f}in {h_in:.3f}in; margin: 0; }} .wrap {{ padding: 14px 16px; }}</style>",
-        )
+            "</style>", f"@page {{ size: {w_in:.3f}in {h_in:.3f}in; margin: 0; }} .wrap {{ padding: 14px 16px; }}</style>")
         pdf_html_file = Path(td) / "table_pdf.html"
         pdf_html_file.write_text(pdf_html, encoding="utf-8")
         subprocess.run(
-            [
-                "google-chrome", "--headless=new", "--disable-gpu", "--no-sandbox",
-                "--no-pdf-header-footer", f"--print-to-pdf={pdf_path}",
-                f"file://{pdf_html_file}",
-            ],
+            ["google-chrome", "--headless=new", "--disable-gpu", "--no-sandbox", "--no-pdf-header-footer",
+             f"--print-to-pdf={pdf_path}", f"file://{pdf_html_file}"],
             check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
 
 
-def load_simultaneous_data() -> dict[str, Any]:
-    method_specs = [
-        ("M_no_bridge", "Walk-Stop Direct (No Bridge)", "Walk-Stop Direct (No Bridge)"),
-        ("M_m5_2s_bridge", "Prior Sequential 2.0\\,s Bridge (M5)", "Prior Sequential 2.0 s Bridge (M5)"),
-        ("M_vendor_walk", "15\\,kg Vendor Walk + Fast Bridge", "15 kg Vendor Walk + Fast Bridge"),
-        ("M_static_jump", "Static Jump (No-Move)", "Static Jump (No-Move)"),
-        ("M_step29d_unadapted", "Unadapted Step 29D + Fast Bridge", "Unadapted Step 29D + Fast Bridge"),
-        ("M_ours_sim", "Ours (Simultaneous + Causal Handoff)", "Ours (Simultaneous + Causal Handoff)"),
-    ]
+# ---------------------------------------------------------------------------
+# Generic table model -> HTML + LaTeX
+# ---------------------------------------------------------------------------
 
-    def extract_block(blk: dict[str, Any], eps: list[dict[str, Any]]) -> dict[str, Any]:
-        zh = [e["z_hit_m"] for e in eps if e.get("z_hit_m") is not None]
-        th = [e["theta_out_deg"] for e in eps if e.get("theta_out_deg") is not None]
-        vo = [e["v_out_mps"] for e in eps if e.get("v_out_mps") is not None]
-        return {
-            "n": blk["n"],
-            "AHR": blk["AHR"]["pct"],
-            "TSR_rel": blk["TSR_rel"]["pct"], "TSR_str": blk["TSR_str"]["pct"],
-            "SRR_rel": blk["SRR_rel"]["pct"], "SRR_str": blk["SRR_str"]["pct"],
-            "CSSR_rel": blk["CSSR_rel"]["pct"], "CSSR_rel_ci": blk["CSSR_rel"]["ci95"],
-            "CSSR_str": blk["CSSR_str"]["pct"], "CSSR_str_ci": blk["CSSR_str"]["ci95"],
-            "LRS": blk["LRS"]["pct"], "LRS_ci": blk["LRS"]["ci95"],
-            "bms_pct": blk["bms_safe"]["pct"],
-            "falls": blk["body_falls"],
-            "rnet": blk["robot_net_faults"],
-            "abort": blk["aborted_unreachable"],
-            "ho_err": blk["mean_ho_pos_err_m"],
-            "z_hit": (round(float(np.mean(zh)), 3), round(float(np.std(zh)), 3)) if zh else None,
-            "theta_out": (round(float(np.mean(th)), 2), round(float(np.std(th)), 2)) if th else None,
-            "v_out": (round(float(np.mean(vo)), 2), round(float(np.std(vo)), 2)) if vo else None,
-        }
-
-    ours_eps_abc = [
-        e for e in json.loads((SIM_SRC / "M_ours_sim/episodes.json").read_text())["episodes"]
-        if e["zone_key"] != "zone_c2_outer"
-    ]
-
-    rows: list[dict[str, Any]] = []
-    mcnemar_summary: dict[str, Any] = {}
-    for key, tex_name, html_name in method_specs:
-        s = json.loads((SIM_SRC / key / "summary.json").read_text())
-        eps_all = json.loads((SIM_SRC / key / "episodes.json").read_text())["episodes"]
-        eps_abc = [e for e in eps_all if e["zone_key"] != "zone_c2_outer"]
-        zones = {}
-        for zk in ("zone_a_micro", "zone_b_approach", "zone_c1_extend", "zone_c2_outer"):
-            z_eps = [e for e in eps_all if e["zone_key"] == zk]
-            zones[zk] = extract_block(s["by_zone"][zk], z_eps)
-        ov_abc = extract_block(s["overall_abc1_384"], eps_abc)
-        ov_all = extract_block(s["overall_all"], eps_all)
-
-        mc = {}
-        if key != "M_ours_sim":
-            for mk in ("CSSR_rel", "CSSR_str", "LRS"):
-                b = sum(1 for o, x in zip(ours_eps_abc, eps_abc) if o[mk] and not x[mk])
-                c = sum(1 for o, x in zip(ours_eps_abc, eps_abc) if not o[mk] and x[mk])
-                p = float(binomtest(min(b, c), b + c, 0.5).pvalue) if (b + c) > 0 else 1.0
-                mc[mk] = {"b": b, "c": c, "delta_pp": round(100.0 * (b - c) / len(ours_eps_abc), 2), "p": p}
-            mcnemar_summary[key] = mc
-
-        rows.append({
-            "key": key, "tex_name": tex_name, "html_name": html_name,
-            "is_ours": key == "M_ours_sim",
-            "zones": zones, "overall": ov_abc, "overall_512": ov_all,
-            "mcnemar_vs_ours": mc,
-        })
-
-    # Anchor d = 0 (N = 128)
-    s0 = json.loads((SIM_SRC / "M0_d0_anchor/summary.json").read_text())
-    e0 = json.loads((SIM_SRC / "M0_d0_anchor/episodes.json").read_text())["episodes"]
-    anchor = {
-        "key": "M0_d0_anchor",
-        "tex_name": "Ours Simultaneous Anchor ($d{=}0$, $N{=}128$)",
-        "html_name": "Ours Simultaneous Anchor (<i>d</i> = 0, <i>N</i> = 128)",
-        "overall": extract_block(s0["overall_all"], e0),
-    }
-
-    # Polar 41 (+3 near-net) mirror-paired sweep
-    p41_eps = json.loads((SIM_SRC / "polar41_ours_sim/episodes.json").read_text())["episodes"]
-
-    # Legacy Sequential Exp. 1A summaries for Table 4 contract comparison
-    leg_m5 = json.loads((EXP1_LEGACY / "M5_ours_sym_fixed128_x026/summary.json").read_text())
-    leg_m1 = json.loads((EXP1_LEGACY / "M1_static_jump/summary.json").read_text())
-
-    return {
-        "rows": rows,
-        "anchor": anchor,
-        "mcnemar": mcnemar_summary,
-        "polar41_eps": p41_eps,
-        "legacy_m5": leg_m5,
-        "legacy_m1": leg_m1,
-    }
+@dataclass
+class Col:
+    html: str
+    tex: str
+    better: str | None = "max"  # "max" | "min" | None (no bolding)
 
 
-def compute_best(rows: list[dict[str, Any]], mode: str) -> dict[str, float]:
-    best: dict[str, float] = {}
-    for zk in ("zone_a_micro", "zone_b_approach", "zone_c1_extend"):
-        for mk in ("AHR", f"TSR_{mode}", f"SRR_{mode}", f"CSSR_{mode}"):
-            best[f"{zk}:{mk}"] = max(r["zones"][zk][mk] for r in rows)
-    best[f"zone_c2_outer:CSSR_{mode}"] = max(r["zones"]["zone_c2_outer"][f"CSSR_{mode}"] for r in rows)
-    for mk in ("AHR", f"TSR_{mode}", f"SRR_{mode}", f"CSSR_{mode}"):
-        best[f"overall:{mk}"] = max(r["overall"][mk] for r in rows)
+@dataclass
+class Group:
+    html: str
+    tex: str
+    color: str  # "blue" | "amber"
+    cols: list[Col]
+
+
+@dataclass
+class Row:
+    name_html: str
+    name_tex: str
+    cells: list[tuple[str, str, float | None]]  # (html, tex, numeric value for best-detection)
+    kind: str = "normal"  # normal | ours | ref
+    sep_before: bool = False
+
+
+@dataclass
+class Table:
+    number: str
+    title_html: str
+    text_html: str
+    label: str
+    method_header: str
+    groups: list[Group]
+    rows: list[Row]
+    footnote_html: str = ""
+    extra_left: list[tuple[str, str]] = field(default_factory=list)  # unused hook
+
+
+def table_best(tbl: Table) -> list[float | None]:
+    cols = [c for g in tbl.groups for c in g.cols]
+    best: list[float | None] = []
+    for j, c in enumerate(cols):
+        vals = [r.cells[j][2] for r in tbl.rows if r.kind != "ref" and r.cells[j][2] is not None]
+        if c.better is None or len(vals) < 2:
+            best.append(None)
+            continue
+        b = max(vals) if c.better == "max" else min(vals)
+        # do not bold a column where all rows tie
+        best.append(None if all(abs(v - b) < 1e-9 for v in vals) else b)
     return best
 
 
-def is_best(v: float, bv: float) -> bool:
-    return bv > 0.0 and abs(v - bv) < 1e-6
+def render_table_html(tbl: Table) -> str:
+    best = table_best(tbl)
+    sup = [f'<th rowspan="2" class="method-th">{tbl.method_header}</th>']
+    sub = []
+    for g in tbl.groups:
+        sup.append(f'<th colspan="{len(g.cols)}" class="grp-{g.color} has-cmid">{g.html}</th>')
+        for i, c in enumerate(g.cols):
+            cl = [("grp-start" if i == 0 else ""), ("grp-end" if i == len(g.cols) - 1 else "")]
+            sub.append(f"<th{cls_attr(cl)}>{c.html}</th>")
+    trs = []
+    for ri, r in enumerate(tbl.rows):
+        tc = ["first-body" if ri == 0 else "", "ours-row" if r.kind == "ours" else "",
+              "ref-row" if r.kind == "ref" else "", "ref-first" if r.sep_before else "",
+              "last-row" if ri == len(tbl.rows) - 1 else ""]
+        tds = [f'<td class="method-td">{r.name_html}</td>']
+        j = 0
+        for g in tbl.groups:
+            for i, _ in enumerate(g.cols):
+                h, _t, v = r.cells[j]
+                cl = [("grp-start" if i == 0 else ""), ("grp-end" if i == len(g.cols) - 1 else "")]
+                if r.kind != "ref" and best[j] is not None and v is not None and abs(v - best[j]) < 1e-9:
+                    cl.append("best")
+                if h in ("—", "Net", "n/a"):
+                    cl.append("muted")
+                tds.append(f"<td{cls_attr(cl)}>{h}</td>")
+                j += 1
+        trs.append(f"<tr{cls_attr(tc)}>{''.join(tds)}</tr>")
+    foot = f'<div class="footnote">{tbl.footnote_html}</div>' if tbl.footnote_html else ""
+    return f"""<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>{base_html_css()}</style></head>
+<body><div class="wrap"><div class="tbl-container">
+  <div class="caption"><span class="cap-bold">Table {tbl.number}&nbsp;&nbsp;{tbl.title_html}</span>&nbsp;&nbsp;<span class="cap-roman">{tbl.text_html}</span></div>
+  <table>
+    <thead><tr class="super">{''.join(sup)}</tr><tr class="sub">{''.join(sub)}</tr></thead>
+    <tbody>{''.join(trs)}</tbody>
+  </table>
+  {foot}
+</div></div></body></html>"""
 
 
-# ---------------------------------------------------------------------------
-# TABLE 1 (Relaxed & Strict): Main Simultaneous Zone-HighClear128 Comparison
-# ---------------------------------------------------------------------------
-
-def build_table1_latex(data: dict[str, Any], mode: str, caption_title: str, label: str) -> str:
-    rows, anchor = data["rows"], data["anchor"]
-    best = compute_best(rows, mode)
-    tsr_k, srr_k, cssr_k, ci_k = f"TSR_{mode}", f"SRR_{mode}", f"CSSR_{mode}", f"CSSR_{mode}_ci"
-
-    def cell(v: float, bk: str) -> str:
-        s = fmt_num(v)
-        return f"\\textbf{{{s}}}" if is_best(v, best[bk]) else s
-
+def render_table_tex(tbl: Table) -> str:
+    best = table_best(tbl)
+    ncol = sum(len(g.cols) for g in tbl.groups)
     lines = [
+        "% Auto-generated by generate_exp1_simultaneous_tables.py -- do not edit by hand.",
         "% Required packages: \\usepackage{booktabs, multirow, xcolor, array, graphicx}",
         "% \\definecolor{ZoneBlue}{RGB}{15,92,145}  \\definecolor{SummaryAmber}{RGB}{196,106,0}",
         r"\begin{table*}[t]",
         r"\centering",
-        rf"\caption{{\textbf{{\textsf{{{caption_title}}}}}\quad\textbf{{\textsf{{Bold}}}} numbers indicate the best performance across the $t{{=}}0$ simultaneous \texttt{{Zone-HighClear128}} benchmark (exact $16\,\mathrm{{kHz}}$, $21.47\,\mathrm{{kg}}$).}}",
-        rf"\label{{{label}}}",
-        r"\setlength{\tabcolsep}{3.4pt}",
+        rf"\caption{{\textbf{{\textsf{{{html_to_tex(tbl.title_html)}}}}}\quad {html_to_tex(tbl.text_html)}}}",
+        rf"\label{{{tbl.label}}}",
+        r"\setlength{\tabcolsep}{3.6pt}",
         r"\renewcommand{\arraystretch}{1.16}",
         r"\resizebox{\textwidth}{!}{%",
-        r"\begin{tabular}{@{}lcccccccccccccccccc@{}}",
+        rf"\begin{{tabular}}{{@{{}}l{'c' * ncol}@{{}}}}",
         r"\toprule",
-        r"\multirow{2}{*}{\rule{0pt}{2.4ex}Method} "
-        r"& \multicolumn{4}{c}{\textcolor{ZoneBlue}{\textsf{\textbf{Zone A ($[0,\,0.30)\,\mathrm{m}$)}}}} "
-        r"& \multicolumn{4}{c}{\textcolor{ZoneBlue}{\textsf{\textbf{Zone B ($[0.30,\,0.80)\,\mathrm{m}$)}}}} "
-        r"& \multicolumn{4}{c}{\textcolor{ZoneBlue}{\textsf{\textbf{Zone C1 ($[0.80,\,1.25]\,\mathrm{m}$)}}}} "
-        r"& \multicolumn{1}{c}{\textcolor{ZoneBlue}{\textsf{\textbf{C2}}}} "
-        r"& \multicolumn{5}{c}{\textcolor{SummaryAmber}{\textsf{\textbf{Overall A+B+C1 ($N=384$)}}}} \\",
-        r"\cmidrule(lr){2-5} \cmidrule(lr){6-9} \cmidrule(lr){10-13} \cmidrule(lr){14-14} \cmidrule(lr){15-19}",
-        r"& AHR$\uparrow$ & TSR$\uparrow$ & SRR$\uparrow$ & CSSR$\uparrow$ "
-        r"& AHR$\uparrow$ & TSR$\uparrow$ & SRR$\uparrow$ & CSSR$\uparrow$ "
-        r"& AHR$\uparrow$ & TSR$\uparrow$ & SRR$\uparrow$ & CSSR$\uparrow$ "
-        r"& CSSR$\uparrow$ "
-        r"& AHR$\uparrow$ & TSR$\uparrow$ & SRR$\uparrow$ & CSSR$\uparrow$ & 95\% CI \\",
-        r"\midrule",
     ]
-    for r in rows:
-        name = f"\\textbf{{{r['tex_name']}}}" if r["is_ours"] else r["tex_name"]
-        vals = [name]
-        for zk in ("zone_a_micro", "zone_b_approach", "zone_c1_extend"):
-            z = r["zones"][zk]
-            vals.extend([
-                cell(z["AHR"], f"{zk}:AHR"), cell(z[tsr_k], f"{zk}:{tsr_k}"),
-                cell(z[srr_k], f"{zk}:{srr_k}"), cell(z[cssr_k], f"{zk}:{cssr_k}"),
-            ])
-        vals.append(cell(r["zones"]["zone_c2_outer"][cssr_k], f"zone_c2_outer:{cssr_k}"))
-        ov = r["overall"]
-        vals.extend([
-            cell(ov["AHR"], "overall:AHR"), cell(ov[tsr_k], f"overall:{tsr_k}"),
-            cell(ov[srr_k], f"overall:{srr_k}"), cell(ov[cssr_k], f"overall:{cssr_k}"),
-            f"\\textbf{{{fmt_ci(ov[ci_k])}}}" if r["is_ours"] else fmt_ci(ov[ci_k]),
-        ])
-        lines.append(" & ".join(vals) + r" \\")
-    ov0 = anchor["overall"]
-    lines.extend([
-        r"\midrule",
-        f"\\textit{{{anchor['tex_name']}}} & " + " & ".join(["---"] * 13) + " & "
-        + f"\\textit{{{fmt_num(ov0['AHR'])}}} & \\textit{{{fmt_num(ov0[tsr_k])}}} & \\textit{{{fmt_num(ov0[srr_k])}}} & \\textit{{{fmt_num(ov0[cssr_k])}}} & \\textit{{{fmt_ci(ov0[ci_k])}}} \\\\",
-        r"\bottomrule",
-        r"\end{tabular}}",
-        r"\end{table*}",
-    ])
+    hdr = [rf"\multirow{{2}}{{*}}{{\rule{{0pt}}{{2.4ex}}{html_to_tex(tbl.method_header)}}}"]
+    cmid = []
+    c0 = 2
+    for g in tbl.groups:
+        colr = "ZoneBlue" if g.color == "blue" else "SummaryAmber"
+        hdr.append(rf"\multicolumn{{{len(g.cols)}}}{{c}}{{\textcolor{{{colr}}}{{\textsf{{\textbf{{{g.tex}}}}}}}}}")
+        cmid.append(rf"\cmidrule(lr){{{c0}-{c0 + len(g.cols) - 1}}}")
+        c0 += len(g.cols)
+    lines.append(" & ".join(hdr) + r" \\")
+    lines.append(" ".join(cmid))
+    lines.append(" & " + " & ".join(c.tex for g in tbl.groups for c in g.cols) + r" \\")
+    lines.append(r"\midrule")
+    for r in tbl.rows:
+        if r.sep_before:
+            lines.append(r"\midrule")
+        cells = []
+        for j, (_h, t, v) in enumerate(r.cells):
+            if r.kind == "ref":
+                cells.append(rf"\textit{{{t}}}" if t != "---" else t)
+            elif best[j] is not None and v is not None and abs(v - best[j]) < 1e-9:
+                cells.append(rf"\textbf{{{t}}}")
+            else:
+                cells.append(t)
+        name = rf"\textbf{{{r.name_tex}}}" if r.kind == "ours" else (rf"\textit{{{r.name_tex}}}" if r.kind == "ref" else r.name_tex)
+        lines.append(name + " & " + " & ".join(cells) + r" \\")
+    lines += [r"\bottomrule", r"\end{tabular}}"]
+    if tbl.footnote_html:
+        lines += [r"\par\vspace{3pt}", r"\begin{minipage}{\textwidth}\footnotesize " + html_to_tex(tbl.footnote_html) + r"\end{minipage}"]
+    lines.append(r"\end{table*}")
     return "\n".join(lines) + "\n"
 
 
-def build_table1_html(data: dict[str, Any], mode: str, title_text: str, footnote_text: str) -> str:
-    rows, anchor = data["rows"], data["anchor"]
-    best = compute_best(rows, mode)
-    tsr_k, srr_k, cssr_k, ci_k = f"TSR_{mode}", f"SRR_{mode}", f"CSSR_{mode}", f"CSSR_{mode}_ci"
+def emit_table(tbl: Table, stem: str) -> list[Path]:
+    (OUT_DIR / f"{stem}.tex").write_text(render_table_tex(tbl), encoding="utf-8")
+    render_html_to_png_and_pdf(render_table_html(tbl), OUT_DIR / f"{stem}.png", OUT_DIR / f"{stem}.pdf")
+    return [OUT_DIR / f"{stem}.{e}" for e in ("tex", "png", "pdf")]
 
-    def td(v: float, bk: str, extra: str = "") -> str:
-        cls = [c for c in ("best" if is_best(v, best[bk]) else "", extra) if c]
-        ca = f' class="{" ".join(cls)}"' if cls else ""
-        return f"<td{ca}>{fmt_num(v)}</td>"
 
-    trs = []
-    for idx, r in enumerate(rows):
-        tc = [c for c in ("first-body" if idx == 0 else "", "ours-row" if r["is_ours"] else "") if c]
-        tds = [f'<td class="method-td">{r["html_name"]}</td>']
-        for zk in ("zone_a_micro", "zone_b_approach", "zone_c1_extend"):
-            z = r["zones"][zk]
-            tds.extend([
-                td(z["AHR"], f"{zk}:AHR", "grp-start"), td(z[tsr_k], f"{zk}:{tsr_k}"),
-                td(z[srr_k], f"{zk}:{srr_k}"), td(z[cssr_k], f"{zk}:{cssr_k}", "grp-end"),
-            ])
-        tds.append(td(r["zones"]["zone_c2_outer"][cssr_k], f"zone_c2_outer:{cssr_k}", "grp-start grp-end"))
+# ---------------------------------------------------------------------------
+# Data loading
+# ---------------------------------------------------------------------------
+
+def load_run(src: Path, key: str) -> dict[str, Any] | None:
+    d = src / key
+    sp, ep = d / "summary.json", d / "episodes.json"
+    if not (sp.is_file() and ep.is_file()):
+        return None
+    try:
+        s = json.loads(sp.read_text())
+        e = json.loads(ep.read_text())["episodes"]
+    except Exception as exc:  # partially written file
+        warn(f"{d}: unreadable ({exc}); skipped")
+        return None
+    return {"key": key, "dir": str(d), "summary": s, "episodes": e}
+
+
+def blk_stats(blk: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not blk:
+        return None
+    out: dict[str, Any] = {"n": blk["n"]}
+    for mk in ("AHR", "TSR_rel", "TSR_str", "SRR_rel", "SRR_str", "CSSR_rel", "CSSR_str", "LRS", "bms_safe"):
+        if mk in blk:
+            out[mk] = blk[mk]["pct"]
+            out[mk + "_k"] = blk[mk]["k"]
+            out[mk + "_ci"] = blk[mk]["ci95"]
+    for mk in ("body_falls", "robot_net_faults", "shuttle_net_hits", "aborted_unreachable"):
+        out[mk] = blk.get(mk)
+    return out
+
+
+def ep_stats(eps: list[dict[str, Any]]) -> dict[str, Any]:
+    n = len(eps)
+    out: dict[str, Any] = {"n": n}
+    for mk in ("AHR", "TSR_rel", "TSR_str", "SRR_rel", "SRR_str", "CSSR_rel", "CSSR_str", "LRS", "bms_safe"):
+        k = sum(1 for e in eps if e.get(mk))
+        out[mk] = round(100.0 * k / n, 2) if n else 0.0
+        out[mk + "_k"] = k
+        out[mk + "_ci"] = list(wilson(k, n))
+    out["body_falls"] = sum(1 for e in eps if e.get("body_landing"))
+    out["robot_net_faults"] = sum(1 for e in eps if e.get("robot_net_fault"))
+    out["shuttle_net_hits"] = sum(1 for e in eps if e.get("shuttle_net_contact"))
+    out["aborted_unreachable"] = sum(1 for e in eps if e.get("handoff_mode") == "aborted_unreachable")
+    return out
+
+
+def process_zone_run(run: dict[str, Any]) -> dict[str, Any]:
+    s, eps = run["summary"], run["episodes"]
+    zones = {}
+    for zk in ZONE_KEYS:
+        z_eps = [e for e in eps if e["zone_key"] == zk]
+        st = blk_stats(s.get("by_zone", {}).get(zk)) if s.get("by_zone") else None
+        if st is None and z_eps:
+            st = ep_stats(z_eps)
+        if st is not None:
+            chk = ep_stats(z_eps)
+            if chk["n"] and (chk["CSSR_rel_k"] != st.get("CSSR_rel_k") or chk["n"] != st["n"]):
+                warn(f"{run['key']} {zk}: summary/episodes mismatch (summary k={st.get('CSSR_rel_k')}/{st['n']}, episodes k={chk['CSSR_rel_k']}/{chk['n']})")
+        zones[zk] = st
+    abc_eps = [e for e in eps if e["zone_key"] in ABC1_KEYS]
+    ov = blk_stats(s.get("overall_abc1_384")) or (ep_stats(abc_eps) if abc_eps else None)
+    ov_all = blk_stats(s.get("overall_all")) or ep_stats(eps)
+    return {
+        "key": run["key"], "dir": run["dir"], "zones": zones, "overall": ov, "overall_all": ov_all,
+        "meta": {k: s.get(k) for k in ("mode", "method", "actor_ckpt", "bridge_ckpt", "loco_ckpt", "zone_bounds_m",
+                                        "oblique_gain", "contact_normal_pitch_rad", "near_gain_radius_m",
+                                        "physics_dt_s", "physx_mass_kg", "d_abort_m", "obs_delay_s", "anchor_xy_m",
+                                        "serve_set", "wall_s")},
+        "_eps": eps,
+    }
+
+
+def zone_bounds_of(run: dict[str, Any]) -> tuple[float, float, float, float] | None:
+    zb = run["meta"].get("zone_bounds_m")
+    if zb:
+        return tuple(float(x) for x in zb)  # type: ignore[return-value]
+    # Legacy runs: parse numbers from the per-episode zone labels written by the runner.
+    lab = {}
+    for e in run["_eps"]:
+        lab.setdefault(e["zone_key"], e.get("zone_label", ""))
+    try:
+        nums = {zk: [float(x) for x in re.findall(r"\d+\.\d+|\d+", lab[zk].split("(", 1)[1])] for zk in ZONE_KEYS if zk in lab}
+        a = nums["zone_a_micro"][-1]
+        b = nums["zone_b_approach"][-1]
+        c1 = nums["zone_c1_extend"][-1]
+        c2 = nums["zone_c2_outer"][-1] if "zone_c2_outer" in nums else float("nan")
+        return (a, b, c1, c2)
+    except Exception:
+        return None
+
+
+def zone_label(zk: str, zb: tuple[float, float, float, float], fmt: str = "html") -> str:
+    a, b, c1, c2 = zb
+    lo, hi, lb, rb = {"zone_a_micro": (0.0, a, "[", ")"), "zone_b_approach": (a, b, "[", ")"),
+                      "zone_c1_extend": (b, c1, "[", "]"), "zone_c2_outer": (c1, c2, "(", "]")}[zk]
+    name = f"Zone {ZONE_SHORT[zk]}"
+    if fmt == "tex":
+        return rf"{name} (${lb}{fmt_b(lo)},\,{fmt_b(hi)}{rb}\,\mathrm{{m}}$)"
+    return f"{name} ({lb}{fmt_b(lo)}, {fmt_b(hi)}{rb} m)"
+
+
+def mcnemar(ours_eps: list[dict[str, Any]], base_eps: list[dict[str, Any]], metric: str, zones=ABC1_KEYS) -> dict[str, Any] | None:
+    o = {e["trial_global_idx"]: e for e in ours_eps if e["zone_key"] in zones}
+    x = {e["trial_global_idx"]: e for e in base_eps if e["zone_key"] in zones}
+    common = sorted(set(o) & set(x))
+    if not common:
+        return None
+    mism = sum(1 for i in common if o[i]["case_id"] != x[i]["case_id"] or abs(float(o[i]["d_xy_m"]) - float(x[i]["d_xy_m"])) > 1e-6)
+    b = sum(1 for i in common if o[i][metric] and not x[i][metric])
+    c = sum(1 for i in common if not o[i][metric] and x[i][metric])
+    p = float(binomtest(min(b, c), b + c, 0.5).pvalue) if (b + c) > 0 else 1.0
+    return {"n_pairs": len(common), "pair_mismatch": mism, "b_ours_only": b, "c_base_only": c,
+            "delta_pp": round(100.0 * (b - c) / len(common), 2), "p": p}
+
+
+# ---------------------------------------------------------------------------
+# Context (data-driven caption facts)
+# ---------------------------------------------------------------------------
+
+def contract_facts(ours: dict[str, Any]) -> dict[str, Any]:
+    m = ours["meta"]
+    eps = ours["_eps"]
+    ft = [e["flight_time_s"] for e in eps if e.get("flight_time_s") is not None]
+    dt = float(m.get("physics_dt_s") or 0.0)
+    return {
+        "khz": f"{1.0 / dt / 1000.0:.0f}" if dt else "?",
+        "dt": dt,
+        "mass": NOMINAL_MASS_KG,
+        "physx_mass": m.get("physx_mass_kg"),
+        "d_abort": m.get("d_abort_m"),
+        "obs_delay": m.get("obs_delay_s"),
+        "tflight": (min(ft), max(ft)) if ft else None,
+        "n_zone": ours["zones"]["zone_a_micro"]["n"] if ours["zones"].get("zone_a_micro") else None,
+        "n_abc1": ours["overall"]["n"] if ours["overall"] else None,
+        "actor": step_name(m.get("actor_ckpt")),
+    }
+
+
+# ---------------------------------------------------------------------------
+# TABLE 1
+# ---------------------------------------------------------------------------
+
+def build_table1(mode: str, rows: list[dict[str, Any]], anchor: dict[str, Any] | None, zb, facts, mc: dict[str, Any]) -> Table:
+    tsr, srr, cssr = f"TSR_{mode}", f"SRR_{mode}", f"CSSR_{mode}"
+    arr = '<span class="arr">&uarr;</span>'
+    sub4 = [Col(f"AHR{arr}", r"AHR$\uparrow$"), Col(f"TSR{arr}", r"TSR$\uparrow$"),
+            Col(f"SRR{arr}", r"SRR$\uparrow$"), Col(f"CSSR{arr}", r"CSSR$\uparrow$")]
+    n_abc = facts["n_abc1"]
+    groups = [Group(zone_label(zk, zb), r"\textsf{" + zone_label(zk, zb, "tex") + "}", "blue", [Col(c.html, c.tex) for c in sub4]) for zk in ABC1_KEYS]
+    groups.append(Group(f"Zone C2 ({fmt_b(zb[2])}–{fmt_b(zb[3])} m)", rf"C2 (${fmt_b(zb[2])}$--${fmt_b(zb[3])}\,\mathrm{{m}}$)", "blue", [Col(f"CSSR{arr}", r"CSSR$\uparrow$")]))
+    groups.append(Group(f"Overall A+B+C1 (N={n_abc})", rf"Overall A+B+C1 ($N{{=}}{n_abc}$)", "amber",
+                        [Col(c.html, c.tex) for c in sub4] + [Col("95% CI", r"95\% CI", None)]))
+    out_rows: list[Row] = []
+    for r in rows:
+        cells = []
+        for zk in ABC1_KEYS:
+            z = r["zones"].get(zk)
+            for mk in ("AHR", tsr, srr, cssr):
+                v = z[mk] if z else None
+                cells.append((f2(v), f2(v).replace("—", "---"), v))
+        z2 = r["zones"].get("zone_c2_outer")
+        v = z2[cssr] if z2 else None
+        cells.append((f2(v), f2(v).replace("—", "---"), v))
         ov = r["overall"]
-        tds.extend([
-            td(ov["AHR"], "overall:AHR", "grp-start"), td(ov[tsr_k], f"overall:{tsr_k}"),
-            td(ov[srr_k], f"overall:{srr_k}"), td(ov[cssr_k], f"overall:{cssr_k}"),
-            f'<td class="{"best " if r["is_ours"] else ""}grp-end">{fmt_ci(ov[ci_k])}</td>',
-        ])
-        trs.append(f'<tr{cls_attr(tc)}>{"".join(tds)}</tr>')
+        for mk in ("AHR", tsr, srr, cssr):
+            cells.append((f2(ov[mk]), f2(ov[mk]), ov[mk]))
+        cells.append((fmt_ci(ov[f"{cssr}_ci"]), fmt_ci(ov[f"{cssr}_ci"]), None))
+        out_rows.append(Row(r["html_name"], r["tex_name"], cells, "ours" if r["key"] == OURS_KEY else "normal"))
+    if anchor:
+        ov0 = anchor["overall_all"]
+        cells = [("—", "---", None)] * 13
+        for mk in ("AHR", tsr, srr, cssr):
+            cells.append((f2(ov0[mk]), f2(ov0[mk]), ov0[mk]))
+        cells.append((fmt_ci(ov0[f"{cssr}_ci"]), fmt_ci(ov0[f"{cssr}_ci"]), None))
+        out_rows.append(Row(f"Ours Anchor Reference (<i>d</i> = 0, <i>N</i> = {ov0['n']})",
+                            rf"Ours Anchor Reference ($d{{=}}0$, $N{{=}}{ov0['n']}$)", cells, "ref", sep_before=True))
 
-    ov0 = anchor["overall"]
-    tds0 = [f'<td class="method-td">{anchor["html_name"]}</td>']
-    for _ in range(3):
-        tds0.extend(['<td class="grp-start">—</td>', "<td>—</td>", "<td>—</td>", '<td class="grp-end">—</td>'])
-    tds0.append('<td class="grp-start grp-end">—</td>')
-    tds0.extend([
-        f'<td class="grp-start">{fmt_num(ov0["AHR"])}</td>',
-        f'<td>{fmt_num(ov0[tsr_k])}</td>', f'<td>{fmt_num(ov0[srr_k])}</td>',
-        f'<td>{fmt_num(ov0[cssr_k])}</td>', f'<td class="grp-end">{fmt_ci(ov0[ci_k])}</td>',
-    ])
-    trs.append(f'<tr class="ref-row ref-first last-row">{"".join(tds0)}</tr>')
-
-    return f"""<!DOCTYPE html>
-<html><head><meta charset="utf-8"><style>{base_html_css()}</style></head>
-<body><div class="wrap"><div class="tbl-container">
-  <div class="caption">
-    <span class="cap-bold">{title_text}</span>&nbsp;&nbsp;
-    <span class="cap-bold">Bold</span> <span class="cap-roman">numbers indicate the best performance across the <i>t</i> = 0 simultaneous benchmark (<i>N</i> = 384).</span>
-  </div>
-  <table>
-    <thead>
-      <tr class="super">
-        <th rowspan="2" class="method-th">Method</th>
-        <th colspan="4" class="grp-blue has-cmid">Zone A ([0, 0.30) m)</th>
-        <th colspan="4" class="grp-blue has-cmid">Zone B ([0.30, 0.80) m)</th>
-        <th colspan="4" class="grp-blue has-cmid">Zone C1 ([0.80, 1.25] m)</th>
-        <th colspan="1" class="grp-blue has-cmid">C2</th>
-        <th colspan="5" class="grp-amber has-cmid">Overall A+B+C1 (<i>N</i> = 384)</th>
-      </tr>
-      <tr class="sub">
-        <th class="grp-start">AHR<span class="arr">&uarr;</span></th><th>TSR<span class="arr">&uarr;</span></th><th>SRR<span class="arr">&uarr;</span></th><th class="grp-end">CSSR<span class="arr">&uarr;</span></th>
-        <th class="grp-start">AHR<span class="arr">&uarr;</span></th><th>TSR<span class="arr">&uarr;</span></th><th>SRR<span class="arr">&uarr;</span></th><th class="grp-end">CSSR<span class="arr">&uarr;</span></th>
-        <th class="grp-start">AHR<span class="arr">&uarr;</span></th><th>TSR<span class="arr">&uarr;</span></th><th>SRR<span class="arr">&uarr;</span></th><th class="grp-end">CSSR<span class="arr">&uarr;</span></th>
-        <th class="grp-start grp-end">CSSR<span class="arr">&uarr;</span></th>
-        <th class="grp-start">AHR<span class="arr">&uarr;</span></th><th>TSR<span class="arr">&uarr;</span></th><th>SRR<span class="arr">&uarr;</span></th><th>CSSR<span class="arr">&uarr;</span></th><th class="grp-end">95% CI</th>
-      </tr>
-    </thead>
-    <tbody>{"".join(trs)}</tbody>
-  </table>
-  <div class="footnote">{footnote_text}</div>
-</div></div></body></html>"""
+    label = "Relaxed" if mode == "rel" else "Strict"
+    title = (f"({label}) Simultaneous <i>t</i> = 0 Serve &amp; Move Jump-Smash on Held-Out HighClear128 "
+             f"({label} Complete-5, %, exact {facts['khz']} kHz PhysX).")
+    text = f"<b>Bold</b>: best per column; italic row: <i>d</i> = 0 anchor on identical serves."
+    # Data-driven footnote
+    ours = next((r for r in rows if r["key"] == OURS_KEY), None)
+    parts = []
+    tf = facts["tflight"]
+    parts.append(
+        f"All metrics (%) at exact {facts['khz']} kHz PhysX (<i>dt</i> = {facts['dt'] * 1e6:.2f} &micro;s) on the {facts['mass']:.4f} kg Go2+PiPER; "
+        f"ball launch and robot motion both start at <i>t</i> = 0 from rest"
+        + (f" (<i>T</i><sub>flight</sub> &isin; [{tf[0]:.2f}, {tf[1]:.2f}] s)" if tf else "")
+        + f"; {facts['obs_delay']:.2f} s causal observation delay; unreachable trials are safely aborted "
+        f"(<i>d</i><sub>abort</sub> = {facts['d_abort']:.2f} m) and kept in the denominator. "
+        f"<i>N</i> = {facts['n_zone']} serves per zone.")
+    if ours:
+        zs = [ours["zones"][zk][cssr] for zk in ZONE_KEYS if ours["zones"].get(zk)]
+        falls = sum((ours["zones"][zk]["body_falls"] or 0) for zk in ABC1_KEYS)
+        ov = ours["overall"]
+        parts.append(
+            f"Ours ({facts['actor']}) reaches {' / '.join(f'{v:.2f}%' for v in zs)} in Zones A / B / C1 / C2 and "
+            f"<b>{ov[cssr]:.2f}%</b> {fmt_ci(ov[f'{cssr}_ci'])} over A+B+C1, with {falls} body falls in A+B+C1 and "
+            f"{ours['overall_all']['bms_safe']:.1f}% BMS-safe episodes (<i>N</i> = {ours['overall_all']['n']}).")
+        others = [r for r in rows if r["key"] != OURS_KEY]
+        if others:
+            bb = max(others, key=lambda r: r["overall"][cssr])
+            m = mc.get(bb["key"], {}).get(cssr)
+            parts.append(f"Strongest baseline: {bb['html_name']} at {bb['overall'][cssr]:.2f}%"
+                         + (f" (exact paired McNemar <i>p</i> = {fmt_p_html(m['p'])})." if m else "."))
+        if anchor:
+            parts.append(f"Anchor (<i>d</i> = 0): {anchor['overall_all'][cssr]:.2f}%.")
+    return Table("1", title, text, f"tab:exp1_sim_zone_{'relaxed' if mode == 'rel' else 'strict'}", "Method",
+                 groups, out_rows, " ".join(parts))
 
 
 # ---------------------------------------------------------------------------
-# TABLE 2: Track A Tactical Return Quality, Safety & Paired McNemar Tests
+# TABLE 2 (ablations)
 # ---------------------------------------------------------------------------
 
-def build_table2(data: dict[str, Any]) -> tuple[str, str]:
-    rows, anchor = data["rows"], data["anchor"]
-    ours = [r for r in rows if r["is_ours"]][0]
+def ablation_name(run: dict[str, Any], ours: dict[str, Any]) -> tuple[str, str]:
+    k, m, mo = run["key"], run["meta"], ours["meta"]
+    if k == OURS_KEY:
+        n = f"Ours full ({step_name(m['actor_ckpt'])})"
+        return n, n
+    if k == "M_ours_vertical":
+        n = f"Vertical-only jump (oblique gain {m.get('oblique_gain', 0) or 0:.2f})"
+        return n, n
+    if k == "M_ours_no_downaim":
+        p = m.get("contact_normal_pitch_rad") or 0.0
+        return (f"No racket down-aim (pitch {p:.3f} rad)", f"No racket down-aim (pitch ${p:.3f}$\\,rad)")
+    if k == "M_ours_single_gain":
+        r = m.get("near_gain_radius_m") or 0.0
+        return (f"Single-regime gain (near radius {r:.3f} m)", f"Single-regime gain (near radius ${r:.3f}$\\,m)")
+    if k == "M_ours_v1_stack":
+        n = f"v1 stack ({ckpt_short(m.get('loco_ckpt'))} + {ckpt_short(m.get('bridge_ckpt'))})".replace("_", " ")
+        return n, n
+    if k == "M_step29d_unadapted":
+        n = f"Unadapted actor ({step_name(m.get('actor_ckpt'))})"
+        return n, n
+    return k, k.replace("_", r"\_")
 
-    def pm_tex(tup: tuple[float, float] | None, nd: int = 2) -> str:
-        return "---" if tup is None else f"{tup[0]:.{nd}f}$\\pm${tup[1]:.{nd}f}"
 
-    def pm_html(tup: tuple[float, float] | None, nd: int = 2) -> str:
-        return "—" if tup is None else f"{tup[0]:.{nd}f} &plusmn; {tup[1]:.{nd}f}"
-
-    tex = [
-        r"\begin{table*}[t]",
-        r"\centering",
-        r"\caption{\textbf{\textsf{Track A Tactical Return Quality, Physical Safety \& Paired Significance ($t{=}0$ Simultaneous \texttt{Zone-HighClear128}, $16\,\mathrm{kHz}$).}}\quad Exact two-sided paired McNemar $p$-values compare each baseline against \textbf{Ours} on $\mathrm{CSSR}_{\mathrm{rel}}$ ($N{=}384$).}",
-        r"\label{tab:exp1_sim_track_a}",
-        r"\setlength{\tabcolsep}{4.8pt}",
-        r"\renewcommand{\arraystretch}{1.15}",
-        r"\resizebox{\textwidth}{!}{%",
-        r"\begin{tabular}{@{}lccccccccc@{}}",
-        r"\toprule",
-        r"\multirow{2}{*}{\rule{0pt}{2.4ex}Method / Scope} "
-        r"& \multicolumn{2}{c}{\textcolor{ZoneBlue}{\textsf{\textbf{Legal Return (Track A)}}}} "
-        r"& \multicolumn{3}{c}{\textcolor{ZoneBlue}{\textsf{\textbf{Attack Kinematics (Valid Hits)}}}} "
-        r"& \multicolumn{4}{c}{\textcolor{SummaryAmber}{\textsf{\textbf{Safety \& Paired Significance}}}} \\",
-        r"\cmidrule(lr){2-3} \cmidrule(lr){4-6} \cmidrule(lr){7-10}",
-        r"& LRS$\uparrow$ (\%) & 95\% CI & $z_{\mathrm{hit}}\uparrow$ (m) & $\theta_{\mathrm{out}}\downarrow$ ($^\circ$) & $v_{\mathrm{out}}\uparrow$ (m/s) "
-        r"& Falls$\downarrow$ & Net$\downarrow$ & BMS$\uparrow$ & McNemar $p$ \\",
-        r"\midrule",
+def build_table2(ours: dict[str, Any], abl: list[dict[str, Any]], zb, facts, mc_abl: dict[str, Any]) -> Table:
+    arr_u, arr_d = '<span class="arr">&uarr;</span>', '<span class="arr">&darr;</span>'
+    groups = [
+        Group("Per-Zone CSSR<sub>rel</sub> (%)", r"Per-Zone $\mathrm{CSSR}_{\mathrm{rel}}$ (\%)", "blue",
+              [Col(f"A{arr_u}", r"A$\uparrow$"), Col(f"B{arr_u}", r"B$\uparrow$"), Col(f"C1{arr_u}", r"C1$\uparrow$"), Col(f"C2{arr_u}", r"C2$\uparrow$")]),
+        Group(f"Overall A+B+C1 (N={facts['n_abc1']})", rf"Overall A+B+C1 ($N{{=}}{facts['n_abc1']}$)", "amber",
+              [Col(f"CSSR{arr_u}", r"CSSR$\uparrow$"), Col("95% CI", r"95\% CI", None), Col("&Delta; (pp)", r"$\Delta$ (pp)", None)]),
+        Group("Safety (A+B+C1) &amp; Paired Test", r"Safety (A+B+C1) \& Paired Test", "amber",
+              [Col(f"Falls{arr_d}", r"Falls$\downarrow$", "min"), Col(f"Net hits{arr_d}", r"Net hits$\downarrow$", "min"),
+               Col(f"BMS{arr_u}", r"BMS$\uparrow$"), Col("McNemar <i>p</i>", r"McNemar $p$", None)]),
     ]
-    trs = []
-    for idx, r in enumerate(rows):
-        ov = r["overall"]
-        pt = "---" if r["is_ours"] else fmt_p_tex(r["mcnemar_vs_ours"]["CSSR_rel"]["p"])
-        ph = "—" if r["is_ours"] else fmt_p_html(r["mcnemar_vs_ours"]["CSSR_rel"]["p"])
-        if r["is_ours"]:
-            tex.append(
-                f"\\textbf{{{r['tex_name']}}} & \\textbf{{{ov['LRS']:.2f}}} & \\textbf{{{fmt_ci(ov['LRS_ci'])}}} "
-                f"& {pm_tex(ov['z_hit'], 3)} & {pm_tex(ov['theta_out'], 2)} & {pm_tex(ov['v_out'], 2)} "
-                f"& \\textbf{{{ov['falls']}}} & {ov['rnet']} & \\textbf{{{ov['bms_pct']:.0f}\\%}} & --- \\\\"
-            )
-        else:
-            tex.append(
-                f"{r['tex_name']} & {ov['LRS']:.2f} & {fmt_ci(ov['LRS_ci'])} "
-                f"& {pm_tex(ov['z_hit'], 3)} & {pm_tex(ov['theta_out'], 2)} & {pm_tex(ov['v_out'], 2)} "
-                f"& {ov['falls']} & {ov['rnet']} & {ov['bms_pct']:.0f}\\% & {pt} \\\\"
-            )
-        tc = [c for c in ("first-body" if idx == 0 else "", "ours-row" if r["is_ours"] else "") if c]
-        b = "best " if r["is_ours"] else ""
-        trs.append(
-            f'<tr{cls_attr(tc)}>'
-            f'<td class="method-td">{r["html_name"]}</td>'
-            f'<td class="{b}grp-start">{ov["LRS"]:.2f}</td><td class="{b}grp-end">{fmt_ci(ov["LRS_ci"])}</td>'
-            f'<td class="grp-start">{pm_html(ov["z_hit"], 3)}</td><td>{pm_html(ov["theta_out"], 2)}</td><td class="grp-end">{pm_html(ov["v_out"], 2)}</td>'
-            f'<td class="{b}grp-start">{ov["falls"]}</td><td>{ov["rnet"]}</td><td class="{b}">{ov["bms_pct"]:.0f}%</td><td class="grp-end">{ph}</td></tr>'
-        )
+    rows: list[Row] = []
+    for run in [ours] + abl:
+        nh, nt = ablation_name(run, ours)
+        cells = []
+        for zk in ZONE_KEYS:
+            z = run["zones"].get(zk)
+            v = z["CSSR_rel"] if z else None
+            cells.append((f2(v), f2(v).replace("—", "---"), v))
+        ov = run["overall"]
+        cells.append((f2(ov["CSSR_rel"]), f2(ov["CSSR_rel"]), ov["CSSR_rel"]))
+        cells.append((fmt_ci(ov["CSSR_rel_ci"]), fmt_ci(ov["CSSR_rel_ci"]), None))
+        d = None if run["key"] == OURS_KEY else ov["CSSR_rel"] - ours["overall"]["CSSR_rel"]
+        cells.append((fmt_signed(d, 2), fmt_signed_tex(d, 2), None))
+        falls = sum((run["zones"][zk]["body_falls"] or 0) for zk in ABC1_KEYS if run["zones"].get(zk))
+        nets = sum((run["zones"][zk]["shuttle_net_hits"] or 0) for zk in ABC1_KEYS if run["zones"].get(zk))
+        cells.append((str(falls), str(falls), float(falls)))
+        cells.append((str(nets), str(nets), float(nets)))
+        bms = ov.get("bms_safe")
+        cells.append((f"{bms:.1f}%", f"{bms:.1f}\\%", bms))
+        m = mc_abl.get(run["key"], {}).get("CSSR_rel") if run["key"] != OURS_KEY else None
+        cells.append((fmt_p_html(m["p"]) if m else "—", fmt_p_tex(m["p"]) if m else "---", None))
+        rows.append(Row(nh, nt, cells, "ours" if run["key"] == OURS_KEY else "normal"))
 
-    tex.append(r"\midrule")
-    z_specs = [
-        ("zone_a_micro", "Ours --- Zone A ($[0,0.30)\\,\\mathrm{m}, N{=}128$)", "Ours — Zone A ([0, 0.30) m, <i>N</i> = 128)"),
-        ("zone_b_approach", "Ours --- Zone B ($[0.30,0.80)\\,\\mathrm{m}, N{=}128$)", "Ours — Zone B ([0.30, 0.80) m, <i>N</i> = 128)"),
-        ("zone_c1_extend", "Ours --- Zone C1 ($[0.80,1.25]\\,\\mathrm{m}, N{=}128$)", "Ours — Zone C1 ([0.80, 1.25] m, <i>N</i> = 128)"),
-        ("zone_c2_outer", "Ours --- Zone C2 ($(1.25,1.60]\\,\\mathrm{m}, N{=}128$)", "Ours — Zone C2 ((1.25, 1.60] m, <i>N</i> = 128)"),
-    ]
-    for zidx, (zk, zt, zh) in enumerate(z_specs):
-        z = ours["zones"][zk]
-        tex.append(
-            f"{zt} & {z['LRS']:.2f} & {fmt_ci(z['LRS_ci'])} "
-            f"& {pm_tex(z['z_hit'], 3)} & {pm_tex(z['theta_out'], 2)} & {pm_tex(z['v_out'], 2)} "
-            f"& {z['falls']} & {z['rnet']} & {z['bms_pct']:.0f}\\% & --- \\\\"
-        )
-        fc = ' class="ref-first"' if zidx == 0 else ""
-        trs.append(
-            f'<tr{fc}><td class="method-td">{zh}</td>'
-            f'<td class="grp-start">{z["LRS"]:.2f}</td><td class="grp-end">{fmt_ci(z["LRS_ci"])}</td>'
-            f'<td class="grp-start">{pm_html(z["z_hit"], 3)}</td><td>{pm_html(z["theta_out"], 2)}</td><td class="grp-end">{pm_html(z["v_out"], 2)}</td>'
-            f'<td class="grp-start">{z["falls"]}</td><td>{z["rnet"]}</td><td>{z["bms_pct"]:.0f}%</td><td class="grp-end">—</td></tr>'
-        )
-
-    ov0 = anchor["overall"]
-    tex.extend([
-        r"\midrule",
-        f"\\textit{{{anchor['tex_name']}}} & \\textit{{{ov0['LRS']:.2f}}} & \\textit{{{fmt_ci(ov0['LRS_ci'])}}} "
-        f"& \\textit{{{pm_tex(ov0['z_hit'], 3)}}} & \\textit{{{pm_tex(ov0['theta_out'], 2)}}} & \\textit{{{pm_tex(ov0['v_out'], 2)}}} "
-        f"& \\textit{{{ov0['falls']}}} & \\textit{{{ov0['rnet']}}} & \\textit{{{ov0['bms_pct']:.0f}\\%}} & --- \\\\",
-        r"\bottomrule",
-        r"\end{tabular}}",
-        r"\end{table*}",
-    ])
-    trs.append(
-        f'<tr class="ref-row ref-first last-row"><td class="method-td">{anchor["html_name"]}</td>'
-        f'<td class="grp-start">{ov0["LRS"]:.2f}</td><td class="grp-end">{fmt_ci(ov0["LRS_ci"])}</td>'
-        f'<td class="grp-start">{pm_html(ov0["z_hit"], 3)}</td><td>{pm_html(ov0["theta_out"], 2)}</td><td class="grp-end">{pm_html(ov0["v_out"], 2)}</td>'
-        f'<td class="grp-start">{ov0["falls"]}</td><td>{ov0["rnet"]}</td><td>{ov0["bms_pct"]:.0f}%</td><td class="grp-end">—</td></tr>'
-    )
-
-    html = f"""<!DOCTYPE html>
-<html><head><meta charset="utf-8"><style>{base_html_css()}</style></head>
-<body><div class="wrap"><div class="tbl-container">
-  <div class="caption">
-    <span class="cap-bold">Table 2&nbsp;&nbsp;Track A Tactical Return Quality, Physical Safety &amp; Paired Significance (<i>t</i> = 0 Simultaneous Zone-HighClear128, 16 kHz).</span>&nbsp;&nbsp;
-    <span class="cap-roman">Exact paired McNemar <i>p</i>-values compare each baseline vs. <b>Ours</b> on CSSR<sub>rel</sub> (<i>N</i> = 384).</span>
-  </div>
-  <table>
-    <thead>
-      <tr class="super">
-        <th rowspan="2" class="method-th">Method / Scope</th>
-        <th colspan="2" class="grp-blue has-cmid">Legal Return (Track A)</th>
-        <th colspan="3" class="grp-blue has-cmid">Attack Kinematics (Valid Hits)</th>
-        <th colspan="4" class="grp-amber has-cmid">Safety &amp; Paired Significance</th>
-      </tr>
-      <tr class="sub">
-        <th class="grp-start">LRS<span class="arr">&uarr;</span> (%)</th><th class="grp-end">95% CI</th>
-        <th class="grp-start"><i>z</i><sub>hit</sub><span class="arr">&uarr;</span> (m)</th><th>&theta;<sub>out</sub><span class="arr">&darr;</span> (&deg;)</th><th class="grp-end"><i>v</i><sub>out</sub><span class="arr">&uarr;</span> (m/s)</th>
-        <th class="grp-start">Falls<span class="arr">&darr;</span></th><th>Net<span class="arr">&darr;</span></th><th>BMS<span class="arr">&uarr;</span></th><th class="grp-end">McNemar <i>p</i></th>
-      </tr>
-    </thead>
-    <tbody>{"".join(trs)}</tbody>
-  </table>
-  <div class="footnote">All 3,200 simultaneous episodes achieve 100.0% BMS safety (peak &Sigma;12 leg torque &le; 288 Nm, &gt;230 Nm window &le; 40 ms). Safe braking abort (<i>d</i><sub>abort</sub> = 0.35 m at deadline) keeps unreachable trials in the denominator while cutting Zone C1/C2 body-landing falls by &gt;80%. Ours beats every baseline at <i>p</i> &le; 1.73&times;10<sup>&minus;5</sup> (CSSR<sub>rel</sub>) and <i>p</i> &le; 2.15&times;10<sup>&minus;14</sup> (LRS).</div>
-</div></div></body></html>"""
-    return "\n".join(tex) + "\n", html
+    title = f"Component Ablations of Ours ({facts['actor']}) on Held-Out HighClear128 (Relaxed Complete-5, exact {facts['khz']} kHz)."
+    text = (f"&Delta;: overall CSSR change vs. Ours full; exact two-sided McNemar <i>p</i> on CSSR<sub>rel</sub>, "
+            f"paired on identical trials (same serve, spawn and offset), <i>N</i> = {facts['n_abc1']}.")
+    parts = []
+    for run in abl:
+        m = mc_abl.get(run["key"], {}).get("CSSR_rel")
+        if m:
+            parts.append(f"{ablation_name(run, ours)[0]}: {m['b_ours_only']} trials won only by Ours vs. {m['c_base_only']} only by the ablation")
+    c2f = ours["zones"]["zone_c2_outer"]["body_falls"] if ours["zones"].get("zone_c2_outer") else None
+    foot = ("Discordant pairs (Ours-only / ablation-only successes): " + "; ".join(parts) + "." if parts else "")
+    if c2f is not None:
+        foot += f" Ours full records {c2f} body falls in Zone C2 (excluded from the A+B+C1 safety columns)."
+    missing = [k for k in ABLATION_KEYS if k not in {r['key'] for r in abl}]
+    if missing:
+        foot += " Pending runs (not yet available): " + ", ".join(missing).replace("_", "&#95;") + "."
+    return Table("2", title, text, "tab:exp1_sim_ablation", "Variant", groups, rows, foot.strip())
 
 
 # ---------------------------------------------------------------------------
-# TABLE 3: 41-Node (+3 Near-Net) Mirror-Paired Polar Anisotropy & Net Audit
+# TABLE 3 (polar41 anisotropy)
 # ---------------------------------------------------------------------------
 
-def build_table3(data: dict[str, Any]) -> tuple[str, str]:
-    p41 = data["polar41_eps"]
-    by_node = defaultdict(list)
-    for e in p41:
-        by_node[(round(float(e["d_xy_m"]), 2), round(float(e["spawn_phi_deg"]), 1))].append(e)
+DIR_NAMES = {0.0: "Right 0&deg;", 45.0: "45&deg;", 90.0: "Near-Net 90&deg;", 135.0: "135&deg;",
+             180.0: "Left 180&deg;", 225.0: "225&deg;", 270.0: "Rear 270&deg;", 315.0: "315&deg;"}
 
-    rays = [
-        (0.0, "Right-Court ($0^\\circ$, Left Strafe)", "Right-Court (0&deg;, Left Strafe)"),
-        (45.0, "Near-Net Right ($45^\\circ$)", "Near-Net Right (45&deg;)"),
-        (90.0, "Near-Net ($90^\\circ$, Backward Retreat)", "Near-Net (90&deg;, Backward Retreat)"),
-        (135.0, "Near-Net Left ($135^\\circ$)", "Near-Net Left (135&deg;)"),
-        (180.0, "Left-Court ($180^\\circ$, Right Strafe)", "Left-Court (180&deg;, Right Strafe)"),
-        (225.0, "Rear-Court Left ($225^\\circ$)", "Rear-Court Left (225&deg;)"),
-        (270.0, "Rear-Court ($270^\\circ$, Forward Approach)", "Rear-Court (270&deg;, Forward Approach)"),
-        (315.0, "Rear-Court Right ($315^\\circ$)", "Rear-Court Right (315&deg;)"),
+
+def polar_nodes(eps: list[dict[str, Any]]) -> dict[tuple[float, float], dict[str, Any]]:
+    by = defaultdict(list)
+    for e in eps:
+        by[(round(float(e["d_xy_m"]), 3), round(float(e["spawn_phi_deg"]), 1) % 360.0)].append(e)
+    out = {}
+    for k, v in by.items():
+        blocked = any(e.get("net_blocked") for e in v)
+        legal = [e for e in v if not e.get("net_blocked")]
+        kk = sum(1 for e in legal if e["CSSR_rel"])
+        out[k] = {"n": len(v), "n_legal": len(legal), "blocked": blocked and not legal,
+                  "k": kk, "pct": round(100.0 * kk / len(legal), 2) if legal else None,
+                  "zone_key": v[0]["zone_key"], "eps": legal}
+    return out
+
+
+def build_table3(polar: dict[str, Any] | None, facts) -> tuple[Table | None, dict[str, Any]]:
+    if polar is None:
+        return None, {}
+    eps = polar["episodes"]
+    nodes = polar_nodes(eps)
+    radii = sorted({r for r, _ in nodes if r > 0})
+    phis = sorted({p for r, p in nodes if r > 0})
+    zbp = polar["summary"].get("zone_bounds_m")
+    stats: dict[str, Any] = {"rings": []}
+    arr_u = '<span class="arr">&uarr;</span>'
+    dir_cols = [Col(DIR_NAMES.get(p, f"{p:.0f}&deg;"), rf"${p:.0f}^\circ$") for p in phis]
+    groups = [
+        Group("Matched-Serve CSSR<sub>rel</sub> (%) by Spawn Direction &phi;", r"Matched-Serve $\mathrm{CSSR}_{\mathrm{rel}}$ (\%) by Spawn Direction $\phi$", "blue", dir_cols),
+        Group("Ring Summary", "Ring Summary", "amber",
+              [Col(f"Mean{arr_u}", r"Mean$\uparrow$", None), Col("&Delta;<sub>L&ndash;R</sub>", r"$\Delta_{\mathrm{L-R}}$", None),
+               Col("&Delta;<sub>Rear&minus;Near</sub>", r"$\Delta_{\mathrm{Rear-Near}}$", None), Col("Legal <i>N</i>", r"Legal $N$", None)]),
     ]
-    radii_cols = [0.20, 0.37, 0.55, 0.95, 1.25, 1.55]
-
-    tex = [
-        r"\begin{table*}[t]",
-        r"\centering",
-        r"\caption{\textbf{\textsf{41-Node (+3 Near-Net) Mirror-Paired Polar Reachability \& Directional Anisotropy Audit (Ours Simultaneous, $N{=}1{,}408$, $16\,\mathrm{kHz}$).}}\quad Every legal own-half node runs the exact same $32$ strictly left-right mirror-paired \texttt{HighClear} serves ($\bar{y}_{\mathrm{hit}}{=}0.000\,\mathrm{m}$); nodes with $x_{\mathrm{spawn}}{>}1.195\,\mathrm{m}$ cross the physical $x{=}1.50\,\mathrm{m}$ net plane and are explicitly marked \textit{Net}.}",
-        r"\label{tab:exp1_sim_polar_anisotropy}",
-        r"\setlength{\tabcolsep}{4.6pt}",
-        r"\renewcommand{\arraystretch}{1.15}",
-        r"\resizebox{\textwidth}{!}{%",
-        r"\begin{tabular}{@{}lcccccccccc@{}}",
-        r"\toprule",
-        r"\multirow{2}{*}{\rule{0pt}{2.4ex}Spawn Ray ($\phi$, Court-Plane Offset)} "
-        r"& \multicolumn{6}{c}{\textcolor{ZoneBlue}{\textsf{\textbf{Matched-Serve $\mathrm{CSSR}_{\mathrm{rel}}$ (\%) by Radius}}}} "
-        r"& \multicolumn{4}{c}{\textcolor{SummaryAmber}{\textsf{\textbf{Legal-Node Summary}}}} \\",
-        r"\cmidrule(lr){2-7} \cmidrule(lr){8-11}",
-        r"& $0.20\,\mathrm{m}$ & $0.37\,\mathrm{m}$ & $0.55\,\mathrm{m}$ & $0.95\,\mathrm{m}$ & $1.25\,\mathrm{m}$ & $1.55\,\mathrm{m}$ "
-        r"& AHR$\uparrow$ & LRS$\uparrow$ & CSSR$\uparrow$ & BMS$\uparrow$ \\",
-        r"\midrule",
-    ]
-    trs = []
-    # Find column maxima on legal nodes
-    col_max = {}
-    for rc in radii_cols:
-        vals = []
-        for phi, _, _ in rays:
-            sub = by_node.get((rc, phi))
-            if sub and not sub[0]["net_blocked"]:
-                vals.append(100.0 * sum(e["CSSR_rel"] for e in sub) / len(sub))
-        col_max[rc] = max(vals) if vals else 0.0
-
-    for idx, (phi, tlbl, hlbl) in enumerate(rays):
-        is_fwd = (phi == 270.0)
-        leg_eps = []
-        t_cells, h_cells = [], []
-        for ci, rc in enumerate(radii_cols):
-            sub = by_node.get((rc, phi))
-            gcls = "grp-start" if ci == 0 else ("grp-end" if ci == len(radii_cols) - 1 else "")
-            if not sub:
-                t_cells.append("---")
-                h_cells.append(f'<td class="muted {gcls}">—</td>')
-            elif sub[0]["net_blocked"]:
-                t_cells.append(r"\textit{Net}")
-                h_cells.append(f'<td class="muted {gcls}">Net</td>')
+    rows: list[Row] = []
+    zl = {"zone_a": "A", "zone_b": "B", "zone_c1": "C1", "zone_c2": "C2", "center": "—"}
+    for ri, r in enumerate(radii):
+        cells = []
+        legal_eps = []
+        for p in phis:
+            nd = nodes.get((r, p))
+            if nd is None:
+                cells.append(("—", "---", None))
+            elif nd["blocked"]:
+                cells.append(("Net", r"\textit{Net}", None))
             else:
-                leg_eps.extend(sub)
-                pct = 100.0 * sum(e["CSSR_rel"] for e in sub) / len(sub)
-                bflag = is_best(pct, col_max[rc])
-                t_cells.append(f"\\textbf{{{pct:.1f}}}" if bflag else f"{pct:.1f}")
-                cls = " ".join(c for c in ("best" if bflag else "", gcls) if c)
-                h_cells.append(f'<td{cls_attr(cls)}>{pct:.1f}</td>')
-
-        ahr = 100.0 * sum(e["AHR"] for e in leg_eps) / len(leg_eps)
-        lrs = 100.0 * sum(e["LRS"] for e in leg_eps) / len(leg_eps)
-        rel = 100.0 * sum(e["CSSR_rel"] for e in leg_eps) / len(leg_eps)
-        bms = 100.0 * sum(e["bms_safe"] for e in leg_eps) / len(leg_eps)
-        row_lbl_t = f"\\textbf{{{tlbl}}}" if is_fwd else tlbl
-        tex.append(f"{row_lbl_t} & " + " & ".join(t_cells) + f" & {ahr:.1f} & {lrs:.1f} & {rel:.1f} & {bms:.0f}\\% \\\\")
-
-        tr_cls = " ".join(c for c in ("first-body" if idx == 0 else "", "ours-row" if is_fwd else "") if c)
-        trs.append(
-            f'<tr{cls_attr(tr_cls)}>'
-            f'<td class="method-td">{hlbl}</td>{"".join(h_cells)}'
-            f'<td class="grp-start">{ahr:.1f}</td><td>{lrs:.1f}</td>'
-            f'<td class="{"best" if is_fwd else ""}">{rel:.1f}</td><td class="grp-end">{bms:.0f}%</td></tr>'
-        )
-
-    # Center anchor row (r = 0.00 m, N = 32)
-    c_eps = by_node[(0.0, 0.0)]
-    c_ahr = 100.0 * sum(e["AHR"] for e in c_eps) / len(c_eps)
-    c_lrs = 100.0 * sum(e["LRS"] for e in c_eps) / len(c_eps)
-    c_rel = 100.0 * sum(e["CSSR_rel"] for e in c_eps) / len(c_eps)
-    tex.extend([
-        r"\midrule",
-        f"\\textit{{Center Takeoff Anchor ($r{{=}}0.00\\,\\mathrm{{m}}$, $N{{=}}32$)}} & "
-        + " & ".join(["---"] * 6)
-        + f" & \\textit{{{c_ahr:.1f}}} & \\textit{{{c_lrs:.1f}}} & \\textit{{{c_rel:.1f}}} & \\textit{{100\\%}} \\\\",
-        r"\bottomrule",
-        r"\end{tabular}}",
-        r"\end{table*}",
-    ])
-    trs.append(
-        f'<tr class="ref-row ref-first last-row"><td class="method-td">Center Takeoff Anchor (<i>r</i> = 0.00 m, <i>N</i> = 32)</td>'
-        f'<td class="grp-start">—</td><td>—</td><td>—</td><td>—</td><td>—</td><td class="grp-end">—</td>'
-        f'<td class="grp-start">{c_ahr:.1f}</td><td>{c_lrs:.1f}</td><td>{c_rel:.1f}</td><td class="grp-end">100%</td></tr>'
-    )
-
-    html = f"""<!DOCTYPE html>
-<html><head><meta charset="utf-8"><style>{base_html_css()}</style></head>
-<body><div class="wrap"><div class="tbl-container">
-  <div class="caption">
-    <span class="cap-bold">Table 3&nbsp;&nbsp;41-Node (+3 Near-Net) Mirror-Paired Polar Reachability &amp; Anisotropy Audit (Ours Simultaneous, <i>N</i> = 1,408, 16 kHz).</span>&nbsp;&nbsp;
-    <span class="cap-roman">Identical 32 mirror-paired HighClear serves per legal node; <i>Net</i> denotes physical cross-net obstruction (<i>x</i> &gt; 1.50 m).</span>
-  </div>
-  <table>
-    <thead>
-      <tr class="super">
-        <th rowspan="2" class="method-th">Spawn Ray (&phi;, Court-Plane Offset)</th>
-        <th colspan="6" class="grp-blue has-cmid">Matched-Serve CSSR<sub>rel</sub> (%) by Radius</th>
-        <th colspan="4" class="grp-amber has-cmid">Legal-Node Summary</th>
-      </tr>
-      <tr class="sub">
-        <th class="grp-start">0.20 m</th><th>0.37 m</th><th>0.55 m</th><th>0.95 m</th><th>1.25 m</th><th class="grp-end">1.55 m</th>
-        <th class="grp-start">AHR<span class="arr">&uarr;</span></th><th>LRS<span class="arr">&uarr;</span></th><th>CSSR<span class="arr">&uarr;</span></th><th class="grp-end">BMS<span class="arr">&uarr;</span></th>
-      </tr>
-    </thead>
-    <tbody>{"".join(trs)}</tbody>
-  </table>
-  <div class="footnote">Rear-Court Spawn (270&deg;, Forward Approach) sustains 56.2% CSSR at 0.95 m and 28.1% at 1.25 m before decaying to 0.0% at 1.55 m (Zone C2), directly reflecting the quadruped forward trot envelope (0.76 m/s) vs. lateral strafe (0.33 m/s) and backward retreat (0.48 m/s). All 1,088 legal trials achieve 100% BMS safety and only 4 robot net faults (0.37%).</div>
-</div></div></body></html>"""
-    return "\n".join(tex) + "\n", html
-
-
-# ---------------------------------------------------------------------------
-# TABLE 4: Contract Diagnosis — Sequential Exp. 1A vs Simultaneous t=0
-# ---------------------------------------------------------------------------
-
-def build_table4(data: dict[str, Any]) -> tuple[str, str]:
-    lm5 = data["legacy_m5"]
-    lm1 = data["legacy_m1"]
-    rm = {r["key"]: r for r in data["rows"]}
-
-    def g_leg(d: dict[str, Any], zk: str) -> float:
-        return float(d["by_zone"][zk]["overall"]["track_b"]["CSSR_rel"]["pct"])
-
-    def g_leg_ov(d: dict[str, Any]) -> tuple[float, list[float]]:
-        tb = d["overall"]["track_b"]["CSSR_rel"]
-        return float(tb["pct"]), tb["ci95"]
-
-    m5_ov, m5_ci = g_leg_ov(lm5)
-    m1_ov, m1_ci = g_leg_ov(lm1)
-
-    rows_cmp = [
-        ("Exp. 1A (Sequential Pre-Pos.)", "Static Jump (No-Move)",
-         g_leg(lm1, "zone_a_micro"), g_leg(lm1, "zone_b_approach"), g_leg(lm1, "zone_c1_extend"), None, m1_ov, m1_ci, "Flat-arc FIXED128; no walk"),
-        ("Exp. 1A (Sequential Pre-Pos.)", "Prior M5 (2.0 s Run-In Bridge)",
-         g_leg(lm5, "zone_a_micro"), g_leg(lm5, "zone_b_approach"), g_leg(lm5, "zone_c1_extend"), None, m5_ov, m5_ci, "Wait-then-launch plateau"),
-        ("Exp. 1B (Simultaneous t = 0)", "Prior M5 (2.0 s Run-In Bridge)",
-         rm["M_m5_2s_bridge"]["zones"]["zone_a_micro"]["CSSR_rel"],
-         rm["M_m5_2s_bridge"]["zones"]["zone_b_approach"]["CSSR_rel"],
-         rm["M_m5_2s_bridge"]["zones"]["zone_c1_extend"]["CSSR_rel"],
-         rm["M_m5_2s_bridge"]["zones"]["zone_c2_outer"]["CSSR_rel"],
-         rm["M_m5_2s_bridge"]["overall"]["CSSR_rel"], rm["M_m5_2s_bridge"]["overall"]["CSSR_rel_ci"],
-         "2.0 s bridge misses live clock"),
-        ("Exp. 1B (Simultaneous t = 0)", "Static Jump (No-Move)",
-         rm["M_static_jump"]["zones"]["zone_a_micro"]["CSSR_rel"],
-         rm["M_static_jump"]["zones"]["zone_b_approach"]["CSSR_rel"],
-         rm["M_static_jump"]["zones"]["zone_c1_extend"]["CSSR_rel"],
-         rm["M_static_jump"]["zones"]["zone_c2_outer"]["CSSR_rel"],
-         rm["M_static_jump"]["overall"]["CSSR_rel"], rm["M_static_jump"]["overall"]["CSSR_rel_ci"],
-         "Zero reach beyond Zone A"),
-        ("Exp. 1B (Simultaneous t = 0)", "Ours (Fast Bridge + Causal Handoff)",
-         rm["M_ours_sim"]["zones"]["zone_a_micro"]["CSSR_rel"],
-         rm["M_ours_sim"]["zones"]["zone_b_approach"]["CSSR_rel"],
-         rm["M_ours_sim"]["zones"]["zone_c1_extend"]["CSSR_rel"],
-         rm["M_ours_sim"]["zones"]["zone_c2_outer"]["CSSR_rel"],
-         rm["M_ours_sim"]["overall"]["CSSR_rel"], rm["M_ours_sim"]["overall"]["CSSR_rel_ci"],
-         "True physical decay (d=0: 67.2%)"),
-    ]
-
-    tex = [
-        r"\begin{table*}[t]",
-        r"\centering",
-        r"\caption{\textbf{\textsf{Evaluation Contract Diagnosis: Sequential Pre-Positioning (Exp.~1A) vs.\ Simultaneous $t{=}0$ Launch \& Move (Exp.~1B-HighClear, $16\,\mathrm{kHz}$).}}\quad Decoupling locomotion from ball flight produces a flat plateau and hides the rigid $2.0\,\mathrm{s}$ bridge failure ($85.68\% \to 0.00\%$); simultaneous $t{=}0$ launch recovers the true physical distance-decay envelope.}",
-        r"\label{tab:exp1_contract_diagnosis}",
-        r"\setlength{\tabcolsep}{4.8pt}",
-        r"\renewcommand{\arraystretch}{1.15}",
-        r"\resizebox{\textwidth}{!}{%",
-        r"\begin{tabular}{@{}llccccccl@{}}",
-        r"\toprule",
-        r"\multirow{2}{*}{\rule{0pt}{2.4ex}Contract} & \multirow{2}{*}{\rule{0pt}{2.4ex}Method} "
-        r"& \multicolumn{4}{c}{\textcolor{ZoneBlue}{\textsf{\textbf{Spatial Zone $\mathrm{CSSR}_{\mathrm{rel}}$ (\%)}}}} "
-        r"& \multicolumn{3}{c}{\textcolor{SummaryAmber}{\textsf{\textbf{Overall A+B+C1 ($N=384$) \& Physical Regime}}}} \\",
-        r"\cmidrule(lr){3-6} \cmidrule(lr){7-9}",
-        r"& & Zone A & Zone B & Zone C1 & Zone C2 & CSSR$\uparrow$ & 95\% CI & Key Diagnostic Finding \\",
-        r"\midrule",
-    ]
-    trs = []
-    for idx, (ct, mt, za, zb, zc1, zc2, ov, ci, note) in enumerate(rows_cmp):
-        is_o = "Ours" in mt
-        if idx == 2:
-            tex.append(r"\midrule")
-        c2_t = "---" if zc2 is None else f"{zc2:.2f}"
-        c2_h = "—" if zc2 is None else f"{zc2:.2f}"
-        if is_o:
-            tex.append(f"\\textbf{{{ct}}} & \\textbf{{{mt}}} & \\textbf{{{za:.2f}}} & \\textbf{{{zb:.2f}}} & \\textbf{{{zc1:.2f}}} & \\textbf{{{c2_t}}} & \\textbf{{{ov:.2f}}} & \\textbf{{{fmt_ci(ci)}}} & \\textbf{{{note}}} \\\\")
+                legal_eps += nd["eps"]
+                cells.append((f"{nd['pct']:.1f}", f"{nd['pct']:.1f}", nd["pct"]))
+        # best-in-row bolding handled manually (row-wise max)
+        vals = [c[2] for c in cells if c[2] is not None]
+        if len(vals) > 1 and max(vals) > min(vals):
+            mx = max(vals)
+            cells = [(f"<b>{h}</b>", rf"\textbf{{{t}}}", None) if v is not None and abs(v - mx) < 1e-9 else (h, t, None) for h, t, v in cells]
         else:
-            tex.append(f"{ct} & {mt} & {za:.2f} & {zb:.2f} & {zc1:.2f} & {c2_t} & {ov:.2f} & {fmt_ci(ci)} & {note} \\\\")
-        tcls = [c for c in ("first-body" if idx == 0 else "", "ref-first" if idx == 2 else "", "ours-row last-row" if is_o else "") if c]
-        b = "best " if is_o else ""
-        trs.append(
-            f'<tr{cls_attr(tcls)}>'
-            f'<td class="method-td">{ct}</td><td class="method-td">{mt}</td>'
-            f'<td class="{b}grp-start">{za:.2f}</td><td class="{b}">{zb:.2f}</td><td class="{b}">{zc1:.2f}</td><td class="{b}grp-end">{c2_h}</td>'
-            f'<td class="{b}grp-start">{ov:.2f}</td><td class="{b}">{fmt_ci(ci)}</td><td class="method-td grp-end">{note}</td></tr>'
-        )
-    tex.extend([r"\bottomrule", r"\end{tabular}}", r"\end{table*}"])
+            cells = [(h, t, None) for h, t, v in cells]
+        n_leg = len(legal_eps)
+        mean = 100.0 * sum(1 for e in legal_eps if e["CSSR_rel"]) / n_leg if n_leg else None
+        # left-right mirror: right side cos(phi) > 0  <->  mirror 180 - phi
+        diffs, pairs = [], []
+        for p in phis:
+            if math.cos(math.radians(p)) > 1e-9:
+                q = (180.0 - p) % 360.0
+                a, b = nodes.get((r, p)), nodes.get((r, q))
+                if a and b and not a["blocked"] and not b["blocked"]:
+                    diffs.append(a["pct"] - b["pct"])
+                    pairs.append((p, q, a["pct"], b["pct"]))
+        dlr = sum(diffs) / len(diffs) if diffs else None
+        f_, b_ = nodes.get((r, 270.0)), nodes.get((r, 90.0))
+        dfb = (f_["pct"] - b_["pct"]) if (f_ and b_ and not f_["blocked"] and not b_["blocked"]) else None
+        fb_note = "Net" if (b_ and b_["blocked"]) else None
+        zk = next((nodes[(r, p)]["zone_key"] for p in phis if (r, p) in nodes), "?")
+        cells += [
+            (f2(mean, 1), f2(mean, 1), None),
+            (fmt_signed(dlr, 1), fmt_signed_tex(dlr, 1), None),
+            (fb_note or fmt_signed(dfb, 1), r"\textit{Net}" if fb_note else fmt_signed_tex(dfb, 1), None),
+            (str(n_leg), str(n_leg), None),
+        ]
+        rows.append(Row(f"<i>r</i> = {r:.2f} m (Zone {zl.get(zk, zk)})", rf"$r{{=}}{r:.2f}\,\mathrm{{m}}$ (Zone {zl.get(zk, zk)})", cells))
+        stats["rings"].append({"r_m": r, "zone_key": zk, "by_phi": {str(p): (None if nodes.get((r, p)) is None or nodes[(r, p)]["blocked"] else nodes[(r, p)]["pct"]) for p in phis},
+                               "blocked_phi": [p for p in phis if nodes.get((r, p)) and nodes[(r, p)]["blocked"]],
+                               "mean_legal": mean, "n_legal": n_leg, "delta_lr_mean_pp": dlr, "lr_pairs": pairs,
+                               "delta_rear270_minus_near90_pp": dfb})
+    c = nodes.get((0.0, 0.0)) or next((v for (rr, _), v in nodes.items() if rr == 0.0), None)
+    if c:
+        cells = [("—", "---", None)] * len(phis) + [(f2(c["pct"], 1), f2(c["pct"], 1), None), ("—", "---", None), ("—", "---", None), (str(c["n_legal"]), str(c["n_legal"]), None)]
+        rows.append(Row(f"Takeoff anchor (<i>r</i> = 0, <i>N</i> = {c['n_legal']})", rf"Takeoff anchor ($r{{=}}0$, $N{{=}}{c['n_legal']}$)", cells, "ref", sep_before=True))
+        stats["center"] = {"pct": c["pct"], "n": c["n_legal"]}
+    n_tot, n_blk = len(eps), sum(1 for e in eps if e.get("net_blocked"))
+    n_srv = len({e["case_id"] for e in eps})
+    stats.update({"n_total": n_tot, "n_blocked": n_blk, "n_legal": n_tot - n_blk, "n_nodes": len(nodes), "n_serves": n_srv,
+                  "radii": radii, "phis": phis,
+                  "bms_legal_pct": round(100.0 * sum(1 for e in eps if not e.get("net_blocked") and e.get("bms_safe")) / max(1, n_tot - n_blk), 2),
+                  "falls_legal": sum(1 for e in eps if not e.get("net_blocked") and e.get("body_landing"))})
+    # Blocked threshold (data-driven): smallest blocked spawn x vs. largest legal spawn x
+    bx = [e["start_xy_m"][0] for e in eps if e.get("net_blocked")]
+    lx = [e["start_xy_m"][0] for e in eps if not e.get("net_blocked")]
+    title = (f"Polar Reachability &amp; Directional Anisotropy of Ours ({step_name(polar['summary'].get('actor_ckpt'))}, "
+             f"{stats['n_nodes']} nodes &times; {n_srv} mirror-paired serves, <i>N</i> = {n_tot:,}, {facts['khz']} kHz).")
+    text = ("&phi; = robot initial position relative to the takeoff anchor (90&deg;: near-net spawn, 270&deg;: rear-court spawn). "
+            "<b>Bold</b>: best direction per ring; <i>Net</i>: spawn node blocked by the physical net.")
+    foot = (f"&Delta;<sub>L&ndash;R</sub> = mean signed CSSR difference between left-right mirror nodes "
+            f"(right-court side &minus; left-court side over legal pairs; 0&deg;/180&deg;, 45&deg;/135&deg;, 315&deg;/225&deg;); "
+            f"&Delta;<sub>Rear&minus;Near</sub> = CSSR(270&deg;) &minus; CSSR(90&deg;), i.e. forward-approach front vs. backward-retreat back. "
+            f"{n_blk} of {n_tot} trials ({n_blk // max(1, n_srv)} nodes) lie beyond the legal net-safe spawn bound"
+            + (f" (blocked spawn <i>x</i> &ge; {min(bx):.3f} m, legal <i>x</i> &le; {max(lx):.3f} m; net plane at <i>x</i> = 1.50 m)" if bx and lx else "")
+            + f" and count as 0% reachable. Legal trials: {stats['bms_legal_pct']:.1f}% BMS-safe, {stats['falls_legal']} body falls."
+            + (f" Polar ring zones use bounds {', '.join(fmt_b(x) for x in zbp)} m." if zbp else ""))
+    return Table("3", title, text, "tab:exp1_sim_polar_anisotropy", "Ring radius", groups, rows, foot), stats
 
-    html = f"""<!DOCTYPE html>
-<html><head><meta charset="utf-8"><style>{base_html_css()}</style></head>
-<body><div class="wrap"><div class="tbl-container">
-  <div class="caption">
-    <span class="cap-bold">Table 4&nbsp;&nbsp;Evaluation Contract Diagnosis: Sequential Pre-Positioning (Exp. 1A) vs. Simultaneous <i>t</i> = 0 Launch &amp; Move (Exp. 1B-HighClear, 16 kHz).</span>
-  </div>
-  <table>
-    <thead>
-      <tr class="super">
-        <th rowspan="2" class="method-th">Contract</th>
-        <th rowspan="2" class="method-th">Method</th>
-        <th colspan="4" class="grp-blue has-cmid">Spatial Zone CSSR<sub>rel</sub> (%)</th>
-        <th colspan="3" class="grp-amber has-cmid">Overall A+B+C1 (<i>N</i> = 384) &amp; Physical Regime</th>
-      </tr>
-      <tr class="sub">
-        <th class="grp-start">Zone A</th><th>Zone B</th><th>Zone C1</th><th class="grp-end">Zone C2</th>
-        <th class="grp-start">CSSR<span class="arr">&uarr;</span></th><th>95% CI</th><th class="grp-end" style="text-align:left;padding-left:6px;">Key Diagnostic Finding</th>
-      </tr>
-    </thead>
-    <tbody>{"".join(trs)}</tbody>
-  </table>
-  <div class="footnote">Under Sequential Pre-Positioning (Exp. 1A), the robot first reaches 4.1 mm staging before ball launch, flattening Zones A/B/C1 into 85.94% / 85.94% / 85.16%. Switching to physically self-consistent <i>t</i> = 0 simultaneous launch immediately exposes the 2.0 s rigid bridge collapse (85.68% &rarr; 0.00%) while revealing our real-time dynamic envelope (d=0: 67.19% &rarr; Zone A: 59.38% &rarr; Zone B: 32.81% &rarr; Zone C1: 6.25% &rarr; Zone C2: 0.78%).</div>
-</div></div></body></html>"""
-    return "\n".join(tex) + "\n", html
 
+# ---------------------------------------------------------------------------
+# TABLE 4 (version progression)
+# ---------------------------------------------------------------------------
 
-def export_csv(data: dict[str, Any], mode: str, out_csv: Path) -> None:
-    tsr_k, srr_k, cssr_k, ci_k = f"TSR_{mode}", f"SRR_{mode}", f"CSSR_{mode}", f"CSSR_{mode}_ci"
-    hdr = [
-        "Method",
-        "ZoneA_AHR", "ZoneA_TSR", "ZoneA_SRR", "ZoneA_CSSR",
-        "ZoneB_AHR", "ZoneB_TSR", "ZoneB_SRR", "ZoneB_CSSR",
-        "ZoneC1_AHR", "ZoneC1_TSR", "ZoneC1_SRR", "ZoneC1_CSSR",
-        "ZoneC2_CSSR",
-        "Overall_ABC1_AHR", "Overall_ABC1_TSR", "Overall_ABC1_SRR", "Overall_ABC1_CSSR", "Overall_ABC1_CI95",
+def build_table4(versions: list[dict[str, Any]], facts) -> Table:
+    arr_u = '<span class="arr">&uarr;</span>'
+    groups = [
+        Group("Configuration", "Configuration", "blue",
+              [Col("Actor", "Actor", None), Col("Locomotion / Bridge", "Locomotion / Bridge", None), Col("Zone bounds (m)", "Zone bounds (m)", None)]),
+        Group("CSSR<sub>rel</sub> (%) by Zone", r"$\mathrm{CSSR}_{\mathrm{rel}}$ (\%) by Zone", "blue",
+              [Col(f"<i>d</i> = 0{arr_u}", r"$d{=}0\uparrow$"), Col(f"A{arr_u}", r"A$\uparrow$"), Col(f"B{arr_u}", r"B$\uparrow$"),
+               Col(f"C1{arr_u}", r"C1$\uparrow$"), Col(f"C2{arr_u}", r"C2$\uparrow$")]),
+        Group("Overall A+B+C1", "Overall A+B+C1", "amber",
+              [Col(f"CSSR{arr_u}", r"CSSR$\uparrow$"), Col("95% CI", r"95\% CI", None), Col("<i>p</i> vs. final", r"$p$ vs.\ final", None)]),
     ]
-    with out_csv.open("w", newline="") as f:
+    final = versions[-1]
+    rows = []
+    for v in versions:
+        r = v["run"]
+        m = r["meta"]
+        zb = v["zb"]
+        loco = ckpt_short(m.get("loco_ckpt"))
+        brg = ckpt_short(m.get("bridge_ckpt"))
+        lb = f"{loco} / {brg}".replace("_", " ")
+        zbs = ", ".join(fmt_b(x) for x in zb if not math.isnan(x)) if zb else "?"
+        cells = [(step_name(m.get("actor_ckpt")), step_name(m.get("actor_ckpt")), None), (lb, lb, None), (zbs, zbs, None)]
+        d0 = v["anchor"]["overall_all"]["CSSR_rel"] if v["anchor"] else None
+        cells.append((f2(d0), f2(d0).replace("—", "---"), d0))
+        for zk in ZONE_KEYS:
+            z = r["zones"].get(zk)
+            val = z["CSSR_rel"] if z else None
+            cells.append((f2(val), f2(val).replace("—", "---"), val))
+        ov = r["overall"]
+        cells.append((f2(ov["CSSR_rel"]), f2(ov["CSSR_rel"]), ov["CSSR_rel"]))
+        cells.append((fmt_ci(ov["CSSR_rel_ci"]), fmt_ci(ov["CSSR_rel_ci"]), None))
+        mcv = v.get("mc_vs_final")
+        if v is final:
+            cells.append(("—", "---", None))
+        elif mcv and mcv["pair_mismatch"] == 0:
+            cells.append((fmt_p_html(mcv["p"]), fmt_p_tex(mcv["p"]), None))
+        else:
+            cells.append(("n/a", "n/a", None))
+        tag = v["tag"]
+        name = f"{tag} final" if v is final else (f"{tag} legacy" if tag == "v1" else tag)
+        rows.append(Row(name, name, cells, "ours" if v is final else "normal"))
+    title = f"Version Progression of the Simultaneous Jump-Smash Stack on Held-Out HighClear128 (Relaxed Complete-5, {facts['khz']} kHz)."
+    text = "<i>p</i>: exact paired McNemar vs. final on A+B+C1 (only where the trial sets are identical)."
+    notes = []
+    for v in versions:
+        if v.get("mc_vs_final") and v["mc_vs_final"]["pair_mismatch"] > 0:
+            notes.append(f"{v['tag']} used different zone bounds ({', '.join(fmt_b(x) for x in v['zb'])} m), so its zones are not directly comparable and no paired test is reported")
+        if v["anchor"] and v["anchor"]["meta"].get("actor_ckpt") != v["run"]["meta"].get("actor_ckpt"):
+            notes.append(f"{v['tag']} <i>d</i> = 0 row was evaluated with a different actor checkpoint ({step_name(v['anchor']['meta'].get('actor_ckpt'))}, {Path(v['anchor']['meta'].get('actor_ckpt')).stem.replace('_', '&#95;')})")
+    foot = ("; ".join(notes) + ".") if notes else ""
+    return Table("4", title, text, "tab:exp1_sim_version_progression", "Version", groups, rows, foot)
+
+
+# ---------------------------------------------------------------------------
+# CSV exports
+# ---------------------------------------------------------------------------
+
+def export_main_csv(rows, anchor, mode: str, path: Path) -> None:
+    tsr, srr, cssr = f"TSR_{mode}", f"SRR_{mode}", f"CSSR_{mode}"
+    hdr = ["Method", "RunDir"]
+    for zk in ABC1_KEYS:
+        z = ZONE_SHORT[zk]
+        hdr += [f"Zone{z}_AHR", f"Zone{z}_TSR", f"Zone{z}_SRR", f"Zone{z}_CSSR"]
+    hdr += ["ZoneC2_CSSR", "Overall_ABC1_AHR", "Overall_ABC1_TSR", "Overall_ABC1_SRR", "Overall_ABC1_CSSR", "Overall_ABC1_CI95"]
+    with path.open("w", newline="") as f:
         w = csv.writer(f)
         w.writerow(hdr)
-        for r in data["rows"]:
-            row = [r["html_name"]]
-            for zk in ("zone_a_micro", "zone_b_approach", "zone_c1_extend"):
-                z = r["zones"][zk]
-                row.extend([z["AHR"], z[tsr_k], z[srr_k], z[cssr_k]])
-            row.append(r["zones"]["zone_c2_outer"][cssr_k])
+        for r in rows:
+            row = [re.sub(r"<[^>]+>", "", r["html_name"]), r["key"]]
+            for zk in ABC1_KEYS:
+                z = r["zones"].get(zk) or {}
+                row += [z.get("AHR"), z.get(tsr), z.get(srr), z.get(cssr)]
+            row.append((r["zones"].get("zone_c2_outer") or {}).get(cssr))
             ov = r["overall"]
-            row.extend([ov["AHR"], ov[tsr_k], ov[srr_k], ov[cssr_k], fmt_ci(ov[ci_k])])
+            row += [ov["AHR"], ov[tsr], ov[srr], ov[cssr], fmt_ci(ov[f"{cssr}_ci"])]
             w.writerow(row)
-        ov0 = data["anchor"]["overall"]
-        w.writerow(["Ours Simultaneous Anchor (d=0, N=128)"] + [""] * 13 + [ov0["AHR"], ov0[tsr_k], ov0[srr_k], ov0[cssr_k], fmt_ci(ov0[ci_k])])
+        if anchor:
+            ov0 = anchor["overall_all"]
+            w.writerow([f"Ours Anchor Reference (d=0, N={ov0['n']})", ANCHOR_KEY] + [""] * 13 +
+                       [ov0["AHR"], ov0[tsr], ov0[srr], ov0[cssr], fmt_ci(ov0[f"{cssr}_ci"])])
+
+
+def table_to_csv(tbl: Table, path: Path) -> None:
+    def clean(s: str) -> str:
+        s = re.sub(r"<[^>]+>", "", s)
+        for a, b in (("&deg;", "deg"), ("&minus;", "-"), ("&plusmn;", "+-"), ("&times;", "x"), ("&Delta;", "Delta"),
+                     ("&ndash;", "-"), ("&phi;", "phi"), ("&uarr;", ""), ("&darr;", ""), ("&amp;", "&"), ("&#95;", "_"), ("—", "")):
+            s = s.replace(a, b)
+        return s.strip()
+    with path.open("w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow([clean(tbl.method_header)] + [clean(f"{g.html}: {c.html}") for g in tbl.groups for c in g.cols])
+        for r in tbl.rows:
+            w.writerow([clean(r.name_html)] + [clean(h) for h, _, _ in r.cells])
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+def strip_eps(d: Any) -> Any:
+    if isinstance(d, dict):
+        return {k: strip_eps(v) for k, v in d.items() if k not in ("_eps", "eps", "episodes")}
+    if isinstance(d, list):
+        return [strip_eps(x) for x in d]
+    return d
 
 
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    data = load_simultaneous_data()
+    produced: list[Path] = []
 
-    # 1. Table 1 (Relaxed Complete-5)
-    t1r_tex = build_table1_latex(data, "rel", "Comparison across spatial offset zones under simultaneous $t{=}0$ launch (Relaxed Complete-5, \\%).", "tab:exp1_sim_zone_relaxed")
-    (OUT_DIR / "table1_exp1_zone_relaxed.tex").write_text(t1r_tex, encoding="utf-8")
-    t1r_html = build_table1_html(
-        data, "rel",
-        "Table 1 (Relaxed)&nbsp;&nbsp;Comparison across spatial offset zones under simultaneous <i>t</i> = 0 launch (Zone-HighClear128, Relaxed Complete-5, %).",
-        "All metrics (%) evaluated at exact 16 kHz (<i>dt</i> = 6.25&times;10<sup>&minus;5</sup> s) on unified 21.4696 kg Go2+PiPER under simultaneous <i>t</i> = 0 HighClear launch (<i>T</i><sub>flight</sub> &isin; [2.14, 2.36] s) and robot start from rest (<i>v</i><sub>0</sub> = 0), with 0.04 s causal EKF trajectory lock and safe braking abort (<i>d</i><sub>abort</sub> = 0.35 m; all aborted trials kept in denominator). 100.0% BMS safe across all 3,200 episodes. Italic row denotes <i>d</i> = 0 m simultaneous anchor (<i>N</i> = 128).",
-    )
-    render_html_to_png_and_pdf(t1r_html, OUT_DIR / "table1_exp1_zone_relaxed.png", OUT_DIR / "table1_exp1_zone_relaxed.pdf", width_px=1680, height_px=540)
+    raw_ours = load_run(SIM_SRC, OURS_KEY)
+    if raw_ours is None:
+        raise SystemExit(f"{SIM_SRC}/{OURS_KEY} missing -- nothing to do")
+    ours = process_zone_run(raw_ours)
+    zb = zone_bounds_of(ours)
+    facts = contract_facts(ours)
+    raw_anchor = load_run(SIM_SRC, ANCHOR_KEY)
+    anchor = process_zone_run(raw_anchor) if raw_anchor else None
+    if anchor is None:
+        warn("d=0 anchor run missing")
 
-    # 2. Table 1 (Strict Complete-5)
-    t1s_tex = build_table1_latex(data, "str", "Comparison across spatial offset zones under simultaneous $t{=}0$ launch (Strict Complete-5, \\%).", "tab:exp1_sim_zone_strict")
-    (OUT_DIR / "table1_exp1_zone_strict.tex").write_text(t1s_tex, encoding="utf-8")
-    t1s_html = build_table1_html(
-        data, "str",
-        "Table 1 (Strict)&nbsp;&nbsp;Comparison across spatial offset zones under simultaneous <i>t</i> = 0 launch (Zone-HighClear128, Strict Complete-5, %).",
-        "Exact 16 kHz PhysX evaluation on unified 21.4696 kg Go2+PiPER under simultaneous <i>t</i> = 0 HighClear launch &amp; move. Ours achieves 56.25% / 28.91% / 6.25% / 0.78% across Zones A / B / C1 / C2 and 30.47% [26.08, 35.25] overall A+B+C1 (<i>N</i> = 384), vs. 19.01% unadapted Step 29D (<i>p</i> = 8.05&times;10<sup>&minus;6</sup>), 7.03% Static Jump (<i>p</i> = 2.25&times;10<sup>&minus;21</sup>), and 0.00% for Vendor Walk, No Bridge, and Prior 2.0 s Bridge.",
-    )
-    render_html_to_png_and_pdf(t1s_html, OUT_DIR / "table1_exp1_zone_strict.png", OUT_DIR / "table1_exp1_zone_strict.pdf", width_px=1680, height_px=540)
+    # sanity: label in episodes vs bounds
+    for zk in ZONE_KEYS:
+        lab = next((e.get("zone_label") for e in ours["_eps"] if e["zone_key"] == zk), None)
+        if lab and lab != zone_label(zk, zb):
+            warn(f"zone label mismatch: episodes '{lab}' vs generated '{zone_label(zk, zb)}'")
 
-    # 3. Table 2 (Track A + Safety + McNemar)
-    t2_tex, t2_html = build_table2(data)
-    (OUT_DIR / "table2_exp1_track_a_tactical.tex").write_text(t2_tex, encoding="utf-8")
-    render_html_to_png_and_pdf(t2_html, OUT_DIR / "table2_exp1_track_a_tactical.png", OUT_DIR / "table2_exp1_track_a_tactical.pdf", width_px=1420, height_px=640)
+    # Table 1 rows
+    runs: dict[str, dict[str, Any]] = {OURS_KEY: ours}
+    main_rows = []
+    missing_main = []
+    for key, hname, tname in MAIN_SPECS:
+        if key not in runs:
+            raw = load_run(SIM_SRC, key)
+            if raw is None:
+                missing_main.append(key)
+                continue
+            runs[key] = process_zone_run(raw)
+        r = runs[key]
+        if r["overall"] is None:
+            warn(f"{key}: no A+B+C1 overall block; skipped")
+            continue
+        if key == OURS_KEY:
+            hname = tname = f"Ours ({facts['actor']}, Simultaneous + Causal Handoff)"
+        r["html_name"], r["tex_name"] = hname, tname
+        main_rows.append(r)
+    if missing_main:
+        warn("Table 1 rows pending: " + ", ".join(missing_main))
 
-    # 4. Table 3 (41-Node Mirror-Paired Polar Anisotropy Audit)
-    t3_tex, t3_html = build_table3(data)
-    (OUT_DIR / "table3_exp1_polar_anisotropy.tex").write_text(t3_tex, encoding="utf-8")
-    render_html_to_png_and_pdf(t3_html, OUT_DIR / "table3_exp1_polar_anisotropy.png", OUT_DIR / "table3_exp1_polar_anisotropy.pdf", width_px=1460, height_px=620)
+    mc_main = {}
+    for r in main_rows:
+        if r["key"] == OURS_KEY:
+            continue
+        mc_main[r["key"]] = {mk: mcnemar(ours["_eps"], r["_eps"], mk) for mk in ("CSSR_rel", "CSSR_str", "LRS")}
 
-    # 5. Table 4 (Sequential Exp. 1A vs Simultaneous Exp. 1B Contract Comparison)
-    t4_tex, t4_html = build_table4(data)
-    (OUT_DIR / "table4_exp1_contract_diagnosis.tex").write_text(t4_tex, encoding="utf-8")
-    render_html_to_png_and_pdf(t4_html, OUT_DIR / "table4_exp1_contract_diagnosis.png", OUT_DIR / "table4_exp1_contract_diagnosis.pdf", width_px=1520, height_px=500)
+    for mode, stem in (("rel", "table1_exp1_zone_relaxed"), ("str", "table1_exp1_zone_strict")):
+        t1 = build_table1(mode, main_rows, anchor, zb, facts, mc_main)
+        produced += emit_table(t1, stem)
+        export_main_csv(main_rows, anchor, mode, OUT_DIR / f"exp1_zone_{'relaxed' if mode == 'rel' else 'strict'}.csv")
+        produced.append(OUT_DIR / f"exp1_zone_{'relaxed' if mode == 'rel' else 'strict'}.csv")
 
-    # 6. Clean CSVs + JSON
-    export_csv(data, "rel", OUT_DIR / "exp1_zone_relaxed.csv")
-    export_csv(data, "str", OUT_DIR / "exp1_zone_strict.csv")
-    (OUT_DIR / "exp1_sim_mcnemar_summary.json").write_text(json.dumps(data["mcnemar"], indent=2) + "\n", encoding="utf-8")
-    compact_json = {k: v for k, v in data.items() if k != "polar41_eps"}
-    (OUT_DIR / "exp1_paper_all_tables.json").write_text(json.dumps(compact_json, indent=2) + "\n", encoding="utf-8")
+    # Table 2 ablations
+    abl = []
+    for key in ABLATION_KEYS:
+        if key not in runs:
+            raw = load_run(SIM_SRC, key)
+            if raw is None:
+                continue
+            runs[key] = process_zone_run(raw)
+        if runs[key]["overall"] is not None:
+            abl.append(runs[key])
+    mc_abl = {r["key"]: {mk: mcnemar(ours["_eps"], r["_eps"], mk) for mk in ("CSSR_rel", "CSSR_str")} for r in abl}
+    mc_abl_c2 = {r["key"]: mcnemar(ours["_eps"], r["_eps"], "CSSR_rel", zones=("zone_c2_outer",)) for r in abl}
+    t2 = build_table2(ours, abl, zb, facts, mc_abl)
+    produced += emit_table(t2, "table2_exp1_ablation")
+    table_to_csv(t2, OUT_DIR / "exp1_ablation.csv")
+    produced.append(OUT_DIR / "exp1_ablation.csv")
 
-    print(f"[DONE] Generated all 5 simultaneous publication tables (LaTeX + 300-DPI PNG + vector PDF) + CSV/JSON in {OUT_DIR}")
+    # Table 3 polar
+    raw_polar = load_run(SIM_SRC, POLAR_KEY)
+    t3, polar_stats = build_table3(raw_polar, facts)
+    if t3:
+        produced += emit_table(t3, "table3_exp1_polar_anisotropy")
+        table_to_csv(t3, OUT_DIR / "exp1_polar_anisotropy.csv")
+        produced.append(OUT_DIR / "exp1_polar_anisotropy.csv")
+    else:
+        warn("polar41 run missing -- Table 3 skipped")
+
+    # Table 4 versions
+    versions = []
+    for tag, src in VERSION_SRCS:
+        raw = raw_ours if src == SIM_SRC else load_run(src, OURS_KEY)
+        if raw is None:
+            warn(f"version {tag}: {src}/{OURS_KEY} missing")
+            continue
+        try:
+            r = ours if src == SIM_SRC else process_zone_run(raw)
+            ra = anchor if src == SIM_SRC else (lambda x: process_zone_run(x) if x else None)(load_run(src, ANCHOR_KEY))
+            versions.append({"tag": tag, "src": str(src), "run": r, "anchor": ra, "zb": zone_bounds_of(r)})
+        except Exception as exc:
+            warn(f"version {tag} not parseable ({exc}); skipped")
+    for v in versions[:-1]:
+        v["mc_vs_final"] = mcnemar(versions[-1]["run"]["_eps"], v["run"]["_eps"], "CSSR_rel")
+    t4 = build_table4(versions, facts)
+    produced += emit_table(t4, "table4_exp1_version_progression")
+    table_to_csv(t4, OUT_DIR / "exp1_version_progression.csv")
+    produced.append(OUT_DIR / "exp1_version_progression.csv")
+
+    # JSON exports
+    mc_json = {"source": str(SIM_SRC), "paired_on": "trial_global_idx (verified case_id + d_xy_m)", "scope": "A+B+C1",
+               "main_vs_ours": mc_main, "ablation_vs_ours": mc_abl, "ablation_vs_ours_zone_c2": mc_abl_c2,
+               "versions_vs_final": {v["tag"]: v.get("mc_vs_final") for v in versions[:-1]}}
+    (OUT_DIR / "exp1_sim_mcnemar_summary.json").write_text(json.dumps(mc_json, indent=2) + "\n", encoding="utf-8")
+    all_json = {
+        "source": str(SIM_SRC), "zone_bounds_m": zb, "facts": facts,
+        "table1_rows": strip_eps(main_rows), "anchor_d0": strip_eps(anchor), "missing_main": missing_main,
+        "table2_ablation": strip_eps([ours] + abl), "missing_ablation": [k for k in ABLATION_KEYS if k not in {r['key'] for r in abl}],
+        "table3_polar": polar_stats,
+        "table4_versions": [{"tag": v["tag"], "src": v["src"], "zone_bounds_m": v["zb"], "run": strip_eps(v["run"]),
+                             "anchor": strip_eps(v["anchor"]), "mc_vs_final": v.get("mc_vs_final")} for v in versions],
+        "mcnemar": mc_json, "warnings": WARNINGS,
+    }
+    (OUT_DIR / "exp1_paper_all_tables.json").write_text(json.dumps(all_json, indent=2, default=str) + "\n", encoding="utf-8")
+    produced += [OUT_DIR / "exp1_sim_mcnemar_summary.json", OUT_DIR / "exp1_paper_all_tables.json"]
+
+    print("[DONE] generated:")
+    for p in produced:
+        print("   ", p)
+    if WARNINGS:
+        print(f"[{len(WARNINGS)} warnings]")
+        for w_ in WARNINGS:
+            print("   -", w_)
 
 
 if __name__ == "__main__":

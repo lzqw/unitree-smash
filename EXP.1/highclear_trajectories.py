@@ -176,11 +176,24 @@ def convert_case_to_highclear(
     return c2
 
 
+def range170_flight_times(cases: list[dict[str, Any]]) -> np.ndarray:
+    """Physically range-proportional defensive HighClear flight time: T(x0) = 1.70 + 0.05*(x0 - 6.0) s.
+
+    Depends strictly on horizontal opponent launch depth x0 (identically symmetric under y -> -y),
+    eliminating the artificial 1.85-1.91 s vertical-plunge tail while keeping arrival angles tightly
+    bounded in [68.1, 71.8] deg (apex 5.13-5.73 m, net clearance >= 1.14 m) and providing >= 0.87 s
+    simultaneous movement time on every serve.
+    """
+    x0 = np.array([float(c["launch"]["position_m"][0]) for c in cases], dtype=np.float64)
+    return 1.70 + 0.05 * (x0 - 6.0)
+
+
 def convert_cases_to_highclear_batch(
     cases: list[dict[str, Any]],
     dt_clear_s: float | np.ndarray = DEFAULT_DT_CLEAR_S,
     handoff_slice_rem_s: float | np.ndarray | None = None,
     drag_k: float = LOCKED_DRAG_K_PER_M,
+    flight_time_mode: str = "add_dt",
 ) -> list[dict[str, Any]]:
     """Fast vectorized batch HighClear shooting (~0.08 s for 128 cases, <1e-11 m accuracy)."""
     n = len(cases)
@@ -189,8 +202,18 @@ def convert_cases_to_highclear_batch(
     p0 = np.array([c["launch"]["position_m"] for c in cases], dtype=np.float64)
     pt = np.array([c["prediction_only"]["intercept_position_m"] for c in cases], dtype=np.float64)
     ft_orig = np.array([float(c["prediction_only"]["flight_time_s"]) for c in cases], dtype=np.float64)
-    dt_arr = np.broadcast_to(np.asarray(dt_clear_s, dtype=np.float64), (n,)).copy()
-    T = ft_orig + dt_arr
+    if flight_time_mode == "range170":
+        T = range170_flight_times(cases)
+        dt_arr = T - ft_orig
+    elif flight_time_mode == "back810_t180":
+        p0[:, 0] = 8.10
+        T = np.full(n, 1.80, dtype=np.float64)
+        dt_arr = T - ft_orig
+    elif flight_time_mode == "add_dt":
+        dt_arr = np.broadcast_to(np.asarray(dt_clear_s, dtype=np.float64), (n,)).copy()
+        T = ft_orig + dt_arr
+    else:
+        raise ValueError(f"Unknown flight_time_mode: {flight_time_mode}")
 
     def rollout_vec(p_init: np.ndarray, v_init: np.ndarray, dur: np.ndarray, n_steps: int) -> tuple[np.ndarray, np.ndarray]:
         p = p_init.copy()
@@ -277,19 +300,19 @@ def mirror_case_y(case: dict[str, Any], suffix: str = "-M") -> dict[str, Any]:
 def build_mirror_paired_32(
     f128_cases: list[dict[str, Any]],
     dt_clear_s: float = DEFAULT_DT_CLEAR_S,
+    flight_time_mode: str = "add_dt",
 ) -> list[dict[str, Any]]:
     """Build 32 strictly left-right mirror-paired HighClear serves (16 base + 16 y-mirrored twins).
 
     Selects 8 Panel A + 8 Panel B serves stratified by intercept height `z_hit`, converts
-    each to HighClear (`dt_clear_s`), and pairs each with its exact `y -> -y` mirror so
-    left vs right serve bias is identically 0.000000 m.
+    each to HighClear (`dt_clear_s` or `flight_time_mode='range170'`), and pairs each with its
+    exact `y -> -y` mirror so left vs right serve bias is identically 0.000000 m.
     """
     pa = sorted([c for c in f128_cases if c["panel"] == "A"], key=lambda c: float(c["prediction_only"]["intercept_position_m"][2]))
     pb = sorted([c for c in f128_cases if c["panel"] == "B"], key=lambda c: float(c["prediction_only"]["intercept_position_m"][2]))
     idx8 = [3, 11, 19, 27, 35, 43, 51, 59]
-    base16 = [convert_case_to_highclear(pa[k], dt_clear_s=dt_clear_s) for k in idx8] + [
-        convert_case_to_highclear(pb[k], dt_clear_s=dt_clear_s) for k in idx8
-    ]
+    raw16 = [pa[k] for k in idx8] + [pb[k] for k in idx8]
+    base16 = convert_cases_to_highclear_batch(raw16, dt_clear_s=dt_clear_s, flight_time_mode=flight_time_mode)
     paired32: list[dict[str, Any]] = []
     for c in base16:
         paired32.append(c)

@@ -1,8 +1,8 @@
-Method,ZoneA_AHR,ZoneA_TSR,ZoneA_SRR,ZoneA_CSSR,ZoneB_AHR,ZoneB_TSR,ZoneB_SRR,ZoneB_CSSR,ZoneC1_AHR,ZoneC1_TSR,ZoneC1_SRR,ZoneC1_CSSR,ZoneC2_CSSR,Overall_ABC1_AHR,Overall_ABC1_TSR,Overall_ABC1_SRR,Overall_ABC1_CSSR,Overall_ABC1_CI95
-Walk-Stop Direct (No Bridge),0.78,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.78,0.78,0.0,0.0,0.0,0.52,0.26,0.0,0.0,"[0.00, 0.99]"
-Prior Sequential 2.0 s Bridge (M5),0.0,0.0,0.0,0.0,3.91,0.0,0.0,0.0,3.12,0.0,0.0,0.0,0.0,2.34,0.0,0.0,0.0,"[0.00, 0.99]"
-15 kg Vendor Walk + Fast Bridge,17.19,6.25,1.56,0.78,7.81,0.0,0.0,0.0,4.69,0.0,0.0,0.0,0.0,9.9,2.08,0.52,0.26,"[0.05, 1.46]"
-Static Jump (No-Move),58.59,32.03,28.91,23.44,14.06,1.56,0.0,0.0,0.0,0.0,0.0,0.0,0.0,24.22,11.2,9.64,7.81,"[5.53, 10.93]"
-Unadapted Step 29D + Fast Bridge,58.59,39.84,45.31,36.72,50.78,32.03,25.0,20.31,14.06,8.59,9.38,8.59,0.78,41.15,26.82,26.56,21.88,"[18.03, 26.28]"
-Ours (Simultaneous + Causal Handoff),88.28,62.5,74.22,59.38,64.06,37.5,43.75,32.81,13.28,6.25,11.72,6.25,0.78,55.21,35.42,43.23,32.81,"[28.31, 37.66]"
-"Ours Simultaneous Anchor (d=0, N=128)",,,,,,,,,,,,,,91.41,70.31,80.47,67.19,"[58.66, 74.72]"
+Method,RunDir,ZoneA_AHR,ZoneA_TSR,ZoneA_SRR,ZoneA_CSSR,ZoneB_AHR,ZoneB_TSR,ZoneB_SRR,ZoneB_CSSR,ZoneC1_AHR,ZoneC1_TSR,ZoneC1_SRR,ZoneC1_CSSR,ZoneC2_CSSR,Overall_ABC1_AHR,Overall_ABC1_TSR,Overall_ABC1_SRR,Overall_ABC1_CSSR,Overall_ABC1_CI95
+Static Jump (No-Move),M_static_jump,96.88,76.56,91.41,75.78,52.34,32.03,34.38,29.69,14.06,2.34,0.78,0.0,0.0,54.43,36.98,42.19,35.16,"[30.55, 40.06]"
+15 kg Vendor Walk + Fast Bridge,M_vendor_walk,46.88,22.66,29.69,22.66,29.69,10.94,11.72,8.59,13.28,3.91,0.78,0.78,2.34,29.95,12.5,14.06,10.68,"[7.97, 14.16]"
+Walk-Stop Direct (No Bridge),M_no_bridge,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,3.12,0.0,0.0,0.0,0.0,1.04,0.0,0.0,0.0,"[0.00, 0.99]"
+Prior Sequential 2.0 s Bridge (M5),M_m5_2s_bridge,0.0,0.0,0.0,0.0,1.56,0.0,0.0,0.0,0.78,0.0,0.0,0.0,0.0,0.78,0.0,0.0,0.0,"[0.00, 0.99]"
+Unadapted Step 29D + Fast Bridge,M_step29d_unadapted,53.91,21.09,28.91,18.75,47.66,16.41,25.0,14.84,43.75,14.84,20.31,14.84,6.25,48.44,17.45,24.74,16.15,"[12.80, 20.16]"
+"Ours (Step 31V, Simultaneous + Causal Handoff)",M_ours_sim,100.0,89.06,96.09,89.06,100.0,86.72,93.75,86.72,96.88,74.22,83.59,74.22,25.0,98.96,83.33,91.15,83.33,"[79.28, 86.73]"
+"Ours Anchor Reference (d=0, N=128)",M0_d0_anchor,,,,,,,,,,,,,,99.22,92.19,98.44,92.19,"[86.22, 95.70]"
