@@ -38,36 +38,43 @@ Side-by-side simulation and real-robot / motion-capture evaluation on mid-court 
 
 ---
 
-## 2. Current Exp. 1 Simultaneous `t = 0` Jump-Smash Results
+## 2. Exp. 1 Simultaneous `t = 0` Jump-Smash Benchmark (Final v3)
 
-Evaluated under the physically self-consistent **Simultaneous Launch & Move** contract: at `t = 0.00 s`, the shuttlecock launches from the opponent backcourt simultaneously as the robot starts from rest at its offset court spawn (zero pre-positioning, zero `snapshot.restore`, zero test-set leakage, all unreachable aborts retained in the denominator, **100.0% Go2 69% SoC BMS safe**, exact `16 kHz` PhysX).
+Evaluated under the physically self-consistent **Simultaneous Launch & Move** contract on held-out `Zone-HighClear128`: at `t = 0.00 s`, the shuttlecock launches from the opponent backcourt ($T_{\text{flight}} \in [1.69, 1.91]\text{ s}$) simultaneously as the robot starts from rest ($v_0 = 0$) at its offset court spawn, with `0.04 s` causal trajectory lock, zero pre-positioning, zero `snapshot.restore`, zero test-set leakage, all unreachable aborts retained in the denominator, and **`6,816 / 6,816` (100.0%) Go2 69% SoC BMS-safe** episodes in exact `16 kHz` PhysX.
 
-### 2.1 Benchmark Table (Table 1 Snapshot, Held-Out `HighClear128`, Exact `16 kHz`)
+### 2.1 Main Benchmark Comparison (Table 1, Held-Out `HighClear128`, Exact `16 kHz`)
 
-![Current v2 Jump-Smash Table 1](docs/homepage_showcase/table1_current_v2_preview.png)
+![Final v3 Jump-Smash Table 1](docs/homepage_showcase/table1_exp1_zone_relaxed.png)
 
-| Method | Zone A CSSR (%) | Zone B CSSR (%) | Zone C1 CSSR (%) | Zone C2 CSSR (%) | Overall A+B+C1 (`N=384`) CSSR [95% CI] |
+| Method | Zone A `[0, 0.06) m` | Zone B `[0.06, 0.34) m` | Zone C1 `[0.34, 0.50] m` | Zone C2 `(0.50, 1.20] m` | Overall A+B+C1 (`N=384`) CSSR [95% CI] |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| Static Jump (No-Move, v1 bounds) | 23.44 | 0.00 | 0.00 | 0.00 | 7.81 [5.53, 10.93] |
-| 15 kg Vendor Walk + Bridge (v1 bounds) | 0.78 | 0.00 | 0.00 | 0.00 | 0.26 [0.05, 1.46] |
-| No-Bridge Direct Jump (v1 bounds) | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 [0.00, 0.99] |
-| Seq. 2.0 s Bridge M5 (v1 bounds) | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 [0.00, 0.99] |
-| Ours v1 (`loco_v3` + Bridge v4, v1 bounds) | 59.38 | 32.81 | 6.25 | 0.78 | 32.81 [28.31, 37.66] |
-| **Ours v2 Current (Oblique + `loco_v4` + Bridge v5)** | **82.03** | **85.16** | **76.56** | **27.34** | **81.25 [77.04, 84.84]** |
-| *Anchor Reference `d = 0` (`N=128`)* | — | — | — | — | *84.38 [77.10, 89.65]* |
+| Static Jump (No-Move) | 75.78 | 29.69 | 0.00 | 0.00 | 35.16 [30.55, 40.06] |
+| 15 kg Vendor Walk + Fast Bridge | 22.66 | 8.59 | 0.78 | 2.34 | 10.68 [7.97, 14.16] |
+| Walk-Stop Direct (No Bridge) | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 [0.00, 0.99] |
+| Prior Sequential 2.0 s Bridge (M5) | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 [0.00, 0.99] |
+| Unadapted Step 29D + Fast Bridge | 18.75 | 14.84 | 14.84 | 6.25 | 16.15 [12.80, 20.16] |
+| **Ours (`Step 31V`, Simultaneous + Causal Handoff)** | **89.06** | **86.72** | **74.22** | **25.00** | **83.33 [79.28, 86.73]** |
+| *Ours Anchor Reference `d = 0` (`N=128`)* | — | — | — | — | *92.19 [86.22, 95.70]* |
 
-- High-resolution PDF table: [docs/homepage_showcase/table1_current_v2_preview.pdf](docs/homepage_showcase/table1_current_v2_preview.pdf)
-- Full benchmark artifacts & reports branch: [`exp/exp1-zone-fixed128-results`](https://github.com/lzqw/unitree-smash/tree/exp/exp1-zone-fixed128-results)
+- **Strict radial monotonicity & zero falls**: `d = 0 (92.19%) > Zone A (89.06%) > Zone B (86.72%) > Zone C1 (74.22%) ≫ Zone C2 (25.00%)`, with **0 / 384** body falls across A+B+C1 (`+48.17 pp` over Static Jump, exact paired McNemar $p = 2.72 \times 10^{-44}$).
+- High-resolution PDFs: [Table 1 (Relaxed)](docs/homepage_showcase/table1_exp1_zone_relaxed.pdf) · [Table 2 (Component Ablations)](docs/homepage_showcase/table2_exp1_ablation.pdf)
+- Full benchmark tables (Tables 1–4, LaTeX/CSV/JSON), polar sweep, report, and verified archive branch: [`exp/exp1-zone-fixed128-results`](https://github.com/lzqw/unitree-smash/tree/exp/exp1-zone-fixed128-results)
+
+### 2.2 Component Ablations (Table 2, Exact Paired `N = 384`)
+
+![Final v3 Component Ablations Table 2](docs/homepage_showcase/table2_exp1_ablation.png)
 
 ---
 
-### 2.2 Spatial Reachability Polar CSSR Heatmap (Exact `16 kHz`)
+### 2.3 Spatial Reachability Polar CSSR Heatmaps (Exact `16 kHz`)
 
 Polar coordinates strictly denote the robot's initial court-plane spawn offset relative to the takeoff anchor, $\Delta \boldsymbol{p}_0 = \boldsymbol{p}_{\text{base},xy}^{(0)} - \boldsymbol{p}_{\text{anchor},xy}^*$: `90°` (top) is **Near-Net Spawn (Backward Retreat)** capped by the physical `x = 1.50 m` net plane (hatched region), `270°` (bottom) is **Rear-Court Spawn (Forward Approach)**, and `180° / 0°` denote **Left-Court / Right-Court Spawns**.
 
-![Current v2 Spatial Polar CSSR Heatmap](docs/homepage_showcase/polar_cssr_heatmap_v2_current.png)
+![Final v3 Spatial Polar CSSR Heatmap](docs/homepage_showcase/polar_cssr_heatmap_ours.png)
 
-- High-resolution PDF heatmap: [docs/homepage_showcase/polar_cssr_heatmap_v2_current.pdf](docs/homepage_showcase/polar_cssr_heatmap_v2_current.pdf)
+![Static Jump vs Ours Polar CSSR Comparison](docs/homepage_showcase/polar_cssr_heatmap_static_vs_ours.png)
+
+- High-resolution PDFs: [Polar CSSR Heatmap (Ours)](docs/homepage_showcase/polar_cssr_heatmap_ours.pdf) · [Static Jump vs. Ours Comparison](docs/homepage_showcase/polar_cssr_heatmap_static_vs_ours.pdf)
 
 ---
 
