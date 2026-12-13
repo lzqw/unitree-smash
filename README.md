@@ -1,80 +1,94 @@
 # QuadSmash: Whole-Body Badminton Jump-Smash & Receiving on Go2 + PiPER (21.47 kg)
 
-Unified calibrated **`21.4696 kg` (`21.485 kg` PhysX)** Unitree Go2 EDU + AgileX PiPER 6-DoF Arm + AXFORCE80 Badminton Racket whole-body locomotion, oblique running-jump smash, and grounded receiving framework in exact **`16 kHz` PhysX** (`dt = 6.25e-5 s`, locked `V37` shuttlecock quadratic aerodynamic drag `k = 0.0254423 m^-1`, **100.0% real-robot Go2 69% SoC BMS safe**).
+Unified calibrated **`21.4696 kg` (`21.485 kg` PhysX)** Unitree Go2 EDU + AgileX PiPER 6-DoF Arm + AXFORCE80 Badminton Racket whole-body locomotion, oblique running-jump smash, and grounded receiving framework in exact **`16 kHz` PhysX** (`dt = 6.25e-5 s`, locked `V37` shuttlecock quadratic aerodynamic drag `k = 0.0254423 m^-1`, **100.0% real-robot Go2 69% SoC BMS safe** across all `11,808` verified Exp. 1 + Exp. 2 episodes).
 
 ---
 
-## 1. Demo Videos
+## 1. Demo Videos (All Jump-Smash & Basic Grounded Receiving Showcases)
 
-> Click any animated preview or link below to view / download the full-resolution **1080p 50 fps / 720p 30 fps** MP4 videos.
+> All full-HD MP4 videos and individual mode clip bundles are hosted in GitHub Release [`showcase-20261213`](https://github.com/lzqw/unitree-smash/releases/tag/showcase-20261213). Click any animated preview or link below to view or download.
 
 ### 1.1 Multi-Mode Move & Oblique Jump-Smash Showcase (8 Modes, 3D Feathered Shuttlecock, 1080p 50 fps)
 
-Demonstrates all 8 simultaneous `t = 0` launch-and-move jump-smash modes — **in-place jump-smash (`d = 0`), move-left jump-smash, move-right jump-smash, direct oblique-left leap, direct oblique-right leap, forward-approach jump-smash, direct oblique-forward leap, and near-net retreat jump-smash** — rendered with a 3D feathered shuttlecock under the exact locked `V37` aerodynamic trajectory.
+Demonstrates all 8 simultaneous `t = 0` launch-and-move jump-smash modes rendered with a 3D feathered shuttlecock under the exact locked `V37` aerodynamic trajectory.
 
-[![8-Mode Jump-Smash Preview](docs/homepage_showcase/preview_jump_smash.gif)](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261211/demo_jump_smash_all_modes_shuttlecock.mp4)
+[![8-Mode Jump-Smash Preview](docs/homepage_showcase/preview_jump_smash.gif)](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261213/demo_jump_smash_all_modes_shuttlecock.mp4)
 
-- **Full HD Video (1920×1080, 50 fps, 44.8 s, 22 MB)**: [demo_jump_smash_all_modes_shuttlecock.mp4](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261211/demo_jump_smash_all_modes_shuttlecock.mp4)
+- **Full 8-Mode Compilation (1080p, 50 fps, 22 MB)**: [demo_jump_smash_all_modes_shuttlecock.mp4](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261213/demo_jump_smash_all_modes_shuttlecock.mp4)
+- **Individual 3D-Shuttlecock Jump-Smash Mode Clips**:
+  - [01 In-Place Anchor (`d = 0`)](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261213/01_inplace_d0.mp4) · [02 Move Left → Jump-Smash](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261213/02_move_left_jump.mp4) · [03 Move Right → Jump-Smash](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261213/03_move_right_jump.mp4) · [04 Direct Oblique-Left Leap](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261213/04_oblique_left_direct.mp4)
+  - [05 Direct Oblique-Right Leap](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261213/05_oblique_right_direct.mp4) · [06 Move Forward → Jump-Smash](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261213/06_move_forward_jump.mp4) · [07 Direct Oblique-Forward Leap](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261213/07_oblique_forward_direct.mp4) · [08 Near-Net Retreat → Jump-Smash](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261213/08_move_backward_retreat.mp4)
+- **Additional Jump-Smash Showcases**:
+  - **9-Action Move & Jump-Spike Showcase (1080p, 26 MB)**: [02_move_jump_spike_all_actions_headed.mp4](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261213/02_move_jump_spike_all_actions_headed.mp4) · [9 Individual Clips (.zip)](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261213/clips_jump_smash_9actions_20261210.zip)
+  - **Multi-Direction Jump-Smash Grid (3.4 MB)**: [jump_smash_directions.mp4](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261213/jump_smash_directions.mp4)
 
 ---
 
-### 1.2 Full-Action Grounded Receiving & Multi-Shot Rally (Simulation, 1080p 50 fps)
+### 1.2 Basic Grounded Receiving & Multi-Shot Rally (11 Actions + 6-Shot Rally, 1080p 50 fps)
 
-Demonstrates omnidirectional locomotion combined with 6-DoF arm whole-body receiving across forehand/backhand clears, net drops, wide lateral lunges, post-jump handovers, and a continuous 6-shot rally.
+Demonstrates omnidirectional locomotion combined with 6-DoF arm whole-body ground hitting (`eth_normal_hit`, `champion_physx_v2.pt`) across deep clears, front-net drops, wide lateral lunges, high-overlap reaches, post-jump handovers, and a continuous 6-shot rally.
 
-[![Normal-Hit Receiving Sim Preview](docs/homepage_showcase/preview_normal_hit_sim.gif)](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261211/01_normal_hit_all_actions_headed.mp4)
+[![Normal-Hit Receiving Sim Preview](docs/homepage_showcase/preview_normal_hit_sim.gif)](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261213/01_normal_hit_all_actions_headed.mp4)
 
-- **Full HD Video (1920×1080, 50 fps, 54.4 s, 29 MB)**: [01_normal_hit_all_actions_headed.mp4](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261211/01_normal_hit_all_actions_headed.mp4)
+- **Full 11-Action Compilation (1080p, 50 fps, 30 MB)**: [01_normal_hit_all_actions_headed.mp4](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261213/01_normal_hit_all_actions_headed.mp4) · [11 Individual Action Clips (.zip)](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261213/clips_normal_hit_11actions_20261210.zip)
+- **Complete Combined Capabilities Video (Normal-Hit + Move & Jump-Spike, 55 MB)**: [00_complete_showcase_headed.mp4](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261213/00_complete_showcase_headed.mp4)
 
 ---
 
 ### 1.3 Grounded Receiving Sim2Real Showcase (Go2 + PiPER Hardware & Mocap, 720p 30 fps)
 
-Side-by-side simulation and real-robot / motion-capture evaluation on mid-court clears, front-net drops, wide lateral lunges, and a 4-shot continuous receiving medley.
+Side-by-side simulation and real-robot / motion-capture evaluation on mid-court clears, low lifts, front-net drops, wide lateral lunges, and a 4-shot continuous receiving medley.
 
-[![Normal-Hit Sim2Real Preview](docs/homepage_showcase/preview_normal_hit_sim2real.gif)](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261211/06_test_eng7_normal_hit_showcase.mp4)
+[![Normal-Hit Sim2Real Preview](docs/homepage_showcase/preview_normal_hit_sim2real.gif)](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261213/06_test_eng7_normal_hit_showcase.mp4)
 
-- **Full HD Video (1280×720, 30 fps, 43.6 s, 6.1 MB)**: [06_test_eng7_normal_hit_showcase.mp4](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261211/06_test_eng7_normal_hit_showcase.mp4)
+- **Full HD Sim2Real Showcase (720p, 30 fps, 6.3 MB)**: [06_test_eng7_normal_hit_showcase.mp4](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261213/06_test_eng7_normal_hit_showcase.mp4) · [7 Stage Sim2Real Clips (.zip)](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261213/clips_sim2real_normal_hit_7stages_20261211.zip)
 
 ---
 
-## 2. Exp. 1 Simultaneous `t = 0` Jump-Smash Benchmark (Final v3)
+## 2. Exp. 1 — Simultaneous `t = 0` Jump-Smash Benchmark (Final v3, `6,816 × 16 kHz`)
 
-Evaluated under the physically self-consistent **Simultaneous Launch & Move** contract on held-out `Zone-HighClear128`: at `t = 0.00 s`, the shuttlecock launches from the opponent backcourt ($T_{\text{flight}} \in [1.69, 1.91]\text{ s}$) simultaneously as the robot starts from rest ($v_0 = 0$) at its offset court spawn, with `0.04 s` causal trajectory lock, zero pre-positioning, zero `snapshot.restore`, zero test-set leakage, all unreachable aborts retained in the denominator, and **`6,816 / 6,816` (100.0%) Go2 69% SoC BMS-safe** episodes in exact `16 kHz` PhysX.
+Evaluated under the physically self-consistent **Simultaneous Launch & Move** contract on held-out `Zone-HighClear128`: at `t = 0.00 s`, the shuttlecock launches from the opponent backcourt ($T_{\text{flight}} \in [1.69, 1.91]\text{ s}$) simultaneously as the robot starts from rest ($v_0 = 0$) at its offset court spawn (`0.04 s` causal trajectory lock, zero pre-positioning, zero `snapshot.restore`, zero test-set leakage, all aborts retained in denominator, **`6,816 / 6,816 = 100.0%` BMS-safe**).
 
-### 2.1 Main Benchmark Comparison (Table 1, Held-Out `HighClear128`, Exact `16 kHz`)
+### 2.1 Main Benchmark & Component Ablations (Tables 1–2)
 
 ![Final v3 Jump-Smash Table 1](docs/homepage_showcase/table1_exp1_zone_relaxed.png)
 
-| Method | Zone A `[0, 0.06) m` | Zone B `[0.06, 0.34) m` | Zone C1 `[0.34, 0.50] m` | Zone C2 `(0.50, 1.20] m` | Overall A+B+C1 (`N=384`) CSSR [95% CI] |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| Static Jump (No-Move) | 75.78 | 29.69 | 0.00 | 0.00 | 35.16 [30.55, 40.06] |
-| 15 kg Vendor Walk + Fast Bridge | 22.66 | 8.59 | 0.78 | 2.34 | 10.68 [7.97, 14.16] |
-| Walk-Stop Direct (No Bridge) | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 [0.00, 0.99] |
-| Prior Sequential 2.0 s Bridge (M5) | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 [0.00, 0.99] |
-| Unadapted Step 29D + Fast Bridge | 18.75 | 14.84 | 14.84 | 6.25 | 16.15 [12.80, 20.16] |
-| **Ours (`Step 31V`, Simultaneous + Causal Handoff)** | **89.06** | **86.72** | **74.22** | **25.00** | **83.33 [79.28, 86.73]** |
-| *Ours Anchor Reference `d = 0` (`N=128`)* | — | — | — | — | *92.19 [86.22, 95.70]* |
-
-- **Strict radial monotonicity & zero falls**: `d = 0 (92.19%) > Zone A (89.06%) > Zone B (86.72%) > Zone C1 (74.22%) ≫ Zone C2 (25.00%)`, with **0 / 384** body falls across A+B+C1 (`+48.17 pp` over Static Jump, exact paired McNemar $p = 2.72 \times 10^{-44}$).
-- High-resolution PDFs: [Table 1 (Relaxed)](docs/homepage_showcase/table1_exp1_zone_relaxed.pdf) · [Table 2 (Component Ablations)](docs/homepage_showcase/table2_exp1_ablation.pdf)
-- Full benchmark tables (Tables 1–4, LaTeX/CSV/JSON), polar sweep, report, and verified archive branch: [`exp/exp1-zone-fixed128-results`](https://github.com/lzqw/unitree-smash/tree/exp/exp1-zone-fixed128-results)
-
-### 2.2 Component Ablations (Table 2, Exact Paired `N = 384`)
-
 ![Final v3 Component Ablations Table 2](docs/homepage_showcase/table2_exp1_ablation.png)
 
----
+- **Key Result**: Strict radial decay **`d = 0 (92.19%) > Zone A (89.06%) > Zone B (86.72%) > Zone C1 (74.22%) ≫ Zone C2 (25.00%)`**, **`Overall A+B+C1 = 83.33% [79.28, 86.73]`** (`0 / 384` body falls, `+48.17 pp` vs. Static Jump, exact McNemar $p = 2.72 \times 10^{-44}$).
+- **Downloads**: [Table 1 PDF](docs/homepage_showcase/table1_exp1_zone_relaxed.pdf) · [Ablation Table PDF](docs/homepage_showcase/table2_exp1_ablation.pdf) · [Complete Exp. 1 v3 Results & Figures (.zip)](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261213/exp1_simultaneous_highclear_v3_results_and_figures_20261212.zip)
 
-### 2.3 Spatial Reachability Polar CSSR Heatmaps (Exact `16 kHz`)
-
-Polar coordinates strictly denote the robot's initial court-plane spawn offset relative to the takeoff anchor, $\Delta \boldsymbol{p}_0 = \boldsymbol{p}_{\text{base},xy}^{(0)} - \boldsymbol{p}_{\text{anchor},xy}^*$: `90°` (top) is **Near-Net Spawn (Backward Retreat)** capped by the physical `x = 1.50 m` net plane (hatched region), `270°` (bottom) is **Rear-Court Spawn (Forward Approach)**, and `180° / 0°` denote **Left-Court / Right-Court Spawns**.
+### 2.2 Spatial Reachability Polar CSSR Heatmaps (Exact `16 kHz`)
 
 ![Final v3 Spatial Polar CSSR Heatmap](docs/homepage_showcase/polar_cssr_heatmap_ours.png)
 
 ![Static Jump vs Ours Polar CSSR Comparison](docs/homepage_showcase/polar_cssr_heatmap_static_vs_ours.png)
 
-- High-resolution PDFs: [Polar CSSR Heatmap (Ours)](docs/homepage_showcase/polar_cssr_heatmap_ours.pdf) · [Static Jump vs. Ours Comparison](docs/homepage_showcase/polar_cssr_heatmap_static_vs_ours.pdf)
+- **Downloads**: [Polar Heatmap PDF](docs/homepage_showcase/polar_cssr_heatmap_ours.pdf) · [Static vs. Ours Comparison PDF](docs/homepage_showcase/polar_cssr_heatmap_static_vs_ours.pdf)
+
+---
+
+## 3. Exp. 2 — Tactical Advantage of Jump-Smash vs. Ground Hit & Spatiotemporal Reachability (`4,992 × 16 kHz`)
+
+Evaluates **Ours (`Jump-Smash, Step 31V`)** intercepting upstream in $z^* \in [1.70, 1.90]\text{ m}$ against **Ground Hit (`eth_normal_hit`, `champion_physx_v2.pt`)** autonomously intercepting along the **exact same falling `Zone-HighClear128` arcs** in its comfortable ground-hit window $z^* \in [0.78, 1.30]\text{ m}$ (`1,920` paired comparison episodes + `3,072` spatiotemporal sweep episodes = **`4,992 / 4,992 = 100.0%` BMS-safe**).
+
+### 3.1 Cross-Modal Tactical Comparison Table (All 10 Metrics)
+
+![Exp. 2 Cross-Modal Tactical Comparison Table](docs/homepage_showcase/table_exp2_tactical_comparison.png)
+
+- **Core Physical Proof**: Both modalities exceed `80%` Legal Return Success (`LRS`) in Zones A & B (`Ground Hit Front-Drop: 100.0% / 100.0%`; `Ours: 89.84% / 89.06%`). However, hitting below the `1.524 m` net geometrically forces Ground Hit into upward lifts ($\theta_{\mathrm{out}} = +51.3^\circ$, $d_{\mathrm{land}} = 4.91\text{ m}$, $T_{\mathrm{opp}} = 1.198\text{ s}$, **`DSR = 0.00%`**). Jumping raises contact height by **`+0.63 m`** ($1.86\text{ m}$ vs. $1.23\text{ m}$, Wilcoxon $p = 1.25 \times 10^{-58}$), intercepts **`73 ms` earlier**, shifts launch angle by **`-80.4°`** to **$-29.3^\circ$**, increases exit speed by **`+0.58 m/s`**, shortens landing distance by **`-2.96 m`** ($1.95\text{ m}$), cuts opponent reaction time **`4.2×`** to **`0.287 s`** ($p = 1.47 \times 10^{-53}$), and lifts Downward Smash Rate (`DSR`) to **`84.90% [80.97, 88.13]`** ($d = 0$: **`93.75%`**, exact McNemar $p = 1.46 \times 10^{-98}$).
+- **Downloads**: [Exp. 2 Table PDF](docs/homepage_showcase/table_exp2_tactical_comparison.pdf) · [Complete Exp. 2 Code, Results & Figures (.zip)](https://github.com/lzqw/unitree-smash/releases/download/showcase-20261213/exp2_tactical_and_spatiotemporal_results_20261213.zip)
+
+### 3.2 Spatiotemporal Reachability Envelope & Tactical Kinematics Scatter Plots
+
+![Exp. 2 Spatiotemporal Reachability Envelope Scatter](docs/homepage_showcase/fig_exp2_spatiotemporal_scatter.png)
+
+![Exp. 2 Geometric Kinematics Scatter](docs/homepage_showcase/fig_exp2_tactical_kinematics_scatter.png)
+
+![Exp. 2 Spatial LRS vs DSR and Court Landing Footprint](docs/homepage_showcase/fig_exp2_spatial_lrs_vs_dsr.png)
+
+- **Downloads**: [Spatiotemporal Twin Scatter PDF](docs/homepage_showcase/fig_exp2_spatiotemporal_scatter.pdf) · [Ours Standalone Envelope PDF](docs/homepage_showcase/fig_exp2_spatiotemporal_envelope_ours.pdf) · [Tactical Kinematics Scatter PDF](docs/homepage_showcase/fig_exp2_tactical_kinematics_scatter.pdf) · [Spatial LRS vs. DSR PDF](docs/homepage_showcase/fig_exp2_spatial_lrs_vs_dsr.pdf)
+- **Full Code, Tables, LaTeX, CSV, JSON & Reports Branch**: [`exp/exp1-zone-fixed128-results`](https://github.com/lzqw/unitree-smash/tree/exp/exp1-zone-fixed128-results)
 
 ---
 
