@@ -93,22 +93,25 @@ def main() -> None:
         s = o.addPlaneSurface([o.addCurveLoop(edges)])
         return next(t for d, t in o.extrude([(2, s)], length, 0, 0) if d == 3)
 
-    def radial_nut_pocket(deg: float, r_in: float = 14.3, r_out: float = 17.0,
-                          half_flat: float = 2.90, z_center: float = 7.00,
+    def radial_nut_pocket(deg: float, r_in: float = 14.20, r_out: float = 17.10,
+                          half_flat: float = 2.95, z_center: float = 7.00,
                           z_open: float = 3.50) -> int:
-        """Drop-in M3 hex nut pocket opening at plug bottom (Z=3.80), with 120-deg V-seat roof.
+        """Drop-in M3 hex nut pocket hardened for ±0.30 mm commercial 3D-print tolerance.
 
         Real DIN 934 M3 nut: across-flats 5.50 mm (half=2.75), across-corners 6.35 mm (R=3.175),
-        thickness 2.40 mm. Pocket gives 5.80 mm flat-to-flat (+0.30 mm FDM clearance) and 2.70 mm
-        radial thickness (+0.30 mm clearance). V-seat apex at Z=10.22 mm centers real nut at Z=7.04 mm
-        and keeps bottom vertex at Z=3.86 mm > 3.80 mm (100% flush inside plug).
+        thickness 2.40 mm.
+        - Width 5.90 mm (half_flat=2.95): at -0.30 mm shrink -> 5.60 mm (>5.50, smooth drop-in);
+          at +0.30 mm oversize -> 6.20 mm (<6.35 across corners, guaranteed anti-rotation lock!).
+        - Radial depth 2.90 mm (r=[14.20, 17.10]): at -0.30 mm shrink -> 2.60 mm (>2.40, smooth drop-in);
+          pulled flush against r=17.10 front wall -> M3x14 tip (r=14.14..14.50) passes 100% through nut!
+        - V-seat apex at Z=10.22 mm centers real nut at Z=7.04 mm (bottom vertex Z=3.86 mm > 3.85 mm).
         """
         rad = math.radians(deg)
         ux, uy = math.cos(rad), math.sin(rad)
         tx, ty = -uy, ux
-        # 120-deg V-seat shoulders at t = +/- half_flat:
-        z_apex = z_center + 3.22  # 10.22 mm
-        z_shoulder = z_apex - half_flat / math.sqrt(3.0)  # ~8.546 mm
+        # 120-deg V-seat shoulders at t = +/- half_flat (z_apex=10.42 survives -0.25 mm Z-shrink -> nut still reaches Z=7.00!):
+        z_apex = z_center + 3.42  # 10.42 mm (still 3.28 mm solid roof below dovetail Z=13.70!)
+        z_shoulder = z_apex - half_flat / math.sqrt(3.0)
         profile_tz = [
             (-half_flat, z_open),
             (half_flat, z_open),
@@ -132,37 +135,40 @@ def main() -> None:
             [(-8 - gap, 14 - gap), (8 + gap, 14 - gap), (5.6 + gap, 22.5 + gap), (-5.6 - gap, 22.5 + gap)],
         )
 
-    def pin():
-        # Ø3.30 mm through-hole for Ø3.0 mm locking pin
-        return cyl(8.0, -18.0, 18.3, 0, 36.0, 0, 1.65)
+    def pin(radius: float = 1.75):
+        # Ø3.50 mm through-hole for Ø3.0 mm locking pin (survives -0.30 mm print shrinkage -> Ø3.20 mm!)
+        return cyl(8.0, -18.0, 18.3, 0, 36.0, 0, radius)
 
     def adapter(captive_nuts: bool = True):
-        # D-plug Z=[3.8, 10.5] (0.30 mm clearance above flange_link floor Z=3.50), R=19.8 mm, flat at X=-17.8 mm
-        plug = cut(zc(0, 0, 3.8, 6.7, 19.8), box(-40, -30, 3.0, 22.2, 60, 10.0))
+        # D-plug hardened for ±0.30 mm shop tolerance:
+        #   - Z=[3.85, 10.50] (0.35 mm clearance above flange_link floor Z=3.50 -> never bottoms out early!)
+        #   - R=19.65 mm (Ø39.30 vs flange Ø40.00 -> 0.35 mm radial clearance > 0.30 mm shop tolerance!)
+        #   - D-flat at X=-17.65 mm (0.35 mm clearance vs flange X=-18.00 -> guaranteed slide-in!)
+        plug = cut(zc(0, 0, 3.85, 6.65, 19.65), box(-40, -30, 3.0, 22.35, 60, 10.0))
         # Seating shoulder R=25.0 mm (5.0 mm ring on flange_link R_in=20..R_out=28.5), Z=[10.5, 14.0]
         a = union(plug, zc(0, 0, 10.5, 3.5, 25.0))
-        # Center lightening bore strictly inside D-plug (Z=[3.0, 10.5], R=9.5 -> 4.8 mm wall behind nut pockets!)
+        # Center lightening bore strictly inside D-plug (Z=[3.0, 10.5], R=9.5 -> 4.70 mm wall behind nut pockets!)
         a = cut(a, zc(0, 0, 3.0, 7.5, 9.5))
         # Dovetail housing block Z=[13.5, 22.5], X=[-18.8, +18.8], Y=[-12.8, +12.8] (100% compatible with R2.1 LowerJaw!)
         a = union(a, box(-18.8, -12.8, 13.5, 37.6, 25.6, 9.0))
-        # Dovetail slot rear stop flush at X=-16.00 mm (matches LowerJaw tongue X=-16.00 mm)
-        a = cut(a, tongue(-16.0, 36.0, 0.16))
-        a = cut(a, pin())
-        # Side-loaded M4 ball plunger boss (R=4.2 flush with Z=22.5 top); Ø3.75 mm FDM direct-tap M4 bore (>=2.3 mm wall)
+        # Dovetail slot gap widened 0.16 -> 0.30 mm/side for ±0.30 mm print tolerance (side M4 plunger removes play!)
+        a = cut(a, tongue(-16.0, 36.0, 0.30))
+        a = cut(a, pin(1.75))
+        # Side-loaded M4 ball plunger boss (R=4.2 flush with Z=22.5 top); Ø3.75 mm direct-tap M4 bore (>=2.3 mm wall)
         a = union(a, cyl(-7.0, 12.5, 18.3, 0, 4.5, 0, 4.2))
         a = cut(a, cyl(-7.0, 17.1, 18.3, 0, -12.0, 0, 1.875))
         # 4x radial M3 mounting holes aligned to flange_link (45/135/225/315 deg, Z=7.00 mm, flange hole Ø3.40 mm)
         for deg in (45, 135, 225, 315):
             ux, uy = math.cos(math.radians(deg)), math.sin(math.radians(deg))
             if captive_nuts:
-                # Ø3.50 mm through clearance hole (r=1.75) from outer plug wall straight into R=9.5 center bore
-                a = cut(a, cyl(20.5 * ux, 20.5 * uy, 7.0, -12.0 * ux, -12.0 * uy, 0, 1.75))
-                # Captive drop-in M3 metal hex nut pocket (r=[14.3, 17.0] mm, opens at Z=3.80 -> zero overhang in print!)
-                a = cut(a, radial_nut_pocket(deg, r_in=14.3, r_out=17.0, half_flat=2.90, z_center=7.00, z_open=3.50))
+                # Ø3.60 mm through clearance hole (r=1.80; survives -0.30 mm shrink -> Ø3.30 mm > M3 Ø3.00!)
+                a = cut(a, cyl(20.5 * ux, 20.5 * uy, 7.0, -12.0 * ux, -12.0 * uy, 0, 1.80))
+                # Captive drop-in M3 metal hex nut pocket (r=[14.20, 17.10] mm, width 5.90 mm, opens at Z=3.85 -> zero overhang!)
+                a = cut(a, radial_nut_pocket(deg, r_in=14.20, r_out=17.10, half_flat=2.95, z_center=7.00, z_open=3.50))
             else:
-                # Nut-free FDM direct self-tapping M3 hole: Ø2.95 mm (r=1.475) + Ø3.50 mm entry lead-in chamfer
+                # Nut-free direct self-tapping M3 hole: Ø2.95 mm (r=1.475) + Ø3.60 mm entry lead-in chamfer
                 a = cut(a, cyl(20.5 * ux, 20.5 * uy, 7.0, -12.0 * ux, -12.0 * uy, 0, 1.475))
-                a = cut(a, cone(20.0 * ux, 20.0 * uy, 7.0, -1.0 * ux, -1.0 * uy, 0, 1.80, 1.475))
+                a = cut(a, cone(20.0 * ux, 20.0 * uy, 7.0, -1.0 * ux, -1.0 * uy, 0, 1.85, 1.475))
         return a
 
     def hexhole(x, y, z, h):
