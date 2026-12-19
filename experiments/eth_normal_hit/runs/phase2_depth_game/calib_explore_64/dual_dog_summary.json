@@ -1,0 +1,60 @@
+{
+  "schema": "phase2-dual-dog-l4-depth-arena-v1",
+  "router_a": "explore_all",
+  "router_b": "explore_all",
+  "allow_jump_a": true,
+  "allow_jump_b": true,
+  "num_serves_paired": 32,
+  "total_side_swapped_rallies": 64,
+  "total_shots_recorded": 50,
+  "physics_dt": 0.001,
+  "wall_s": 519.9,
+  "mean_rally_shots": 0.78,
+  "paired_bootstrap_a_vs_b": {
+    "n_pairs": 64,
+    "rate_a": 0.5156,
+    "rate_b": 0.4844,
+    "diff_a_minus_b": 0.0312,
+    "ci95_lo": -0.2188,
+    "ci95_hi": 0.2812,
+    "statistically_significant_gt0": false,
+    "flip_table": {
+      "both_win": 0,
+      "a_only_win": 33,
+      "b_only_win": 31,
+      "both_lose": 0
+    }
+  },
+  "stats_router_a": {
+    "total_shots": 50,
+    "legal_rate": 0.5,
+    "fall_shots": 8,
+    "deep_shot_ratio_ge_3p8m": 0.0,
+    "mean_land_x_m": 2.736,
+    "p90_land_x_m": 3.383,
+    "std_land_y_m": 0.658,
+    "mean_out_elev_deg": 45.77,
+    "jump_smash_shots": 5,
+    "jump_smash_legal": 4
+  },
+  "stats_router_b": {
+    "total_shots": 50,
+    "legal_rate": 0.5,
+    "fall_shots": 8,
+    "deep_shot_ratio_ge_3p8m": 0.0,
+    "mean_land_x_m": 2.736,
+    "p90_land_x_m": 3.383,
+    "std_land_y_m": 0.658,
+    "mean_out_elev_deg": 45.77,
+    "jump_smash_shots": 5,
+    "jump_smash_legal": 4
+  },
+  "electrical_safety": {
+    "max_nh_arm_a": 7.385,
+    "max_nh_leg_a": 37.477,
+    "max_sum12_nm": 250.448,
+    "max_bms_gt230_burst_ms": 20.0,
+    "nh_arm_gt8p5_ms": 0.0,
+    "nh_leg_gt42_ms": 0.0
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "job_id": "ETH-20261215-T00-v1",
+  "status": "DONE",
+  "exit_code": 0,
+  "last_json": {
+    "task": "ETH-20261215-T00-v1",
+    "seed": 20261215,
+    "states": 32,
+    "sims": 28,
+    "torch": "2.7.0+cu128",
+    "numpy": "1.26.0",
+    "threads": 1,
+    "d1": {
+      "p50_ms": 5.694,
+      "p95_ms": 5.813,
+      "max_ms": 5.907,
+      "over_8ms": 0,
+      "over_10ms": 0
+    },
+    "d2": {
+      "p50_ms": 16.599,
+      "p95_ms": 26.614,
+      "max_ms": 27.049,
+      "over_8ms": 32,
+      "over_10ms": 32
+    },
+    "d2_any_roots": 32,
+    "d2_selected_roots": 32,
+    "d2_child_visits": 319,
+    "d2_visit_denominator": 896,
+    "changed_ids": [],
+    "zero_depth2_ids": [],
+    "replay_mismatch_ids": []
+  },
+  "metrics": {
+    "d1": {
+      "p50_ms": 5.694,
+      "p95_ms": 5.813,
+      "max_ms": 5.907,
+      "over_8ms": 0,
+      "over_10ms": 0
+    },
+    "d2": {
+      "p50_ms": 16.599,
+      "p95_ms": 26.614,
+      "max_ms": 27.049,
+      "over_8ms": 32,
+      "over_10ms": 32
+    },
+    "d2_any_roots": 32,
+    "d2_selected_roots": 32,
+    "d2_child_visits": 319,
+    "d2_visit_denominator": 896,
+    "d2_child_visit_ratio": 0.356,
+    "changed_count": 0,
+    "changed_ids": [],
+    "zero_depth2_ids": [],
+    "replay_mismatch_count": 0,
+    "replay_mismatch_ids": []
+  },
+  "artifacts": [],
+  "reason": "D2 在 32/32 根均有二层证据（319/896 子访问，0 回放差异，0 改判），但 32/32 均超过 8 ms（p50=16.599 ms，p95=26.614 ms），应优先优化展开内核延迟。"
+}

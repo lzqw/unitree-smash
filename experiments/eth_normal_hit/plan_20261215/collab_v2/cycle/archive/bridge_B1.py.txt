@@ -1,0 +1,254 @@
+"""Antigravity command Sidecar. B1 fixed destination and one job. Phase A dispatch is offline only."""
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import socket
+import stat
+import struct
+import subprocess
+import time
+
+ETH = "3beec21c-c111-4b32-842b-ae1ae22316a5"
+NAME = "eth-collab-v2"
+DATA = Path.home() / ".gemini/antigravity/sidecar_data" / NAME / "data"
+SOCKET = DATA / "bridge.sock"
+PROBE = ("[COLLAB_V2_PROBE] id={nonce} 仅做一次无任务通信测试。"
+         "只在本会话简短回复 PROBE_OK，不附加其他文字。"
+         "禁止调用工具、读写文件、扫描收件箱、接单、仿真或训练。"
+         "不要改变、取消或新增任何巡检、定时器或配置。")
+clock = time.monotonic_ns
+
+
+def encode(x):
+    return json.dumps(x, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+
+
+def private_record(path, payload, exclusive=False):
+    # Non-reusable intent is durable even when an RPC times out or the app reloads.
+    tmp = path if exclusive else path.with_name("." + path.name + "." + os.urandom(8).hex())
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(encode(payload) + b"\n")
+        f.flush()
+        os.fsync(f.fileno())
+    if tmp != path:
+        os.replace(tmp, path)
+    parent = os.open(path.parent, os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW)
+    try:
+        os.fsync(parent)
+    finally:
+        os.close(parent)
+
+
+def peer_ok(s):
+    _, uid, _ = struct.unpack("3i", s.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+    return uid == os.getuid()
+
+
+def invoke(command, *extra):
+    start = clock()
+    info = {"start_ns": start, "wall_ns": time.time_ns()}
+    try:
+        p = subprocess.run(["agentapi", command, ETH, *extra], stdin=subprocess.DEVNULL,
+                           capture_output=True, timeout=5, check=False, shell=False)
+        info["exit_code"] = p.returncode
+        output = p.stdout
+        if p.returncode:
+            err = (p.stderr + b" " + p.stdout).decode(errors="replace").lower()
+            known = ("address is not set", "permission denied", "not found", "sandbox",
+                     "unauthenticated", "context deadline", "not allowed", "unavailable",
+                     "failed to connect", "not authorized", "forbidden", "invalid argument")
+            info["error"] = next((x for x in known if x in err), "agentapi_failed")
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        info.update(exit_code=None, error=type(exc).__name__)
+        output = b""
+    info.update(end_ns=clock())
+    info["ms"] = round((info["end_ns"] - start) / 1e6, 3)
+    return info, output
+
+
+def identity(raw):
+    """Retain only the designated identity and a small status projection."""
+    obj = json.loads(raw)
+    if type(obj) is not dict:
+        raise ValueError("not metadata")
+    out = {"keys": sorted(obj)[:45]}
+    group = obj
+    # 2.34.0 returns response.metadata. Check the root identity, not a title heuristic.
+    for _ in range(5):
+        child = next((group[k] for k in ("response", "conversationMetadata",
+                         "conversation_metadata", "metadata") if k in group), None)
+        if isinstance(child, str) and child.lstrip().startswith("{"):
+            child = json.loads(child)
+        if not isinstance(child, dict):
+            break
+        group = child
+    out["metadata_keys"] = sorted(group)[:45]
+    for k in ("rootConversationId", "parentConversationId", "nestingDepth",
+              "workspaceUris", "isBattleModeFork", "isRunning", "status", "title"):
+        if k in group:
+            out[k] = group[k]
+    return out
+
+
+def metadata():
+    info, raw = invoke("get-conversation-metadata")
+    info["requested_id"] = ETH
+    if info["exit_code"] == 0:
+        try:
+            info["identity"] = identity(raw)
+        except (ValueError, TypeError):
+            info["error"] = "metadata_not_json"
+            info["line_labels"] = [s.split(":", 1)[0][:30] for s in raw.decode(errors="replace").splitlines()[:10]
+                                   if re.fullmatch("[a-zA-Z_ ]{1,30}", s.split(":", 1)[0])]
+    return info
+
+
+def eligible(m):
+    d = m.get("identity", {})
+    return (m.get("exit_code") == 0 and not m.get("error") and m.get("requested_id") == ETH
+            and d.get("rootConversationId") == ETH and d.get("parentConversationId", "") == ""
+            and type(d.get("nestingDepth", 0)) is int and d.get("nestingDepth", 0) == 0
+            and d.get("workspaceUris") == ["file:///home/autodrive/LZQW"]
+            and d.get("isBattleModeFork", False) is False
+            and not d.get("isRunning") and d.get("title", "ETH") == "ETH")
+
+
+def dispatch(data, meta, msg):
+    if msg == {"op": "status"}:
+        return {"phase": "A", "mode": "DISARMED", "meta": meta, "eligible": eligible(meta),
+                "used": (data / "probe.intent").exists(), "now_ns": clock()}
+    if type(msg) is not dict or set(msg) != {"op", "nonce", "metadata_end_ns"} or msg["op"] != "probe":
+        return {"error": "unsupported"}
+    nonce = msg["nonce"]
+    if not isinstance(nonce, str) or not re.fullmatch("[a-f0-9]{24}", nonce):
+        return {"error": "nonce"}
+    if not eligible(meta) or msg["metadata_end_ns"] != meta["end_ns"]:
+        return {"error": "identity"}
+    if clock() - meta["end_ns"] > 180 * 10**9:
+        return {"error": "metadata_expired"}
+    try:
+        private_record(data / "probe.intent", {"nonce": nonce, "time_ns": clock()}, True)
+    except FileExistsError:
+        return {"error": "already_reserved"}
+    result, raw = invoke("send-message", PROBE.format(nonce=nonce))
+    result.update(nonce=nonce, response_sha256=hashlib.sha256(raw).hexdigest(),
+                  outcome="SUBMITTED" if result["exit_code"] == 0 else "UNKNOWN")
+    private_record(data / "probe.result.json", result, True)
+    return result
+
+
+# Phase B accepts no client-provided prompt. These templates are compiled at installation.
+CONSENT = '8adba3aea7cb1de8a6f312a7d753fe12ce253725e54b8afa6426565336919d77'
+SWITCH = '[COLLAB_V2_SWITCH B1] 用户已明确确认 B，下面是双方共同遵守的正式开场共识，请完整理解。\n# collab_v2 正式共识 · B1\n双方是平等的专家伙伴，彼此明确知晓下列职责，均有质疑权、独立判断权和安全暂停权。\n- Antigravity（ETH / 3beec21c-c111-4b32-842b-ae1ae22316a5）是懂全局的实操总师，独占本协作的 GPU，负责全局实操与流畅的长程仿真训练。必须充分独立思考，绝非盲目执行者。先复述目标，独立核对物理与算法逻辑、输入配置与硬件风险，发现漏洞应主动反驳。\n- Codex（01a2792f-5425-7110-a1bf-7fb6386523d2）是 ETH 可以时刻咨询的资深专家兼独立双重验证把关人。负责深度方法论、论证依据、轻量纯 CPU 剖析与独立验漏。每份提案、答疑和验收均写清步骤与路径、物理或算法动机、假设、风险边界和验收口径。不与 ETH 抢 GPU，不在长程训练中途无故打断。\n- 训练前先对齐思路，Codex 独立双重验漏，ETH 以现场证据独立复验。双方对同一版本 ALIGNED 后才执行，随后流畅跑完整个获准阶段。双方有疑或发现致命漏洞可随时通过事件通道互问，运行异常时先安全暂停留证。同一单前后合计最多 3 轮，仍不一致交用户裁决。改执行内容必须另行审批，禁止原单重跑。\n- 本轮仅 T20 纯 CPU 默认剖析和 T02 默认单 8 环境 × 1310 tick 取证，GPU 自动投单额度 1，禁止扩量、重训、接实机、抢占、动原源码、既有权重、质量、惯量、USD 或任何冻结区。严格沿用 INBOX_PROTOCOL.md 与 03_ETH_TASKS.md 的禁入、校验、独占认领、原子回执与异常停机规则。事件通知替代旧定时巡检。\n你是唯一目标 ETH。现在只做切换，不投单、不接单、不跑实验。立即用官方 manage_task list，核对本会话 plan_20261215/INBOX_PROTOCOL.md 的 */2 两分钟巡检。只对核准的该巡检 ID 用 manage_task kill，再 list 确认它已消失。不得取消其他任务、不得以系统命令杀进程。若有重复、身份不明或不能确认，停止并简报原因。\n工作根 V=/home/autodrive/LZQW/experiments/eth_normal_hit/plan_20261215/collab_v2。后续只接受 B1 指定单的定向消息，按 V/PROTOCOL_B.md 通过 V/partner.py 提出咨询/质疑、独立复核与取许可。问题走 V/consult/，最终回执仍走原 done/。收到消息不代表获准开跑，绝不自行续单或恢复巡检。\n若认可双方共识且已用 list 确认原巡检撤掉，请只简短回复 “ETH_ACK B1 8adba3aea7cb1de8 已撤销旧巡检，认可双方共识” 加上被取消的任务 ID。否则只报 BLOCKED 和原因。\n'
+JOB = "ETH-20261215-T02-v1"
+V = "/home/autodrive/LZQW/experiments/eth_normal_hit/plan_20261215/collab_v2"
+TASK = (f"[COLLAB_V2_TASK B1] ETH，唯一获准提案 {JOB} 已原子发布。请先读 {V}/PROTOCOL_B.md，"
+        "核对共识、原协议、单号、哈希和权限，再独占认领。充分独立思考，复核方法和现场两项证据。"
+        "有疑用 partner.py ask。必须取得本次 ALIGNED 许可并由 begin 验证后才能流畅完成本单，"
+        "禁止绕过检查、扩大规模或执行第二次。成功或阻塞均按原协议回执归档。")
+REPLY = (f"[COLLAB_V2_ANSWER B1] ETH，{JOB} 第 {{n}} 轮答复已在 {V}/consult/{JOB}-a{{n}}.json。"
+         "请按 PROTOCOL_B.md 核对摘要并独立复验。无一致结论和新许可不得运行。REPLAN 或 ESCALATE 只留证停机。")
+
+
+def emit_once(data, key, prompt):
+    try:
+        private_record(data / ("B1-" + key + ".intent"), {
+            "wall_ns":time.time_ns(), "digest": hashlib.sha256(prompt.encode()).hexdigest()}, True)
+    except FileExistsError:
+        return {"error":"duplicate_or_unknown"}
+    result, raw = invoke("send-message", prompt)
+    result.update(outcome="SUBMITTED" if result["exit_code"]==0 else "UNKNOWN",
+                  response_sha256=hashlib.sha256(raw).hexdigest())
+    private_record(data / ("B1-" + key + ".result"), result, True)
+    return result
+
+
+def serve_b(srv,data,meta):
+    import selectors
+    mux = selectors.DefaultSelector()
+    mux.register(srv, selectors.EVENT_READ)
+    owner = None
+    clients = set()
+    print("READY B1 SWITCH_ONLY",flush=True)
+    while True:
+        for item, _ in mux.select():
+            c = item.fileobj
+            if c is srv:
+                s,_ = srv.accept()
+                if not peer_ok(s) or len(clients)>=6:
+                    s.close()
+                else:
+                    s.settimeout(4)
+                    clients.add(s)
+                    mux.register(s,selectors.EVENT_READ)
+                continue
+            try:
+                buf=c.recv(1025)
+                if not buf or len(buf)>1024:
+                    raise ValueError("closed")
+                msg=json.loads(buf)
+                op=msg.get("op") if type(msg) is dict else None
+                result={"error":"refused"}
+                if msg=={"op":"status"}:
+                    result={"phase":"B1","mode":"ACTIVE" if owner is not None else "SWITCH_ONLY",
+                            "meta":meta,"eligible":eligible(meta),"consent":CONSENT,
+                            "switched":(data/"B1-switch.intent").exists(),
+                            "task_used":(data/"B1-task.intent").exists()}
+                elif msg=={"op":"switch","consent":CONSENT} and owner is None:
+                    meta = metadata()
+                    if eligible(meta):
+                        result=emit_once(data,"switch",SWITCH)
+                elif msg=={"op":"arm","consent":CONSENT,"job":JOB} and owner is None:
+                    proof=data/"B1-switch.result"
+                    meta=metadata()
+                    if eligible(meta) and proof.exists() and json.loads(proof.read_bytes()).get("outcome")=="SUBMITTED":
+                        owner=c
+                        result={"mode":"ACTIVE","job":JOB,"consent":CONSENT}
+                elif c is owner and msg=={"op":"task","job":JOB} and eligible(meta):
+                    result=emit_once(data,"task",TASK)
+                elif (c is owner and op=="reply" and set(msg)=={"op","job","round"}
+                      and msg["job"]==JOB and type(msg["round"]) is int
+                      and 1<=msg["round"]<=3 and (data/"B1-task.result").exists() and eligible(meta)):
+                    n=msg["round"]
+                    if n==1 or (data/f"B1-reply{n-1}.result").exists():
+                        result=emit_once(data,f"reply{n}",REPLY.format(n=n))
+                c.sendall(encode(result))
+            except (OSError,ValueError,TypeError,RecursionError):
+                if c is owner:
+                    owner=None
+                mux.unregister(c)
+                clients.discard(c)
+                c.close()
+
+
+def main():
+    os.umask(0o077)
+    data = Path(os.environ["ANTIGRAVITY_EXECUTABLE_DATA_DIR"])
+    if not data.is_absolute() or data.resolve() != data or data != DATA or data.stat().st_uid != os.getuid():
+        raise RuntimeError("unexpected sidecar data path")
+    os.chmod(data, 0o700)
+    lock = os.open(data / "bridge.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    meta = metadata()
+    private_record(data / "metadata.json", meta)
+    print("METADATA", meta["exit_code"], meta.get("error", "ok"), flush=True)
+    with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as srv:
+        try:
+            old = SOCKET.lstat()
+            if not stat.S_ISSOCK(old.st_mode) or old.st_uid != os.getuid():
+                raise RuntimeError("unsafe socket path")
+            SOCKET.unlink()
+        except FileNotFoundError:
+            pass
+        srv.bind(str(SOCKET))
+        os.chmod(SOCKET, 0o600)
+        srv.listen(2)
+        serve_b(srv, data, meta)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,10 @@
+{
+  "display_name": "ETH 协作状态",
+  "description": "ETH 自主主导。仅读取状态，已停用自动派单和推送。",
+  "command": "/usr/bin/python3",
+  "args": [
+    "-IB",
+    "bridge.py"
+  ],
+  "restart_policy": "never"
+}

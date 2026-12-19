@@ -333,15 +333,16 @@ class MocapNormalHitCommandPlanner:
                 self.tactical_goal_id.copy_(g.expand(self.N) if g.ndim == 0 else g)
             return
         if goal_id is not None:
+            mode = self.cfg.targets.shuttle_physics_mode
             if isinstance(goal_id, (int, np.integer)):
-                cx, cy = get_tactical_zone_center(int(goal_id))
+                cx, cy = get_tactical_zone_center(int(goal_id), shuttle_physics_mode=mode)
                 self.aim_xy[:, 0] = cx
                 self.aim_xy[:, 1] = cy
                 self.tactical_goal_id.fill_(int(goal_id))
             else:
                 g = torch.as_tensor(goal_id, dtype=torch.long, device=self.device).view(self.N)
                 centers = torch.tensor(
-                    [get_tactical_zone_center(i) for i in range(len(TACTICAL_LANDING_ZONES))],
+                    [get_tactical_zone_center(i, shuttle_physics_mode=mode) for i in range(len(TACTICAL_LANDING_ZONES))],
                     dtype=torch.float32,
                     device=self.device,
                 )
@@ -451,6 +452,7 @@ class MocapNormalHitCommandPlanner:
                     speed_bounds=tcfg.swing_speed_range_mps,
                     elev_deg_bounds=tcfg.normal_elev_deg_range,
                     yaw_deg_bounds=tcfg.normal_yaw_deg_range,
+                    pd_lag_comp_mps=float(getattr(tcfg, "high_drag_pd_lag_comp_mps", 0.0)),
                 )
                 self.cmd_pos_court = torch.where(upd.unsqueeze(-1), p_hit, self.cmd_pos_court)
                 self.cmd_normal_court = torch.where(upd.unsqueeze(-1), n_cmd, self.cmd_normal_court)

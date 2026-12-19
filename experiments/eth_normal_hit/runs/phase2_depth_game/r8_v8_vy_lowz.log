@@ -1,0 +1,76 @@
+[INFO][AppLauncher]: Using device: cuda:0
+[INFO][AppLauncher]: Loading experience file: /home/autodrive/Isaac/IsaacLab/apps/isaaclab.python.headless.kit
+Loading user config located at: '/home/autodrive/Isaac/env_isaaclab/lib/python3.11/site-packages/isaacsim/kit/data/Kit/Isaac-Sim/5.1/user.config.json'
+[Info] [carb] Logging to file: /home/autodrive/Isaac/env_isaaclab/lib/python3.11/site-packages/isaacsim/kit/logs/Kit/Isaac-Sim/5.1/kit_20261217_232506.log
+2026-12-17T15:25:06Z [0ms] [Warning] [carb.crashreporter-breakpad.plugin] [previous crash] preventing upload of minidump due to user opt-out: '/home/autodrive/Isaac/env_isaaclab/lib/python3.11/site-packages/isaacsim/kit/data/Kit/Isaac-Sim/5.1/3192629f-641d-44c4-748900b0-8d7e236e.dmp'
+2026-12-17T15:25:06Z [75ms] [Warning] [omni.usd_config.extension] Enable omni.materialx.libs extension to use MaterialX
+2026-12-17T15:25:07Z [346ms] [Warning] [carb] Acquiring non optional plugin interface which is not listed as dependency: [omni::physx::IPhysxBenchmarks v1.0] (plugin: <default plugin>), by client: omni.physics.physx.plugin. Add it to CARB_PLUGIN_IMPL_DEPS() macro of a client.
+2026-12-17T15:25:07Z [462ms] [Warning] [omni.isaac.dynamic_control] omni.isaac.dynamic_control is deprecated as of Isaac Sim 4.5. No action is needed from end-users.
+
+|---------------------------------------------------------------------------------------------|
+| Driver Version: 595.99.02     | Graphics API: Vulkan
+|=============================================================================================|
+| GPU | Name                             | Active | LDA | GPU Memory | Vendor-ID | LUID       |
+|     |                                  |        |     |            | Device-ID | UUID       |
+|     |                                  |        |     |            | Bus-ID    |            |
+|---------------------------------------------------------------------------------------------|
+| 0   | NVIDIA GeForce RTX 5080          | Yes: 0 |     | 16303   MB | 10de      | 0          |
+|     |                                  |        |     |            | 2c02      | ac315b09.. |
+|     |                                  |        |     |            | 1         |            |
+|=============================================================================================|
+| OS: 24.04.4 LTS (Noble Numbat) ubuntu, Version: 24.04.4, Kernel: 7.0.0-43-generic
+| XServer Vendor: The X.Org Foundation, XServer Version: 12302006 (1.23.2.6)
+| Processor: Intel(R) Core(TM) i9-14900KF
+| Bare Metal Cores: 24 | Bare Metal Logical Cores: 48
+| Available Cores:  32 
+|---------------------------------------------------------------------------------------------|
+| Total Memory (MB): 64065 | Free Memory: 45343
+| Total Page/Swap (MB): 8191 | Free Page/Swap: 42
+|---------------------------------------------------------------------------------------------|
+2026-12-17T15:25:09Z [2,299ms] [Warning] [gpu.foundation.plugin] CPU performance profile is set to powersave. This profile sets the CPU to the lowest frequency reducing performance.
+2026-12-17T15:25:09Z [2,309ms] [Warning] [gpu.foundation.plugin] IOMMU is enabled.
+Setting seed: 20261218
+[INFO]: Base environment:
+	Environment device    : cuda:0
+	Environment seed      : 20261218
+	Physics step-size     : 0.001
+	Rendering step-size   : 0.01
+	Environment step-size : 0.01
+[INFO]: Time taken for scene creation : 0.705915 seconds
+[INFO]: Scene manager:  <class InteractiveScene>
+	Number of environments: 512
+	Environment spacing   : 0.0
+	Source prim name      : /World/envs/env_0
+	Global prim paths     : ['/World/Ground']
+	Replicate physics     : True
+[INFO]: Starting the simulation. This may take a few seconds. Please wait...
+[INFO]: Time taken for simulation start : 0.939739 seconds
+[INFO]: Completed setting up the environment...
+[R8-v8] Installed additive stability hooks: vy_pen=10.0 (thr=0.8 m/s), low_z_pen=90.0 (thr=0.26 m), base_height_scale=6.0
+[R8] FROZE trunk + obs_norm + arm_head + arm_log_std! Trainable actor params: 18334/255652 (leg_head only)
+[R8] Warm-started actor from /home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/R8/r8_leg_only_v7/best_s3.pt (fresh critics + cost critics + optimizer)
+[R8 INIT S1] leg= 78.1% zone|leg= 39.0% pos= 5.5cm ori= 8.4deg stAir=25.4% uStep=34.70 armPk=7.46A legPk=39.87/41.54A gt8.5=0ms gt42=0/0ms
+[R8 INIT S3] fall=90/512 (17.58%) leg= 71.5% zone|leg= 43.7% ori= 9.1deg stAir=26.2% armPk=7.47A(0ms) legPk=41.59/42.56A (gt42=0/4ms) s12=110.3Nm lim=73.7%/12.9%
+[R8 it   1/120] (   6.2s,  7875 sps) rew= -0.180 pos= nancm ori= nandeg vel= nan term=0.002% lim=80.2%/11.1% post=7.44A/40.9A pen=0.0000 kl=0.0000
+[R8 it  10/120] (  66.5s,  7404 sps) rew= +1.174 pos= 7.0cm ori=11.0deg vel=1.49 term=0.031% lim=90.4%/22.5% post=7.42A/42.5A pen=0.0000 kl=0.0000
+[R8 it  20/120] ( 134.1s,  7125 sps) rew= +1.047 pos= 7.5cm ori=12.4deg vel=1.66 term=0.035% lim=89.5%/20.5% post=7.42A/44.3A pen=0.0000 kl=0.0050
+  [S1 it= 20] live(leg= 78.9% z|l= 43.6% ori= 8.1 stA=25.5%) | ema(leg= 78.1% z|l= 36.0% ori= 8.0 stA=25.4%) armPk=7.45A legPk=41.32A *BEST_S1*
+[R8 it  30/120] ( 225.6s,  7259 sps) rew= +1.202 pos= 7.5cm ori=11.8deg vel=1.49 term=0.049% lim=90.8%/21.1% post=7.42A/42.0A pen=0.0000 kl=0.0048
+[R8 it  40/120] ( 293.4s,  7035 sps) rew= +0.975 pos= 7.4cm ori=12.2deg vel=1.67 term=0.041% lim=89.3%/19.1% post=7.46A/43.9A pen=0.0000 kl=0.0050
+  [S1 it= 40] live(leg= 77.3% z|l= 42.4% ori= 8.1 stA=25.1%) | ema(leg= 83.6% z|l= 45.8% ori= 8.0 stA=25.1%) armPk=7.43A legPk=40.18A *BEST_S1*
+  [S3 it= 40 (ema)] fall=87/512 (16.99%) [live=87,ema=87] leg= 69.2% z|l= 45.3% ori= 9.4deg stAir=25.5% armPk=7.47A(0ms) legPk=41.83/43.99A (gt42=0/9ms) s12=109.3Nm *BEST_S3*
+[R8 it  50/120] ( 473.1s,  7132 sps) rew= +1.114 pos= 7.8cm ori=12.0deg vel=1.66 term=0.049% lim=89.7%/20.2% post=7.43A/43.9A pen=0.0000 kl=0.0045
+[R8 it  60/120] ( 540.7s,  6971 sps) rew= +1.215 pos= 7.6cm ori=12.2deg vel=1.58 term=0.033% lim=89.8%/19.0% post=7.39A/41.2A pen=0.0000 kl=0.0040
+  [S1 it= 60] live(leg= 81.2% z|l= 41.3% ori= 8.1 stA=24.8%) | ema(leg= 77.3% z|l= 40.4% ori= 8.3 stA=24.7%) armPk=7.47A legPk=40.24A 
+[R8 it  70/120] ( 632.2s,  7089 sps) rew= +0.987 pos= 7.6cm ori=11.3deg vel=1.57 term=0.063% lim=90.3%/20.5% post=7.44A/42.4A pen=0.0000 kl=0.0039
+[R8 it  80/120] ( 700.2s,  7079 sps) rew= +1.008 pos= 8.0cm ori=12.1deg vel=1.59 term=0.039% lim=89.3%/19.2% post=7.39A/43.0A pen=0.0000 kl=0.0033
+  [S1 it= 80] live(leg= 78.1% z|l= 43.0% ori= 7.8 stA=25.1%) | ema(leg= 82.8% z|l= 44.3% ori= 8.0 stA=24.8%) armPk=7.45A legPk=40.87A *BEST_S1*
+  [S3 it= 80 (ema)] fall=91/512 (17.77%) [live=91,ema=91] leg= 68.3% z|l= 46.2% ori= 9.6deg stAir=26.2% armPk=7.47A(0ms) legPk=41.50/42.77A (gt42=0/9ms) s12=113.3Nm 
+[R8 it  90/120] ( 878.4s,  7135 sps) rew= +1.174 pos= 7.5cm ori=11.8deg vel=1.57 term=0.045% lim=90.3%/19.8% post=7.39A/42.4A pen=0.0000 kl=0.0038
+[R8 it 100/120] ( 946.7s,  6997 sps) rew= +0.930 pos= 7.6cm ori=11.4deg vel=1.63 term=0.053% lim=89.4%/21.0% post=7.42A/40.5A pen=0.0000 kl=0.0027
+  [S1 it=100] live(leg= 77.3% z|l= 43.4% ori= 7.7 stA=26.1%) | ema(leg= 79.7% z|l= 39.2% ori= 7.7 stA=25.6%) armPk=7.44A legPk=40.17A 
+[R8 it 110/120] (1038.7s,  7241 sps) rew= +0.929 pos= 9.3cm ori=11.4deg vel=1.58 term=0.037% lim=90.0%/19.4% post=7.45A/46.9A pen=0.0000 kl=0.0023
+[R8 it 120/120] (1107.1s,  6954 sps) rew= +0.926 pos= 8.0cm ori=11.4deg vel=1.54 term=0.047% lim=88.6%/17.8% post=7.40A/41.8A pen=0.0000 kl=0.0017
+  [S1 it=120] live(leg= 82.8% z|l= 39.6% ori= 7.6 stA=26.0%) | ema(leg= 80.5% z|l= 41.8% ori= 8.0 stA=25.8%) armPk=7.44A legPk=39.94A *BEST_S1*
+  [S3 it=120 (ema)] fall=106/512 (20.70%) [live=111,ema=106] leg= 69.4% z|l= 45.6% ori= 9.1deg stAir=27.1% armPk=7.48A(0ms) legPk=41.82/42.95A (gt42=0/5ms) s12=108.6Nm 
+[R8 DONE] Finished 120 iters in 1305.2 s -> /home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/r8_v8_vy_lowz

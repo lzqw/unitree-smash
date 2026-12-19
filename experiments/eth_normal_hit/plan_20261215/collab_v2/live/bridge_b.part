@@ -1,0 +1,82 @@
+# Phase B accepts no client-provided prompt. These templates are compiled at installation.
+CONSENT = @SHA@
+SWITCH = @SWITCH@
+JOB = "ETH-20261215-T02-v1"
+V = "/home/autodrive/LZQW/experiments/eth_normal_hit/plan_20261215/collab_v2"
+TASK = (f"[COLLAB_V2_TASK B1] ETH，唯一获准提案 {JOB} 已原子发布。请先读 {V}/PROTOCOL_B.md，"
+        "核对共识、原协议、单号、哈希和权限，再独占认领。充分独立思考，复核方法和现场两项证据。"
+        "有疑用 partner.py ask。必须取得本次 ALIGNED 许可并由 begin 验证后才能流畅完成本单，"
+        "禁止绕过检查、扩大规模或执行第二次。成功或阻塞均按原协议回执归档。")
+REPLY = (f"[COLLAB_V2_ANSWER B1] ETH，{JOB} 第 {{n}} 轮答复已在 {V}/consult/{JOB}-a{{n}}.json。"
+         "请按 PROTOCOL_B.md 核对摘要并独立复验。无一致结论和新许可不得运行。REPLAN 或 ESCALATE 只留证停机。")
+
+
+def emit_once(data, key, prompt):
+    try:
+        private_record(data / ("B1-" + key + ".intent"), {
+            "wall_ns":time.time_ns(), "digest": hashlib.sha256(prompt.encode()).hexdigest()}, True)
+    except FileExistsError:
+        return {"error":"duplicate_or_unknown"}
+    result, raw = invoke("send-message", prompt)
+    result.update(outcome="SUBMITTED" if result["exit_code"]==0 else "UNKNOWN",
+                  response_sha256=hashlib.sha256(raw).hexdigest())
+    private_record(data / ("B1-" + key + ".result"), result, True)
+    return result
+
+
+def serve_b(srv,data,meta):
+    import selectors
+    mux = selectors.DefaultSelector()
+    mux.register(srv, selectors.EVENT_READ)
+    owner = None
+    clients = set()
+    print("READY B1 SWITCH_ONLY",flush=True)
+    while True:
+        for item, _ in mux.select():
+            c = item.fileobj
+            if c is srv:
+                s,_ = srv.accept()
+                if not peer_ok(s) or len(clients)>=6:
+                    s.close()
+                else:
+                    s.settimeout(4)
+                    clients.add(s)
+                    mux.register(s,selectors.EVENT_READ)
+                continue
+            try:
+                buf=c.recv(1025)
+                if not buf or len(buf)>1024:
+                    raise ValueError("closed")
+                msg=json.loads(buf)
+                op=msg.get("op") if type(msg) is dict else None
+                result={"error":"refused"}
+                if msg=={"op":"status"}:
+                    result={"phase":"B1","mode":"ACTIVE" if owner is not None else "SWITCH_ONLY",
+                            "meta":meta,"eligible":eligible(meta),"consent":CONSENT,
+                            "switched":(data/"B1-switch.intent").exists(),
+                            "task_used":(data/"B1-task.intent").exists()}
+                elif msg=={"op":"switch","consent":CONSENT} and owner is None:
+                    meta = metadata()
+                    if eligible(meta):
+                        result=emit_once(data,"switch",SWITCH)
+                elif msg=={"op":"arm","consent":CONSENT,"job":JOB} and owner is None:
+                    proof=data/"B1-switch.result"
+                    meta=metadata()
+                    if eligible(meta) and proof.exists() and json.loads(proof.read_bytes()).get("outcome")=="SUBMITTED":
+                        owner=c
+                        result={"mode":"ACTIVE","job":JOB,"consent":CONSENT}
+                elif c is owner and msg=={"op":"task","job":JOB} and eligible(meta):
+                    result=emit_once(data,"task",TASK)
+                elif (c is owner and op=="reply" and set(msg)=={"op","job","round"}
+                      and msg["job"]==JOB and type(msg["round"]) is int
+                      and 1<=msg["round"]<=3 and (data/"B1-task.result").exists() and eligible(meta)):
+                    n=msg["round"]
+                    if n==1 or (data/f"B1-reply{n-1}.result").exists():
+                        result=emit_once(data,f"reply{n}",REPLY.format(n=n))
+                c.sendall(encode(result))
+            except (OSError,ValueError,TypeError,RecursionError):
+                if c is owner:
+                    owner=None
+                mux.unregister(c)
+                clients.discard(c)
+                c.close()

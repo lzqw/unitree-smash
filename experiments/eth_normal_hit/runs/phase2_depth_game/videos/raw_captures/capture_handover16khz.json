@@ -1,0 +1,601 @@
+{
+  "schema": "phase2-16khz-handover-showcase-capture-v1",
+  "seed": 20261261,
+  "physics_dt": 6.25e-05,
+  "control_hz": 100,
+  "normal_ckpt": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/R8/r8_leg_only_v7/best_s3.pt",
+  "step32b_ckpt": "/home/autodrive/LZQW/REAL_SHUTTLE/champions/step32b_real_shuttle_L41_champion.pt",
+  "robot_usd": "/home/autodrive/LZQW/experiments/eth_normal_hit/assets/Go2_Piper_measured_calibrated.usda",
+  "body_names": [
+    "base",
+    "FL_hip",
+    "FR_hip",
+    "Head_upper",
+    "RL_hip",
+    "RR_hip",
+    "MountPlate",
+    "FL_thigh",
+    "FR_thigh",
+    "Head_lower",
+    "RL_thigh",
+    "RR_thigh",
+    "base_link",
+    "FL_calf",
+    "FR_calf",
+    "RL_calf",
+    "RR_calf",
+    "link1",
+    "FL_foot",
+    "FR_foot",
+    "RL_foot",
+    "RR_foot",
+    "link2",
+    "link3",
+    "link4",
+    "link5",
+    "link6",
+    "Racket"
+  ],
+  "electrical_safety": {
+    "nh_1khz_max_post_arm_a": 7.434,
+    "nh_1khz_max_post_leg_a": 36.848,
+    "nh_1khz_arm_gt8p5_ms": 0.0,
+    "nh_1khz_leg_gt42_ms": 0.0,
+    "max_sum12_nm_all": 169.66
+  },
+  "wall_s": 937.4,
+  "verified_lanes": [
+    {
+      "lane": 0,
+      "handover": "N->J",
+      "npz": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/raw_captures/handover16khz_N_to_J_lane00.npz",
+      "n_frames": 529,
+      "duration_s": 5.28,
+      "shot0": {
+        "lane": 0,
+        "shot": 0,
+        "handover": "N->J",
+        "prev_skill": 0,
+        "skill": 1,
+        "hit": true,
+        "legal": true,
+        "fall": false,
+        "landing_recovered": true,
+        "land_xy": [
+          2.467,
+          -0.395
+        ],
+        "tilt_deg": 3.87
+      },
+      "shot1": {
+        "lane": 0,
+        "shot": 1,
+        "handover": "N->J",
+        "prev_skill": 1,
+        "skill": 2,
+        "hit": true,
+        "legal": true,
+        "fall": false,
+        "landing_recovered": true,
+        "land_xy": [
+          3.025,
+          0.256
+        ],
+        "tilt_deg": 21.44
+      },
+      "events": [
+        {
+          "type": "spawn",
+          "shot": 0,
+          "t": 0.0,
+          "skill": 1,
+          "p0": [
+            3.485,
+            0.149,
+            1.388
+          ],
+          "tgt": [
+            0.67,
+            -0.098,
+            1.043
+          ]
+        },
+        {
+          "type": "hit",
+          "shot": 0,
+          "t": 1.05,
+          "skill": 1,
+          "ball_xyz": [
+            0.692,
+            -0.098,
+            1.098
+          ],
+          "ball_speed": 5.51,
+          "base_z": 0.337
+        },
+        {
+          "type": "net_cross",
+          "shot": 0,
+          "t": 1.47,
+          "net_z_m": 2.041
+        },
+        {
+          "type": "landing",
+          "shot": 0,
+          "t": 2.16,
+          "land_xy": [
+            2.467,
+            -0.395
+          ],
+          "legal": true
+        },
+        {
+          "type": "spawn",
+          "shot": 1,
+          "t": 2.35,
+          "skill": 2,
+          "p0": [
+            7.021,
+            -0.288,
+            1.324
+          ],
+          "tgt": [
+            1.1,
+            0.095,
+            1.751
+          ]
+        },
+        {
+          "type": "hit",
+          "shot": 1,
+          "t": 4.13,
+          "skill": 2,
+          "ball_xyz": [
+            1.105,
+            0.095,
+            1.772
+          ],
+          "ball_speed": 6.21,
+          "base_z": 0.661
+        },
+        {
+          "type": "net_cross",
+          "shot": 1,
+          "t": 4.21,
+          "net_z_m": 1.553
+        },
+        {
+          "type": "landing",
+          "shot": 1,
+          "t": 4.59,
+          "land_xy": [
+            3.025,
+            0.256
+          ],
+          "legal": true
+        },
+        {
+          "type": "recovered",
+          "shot": 1,
+          "t": 5.28,
+          "base_z": 0.154
+        }
+      ],
+      "max_sum12_nm": 167.94
+    },
+    {
+      "lane": 4,
+      "handover": "N->J",
+      "npz": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/raw_captures/handover16khz_N_to_J_lane04.npz",
+      "n_frames": 607,
+      "duration_s": 6.06,
+      "shot0": {
+        "lane": 4,
+        "shot": 0,
+        "handover": "N->J",
+        "prev_skill": 0,
+        "skill": 1,
+        "hit": true,
+        "legal": true,
+        "fall": false,
+        "landing_recovered": true,
+        "land_xy": [
+          2.256,
+          0.748
+        ],
+        "tilt_deg": 1.18
+      },
+      "shot1": {
+        "lane": 4,
+        "shot": 1,
+        "handover": "N->J",
+        "prev_skill": 1,
+        "skill": 2,
+        "hit": true,
+        "legal": true,
+        "fall": false,
+        "landing_recovered": true,
+        "land_xy": [
+          3.497,
+          0.579
+        ],
+        "tilt_deg": 14.8
+      },
+      "events": [
+        {
+          "type": "spawn",
+          "shot": 0,
+          "t": 0.0,
+          "skill": 1,
+          "p0": [
+            3.371,
+            0.137,
+            1.34
+          ],
+          "tgt": [
+            0.739,
+            -0.447,
+            1.001
+          ]
+        },
+        {
+          "type": "hit",
+          "shot": 0,
+          "t": 1.15,
+          "skill": 1,
+          "ball_xyz": [
+            0.767,
+            -0.44,
+            1.101
+          ],
+          "ball_speed": 6.13,
+          "base_z": 0.338
+        },
+        {
+          "type": "net_cross",
+          "shot": 0,
+          "t": 1.63,
+          "net_z_m": 2.239
+        },
+        {
+          "type": "landing",
+          "shot": 0,
+          "t": 2.34,
+          "land_xy": [
+            2.256,
+            0.748
+          ],
+          "legal": true
+        },
+        {
+          "type": "spawn",
+          "shot": 1,
+          "t": 2.35,
+          "skill": 2,
+          "p0": [
+            6.703,
+            0.138,
+            1.68
+          ],
+          "tgt": [
+            1.1,
+            0.039,
+            1.835
+          ]
+        },
+        {
+          "type": "hit",
+          "shot": 1,
+          "t": 4.17,
+          "skill": 2,
+          "ball_xyz": [
+            1.15,
+            0.05,
+            1.822
+          ],
+          "ball_speed": 7.25,
+          "base_z": 0.668
+        },
+        {
+          "type": "net_cross",
+          "shot": 1,
+          "t": 4.23,
+          "net_z_m": 1.68
+        },
+        {
+          "type": "landing",
+          "shot": 1,
+          "t": 4.67,
+          "land_xy": [
+            3.497,
+            0.579
+          ],
+          "legal": true
+        },
+        {
+          "type": "recovered",
+          "shot": 1,
+          "t": 6.06,
+          "base_z": 0.155
+        }
+      ],
+      "max_sum12_nm": 168.51
+    },
+    {
+      "lane": 5,
+      "handover": "J->N",
+      "npz": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/raw_captures/handover16khz_J_to_N_lane05.npz",
+      "n_frames": 665,
+      "duration_s": 6.64,
+      "shot0": {
+        "lane": 5,
+        "shot": 0,
+        "handover": "J->N",
+        "prev_skill": 0,
+        "skill": 2,
+        "hit": true,
+        "legal": true,
+        "fall": false,
+        "landing_recovered": true,
+        "land_xy": [
+          3.521,
+          0.511
+        ],
+        "tilt_deg": 23.7
+      },
+      "shot1": {
+        "lane": 5,
+        "shot": 1,
+        "handover": "J->N",
+        "prev_skill": 2,
+        "skill": 1,
+        "hit": true,
+        "legal": true,
+        "fall": false,
+        "landing_recovered": true,
+        "land_xy": [
+          2.663,
+          -0.035
+        ],
+        "tilt_deg": 5.11
+      },
+      "events": [
+        {
+          "type": "spawn",
+          "shot": 0,
+          "t": 0.0,
+          "skill": 2,
+          "p0": [
+            6.113,
+            -0.085,
+            1.328
+          ],
+          "tgt": [
+            1.1,
+            0.045,
+            1.835
+          ]
+        },
+        {
+          "type": "hit",
+          "shot": 0,
+          "t": 1.84,
+          "skill": 2,
+          "ball_xyz": [
+            1.133,
+            0.051,
+            1.835
+          ],
+          "ball_speed": 7.79,
+          "base_z": 0.665
+        },
+        {
+          "type": "net_cross",
+          "shot": 0,
+          "t": 1.9,
+          "net_z_m": 1.668
+        },
+        {
+          "type": "landing",
+          "shot": 0,
+          "t": 2.32,
+          "land_xy": [
+            3.521,
+            0.511
+          ],
+          "legal": true
+        },
+        {
+          "type": "spawn",
+          "shot": 1,
+          "t": 3.6,
+          "skill": 1,
+          "p0": [
+            3.381,
+            -0.472,
+            1.187
+          ],
+          "tgt": [
+            0.769,
+            -0.265,
+            1.072
+          ]
+        },
+        {
+          "type": "hit",
+          "shot": 1,
+          "t": 4.98,
+          "skill": 1,
+          "ball_xyz": [
+            0.798,
+            -0.263,
+            1.132
+          ],
+          "ball_speed": 4.92,
+          "base_z": 0.328
+        },
+        {
+          "type": "net_cross",
+          "shot": 1,
+          "t": 5.29,
+          "net_z_m": 1.816
+        },
+        {
+          "type": "landing",
+          "shot": 1,
+          "t": 5.99,
+          "land_xy": [
+            2.663,
+            -0.035
+          ],
+          "legal": true
+        },
+        {
+          "type": "recovered",
+          "shot": 1,
+          "t": 6.64,
+          "base_z": 0.28
+        }
+      ],
+      "max_sum12_nm": 167.39
+    },
+    {
+      "lane": 7,
+      "handover": "N->J",
+      "npz": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/raw_captures/handover16khz_N_to_J_lane07.npz",
+      "n_frames": 616,
+      "duration_s": 6.15,
+      "shot0": {
+        "lane": 7,
+        "shot": 0,
+        "handover": "N->J",
+        "prev_skill": 0,
+        "skill": 1,
+        "hit": true,
+        "legal": true,
+        "fall": false,
+        "landing_recovered": true,
+        "land_xy": [
+          2.759,
+          0.356
+        ],
+        "tilt_deg": 1.71
+      },
+      "shot1": {
+        "lane": 7,
+        "shot": 1,
+        "handover": "N->J",
+        "prev_skill": 1,
+        "skill": 2,
+        "hit": true,
+        "legal": true,
+        "fall": false,
+        "landing_recovered": true,
+        "land_xy": [
+          2.946,
+          0.389
+        ],
+        "tilt_deg": 25.7
+      },
+      "events": [
+        {
+          "type": "spawn",
+          "shot": 0,
+          "t": 0.0,
+          "skill": 1,
+          "p0": [
+            3.511,
+            0.194,
+            1.245
+          ],
+          "tgt": [
+            0.372,
+            0.469,
+            1.182
+          ]
+        },
+        {
+          "type": "hit",
+          "shot": 0,
+          "t": 1.17,
+          "skill": 1,
+          "ball_xyz": [
+            0.356,
+            0.471,
+            1.109
+          ],
+          "ball_speed": 5.5,
+          "base_z": 0.344
+        },
+        {
+          "type": "net_cross",
+          "shot": 0,
+          "t": 1.56,
+          "net_z_m": 1.79
+        },
+        {
+          "type": "landing",
+          "shot": 0,
+          "t": 2.18,
+          "land_xy": [
+            2.759,
+            0.356
+          ],
+          "legal": true
+        },
+        {
+          "type": "spawn",
+          "shot": 1,
+          "t": 2.35,
+          "skill": 2,
+          "p0": [
+            6.544,
+            -0.272,
+            1.331
+          ],
+          "tgt": [
+            1.1,
+            -0.111,
+            1.788
+          ]
+        },
+        {
+          "type": "hit",
+          "shot": 1,
+          "t": 4.25,
+          "skill": 2,
+          "ball_xyz": [
+            1.126,
+            -0.105,
+            1.788
+          ],
+          "ball_speed": 6.55,
+          "base_z": 0.664
+        },
+        {
+          "type": "net_cross",
+          "shot": 1,
+          "t": 4.33,
+          "net_z_m": 1.533
+        },
+        {
+          "type": "landing",
+          "shot": 1,
+          "t": 4.69,
+          "land_xy": [
+            2.946,
+            0.389
+          ],
+          "legal": true
+        },
+        {
+          "type": "recovered",
+          "shot": 1,
+          "t": 6.15,
+          "base_z": 0.157
+        }
+      ],
+      "max_sum12_nm": 168.04
+    }
+  ]
+}

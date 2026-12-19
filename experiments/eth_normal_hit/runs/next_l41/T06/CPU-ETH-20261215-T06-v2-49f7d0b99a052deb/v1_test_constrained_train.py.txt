@@ -1,0 +1,663 @@
+"""Pure-CPU offline test suite for T06-v1 (`ETH-20261215-T06-v1`).
+
+Runs under `env CUDA_VISIBLE_DEVICES=""` with `-IB`, zero Isaac/CUDA imports, and zero real
+frozen-path probing (uses synthetic path strings and temporary directories only).
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import stat
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any, Callable
+
+import numpy as np
+
+E_ROOT = Path(__file__).resolve().parents[2]
+if str(E_ROOT.parent) not in sys.path:
+    sys.path.insert(0, str(E_ROOT.parent))
+
+from eth_normal_hit.next_l41 import arm_guard
+from eth_normal_hit.next_l41 import constrained_train as ct
+from eth_normal_hit.next_l41 import termination_audit as ta
+
+JOB_ID = ct.JOB_ID_EXPECTED
+OUT_EXPECTED = E_ROOT / "runs" / "next_l41" / "T06" / JOB_ID
+
+
+def _base_valid_cli() -> list[str]:
+    b_dir = E_ROOT / "runs" / "next_l41" / "T05" / "CPU-ETH-20261215-T05-54095e4e9353035a"
+    c_dir = E_ROOT / "runs" / "next_l41" / "T06" / "CPU-ETH-20261215-T06-e605beaabc74df65"
+    return [
+        "--job", JOB_ID,
+        "--mode", "paired-audit",
+        "--output-dir", str(OUT_EXPECTED),
+        "--receipt", str(E_ROOT / "plan_20261215/done/ETH-20261215-T02-v3.done.json"),
+        "--manifest", str(E_ROOT / "runs/next_l41/T01/ETH-20261215-T01-v1/manifest.json"),
+        "--power-report", str(b_dir / "power_audit.json"),
+        "--projection-report", str(c_dir / "projection.json"),
+        "--checkpoint", str(E_ROOT / "runs/champion_physx_real_L41/champion_physx_real_L41.pt"),
+        "--resolved-config", str(E_ROOT / "runs/champion_physx_real_L41/stage_r7/resolved_config.json"),
+        "--backend", "isaaclab",
+        "--headless",
+        "--device", "cuda:0",
+        "--actor", "live",
+        "--num-envs", "8",
+        "--suite", "S3",
+        "--ticks", "1310",
+        "--base-seed", "202699",
+        "--pair-seed", "203006",
+        "--post-jump-reset-prob", "0.25",
+        "--physics-dt", "0.001",
+        "--control-dt", "0.01",
+        "--arms", "baseline", "projected",
+        "--plan-a", "8.0",
+        "--hard-a", "8.5",
+    ]
+
+
+def test_01_isolation_no_isaac_or_gpu() -> str:
+    forbidden_mods = ("isaaclab", "isaacsim", "omni", "pxr", "carb")
+    loaded = [m for m in sys.modules if any(m == fm or m.startswith(fm + ".") for fm in forbidden_mods)]
+    assert not loaded, f"Forbidden simulator modules loaded offline: {loaded}"
+
+    # Purely synthetic lexical rejection tests (NEVER stat or probe real forbidden paths!)
+    for bad_path in (
+        "/synthetic/EXP.1/foo.json",
+        "/synthetic/EXP2/bar.pt",
+        "/synthetic/EXP-paper/EXP.1/x",
+        "/synthetic/runs/champion_physx_v2/y.pt",
+        "/synthetic/anything/shuttle_physics_v2.json",
+        "/synthetic/safe/../escape/file.txt",
+    ):
+        rejected = False
+        try:
+            ct.check_lexical_path_safe(bad_path)
+        except (ValueError, PermissionError):
+            rejected = True
+        assert rejected, f"Failed to reject synthetic forbidden/traversal path: {bad_path}"
+    return "no Isaac/GPU modules loaded; 6 synthetic forbidden/traversal paths lexically rejected"
+
+
+def test_02_strict_cli_rejections() -> str:
+    import contextlib
+    import io
+
+    ok_args = ct.parse_strict_t06_args(_base_valid_cli())
+    assert ok_args.job == JOB_ID and ok_args.mode == "paired-audit" and ok_args.num_envs == 8
+
+    def _expect_fail(argv: list[str], label: str) -> None:
+        failed = False
+        with contextlib.redirect_stderr(io.StringIO()):
+            try:
+                ct.parse_strict_t06_args(argv)
+            except (SystemExit, ValueError):
+                failed = True
+        assert failed, f"Expected CLI rejection for {label}"
+
+    for flag, val, lbl in (
+        ("--job", "ETH-20261215-T06-v2", "wrong_job"),
+        ("--mode", "train", "train_mode_forbidden"),
+        ("--num-envs", "16", "wrong_num_envs"),
+        ("--suite", "S1", "wrong_suite"),
+        ("--ticks", "260", "wrong_ticks"),
+        ("--pair-seed", "202901", "wrong_pair_seed"),
+        ("--plan-a", "8.5", "wrong_plan_a"),
+        ("--hard-a", "9.0", "wrong_hard_a"),
+    ):
+        a = _base_valid_cli()
+        idx = a.index(flag) + 1
+        a[idx] = val
+        _expect_fail(a, lbl)
+
+    a_rev = _base_valid_cli()
+    arms_i = a_rev.index("--arms")
+    a_rev[arms_i + 1 : arms_i + 3] = ["projected", "baseline"]
+    _expect_fail(a_rev, "reversed_arms")
+
+    a_dup = _base_valid_cli() + ["--ticks", "1310"]
+    _expect_fail(a_dup, "duplicate_flag")
+
+    a_abbr = [("--pair-se" if x == "--pair-seed" else x) for x in _base_valid_cli()]
+    _expect_fail(a_abbr, "abbreviated_flag")
+
+    return "valid paired-audit CLI accepted; 11 invalid/train/duplicate/abbreviated CLI cases rejected"
+
+
+def test_03_locked_input_and_digest_negative_mocks() -> str:
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        real_f = root / "sample.bin"
+        real_f.write_bytes(b"exact-bytes-v1")
+        real_sha = hashlib.sha256(b"exact-bytes-v1").hexdigest()
+        info = ct.verify_regular_single_link_sha256(real_f, expected_sha256=real_sha)
+        assert info["sha256"] == real_sha and info["nlink"] == 1
+
+        # Tampered hash rejected
+        bad_hash = False
+        try:
+            ct.verify_regular_single_link_sha256(real_f, expected_sha256="0" * 64)
+        except ValueError:
+            bad_hash = True
+        assert bad_hash
+
+        # Symlink rejected
+        link_f = root / "link.bin"
+        os.symlink(real_f, link_f)
+        bad_link = False
+        try:
+            ct.verify_regular_single_link_sha256(link_f, expected_sha256=real_sha)
+        except (ValueError, OSError):
+            bad_link = True
+        assert bad_link
+
+        # Hardlink (nlink=2) rejected
+        hard_f = root / "hard.bin"
+        os.link(real_f, hard_f)
+        bad_hard = False
+        try:
+            ct.verify_regular_single_link_sha256(hard_f, expected_sha256=real_sha)
+        except ValueError:
+            bad_hard = True
+        assert bad_hard
+    return "tampered hash, symlink, and nlink=2 hardlink mocks all rejected"
+
+
+def test_04_six_axis_wrong_order_rejected() -> str:
+    zeros = np.zeros((2, 6), dtype=np.float32)
+    q_min = np.full((6,), -2.0, dtype=np.float32)
+    q_max = np.full((6,), 2.0, dtype=np.float32)
+    bad_orders = [
+        ("joint2", "joint1", "joint3", "joint4", "joint5", "joint6"),
+        ("joint1", "joint2", "joint3", "joint4", "joint5"),
+        ("joint1", "joint2", "joint3", "joint4", "joint5", "joint7"),
+    ]
+    for order in bad_orders:
+        rejected = False
+        try:
+            ct.compute_projected_arm_command_checked(
+                zeros, zeros, zeros, q_min, q_max, joint_names=order
+            )
+        except ValueError:
+            rejected = True
+        assert rejected, f"Failed to reject bad joint order: {order}"
+    return "3 wrong six-axis joint order/length inputs rejected"
+
+
+def test_05_unconstrained_identity_and_float32_roundtrip() -> str:
+    q = np.array([[0.1, -0.2, 0.3, 0.0, 0.2, -0.1]], dtype=np.float32)
+    qd = np.array([[0.2, -0.1, 0.1, 0.0, 0.1, -0.2]], dtype=np.float32)
+    q_min = np.full((6,), -2.5, dtype=np.float32)
+    q_max = np.full((6,), 2.5, dtype=np.float32)
+
+    # Small request (well below 8 A): exact identity in float32!
+    q_small = (q + np.float32(0.05)).astype(np.float32)
+    res_id = ct.compute_projected_arm_command_checked(
+        q_small, q, qd, q_min, q_max, joint_names=arm_guard.JOINTS
+    )
+    assert not bool(res_id["power_limited"][0])
+    assert np.array_equal(res_id["q_send_f32"], q_small)
+    assert float(res_id["alpha"][0]) == 1.0
+
+    # Large request (> 20 A): projected and verified in float32 roundtrip <= 8.0 A conservative, <= 8.5 A abs!
+    rng = np.random.default_rng(20261215)
+    q_batch = rng.uniform(-1.0, 1.0, size=(256, 6)).astype(np.float32)
+    qd_batch = rng.uniform(-3.0, 3.0, size=(256, 6)).astype(np.float32)
+    req_batch = np.clip(q_batch + rng.uniform(-1.5, 1.5, size=(256, 6)).astype(np.float32), q_min, q_max)
+    res_proj = ct.compute_projected_arm_command_checked(
+        req_batch, q_batch, qd_batch, q_min, q_max, joint_names=arm_guard.JOINTS
+    )
+    assert bool(res_proj["power_limited"].any())
+    assert float(res_proj["recheck_conservative_a"].max()) <= 8.0
+    assert float(res_proj["recheck_abs_a"].max()) <= 8.5
+    assert (res_proj["q_send_f32"] >= q_min).all() and (res_proj["q_send_f32"] <= q_max).all()
+    return f"identity bit-exact; 256-row float32 roundtrip max_cons={res_proj['recheck_conservative_a'].max():.6f} A"
+
+
+def test_06_torque_saturation_and_regen_braking() -> str:
+    # Case A: Saturated PD effort + mixed-axis regen braking cancellation:
+    # axes 0..2 motoring (tau>0, qd>0), axes 3..5 regenerating (tau>0, qd<0) so signed <= 8 A, yet conservative > 16 A!
+    q = np.zeros((1, 6), dtype=np.float32)
+    qd = np.array([[2.5, 2.5, 2.5, -8.0, -8.0, -8.0]], dtype=np.float32)
+    q_min = np.full((6,), -2.5, dtype=np.float32)
+    q_max = np.full((6,), 2.5, dtype=np.float32)
+    q_req = np.full((1, 6), 2.5, dtype=np.float32)
+
+    tau_sat = np.clip(80.0 * (q_req.astype(np.float64) - 0.0) - 4.0 * qd.astype(np.float64), -ct.ARM_EFFORT_F64, ct.ARM_EFFORT_F64)
+    assert np.allclose(tau_sat[0], ct.ARM_EFFORT_F64), "Expected all 6 axes saturated at effort limits"
+    sig_raw, abs_raw, cons_raw, _, mech_raw = ct.compute_arm_currents_three_ways(tau_sat, qd.astype(np.float64))
+    assert (mech_raw[0, 3:] < 0.0).all()
+    assert float(abs_raw[0]) < 8.0 and float(cons_raw[0]) > 15.0
+
+    # Guard MUST NOT credit negative mechanical power (must project conservative <= 8.0 A and abs <= 8.5 A)!
+    out = ct.compute_projected_arm_command_checked(
+        q_req, q, qd, q_min, q_max, joint_names=arm_guard.JOINTS
+    )
+    assert bool(out["power_limited"][0])
+    assert float(out["recheck_conservative_a"][0]) <= 8.0
+    assert float(out["recheck_abs_a"][0]) <= 8.5
+
+    # Case B: Extreme pure regen (signed < -8.5 A while conservative <= 8.0 A) MUST raise Infeasible!
+    qd_regen = np.full((1, 6), -6.0, dtype=np.float32)
+    raised_regen = False
+    try:
+        ct.compute_projected_arm_command_checked(
+            q_req, q, qd_regen, q_min, q_max, joint_names=arm_guard.JOINTS
+        )
+    except arm_guard.Infeasible:
+        raised_regen = True
+    assert raised_regen, "Expected Infeasible when pure regenerative current exceeds |-8.5 A|"
+    return (
+        f"saturated mixed-regen uncredited (raw signed={sig_raw[0]:.2f} A / cons={cons_raw[0]:.2f} A -> "
+        f"proj cons={out['recheck_conservative_a'][0]:.6f} A); extreme pure regen refused"
+    )
+
+
+def test_07_infeasible_refusal_no_fallback() -> str:
+    q = np.zeros((1, 6), dtype=np.float32)
+    qd = np.zeros((1, 6), dtype=np.float32)
+
+    # Case A: empty position domain (q_min > q_max)
+    raised_empty = False
+    try:
+        ct.compute_projected_arm_command_checked(
+            q, q, qd, np.full((6,), 1.0, dtype=np.float32), np.full((6,), -1.0, dtype=np.float32),
+            joint_names=arm_guard.JOINTS,
+        )
+    except arm_guard.Infeasible:
+        raised_empty = True
+    assert raised_empty
+
+    # Case B: minimum box anchor torque exceeds 8 A budget (e.g., q far below q_min so even q_send=q_min saturates!)
+    q_far = np.full((1, 6), -2.5, dtype=np.float32)
+    q_min_high = np.full((6,), 1.0, dtype=np.float32)
+    q_max_high = np.full((6,), 2.0, dtype=np.float32)
+    raised_anchor = False
+    try:
+        ct.compute_projected_arm_command_checked(
+            np.full((1, 6), 1.5, dtype=np.float32), q_far, np.full((1, 6), 2.0, dtype=np.float32),
+            q_min_high, q_max_high, joint_names=arm_guard.JOINTS,
+        )
+    except arm_guard.Infeasible:
+        raised_anchor = True
+    assert raised_anchor
+    return "empty domain and anchor-power infeasibility both raised Infeasible with zero fallback"
+
+
+def test_08_velocity_unclipped_and_6rads_reference() -> str:
+    # Velocity > nominal SPEED (3.14/3.92) and > 6.0 rad/s MUST remain unclipped in current & velocity_excess!
+    q = np.zeros((1, 6), dtype=np.float32)
+    qd = np.array([[7.5, -6.5, 4.0, 5.0, -4.5, 6.2]], dtype=np.float32)
+    q_min = np.full((6,), -2.5, dtype=np.float32)
+    q_max = np.full((6,), 2.5, dtype=np.float32)
+    q_req = np.array([[0.5, -0.5, 0.5, 0.5, -0.5, 0.5]], dtype=np.float32)
+    out = ct.compute_projected_arm_command_checked(
+        q_req, q, qd, q_min, q_max, joint_names=arm_guard.JOINTS
+    )
+    assert bool(out["velocity_excess"].all()), "All 6 axes exceed nominal speed limits"
+
+    # Check summary preserves unclipped qd and counts > nominal and > 6 rad/s accurately
+    tau_2d = out["tau_f32_recheck_f64"].reshape(1, 1, 6).astype(np.float32)
+    qd_2d = qd.reshape(1, 1, 6)
+    s = ct.summarize_arm_series_2d(
+        tau_2d, qd_2d, np.zeros((1, 1), dtype=np.int32), np.zeros((1, 1), dtype=np.int8),
+        np.zeros((1, 1), dtype=bool), dt_ms=1.0, local_tick_t=np.array([1]), substep_in_tick_t=np.array([0]),
+    )
+    assert s["axis_summary"]["velocity_over_nominal_samples"] == [1, 1, 1, 1, 1, 1]
+    assert s["axis_summary"]["velocity_over_6rads_ref_samples"] == [1, 1, 0, 0, 0, 1]
+    return "velocity unclipped; nominal SPEED and 6.0 rad/s reference exceedances accurately counted"
+
+
+def test_09_guard_never_modifies_legs_and_act18_feedback() -> str:
+    orig_act = np.linspace(-0.5, 0.5, 36, dtype=np.float32).reshape(2, 18)
+    defq = np.zeros((18,), dtype=np.float32)
+    orig_cmd = orig_act.copy()
+    orig_cmd[:, :12] = defq[:12] + np.float32(0.75) * orig_act[:, :12]
+    orig_cmd[:, 12:] = defq[12:] + np.float32(2.65) * orig_act[:, 12:]
+
+    # Env 0: axes 0, 1 changed; axes 2..5 unchanged. Env 1: ALL unchanged!
+    q_send = orig_cmd[:, 12:].copy()
+    q_send[0, 0] = np.float32(0.10)
+    q_send[0, 1] = np.float32(-0.20)
+
+    fb_act, changed, diff = ct.compute_act18_feedback(orig_act, orig_cmd, q_send, defq, arm_scale=2.65)
+    assert np.array_equal(fb_act[:, :12], orig_act[:, :12]), "Legs MUST remain bit-identical!"
+    assert np.array_equal(fb_act[1], orig_act[1]), "Unchanged env MUST remain bit-identical!"
+    assert np.array_equal(fb_act[0, 14:], orig_act[0, 14:]), "Unchanged arm axes MUST remain bit-identical!"
+    assert bool(changed[0, 0]) and bool(changed[0, 1]) and not bool(changed[0, 2:].any()) and not bool(changed[1].any())
+    assert abs(float(fb_act[0, 12]) - 0.10 / 2.65) < 1e-6
+    assert abs(float(fb_act[0, 13]) - (-0.20 / 2.65)) < 1e-6
+    assert float(np.abs(diff[1]).max()) == 0.0
+    return "legs & unchanged arm axes bit-identical; changed projected axes fed back via (q_send-default)/2.65"
+
+
+def test_10_episode_reset_segmentation_and_no_cross_boundary() -> str:
+    # Two episodes of 25 ms each: last 20 ms of ep0 > 8.5 A, first 20 ms of ep1 > 8.5 A ->
+    # If wrongly merged, longest would be 40 ms & 30 ms window would be > 8.5 A!
+    # Strictly cut at reset: longest MUST be 20 ms, and 30 ms window MUST be None (both segs < 30 ms)!
+    ep_ids = np.array([0] * 25 + [1] * 25, dtype=np.int32)
+    vals = np.array([1.0] * 5 + [10.0] * 20 + [10.0] * 20 + [1.0] * 5, dtype=np.float64)
+    w = ct.compute_episode_cut_windows_1d(vals, ep_ids, threshold=8.5, dt_ms=1.0, window_ms_list=(1, 10, 30, 100))
+    assert w["longest_exceed_ms"] == 20.0
+    assert w["total_exceed_ms"] == 40.0
+    assert w["window_mean_peak"]["10"] == 10.0
+    assert w["window_mean_peak"]["30"] is None
+    assert w["window_mean_peak"]["100"] is None
+
+    # Pre-hit 30 ms mask MUST NOT bleed backward across episode reset!
+    hit = np.zeros((50, 1), dtype=bool)
+    hit[27, 0] = True  # 2 ms into episode 1 (index 25..49)
+    pre = ct.compute_pre_hit_mask_2d(hit, ep_ids[:, None], dt_ms=1.0, pre_window_ms=30.0)
+    assert not bool(pre[:25, 0].any()), "pre30 leaked across episode reset into ep0!"
+    assert bool(pre[25, 0]) and bool(pre[26, 0]) and not bool(pre[27, 0])
+    return "sliding windows, longest run, and pre30 mask strictly cut at episode resets"
+
+
+def test_11_synthetic_cross_skill_history_continuity() -> str:
+    # Synthetic verification of arm_guard.command(previous=..., max_delta_rad=...) across a skill switch without reset
+    q = np.zeros((1, 6), dtype=np.float32)
+    qd = np.zeros((1, 6), dtype=np.float32)
+    q_min = np.full((6,), -2.5, dtype=np.float32)
+    q_max = np.full((6,), 2.5, dtype=np.float32)
+    prev_skill_a = np.full((1, 6), 0.20, dtype=np.float32)
+    req_skill_b = np.full((1, 6), 0.50, dtype=np.float32)
+    out = ct.compute_projected_arm_command_checked(
+        req_skill_b, q, qd, q_min, q_max, joint_names=arm_guard.JOINTS,
+        previous=prev_skill_a, max_delta_rad=np.full((6,), 0.05, dtype=np.float32),
+    )
+    assert float(np.max(np.abs(out["q_send_f32"] - prev_skill_a))) <= 0.05 + 1e-6
+    assert float(out["recheck_conservative_a"][0]) <= 8.0
+    return "synthetic cross-skill history continuity clamps step to <= 0.05 rad without history reset"
+
+
+def test_12_first_and_last_tick_substep_and_clock_misalignment() -> str:
+    # Verify clock continuity expectations across baseline (0->13100) and projected (13100->26200)
+    # and rejection of substep count mismatch / non-zero reset delta / action handoff mismatch!
+    import torch
+
+    a1 = torch.zeros((8, 18), dtype=torch.float32)
+    a2 = torch.ones((8, 18), dtype=torch.float32)
+    assert ta.action_aligned(1, 1, a1, a1.clone())
+    assert ta.action_aligned(1310, 1310, a1, a1.clone())
+    assert not ta.action_aligned(1, 2, a1, a1.clone())
+    assert not ta.action_aligned(1, 1, a1, a2)
+
+    # Ring buffer first/last frame boundary and wrap checks
+    ring = ta.AuditRingBuffer(num_envs=2, capacity=51, num_ground_parts=1, device="cpu")
+    for t in range(1, 55):
+        ring.push(
+            {
+                "global_tick": torch.full((2,), t, dtype=torch.long),
+                "episode_id": torch.zeros((2,), dtype=torch.long),
+                "episode_tick": torch.full((2,), t, dtype=torch.long),
+                "sim_substep_start": torch.full((2,), (t - 1) * 10 + 1, dtype=torch.long),
+                "sim_substep_end": torch.full((2,), t * 10, dtype=torch.long),
+                "action_seq": torch.full((2,), t, dtype=torch.long),
+                "bitmask": torch.zeros((2,), dtype=torch.long),
+                "body_force_ungated": torch.zeros((2,), dtype=torch.bool),
+                "timeout_flag": torch.zeros((2,), dtype=torch.bool),
+                "body_force_last_n": torch.zeros((2,)),
+                "body_force_substep_max_n": torch.zeros((2,)),
+                "body_force_impulse_ns": torch.zeros((2,)),
+                "body_force_exceed_substeps": torch.zeros((2,), dtype=torch.long),
+                "body_force_cont_exceed_ms": torch.zeros((2,)),
+                "body_force_first_exceed_substep": torch.full((2,), -1, dtype=torch.long),
+                "group_force_last_n": torch.zeros((2, 3)),
+                "group_force_max_n": torch.zeros((2, 3)),
+                "group_force_impulse_ns": torch.zeros((2, 3)),
+                "part_force_max_n": torch.zeros((2, 1)),
+                "part_force_last_n": torch.zeros((2, 1)),
+                "part_force_peak_vec_w": torch.zeros((2, 1, 3)),
+                "root_pos_w": torch.zeros((2, 3)),
+                "base_pos_court": torch.zeros((2, 3)),
+                "root_quat_w": torch.tensor([[1.0, 0.0, 0.0, 0.0]] * 2),
+                "roll_pitch_yaw_deg": torch.zeros((2, 3)),
+                "base_lin_vel_w": torch.zeros((2, 3)),
+                "base_ang_vel_w": torch.zeros((2, 3)),
+                "com_pos_w": torch.zeros((2, 3)),
+                "com_vel_w": torch.zeros((2, 3)),
+                "foot_contact": torch.ones((2, 4), dtype=torch.bool),
+                "feet_force_last_n": torch.zeros((2, 4)),
+                "feet_force_max_n": torch.zeros((2, 4)),
+                "foot_z_w": torch.zeros((2, 4)),
+                "q18": torch.zeros((2, 18)),
+                "qd18": torch.zeros((2, 18)),
+                "tau18": torch.zeros((2, 18)),
+                "act_raw18": torch.zeros((2, 18)),
+                "act_clipped18": torch.zeros((2, 18)),
+                "cmd_q18": torch.zeros((2, 18)),
+                "action_clip_count": torch.zeros((2,), dtype=torch.long),
+                "target_limit_clamp_count": torch.zeros((2,), dtype=torch.long),
+                "arm_current_signed_a": torch.zeros((2,)),
+                "arm_current_abs_a": torch.zeros((2,)),
+                "arm_current_pos_power_a": torch.zeros((2,)),
+                "sum12_tau_nm": torch.zeros((2,)),
+                "bms_cont_surge_s": torch.zeros((2,)),
+                "slot_idx": torch.zeros((2,), dtype=torch.long),
+                "time_to_hit_s": torch.ones((2,)),
+                "target_pos": torch.zeros((2, 3)),
+                "target_zone_id": torch.zeros((2,), dtype=torch.long),
+                "ee_pos_court": torch.zeros((2, 3)),
+                "hit_now": torch.zeros((2,), dtype=torch.bool),
+            }
+        )
+    pref = ring.export_env_prefix(0, suite="S3", part_names=["body:base"])
+    assert pref["length"] == 51 and pref["frames"][0]["global_tick"] == 4 and pref["frames"][-1]["global_tick"] == 54
+    return "first/last tick action handoff & 51-tick wrapped ring boundary verified"
+
+
+def test_13_pair_initial_state_mismatch_rejection() -> str:
+    base = {
+        "num_envs": 2,
+        "traj_ids": [[1, 2], [3, 4]],
+        "target_active": [[True, True], [True, True]],
+        "target_zone_id": [[0, 1], [2, 3]],
+        "post_jump_types": ["inferred_nominal", "inferred_post_jump"],
+        "init_plan_sha256": "abc123",
+        "root_state_w": [[0.0] * 13, [0.1] * 13],
+        "q18": [[0.0] * 18, [0.0] * 18],
+        "qd18": [[0.0] * 18, [0.0] * 18],
+        "first_obs": [[0.0] * 104, [0.0] * 104],
+        "first_action": [[0.0] * 18, [0.0] * 18],
+        "target_pos": [[[0.5, 0.0, 1.0]] * 2] * 2,
+        "target_times_s": [[1.5, 3.5], [1.6, 3.6]],
+    }
+    ok = ct.verify_initial_pair_alignment(base, json.loads(json.dumps(base)), tol=1e-5)
+    assert ok["aligned"] is True and ok["overall_max_abs_diff"] == 0.0
+
+    # Float diff > 1e-5 rejected
+    bad_f = json.loads(json.dumps(base))
+    bad_f["first_action"][0][0] = 2e-5
+    err_f = False
+    try:
+        ct.verify_initial_pair_alignment(base, bad_f, tol=1e-5)
+    except RuntimeError:
+        err_f = True
+    assert err_f
+
+    # Non-finite rejected
+    bad_nf = json.loads(json.dumps(base))
+    bad_nf["q18"][1][3] = float("nan")
+    err_nf = False
+    try:
+        ct.verify_initial_pair_alignment(base, bad_nf, tol=1e-5)
+    except RuntimeError:
+        err_nf = True
+    assert err_nf
+
+    # Discrete mismatch rejected
+    bad_d = json.loads(json.dumps(base))
+    bad_d["traj_ids"][0][1] = 999
+    err_d = False
+    try:
+        ct.verify_initial_pair_alignment(base, bad_d, tol=1e-5)
+    except RuntimeError:
+        err_d = True
+    assert err_d
+    return "pair initial alignment passes exact match and rejects >1e-5 float, NaN, and discrete mismatch"
+
+
+def test_14_bms_strictly_gt_30ms_vs_exact_30ms() -> str:
+    # Env 0: EXACT 30 consecutive 1 ms substeps > 225 Nm -> MUST NOT violate (strictly > 30 ms)!
+    # Env 1: 31 consecutive 1 ms substeps > 225 Nm -> MUST violate!
+    # Env 2: 20 ms in ep0 + 20 ms in ep1 across reset -> MUST NOT violate (max single-episode = 20 ms)!
+    t_len = 80
+    s12 = np.full((t_len, 3), 100.0, dtype=np.float64)
+    ep = np.zeros((t_len, 3), dtype=np.int32)
+    s12[10:40, 0] = 230.0  # exactly 30 ms
+    s12[10:41, 1] = 230.0  # 31 ms (strictly > 30 ms!)
+    s12[20:60, 2] = 230.0
+    ep[40:, 2] = 1         # reset splits 40 ms into 20 ms + 20 ms!
+    zeros = np.zeros_like(s12)
+
+    rep = ct.summarize_leg_bms_1khz(s12, zeros, zeros, ep, dt_ms=1.0)
+    assert rep["per_env_bms_longest_gt225_ms"] == [30.0, 31.0, 20.0]
+    assert rep["envs_bms_strictly_gt_30ms"] == 1
+    assert rep["bms_viol_env_ids"] == [1]
+    return "BMS exact 30 ms passed, 31 ms flagged as violation, reset-split 20+20 ms unmerged"
+
+
+def test_15_same_tick_term_and_censoring_and_pairing() -> str:
+    base_l = ta.ShotAndEpisodeLedger(num_envs=2, num_slots=3, suite="S3")
+    proj_l = ta.ShotAndEpisodeLedger(num_envs=2, num_slots=3, suite="S3")
+    for led in (base_l, proj_l):
+        for e in (0, 1):
+            led.register_episode_plan(
+                e, 0, start_global_tick=0, target_times_s=[1.5, 3.5, 5.5], target_active=[True, True, True],
+                target_pos=[[0.5, 0.0, 1.0]] * 3, target_zone_id=[1, 1, 1],
+                init_meta={"base_xy_m": [0.42, 0.0], "post_jump_type": "inferred_nominal"},
+            )
+    # Env 0 slot 0: both clean legal; Env 0 slot 1: baseline same-tick hit+term (legal=True, NOT historical valid!), projected clean legal!
+    base_l.record_triggered_shot(0, 0, 0, global_tick=150, episode_tick=150, term_now=False, trunc_now=False, analytical={"legal_return": True})
+    proj_l.record_triggered_shot(0, 0, 0, global_tick=150, episode_tick=150, term_now=False, trunc_now=False, analytical={"legal_return": True})
+    base_l.record_triggered_shot(0, 0, 1, global_tick=350, episode_tick=350, term_now=True, trunc_now=False, analytical={"legal_return": True})
+    base_l.record_reset_event(0, global_tick=350, term_now=True, trunc_now=False, event_record={"event_id": "b0", "env_id": 0, "term_now": True})
+    proj_l.record_triggered_shot(0, 0, 1, global_tick=350, episode_tick=350, term_now=False, trunc_now=False, analytical={"legal_return": True})
+
+    # Window ends at 4.0 s -> remaining slots at 5.5 s are censored_window_end; env 1 slot 0 at 1.5 s untriggered -> overdue!
+    base_l.finalize_window_end(400, per_env_final_elapsed_s=[0.5, 4.0])
+    proj_l.finalize_window_end(400, per_env_final_elapsed_s=[4.0, 4.0])
+
+    bsum = base_l.summarize(800)["shots_total"]
+    assert bsum["same_tick_hit_and_term"] == 1 and bsum["same_tick_legal_and_term_overlap"] == 1
+    assert bsum["historical_valid_shots"] == 1 and bsum["cancelled_untriggered_by_term"] == 1
+    assert bsum["overdue_untriggered"] == 2  # env1 slots 0 & 1 (1.5s & 3.5s <= 4.0s)
+
+    pc = ct.build_pair_comparison(
+        2, 3, base_l.shots, proj_l.shots, base_l.per_env_first_term_tick, proj_l.per_env_first_term_tick, {(0, 1): 7}
+    )
+    cnts = pc["initial_episode_paired_counts"]
+    assert cnts["common_triggered_slots"] == 2
+    assert cnts["both_legal"] == 1 and cnts["proj_only_legal"] == 1 and cnts["base_only_legal"] == 0
+    assert pc["termination_shift"]["recovered_env_ids"] == [0]
+    return "same-tick hit+term excluded from historical legal, overdue vs censored split, paired ep0 comparison exact"
+
+
+def test_16_offline_evidence_and_source_hash_binding() -> str:
+    src_hashes = {"/a/constrained_train.py": "1" * 64}
+    good = {
+        "schema": ct.OFFLINE_SCHEMA_EXPECTED,
+        "job_id": JOB_ID,
+        "run_dir": str(OUT_EXPECTED),
+        "all_passed": True,
+        "total_count": ct.OFFLINE_CASE_COUNT,
+        "passed_count": ct.OFFLINE_CASE_COUNT,
+        "source_sha256": src_hashes,
+        "cases": [{"name": f"{i:02d}_case", "passed": True} for i in range(1, ct.OFFLINE_CASE_COUNT + 1)],
+    }
+    ct.validate_offline_evidence(good, OUT_EXPECTED, src_hashes)
+
+    # Tampered source hash or wrong job or missing case rejected
+    for mut_k, mut_v in (
+        ("job_id", "ETH-20261215-T06-v2"),
+        ("source_sha256", {"/a/constrained_train.py": "2" * 64}),
+        ("passed_count", ct.OFFLINE_CASE_COUNT - 1),
+    ):
+        bad = json.loads(json.dumps(good))
+        bad[mut_k] = mut_v
+        rejected = False
+        try:
+            ct.validate_offline_evidence(bad, OUT_EXPECTED, src_hashes)
+        except RuntimeError:
+            rejected = True
+        assert rejected, f"Failed to reject tampered offline evidence field {mut_k}"
+    return "offline evidence binds job_id, run_dir, 16 cases, and source_sha256"
+
+
+TESTS: list[tuple[str, Callable[[], str]]] = [
+    ("01_isolation_no_isaac_or_gpu", test_01_isolation_no_isaac_or_gpu),
+    ("02_strict_cli_rejections", test_02_strict_cli_rejections),
+    ("03_locked_input_and_digest_negative_mocks", test_03_locked_input_and_digest_negative_mocks),
+    ("04_six_axis_wrong_order_rejected", test_04_six_axis_wrong_order_rejected),
+    ("05_unconstrained_identity_and_float32_roundtrip", test_05_unconstrained_identity_and_float32_roundtrip),
+    ("06_torque_saturation_and_regen_braking", test_06_torque_saturation_and_regen_braking),
+    ("07_infeasible_refusal_no_fallback", test_07_infeasible_refusal_no_fallback),
+    ("08_velocity_unclipped_and_6rads_reference", test_08_velocity_unclipped_and_6rads_reference),
+    ("09_guard_never_modifies_legs_and_act18_feedback", test_09_guard_never_modifies_legs_and_act18_feedback),
+    ("10_episode_reset_segmentation_and_no_cross_boundary", test_10_episode_reset_segmentation_and_no_cross_boundary),
+    ("11_synthetic_cross_skill_history_continuity", test_11_synthetic_cross_skill_history_continuity),
+    ("12_first_and_last_tick_substep_and_clock_misalignment", test_12_first_and_last_tick_substep_and_clock_misalignment),
+    ("13_pair_initial_state_mismatch_rejection", test_13_pair_initial_state_mismatch_rejection),
+    ("14_bms_strictly_gt_30ms_vs_exact_30ms", test_14_bms_strictly_gt_30ms_vs_exact_30ms),
+    ("15_same_tick_term_and_censoring_and_pairing", test_15_same_tick_term_and_censoring_and_pairing),
+    ("16_offline_evidence_and_source_hash_binding", test_16_offline_evidence_and_source_hash_binding),
+]
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description="T06-v1 pure-CPU offline test runner", allow_abbrev=False)
+    p.add_argument("--job", required=True)
+    p.add_argument("--output", required=True, type=Path)
+    args = p.parse_args(argv)
+
+    if args.job != JOB_ID:
+        raise ValueError(f"Only --job {JOB_ID} is accepted")
+    out_path = Path(args.output)
+    expected_out_file = OUT_EXPECTED / "offline_tests.json"
+    if out_path != expected_out_file:
+        raise ValueError(f"--output must be exact {expected_out_file}")
+    if out_path.exists():
+        raise FileExistsError(f"Refusing to overwrite {out_path}")
+
+    # Verify & bind source.sha256 in OUT
+    src_sha_path = OUT_EXPECTED / "source.sha256"
+    ct.verify_regular_single_link_sha256(src_sha_path)
+    src_hashes = ct.parse_source_sha256_file(src_sha_path)
+    for fpath_str, fhash in src_hashes.items():
+        ct.verify_regular_single_link_sha256(Path(fpath_str), expected_sha256=fhash)
+
+    case_results: list[dict[str, Any]] = []
+    passed = 0
+    for name, fn in TESTS:
+        try:
+            detail = fn()
+            case_results.append({"name": name, "passed": True, "detail": detail})
+            passed += 1
+        except Exception as exc:
+            case_results.append({"name": name, "passed": False, "error": f"{type(exc).__name__}: {exc}"})
+
+    all_passed = passed == len(TESTS)
+    report = {
+        "schema": ct.OFFLINE_SCHEMA_EXPECTED,
+        "job_id": JOB_ID,
+        "run_dir": str(OUT_EXPECTED),
+        "total_count": len(TESTS),
+        "passed_count": passed,
+        "all_passed": all_passed,
+        "source_sha256": src_hashes,
+        "cases": case_results,
+    }
+    with open(out_path, "x", encoding="utf-8") as fh:
+        fh.write(json.dumps(report, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
+        fh.flush()
+        os.fsync(fh.fileno())
+    print(f"T06-v1 offline tests: {passed}/{len(TESTS)} passed (all_passed={all_passed})")
+    return 0 if all_passed else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

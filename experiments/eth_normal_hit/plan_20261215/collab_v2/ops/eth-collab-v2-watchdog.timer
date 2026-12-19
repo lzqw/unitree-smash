@@ -1,0 +1,11 @@
+[Unit]
+Description=Check ETH relay every five minutes without model calls
+
+[Timer]
+OnCalendar=*-*-* *:00/5:00
+AccuracySec=2s
+Persistent=true
+Unit=eth-collab-v2-watchdog.service
+
+[Install]
+WantedBy=timers.target

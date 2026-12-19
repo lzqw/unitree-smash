@@ -1,0 +1,243 @@
+{
+  "schema": "phase2-dyna-v4-batch0-decisive-capture-v1",
+  "reference_match_dir": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/final_dyna_v4_d2_vs_ground_only_128",
+  "seed": 20261251,
+  "physics_dt": 0.001,
+  "control_hz": 100,
+  "normal_ckpt": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/R8/r8_leg_only_v7/best_s3.pt",
+  "mphys_ckpt": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/m_phys_calibrated_v4/m_phys_calibrated_v4.pt",
+  "robot_usd": "/home/autodrive/LZQW/experiments/eth_normal_hit/assets/Go2_Piper_measured_calibrated.usda",
+  "body_names": [
+    "base",
+    "FL_hip",
+    "FR_hip",
+    "Head_upper",
+    "RL_hip",
+    "RR_hip",
+    "MountPlate",
+    "FL_thigh",
+    "FR_thigh",
+    "Head_lower",
+    "RL_thigh",
+    "RR_thigh",
+    "base_link",
+    "FL_calf",
+    "FR_calf",
+    "RL_calf",
+    "RR_calf",
+    "link1",
+    "FL_foot",
+    "FR_foot",
+    "RL_foot",
+    "RR_foot",
+    "link2",
+    "link3",
+    "link4",
+    "link5",
+    "link6",
+    "Racket"
+  ],
+  "electrical_safety": {
+    "max_nh_arm_a": 7.347,
+    "max_nh_leg_a": 37.99,
+    "max_sum12_nm": 98.422,
+    "nh_arm_gt8p5_ms": 0.0,
+    "nh_leg_gt42_ms": 0.0
+  },
+  "wall_s": 121.7,
+  "decisive_rallies": [
+    {
+      "rally_id": 7,
+      "swap_sides": false,
+      "router_side_a": "d2_mcts",
+      "router_side_b": "ground_only",
+      "shots": 4,
+      "winner_side": "A",
+      "end_reason": "winner_a_in_b",
+      "end_t_s": 4.2,
+      "duration_s": 5.4,
+      "tail_after_landing_s": 1.2,
+      "final_ball_xy": [
+        1.822,
+        -0.961
+      ],
+      "fall": false,
+      "hit_events": [
+        {
+          "shot": 1,
+          "hitter": "A",
+          "router": "d2_mcts",
+          "t": 1.19,
+          "zone": "deep_center",
+          "xyz": [
+            0.454,
+            -0.474,
+            1.037
+          ],
+          "speed": 6.49
+        },
+        {
+          "shot": 2,
+          "hitter": "B",
+          "router": "ground_only",
+          "t": 2.13,
+          "zone": "deep_center",
+          "xyz": [
+            2.51,
+            -0.224,
+            1.068
+          ],
+          "speed": 6.73
+        },
+        {
+          "shot": 3,
+          "hitter": "A",
+          "router": "d2_mcts",
+          "t": 2.91,
+          "zone": "sharp_diag_right",
+          "xyz": [
+            -0.066,
+            -0.352,
+            1.094
+          ],
+          "speed": 6.84
+        },
+        {
+          "shot": 4,
+          "hitter": "B",
+          "router": "ground_only",
+          "t": 3.61,
+          "zone": "deep_center",
+          "xyz": [
+            2.473,
+            -0.953,
+            1.127
+          ],
+          "speed": 1.56
+        }
+      ],
+      "npz": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/clean_1080p_v2_meta/raw_dyna_v4_b0/dyna_v4_rally07_4shots_winner_a_in_b.npz",
+      "n_frames": 541
+    },
+    {
+      "rally_id": 16,
+      "swap_sides": true,
+      "router_side_a": "ground_only",
+      "router_side_b": "d2_mcts",
+      "shots": 3,
+      "winner_side": "A",
+      "end_reason": "winner_a_in_b",
+      "end_t_s": 3.32,
+      "duration_s": 4.52,
+      "tail_after_landing_s": 1.2,
+      "final_ball_xy": [
+        1.795,
+        0.967
+      ],
+      "fall": false,
+      "hit_events": [
+        {
+          "shot": 1,
+          "hitter": "B",
+          "router": "d2_mcts",
+          "t": 1.08,
+          "zone": "deep_center",
+          "xyz": [
+            2.789,
+            0.205,
+            1.048
+          ],
+          "speed": 5.94
+        },
+        {
+          "shot": 2,
+          "hitter": "A",
+          "router": "ground_only",
+          "t": 1.82,
+          "zone": "deep_center",
+          "xyz": [
+            0.604,
+            0.085,
+            1.073
+          ],
+          "speed": 4.68
+        },
+        {
+          "shot": 3,
+          "hitter": "B",
+          "router": "d2_mcts",
+          "t": 2.48,
+          "zone": "front_drop_right",
+          "xyz": [
+            2.093,
+            0.052,
+            1.109
+          ],
+          "speed": 3.13
+        }
+      ],
+      "npz": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/clean_1080p_v2_meta/raw_dyna_v4_b0/dyna_v4_rally16_3shots_winner_a_in_b.npz",
+      "n_frames": 453
+    },
+    {
+      "rally_id": 15,
+      "swap_sides": true,
+      "router_side_a": "ground_only",
+      "router_side_b": "d2_mcts",
+      "shots": 3,
+      "winner_side": "A",
+      "end_reason": "winner_a_in_b",
+      "end_t_s": 3.72,
+      "duration_s": 4.92,
+      "tail_after_landing_s": 1.2,
+      "final_ball_xy": [
+        1.902,
+        -0.068
+      ],
+      "fall": false,
+      "hit_events": [
+        {
+          "shot": 1,
+          "hitter": "A",
+          "router": "ground_only",
+          "t": 1.19,
+          "zone": "deep_center",
+          "xyz": [
+            0.454,
+            -0.474,
+            1.037
+          ],
+          "speed": 6.49
+        },
+        {
+          "shot": 2,
+          "hitter": "B",
+          "router": "d2_mcts",
+          "t": 2.13,
+          "zone": "sharp_diag_left",
+          "xyz": [
+            2.51,
+            -0.224,
+            1.068
+          ],
+          "speed": 4.92
+        },
+        {
+          "shot": 3,
+          "hitter": "A",
+          "router": "ground_only",
+          "t": 2.76,
+          "zone": "deep_center",
+          "xyz": [
+            0.903,
+            -0.851,
+            1.053
+          ],
+          "speed": 4.21
+        }
+      ],
+      "npz": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/clean_1080p_v2_meta/raw_dyna_v4_b0/dyna_v4_rally15_3shots_winner_a_in_b.npz",
+      "n_frames": 493
+    }
+  ]
+}

@@ -1,0 +1,127 @@
+{
+  "schema": "eth-normal-hit-t06-v2-offline-tests-v1",
+  "job_id": "ETH-20261215-T06-v2",
+  "run_dir": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T06/ETH-20261215-T06-v2",
+  "total_count": 22,
+  "passed_count": 22,
+  "all_passed": true,
+  "source_sha256": {
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/constrained_train.py": "90353508f6036d6fea612a54af43f707722662e60da9a2df23c6f38e362573a9",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/tests/next_l41/test_constrained_train.py": "76a4f7de71c3d30ea1ebef2100095955a7f41f4ea47de71e98fa6ec555bac402",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/arm_guard.py": "6f74a268de2b4bd04b04607c2375e330ba4d76fc3f30de10db0bcc7a008d1210",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/power_audit.py": "ea1f0e4f8ec79090c66c57f4bdfaad689994cc5a6dd0d20572e6409601d1d5dd",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/termination_audit.py": "df541c5ea654200afdd879031399daf53621b94a185658fbb7461bfdde0998e6"
+  },
+  "cases": [
+    {
+      "name": "01_isolation_no_isaac_or_gpu",
+      "passed": true,
+      "detail": "no Isaac/GPU modules loaded; 6 synthetic forbidden/traversal paths lexically rejected"
+    },
+    {
+      "name": "02_strict_cli_rejections",
+      "passed": true,
+      "detail": "valid v2 velocity-box CLI accepted; 13 invalid/old-job/old-seed/train/duplicate/abbreviated cases rejected"
+    },
+    {
+      "name": "03_locked_input_and_digest_negative_mocks",
+      "passed": true,
+      "detail": "tampered hash, symlink, and nlink=2 hardlink mocks all rejected"
+    },
+    {
+      "name": "04_six_axis_wrong_order_rejected",
+      "passed": true,
+      "detail": "both v1 and v2 guards reject all 3 wrong six-axis joint order/length inputs"
+    },
+    {
+      "name": "05_unconstrained_identity_and_float32_roundtrip",
+      "passed": true,
+      "detail": "v1 & v2 identity bit-exact; 256-row v2 max B_f32=7.999902 A"
+    },
+    {
+      "name": "06_torque_saturation_and_regen_braking",
+      "passed": true,
+      "detail": "saturated mixed-regen uncredited in v1 & v2; v1 extreme pure regen refusal preserved"
+    },
+    {
+      "name": "07_infeasible_refusal_no_fallback",
+      "passed": true,
+      "detail": "both v1 & v2 raise Infeasible on empty domain and infeasible anchor with zero fallback"
+    },
+    {
+      "name": "08_velocity_unclipped_and_6rads_reference",
+      "passed": true,
+      "detail": "real velocity unclipped in U, current, nominal SPEED, and 6.0 rad/s reference"
+    },
+    {
+      "name": "09_guard_never_modifies_legs_and_act18_feedback",
+      "passed": true,
+      "detail": "legs & unchanged axes bit-identical; changed projected axes fed back via (q_send-default)/2.65"
+    },
+    {
+      "name": "10_episode_reset_segmentation_and_no_cross_boundary",
+      "passed": true,
+      "detail": "sliding windows, longest run, and pre30 mask strictly cut at episode resets"
+    },
+    {
+      "name": "11_synthetic_cross_skill_history_continuity",
+      "passed": true,
+      "detail": "preserved v1 cross-skill history continuity clamps step to <= 0.05 rad without history reset"
+    },
+    {
+      "name": "12_first_and_last_tick_substep_and_clock_misalignment",
+      "passed": true,
+      "detail": "first/last tick action handoff and step alignment verified"
+    },
+    {
+      "name": "13_pair_initial_state_mismatch_rejection",
+      "passed": true,
+      "detail": "pair initial alignment passes exact match and rejects >1e-5 float, NaN, and discrete mismatch"
+    },
+    {
+      "name": "14_bms_strictly_gt_30ms_vs_exact_30ms",
+      "passed": true,
+      "detail": "BMS exact 30 ms passed, 31 ms flagged as violation, reset-split 20+20 ms unmerged"
+    },
+    {
+      "name": "15_same_tick_term_and_censoring_and_pairing",
+      "passed": true,
+      "detail": "same-tick hit+term excluded, overdue vs censored split, paired ep0 comparison exact"
+    },
+    {
+      "name": "16_offline_evidence_and_source_hash_binding",
+      "passed": true,
+      "detail": "offline evidence binds T06-v2 job_id, run_dir, 22 cases, and source_sha256"
+    },
+    {
+      "name": "17_parity_vectors_exact_match_96_rows",
+      "passed": true,
+      "detail": "96/96 parity vectors (48 baseline + 48 projected) exact on sent/active/tau/U; max alpha diff=0.000e+00"
+    },
+    {
+      "name": "18_independent_bisection_and_64_sign_corners",
+      "passed": true,
+      "detail": "50-step bisection max diff=6.661e-16; 64 sign corners max=7.999900 A <= 8.0 A; nonzero anchor & worst first frame verified"
+    },
+    {
+      "name": "19_outside_envelope_counterexample_and_v2_history_refusal",
+      "passed": true,
+      "detail": "outside-envelope counterexample hits 15.05 A; v2 refused 0.20±0.05 history (anchor B=16.56 A); feasible history passed"
+    },
+    {
+      "name": "20_failfast_hook_call_counts_zero_after_refusal",
+      "passed": true,
+      "detail": "fail-fast verified: substep0=(0,0,0,0), substep4=(4,4,4,4), post-write3=(4,4,3,3)"
+    },
+    {
+      "name": "21_v1_precheck_refusal_isolation_no_chaining",
+      "passed": true,
+      "detail": "v1 pre-check aborts on refusal without chaining; normal output bit-identical to direct velocity-box on original request"
+    },
+    {
+      "name": "22_dual_float32_float64_pd_recheck_and_bms_28v_separation",
+      "passed": true,
+      "detail": "post-write power bound enforced before sim.step; BMS and 28V/42A leg risks reported independently"
+    }
+  ]
+}

@@ -1,0 +1,166 @@
+{
+  "formula": "U=max(abs(v_pre),[3.50,3.50,3.50,8.00,4.25,4.25]); bound=sum((tau/K)^2+abs(tau)*U)/24; activate >8; project 7.9999 A along minimum magnitude torque in reachable box to request; preserve safe axes; verify float32 PD and float64 PD.",
+  "guard_sha256": "6f74a268de2b4bd04b04607c2375e330ba4d76fc3f30de10db0bcc7a008d1210",
+  "inputs_used_as_evidence_only": true,
+  "job": "ETH-20261215-T06-v2",
+  "limitation": "U is an empirical stress box, not a physical speed guarantee. No simulated state was advanced, no change made to recorded velocities. S3 performance and realized post-step current need a new paired batch. No voltages or pressures were measured.",
+  "live_S3_legal_rate": null,
+  "live_post_current_a": null,
+  "numpy": "1.26.0",
+  "offline_cases": [
+    "position_box_empty",
+    "minimum_hold_infeasible",
+    "nonfinite_rejected",
+    "order_rejected",
+    "shape_rejected",
+    "exact_identity",
+    "saturation_regen",
+    "velocity_not_clipped",
+    "nonzero_hold",
+    "64_vertex_support",
+    "outside_envelope_counterexample",
+    "baseline_batch_independence_all_corners",
+    "baseline_env0_tick1_regression",
+    "projected_batch_independence_all_corners",
+    "projected_env0_tick1_regression"
+  ],
+  "oracle": "41-step binary search over the admissible ray independent of analytic root. 48 distinct samples per arm and 64 velocity sign corners per sample. All indices are zero based substep and lane.",
+  "outputs": {
+    "baseline": {
+      "activated": 75297,
+      "activated_at_prior_violations": 53835,
+      "alpha_p05_p50_p95": [
+        0.3753495128780736,
+        0.6237232428340587,
+        1.0
+      ],
+      "envelope_exceeded": 0,
+      "first_frame": {
+        "alpha": 0.3483118572453253,
+        "bound": 7.999899663683178,
+        "cross": 3.8171458430571534,
+        "env": 0,
+        "local_tick": 1,
+        "pre": 0.9960444054853217,
+        "substep": 0
+      },
+      "fixed_state_cross_abs_peak_a": 7.388143497942913,
+      "fixed_state_cross_peak_a": 7.3881496271312015,
+      "max_abs_post": [
+        3.1895289421081543,
+        3.1823902130126953,
+        3.1866953372955322,
+        4.958656311035156,
+        3.958505630493164,
+        3.968470335006714
+      ],
+      "max_abs_pre": [
+        3.1895289421081543,
+        3.1823902130126953,
+        3.1866953372955322,
+        4.958656311035156,
+        3.958505630493164,
+        3.968470335006714
+      ],
+      "max_alpha_diff": 4.547473508864641e-13,
+      "max_anchor_a": 2.5422079359096053,
+      "mean_rel_norm": 0.5342603232802788,
+      "n_samples": 104800,
+      "nonzero_anchor_samples": 24791,
+      "over8p5_samples": 0,
+      "peak_before_replay_a": 24.422042968316816,
+      "pre_abs_peak_a": 7.383618325766108,
+      "pre_cons_peak_a": 7.383947554934598,
+      "prev_gt8p5": 53835,
+      "robust_bound64_peak_a": 7.999904859120836,
+      "robust_bound_peak_a": 7.999905437356321,
+      "source_arm": "baseline",
+      "unchanged": 29503,
+      "vbox_rad_s": [
+        3.5,
+        3.5,
+        3.5,
+        8.0,
+        4.25,
+        4.25
+      ]
+    },
+    "projected": {
+      "activated": 75411,
+      "activated_at_prior_violations": 5086,
+      "alpha_p05_p50_p95": [
+        0.3706429728307633,
+        0.613471353951631,
+        1.0
+      ],
+      "envelope_exceeded": 0,
+      "first_frame": {
+        "alpha": 0.3483118572453253,
+        "bound": 7.999899663683178,
+        "cross": 3.8171458430571534,
+        "env": 0,
+        "local_tick": 1,
+        "pre": 0.9960444054853217,
+        "substep": 0
+      },
+      "fixed_state_cross_abs_peak_a": 7.412019833896646,
+      "fixed_state_cross_peak_a": 7.41218397516306,
+      "max_abs_post": [
+        3.189699649810791,
+        3.2502546310424805,
+        3.3115010261535645,
+        4.359524726867676,
+        3.947460412979126,
+        3.9764513969421387
+      ],
+      "max_abs_pre": [
+        3.189699649810791,
+        3.2502546310424805,
+        3.3115010261535645,
+        4.359524726867676,
+        3.947460412979126,
+        3.9764513969421387
+      ],
+      "max_alpha_diff": 4.547473508864641e-13,
+      "max_anchor_a": 3.132141661897189,
+      "mean_rel_norm": 0.5271222359972334,
+      "n_samples": 104800,
+      "nonzero_anchor_samples": 24556,
+      "over8p5_samples": 0,
+      "peak_before_replay_a": 16.082640364710432,
+      "pre_abs_peak_a": 7.412320240446777,
+      "pre_cons_peak_a": 7.4125554681830765,
+      "prev_gt8p5": 5086,
+      "robust_bound64_peak_a": 7.999904871541362,
+      "robust_bound_peak_a": 7.99990509831711,
+      "source_arm": "projected",
+      "unchanged": 29389,
+      "vbox_rad_s": [
+        3.5,
+        3.5,
+        3.5,
+        8.0,
+        4.25,
+        4.25
+      ]
+    }
+  },
+  "parent": "ETH-20261215-T06-v1",
+  "prior_100hz": {
+    "env": 329,
+    "local_tick": 349,
+    "max_abs_qd": [
+      3.201158046722412,
+      3.2392351627349854,
+      3.1908764839172363,
+      7.549274921417236,
+      3.9869658946990967,
+      4.005365371704102
+    ],
+    "source_sha256": "dffabef98bebec69a58edca0f510d679c7dddb12efc4a2ac0bbdc40839587898",
+    "term": false
+  },
+  "stage": "CPU fixed-state estimate only",
+  "substeps_sha256": "ebd91286c96cb7d37f8f97cce0bb196ae86c092d6b9e333e76708c7fa25d61fa",
+  "trained": false
+}

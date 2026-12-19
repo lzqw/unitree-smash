@@ -1,0 +1,119 @@
+{
+  "schema": "phase2-16khz-handover-v3-128pairs-agg-v1",
+  "normal_ckpt": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/R8/r8_leg_only_v7/best_s3.pt",
+  "step32b_ckpt": "/home/autodrive/LZQW/REAL_SHUTTLE/champions/step32b_real_shuttle_L41_champion.pt",
+  "batches": [
+    "handover_v3_128p_b1 (seed=20261261, 64 pairs)",
+    "handover_v3_128p_b2 (seed=20261262, 64 pairs)"
+  ],
+  "robot_reset_count_within_pair": 0,
+  "total_pairs": 128,
+  "total_shots": 256,
+  "total_wall_s": 2103.9,
+  "overall_hit_shots": 233,
+  "overall_hit_rate": 0.9102,
+  "overall_legal_shots": 199,
+  "overall_legal_rate": 0.7773,
+  "overall_falls": 17,
+  "shot0_all": {
+    "n": 128,
+    "hit": 128,
+    "hit_rate": 1.0,
+    "legal": 115,
+    "legal_rate": 0.8984
+  },
+  "per_handover_128pairs": {
+    "N->N": {
+      "n_pairs": 32,
+      "shot0_hit": 32,
+      "shot0_legal": 30,
+      "shot0_legal_rate": 0.9375,
+      "shot1_hit": 32,
+      "shot1_hit_rate": 1.0,
+      "shot1_legal": 30,
+      "shot1_legal_rate": 0.9375,
+      "shot1_legal_wilson_ci95": [
+        0.7985,
+        0.9827
+      ],
+      "shot1_given_s0_legal_n": 30,
+      "shot1_given_s0_legal_count": 28,
+      "shot1_given_s0_legal_rate": 0.9333,
+      "shot1_landing_recovered": 32,
+      "shot1_landing_recovered_rate": 1.0,
+      "shot1_falls": 0,
+      "total_falls": 0
+    },
+    "N->J": {
+      "n_pairs": 32,
+      "shot0_hit": 32,
+      "shot0_legal": 31,
+      "shot0_legal_rate": 0.9688,
+      "shot1_hit": 32,
+      "shot1_hit_rate": 1.0,
+      "shot1_legal": 29,
+      "shot1_legal_rate": 0.9062,
+      "shot1_legal_wilson_ci95": [
+        0.7578,
+        0.9676
+      ],
+      "shot1_given_s0_legal_n": 31,
+      "shot1_given_s0_legal_count": 28,
+      "shot1_given_s0_legal_rate": 0.9032,
+      "shot1_landing_recovered": 32,
+      "shot1_landing_recovered_rate": 1.0,
+      "shot1_falls": 0,
+      "total_falls": 0
+    },
+    "J->N": {
+      "n_pairs": 32,
+      "shot0_hit": 32,
+      "shot0_legal": 27,
+      "shot0_legal_rate": 0.8438,
+      "shot1_hit": 20,
+      "shot1_hit_rate": 0.625,
+      "shot1_legal": 13,
+      "shot1_legal_rate": 0.4062,
+      "shot1_legal_wilson_ci95": [
+        0.2552,
+        0.5774
+      ],
+      "shot1_given_s0_legal_n": 27,
+      "shot1_given_s0_legal_count": 10,
+      "shot1_given_s0_legal_rate": 0.3704,
+      "shot1_landing_recovered": 17,
+      "shot1_landing_recovered_rate": 0.5312,
+      "shot1_falls": 15,
+      "total_falls": 15
+    },
+    "J->J": {
+      "n_pairs": 32,
+      "shot0_hit": 32,
+      "shot0_legal": 27,
+      "shot0_legal_rate": 0.8438,
+      "shot1_hit": 21,
+      "shot1_hit_rate": 0.6562,
+      "shot1_legal": 12,
+      "shot1_legal_rate": 0.375,
+      "shot1_legal_wilson_ci95": [
+        0.2293,
+        0.5475
+      ],
+      "shot1_given_s0_legal_n": 27,
+      "shot1_given_s0_legal_count": 10,
+      "shot1_given_s0_legal_rate": 0.3704,
+      "shot1_landing_recovered": 30,
+      "shot1_landing_recovered_rate": 0.9375,
+      "shot1_falls": 2,
+      "total_falls": 2
+    }
+  },
+  "electrical_safety_combined": {
+    "max_sum12_nm_all": 171.59,
+    "max_bms_gt225_burst_ms": 0,
+    "nh_1khz_max_post_arm_a": 7.467,
+    "nh_1khz_max_post_leg_a": 39.171,
+    "nh_1khz_arm_gt8p5_ms": 0.0,
+    "nh_1khz_leg_gt42_ms": 0.0
+  }
+}

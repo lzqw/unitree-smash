@@ -1,0 +1,40 @@
+{
+  "schema": "phase3-real-physx-dual-dog-v1",
+  "router_a": "d3_az_mcts",
+  "router_b": "ground_only",
+  "rallies": 64,
+  "a_wins": 30,
+  "b_wins": 34,
+  "draws": 0,
+  "a_win_rate": 0.4688,
+  "paired_bootstrap_ci": {
+    "n_pairs": 64,
+    "rate_a": 0.4688,
+    "rate_b": 0.5312,
+    "diff_a_minus_b": -0.0625,
+    "ci95_lo": -0.2812,
+    "ci95_hi": 0.1875,
+    "statistically_significant_gt0": false,
+    "flip_table": {
+      "both_win": 0,
+      "a_only_win": 30,
+      "b_only_win": 34,
+      "both_lose": 0
+    }
+  },
+  "mean_rally_shots": 1.62,
+  "rallies_ge_4shots": 6,
+  "total_shots_logged": 147,
+  "overall_shot_legal_rate": 0.7075,
+  "mean_legal_land_x_m": 5.06,
+  "p90_legal_land_x_m": 5.73,
+  "mean_legal_apex_m": 3.22,
+  "mean_vn_exec_mps": 11.7,
+  "backcourt_shots_n": 125,
+  "backcourt_legal_rate": 0.752,
+  "backcourt_mean_land_x_m": 4.97,
+  "falls_a": 16,
+  "falls_b": 5,
+  "peak_bms_sum12_nm": 165.0,
+  "shot_records_path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase3_deep_rally/p3c_real_physx_az_r2_vs_ground/shot_records_p3.jsonl"
+}

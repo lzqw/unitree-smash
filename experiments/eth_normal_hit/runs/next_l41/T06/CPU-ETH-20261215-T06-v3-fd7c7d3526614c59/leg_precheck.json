@@ -1,0 +1,499 @@
+{
+  "checks": [
+    "shape",
+    "nonfinite",
+    "order",
+    "inverted_box",
+    "out_of_domain",
+    "infeasible_hold",
+    "safe_exact_identity",
+    "negative_work_dominates",
+    "partial_saturation_calf_34p25",
+    "positive_full_effort",
+    "nonzero_anchor",
+    "4096_random_fixed_state_dual_pd_and_bisection",
+    "batch_independence",
+    "post_velocity_counterexample",
+    "t02_ring_oracle",
+    "v1_ring_oracle",
+    "v2_ring_oracle"
+  ],
+  "definition": "Twelve leg axes in FL FR RL RR order grouped hip thigh calf. Clip PD using Kp 38, Kd 1.25, float32 effort limits 23.7/35. Loss=sum((tau/1.15)^2). C=(loss+sum(max(tau*v,0)))/28. N=sum(max(-tau*v,0))/28. I=C-N. Bound=max(C,N). Hard line 42 A unchanged. Activate above 40 A. Aim 39.9999 A on the admissible ray from closest-to-zero reachable torque to requested torque. Invert changed axes only.",
+  "job": "ETH-20261215-T06-v3",
+  "limitations": [
+    "Historical terminal frames hold end-of-step q and qd and same-control requested positions. They are inputs to fixed-state algebra only. They are neither the complete pre-step tape nor rollouts of the proposed projection.",
+    "Only the last substep of the 255 T06 prefix control frames is paired with leg currents before integration. A 2 A reserve is a test parameter. An adverse post-velocity perturbation can still exceed 42 A.",
+    "Historic 1 kHz estimated activations use saved aggregate currents only. No claims about dynamic stability, post-step current, hit quality, or hardware."
+  ],
+  "live_S3_legal_rate": null,
+  "live_post_current_a": null,
+  "masks_on_stored_v2_values": {
+    "baseline": {
+      "cached_metric_keys_only": true,
+      "min_gap_to40": 0.000591278076171875,
+      "n": 104800,
+      "over40": 6881,
+      "peak_negative_a": 35.25186347961426
+    },
+    "projected": {
+      "cached_metric_keys_only": true,
+      "min_gap_to40": 0.000308990478515625,
+      "n": 104800,
+      "over40": 5826,
+      "peak_negative_a": 34.70777130126953
+    }
+  },
+  "numpy": "1.26.0",
+  "oracle": "48 independent bisections, each constrained by both C and N. 4096 additional synthetic samples use PCG64 seed 20261216. 32 fixed vectors per source with row keys in this report.",
+  "oracle_max_error_random": 3.6637359812630166e-15,
+  "parent": "ETH-20261215-T06-v2",
+  "precision": "All supplied q,qd,request,limits and effort caps rounded to float32. Compute ray in float64. Validate both float32 PD and float64 PD using serialized float32 targets.",
+  "prefix_hashes": {
+    "t02": "d8ee4a90a02a8b9edb50a2c8f4fd9613b3ba92a88f154dc7b59e6fdacbc7f8bb",
+    "v1": "41492f86fb1dacaf7579d854634c0fd1cc76c5ef14f24c243958259bbab7cdfe",
+    "v2": "5816878d0791c4b6a1c43e6fe347ec0bc46830413858aa8c629a1fb913e7f1bf"
+  },
+  "projection_from_terminal_prefixes": {
+    "t02": {
+      "B_req_max": 75.65185439123151,
+      "B_send64_max": 39.999905937688105,
+      "B_send_max": 39.99990806507437,
+      "active_count": 754,
+      "alpha_min": 0.6916290964352961,
+      "anchor_peak": 3.0967859352379845,
+      "identical_inactive_count": 3377,
+      "max_alpha_error": 3.6637359812630166e-15,
+      "max_delta_cmd": 0.808229923248291,
+      "max_torque_sum_nm": 110.45873236656189,
+      "n": 4131
+    },
+    "v1": {
+      "B_req_max": 74.37224561496326,
+      "B_send64_max": 39.99990371018278,
+      "B_send_max": 39.99990527808104,
+      "active_count": 49,
+      "alpha_min": 0.6956997579800769,
+      "anchor_peak": 1.5603947162046896,
+      "crossing_from_abs_le42": 1,
+      "identical_inactive_count": 155,
+      "max_alpha_error": 3.552713678800501e-15,
+      "max_delta_cmd": 0.601727306842804,
+      "max_torque_sum_nm": 95.75228661298752,
+      "n": 204,
+      "post_minus_pre_abs_peak_increase_a": 0.8292366382208556,
+      "post_minus_pre_cons_peak_increase_a": 0.7897286504370342
+    },
+    "v2": {
+      "B_req_max": 54.89613877220552,
+      "B_send64_max": 39.9999029316093,
+      "B_send_max": 39.9999052827013,
+      "active_count": 8,
+      "alpha_min": 0.8459133866178529,
+      "anchor_peak": 0.6099779928158776,
+      "crossing_from_abs_le42": 1,
+      "identical_inactive_count": 43,
+      "max_alpha_error": 3.552713678800501e-15,
+      "max_delta_cmd": 0.1135108470916748,
+      "max_torque_sum_nm": 84.96340644359589,
+      "n": 51,
+      "post_minus_pre_abs_peak_increase_a": 0.4962003517057809,
+      "post_minus_pre_cons_peak_increase_a": 0.4748720693042543
+    }
+  },
+  "regression_note": "For q=0 and request=1 rad, qd=3 rad/s gives unclamped 34.25 Nm, not all calves saturated. Retained this partial-saturation case and separate qd=2 full saturation test.",
+  "stage": "single-thread CPU diagnostic only",
+  "substeps_sha256": "105461565f50b318b96032cab0bcadddc8853accd40e7d61befe74300a07238f",
+  "trained": false,
+  "vector_source_ids": {
+    "t02": [
+      [
+        "ETH-20261215-T02-v3-S1-E0001-env336-ep0-t60",
+        10
+      ],
+      [
+        "ETH-20261215-T02-v3-S3-E0081-env459-ep1-t1310",
+        1310
+      ],
+      [
+        "ETH-20261215-T02-v3-S3-E0072-env303-ep0-t1119",
+        1103
+      ],
+      [
+        "ETH-20261215-T02-v3-S3-E0032-env226-ep0-t635",
+        618
+      ],
+      [
+        "ETH-20261215-T02-v3-S3-E0025-env274-ep0-t580",
+        555
+      ],
+      [
+        "ETH-20261215-T02-v3-S3-E0010-env36-ep0-t331",
+        304
+      ],
+      [
+        "ETH-20261215-T02-v3-S1-E0001-env336-ep0-t60",
+        41
+      ],
+      [
+        "ETH-20261215-T02-v3-S1-E0001-env336-ep0-t60",
+        42
+      ],
+      [
+        "ETH-20261215-T02-v3-S1-E0001-env336-ep0-t60",
+        43
+      ],
+      [
+        "ETH-20261215-T02-v3-S1-E0001-env336-ep0-t60",
+        44
+      ],
+      [
+        "ETH-20261215-T02-v3-S1-E0001-env336-ep0-t60",
+        45
+      ],
+      [
+        "ETH-20261215-T02-v3-S1-E0001-env336-ep0-t60",
+        46
+      ],
+      [
+        "ETH-20261215-T02-v3-S1-E0001-env336-ep0-t60",
+        47
+      ],
+      [
+        "ETH-20261215-T02-v3-S1-E0001-env336-ep0-t60",
+        48
+      ],
+      [
+        "ETH-20261215-T02-v3-S1-E0001-env336-ep0-t60",
+        49
+      ],
+      [
+        "ETH-20261215-T02-v3-S2-E0002-env264-ep0-t226",
+        212
+      ],
+      [
+        "ETH-20261215-T02-v3-S2-E0002-env264-ep0-t226",
+        214
+      ],
+      [
+        "ETH-20261215-T02-v3-S2-E0002-env264-ep0-t226",
+        217
+      ],
+      [
+        "ETH-20261215-T02-v3-S2-E0002-env264-ep0-t226",
+        219
+      ],
+      [
+        "ETH-20261215-T02-v3-S2-E0002-env264-ep0-t226",
+        221
+      ],
+      [
+        "ETH-20261215-T02-v3-S1-E0001-env336-ep0-t60",
+        11
+      ],
+      [
+        "ETH-20261215-T02-v3-S1-E0001-env336-ep0-t60",
+        12
+      ],
+      [
+        "ETH-20261215-T02-v3-S1-E0001-env336-ep0-t60",
+        13
+      ],
+      [
+        "ETH-20261215-T02-v3-S3-E0004-env394-ep0-t202",
+        191
+      ],
+      [
+        "ETH-20261215-T02-v3-S3-E0006-env199-ep0-t246",
+        229
+      ],
+      [
+        "ETH-20261215-T02-v3-S3-E0008-env10-ep0-t284",
+        261
+      ],
+      [
+        "ETH-20261215-T02-v3-S3-E0010-env36-ep0-t331",
+        302
+      ],
+      [
+        "ETH-20261215-T02-v3-S3-E0012-env345-ep0-t412",
+        377
+      ],
+      [
+        "ETH-20261215-T02-v3-S3-E0014-env21-ep0-t487",
+        446
+      ],
+      [
+        "ETH-20261215-T02-v3-S3-E0016-env46-ep0-t510",
+        463
+      ],
+      [
+        "ETH-20261215-T02-v3-S3-E0017-env39-ep0-t520",
+        518
+      ],
+      [
+        "ETH-20261215-T02-v3-S3-E0019-env469-ep0-t547",
+        539
+      ]
+    ],
+    "v1": [
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        630
+      ],
+      [
+        "ETH-20261215-T06-v1-projected-E0004-env3-ep0-t1013",
+        1013
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        658
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        664
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        651
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        643
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        644
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        645
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        650
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        652
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        653
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        654
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        655
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        656
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        657
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        659
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        660
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        631
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        632
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        633
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        634
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        639
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        648
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        663
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        667
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        672
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+        677
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0002-env3-ep0-t1047",
+        997
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0002-env3-ep0-t1047",
+        1002
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0002-env3-ep0-t1047",
+        1007
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0002-env3-ep0-t1047",
+        1012
+      ],
+      [
+        "ETH-20261215-T06-v1-baseline-E0002-env3-ep0-t1047",
+        1016
+      ]
+    ],
+    "v2": [
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        681
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        731
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        684
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        682
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        683
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        718
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        719
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        720
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        724
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        685
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        686
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        687
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        688
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        689
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        690
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        691
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        692
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        693
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        694
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        696
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        697
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        698
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        699
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        700
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        701
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        703
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        704
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        705
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        706
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        707
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        708
+      ],
+      [
+        "ETH-20261215-T06-v2-projected-E0001-env2-ep0-t731",
+        710
+      ]
+    ]
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "checked_shanghai": "2026-12-17T17:23:02+08:00",
+  "status": "PASS",
+  "version": "1.1.0",
+  "sha256": "98475b895b938116cc3b472660791b3e430b83465dd315e8f8bdcc7d94bb5b24",
+  "backup_sha256": "a63bc95c4008ee5f94f81356546186ddb16f7bd6b11179c0cdaf2bbaac23855a",
+  "records": 29,
+  "source_count": 57,
+  "local_source_digests_checked": 35,
+  "conflict_groups": 8,
+  "default_enabled": false,
+  "production_changes": false,
+  "standalone_only": true,
+  "original_r9_and_off_equal": true,
+  "r9_robot_and_constraints_unchanged_when_explicit": true,
+  "full_r9_revert_equal": true,
+  "explicit_output_same_as_previous": true,
+  "catalog_mutation_does_not_change_actuation": true,
+  "regression": "5 passed in 0.12s",
+  "replay_records_reproduced": 3,
+  "replay": {
+    "arm_rmse_deg": 1.9,
+    "arm_trials": [
+      5,
+      6,
+      7,
+      8,
+      14,
+      15,
+      16,
+      17
+    ],
+    "go2_fl_calf_suspended_mean_rmse_deg": 0.63925,
+    "leg_segments": 12,
+    "gyro_std_relative_error": 0.0344,
+    "leg_torque_clamp_nm": 35
+  },
+  "D_readback": {
+    "delivered_step": 7099,
+    "ack_step": 7102,
+    "ack_utc": "2026-12-17T09:22:17Z",
+    "verified_sha256_prefix": "98475b895b938116"
+  }
+}

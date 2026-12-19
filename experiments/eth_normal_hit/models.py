@@ -219,23 +219,30 @@ class EthBadmintonActor(nn.Module):
             with torch.no_grad():
                 self.log_std_head.bias.copy_(init_log_std_vec)
 
-    def _mean_from_trunk(self, h: torch.Tensor) -> torch.Tensor:
+    def _raw_from_trunk(self, h: torch.Tensor) -> torch.Tensor:
         if self.decoupled_leg_arm_heads:
             assert self.leg_head is not None and self.arm_head is not None
-            raw = torch.cat((self.leg_head(h), self.arm_head(h)), dim=-1)
-        else:
-            assert self.mean_head is not None
-            raw = self.mean_head(h)
+            return torch.cat((self.leg_head(h), self.arm_head(h)), dim=-1)
+        assert self.mean_head is not None
+        return self.mean_head(h)
+
+    def _mean_from_trunk(self, h: torch.Tensor) -> torch.Tensor:
+        raw = self._raw_from_trunk(h)
         return torch.tanh(raw) if self.use_tanh_action_bound else raw
 
-    def forward_mean_logstd(self, obs: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    def forward_mean_logstd_raw(self, obs: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         h = self.trunk(self.obs_norm(obs))
-        mean = self._mean_from_trunk(h)
+        raw = self._raw_from_trunk(h)
+        mean = torch.tanh(raw) if self.use_tanh_action_bound else raw
         if self.log_std_head is not None:
             log_std = self.log_std_head(h).clamp(self.min_log_std, self.max_log_std)
         else:
             assert self.log_std is not None
             log_std = self.log_std.clamp(self.min_log_std, self.max_log_std).expand_as(mean)
+        return mean, log_std, raw
+
+    def forward_mean_logstd(self, obs: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        mean, log_std, _raw = self.forward_mean_logstd_raw(obs)
         return mean, log_std
 
     def mean_action(self, obs: torch.Tensor) -> torch.Tensor:

@@ -1,0 +1,696 @@
+{
+  "schema": "eth-normal-hit-t06-v3-causes-v1",
+  "job_id": "ETH-20261215-T06-v3",
+  "arm_configs": {
+    "baseline": {
+      "arm_guard_enabled": true,
+      "leg_guard_enabled": false,
+      "description": "v2_arm_velocity_box_only_native_legs"
+    },
+    "projected": {
+      "arm_guard_enabled": true,
+      "leg_guard_enabled": true,
+      "description": "v2_arm_velocity_box_plus_leg_paired_ray"
+    }
+  },
+  "arms": {
+    "baseline": {
+      "schema": "eth-normal-hit-t02-causes-v2",
+      "disclaimer": "Triggering bits record the native termination predicate satisfied at the sampled tick, NOT inferred root biomechanical instability causes. Stratification yields correlational evidence only.",
+      "total_events_including_trunc": 1,
+      "total_term_events": 1,
+      "first_term_per_env": {
+        "count": 1,
+        "first_cause_combination_table": {
+          "bit2_roll": 1
+        },
+        "exact_simultaneous_bit_combination_table": {
+          "bit2_roll": 1
+        },
+        "multi_label_co_cause_table": {
+          "bit2_roll": 1
+        },
+        "contacting_ground_parts_table": {},
+        "buckets": {
+          "by_slot_1based": {
+            "5": 1
+          },
+          "by_phase": {
+            "reposition": 1
+          },
+          "by_post_jump_type": {
+            "inferred_post_jump": 1
+          },
+          "by_base_speed": {
+            "0.35_1.0_mps": 1
+          },
+          "by_yaw_abs_deg": {
+            ">=30_deg": 1
+          },
+          "by_target_displacement_m": {
+            ">=2.0_m": 1
+          },
+          "by_direction_reversal": {
+            "reversal": 1
+          },
+          "by_time_to_hit_s": {
+            "0.3_0.8_s": 1
+          }
+        }
+      },
+      "all_term_events": {
+        "count": 1,
+        "first_cause_combination_table": {
+          "bit2_roll": 1
+        },
+        "exact_simultaneous_bit_combination_table": {
+          "bit2_roll": 1
+        },
+        "multi_label_co_cause_table": {
+          "bit2_roll": 1
+        },
+        "contacting_ground_parts_table": {},
+        "buckets": {
+          "by_slot_1based": {
+            "5": 1
+          },
+          "by_phase": {
+            "reposition": 1
+          },
+          "by_post_jump_type": {
+            "inferred_post_jump": 1
+          },
+          "by_base_speed": {
+            "0.35_1.0_mps": 1
+          },
+          "by_yaw_abs_deg": {
+            ">=30_deg": 1
+          },
+          "by_target_displacement_m": {
+            ">=2.0_m": 1
+          },
+          "by_direction_reversal": {
+            "reversal": 1
+          },
+          "by_time_to_hit_s": {
+            "0.3_0.8_s": 1
+          }
+        }
+      },
+      "exposure_normalized_first_term_rates": {
+        "by_displacement_bucket": {
+          "<1.0_m": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 24,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 24,
+              "rate": 0.0,
+              "low": 1.3877787807814457e-17,
+              "high": 0.13797620467498017,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 13.7976
+            }
+          },
+          ">=2.0_m": {
+            "first_term_count": 1,
+            "at_risk_entered_slots": 9,
+            "rate": 0.1111111111111111,
+            "wilson_95": {
+              "k": 1,
+              "n": 9,
+              "rate": 0.1111111111111111,
+              "low": 0.019890887638544907,
+              "high": 0.434999705576656,
+              "pct": 11.1111,
+              "low_pct": 1.9891,
+              "high_pct": 43.5
+            }
+          },
+          "[1.0,2.0)_m": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 16,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 16,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.1936076805344365,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 19.3608
+            }
+          }
+        },
+        "by_direction_reversal": {
+          "continuation": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 10,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 10,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.2775327998628892,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 27.7533
+            }
+          },
+          "reversal": {
+            "first_term_count": 1,
+            "at_risk_entered_slots": 30,
+            "rate": 0.03333333333333333,
+            "wilson_95": {
+              "k": 1,
+              "n": 30,
+              "rate": 0.03333333333333333,
+              "low": 0.005908590381612455,
+              "high": 0.16670390991409173,
+              "pct": 3.3333,
+              "low_pct": 0.5909,
+              "high_pct": 16.6704
+            }
+          },
+          "slot0_initial": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 9,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 9,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.2991450484195441,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 29.9145
+            }
+          }
+        },
+        "by_slot_1based": {
+          "1": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 9,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 9,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.2991450484195441,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 29.9145
+            }
+          },
+          "2": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 9,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 9,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.2991450484195441,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 29.9145
+            }
+          },
+          "3": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 8,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 8,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.32440756488388023,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 32.4408
+            }
+          },
+          "4": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 8,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 8,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.32440756488388023,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 32.4408
+            }
+          },
+          "5": {
+            "first_term_count": 1,
+            "at_risk_entered_slots": 8,
+            "rate": 0.125,
+            "wilson_95": {
+              "k": 1,
+              "n": 8,
+              "rate": 0.125,
+              "low": 0.02241749145005667,
+              "high": 0.4708881822128535,
+              "pct": 12.5,
+              "low_pct": 2.2417,
+              "high_pct": 47.0888
+            }
+          },
+          "6": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 7,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 7,
+              "rate": 0.0,
+              "low": 5.551115123125783e-17,
+              "high": 0.35433043506668743,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 35.433
+            }
+          }
+        },
+        "by_post_jump_type": {
+          "inferred_nominal": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 38,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 38,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.09180986822558396,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 9.181
+            }
+          },
+          "inferred_post_jump": {
+            "first_term_count": 1,
+            "at_risk_entered_slots": 11,
+            "rate": 0.09090909090909091,
+            "wilson_95": {
+              "k": 1,
+              "n": 11,
+              "rate": 0.09090909090909091,
+              "low": 0.016232172885884855,
+              "high": 0.37735843645159567,
+              "pct": 9.0909,
+              "low_pct": 1.6232,
+              "high_pct": 37.7358
+            }
+          }
+        }
+      },
+      "body_ground_only_0p5s_analysis": {
+        "count": 0,
+        "status": "INSUFFICIENT_EVIDENCE_ZERO_BODY_ONLY_EVENTS",
+        "events": []
+      },
+      "paired_stable_comparison": {
+        "status": "PAIRED_BY_SLOT_POSTJUMP_DISP",
+        "pairs": [
+          {
+            "event_id": "ETH-20261215-T06-v3-baseline-E0001-env1-ep0-t932",
+            "event_slot_1based": 5,
+            "event_post_jump_type": "inferred_post_jump",
+            "event_displacement_bucket": ">=2.0_m",
+            "event_roll_deg": -48.90778732299805,
+            "event_pitch_deg": 24.0601749420166,
+            "event_body_force_n": 0.0,
+            "matched_stable_controls_count": 1,
+            "stable_control_sample": {
+              "arm": "baseline",
+              "env_id": 2,
+              "episode_id": 0,
+              "local_tick": 1107,
+              "slot_idx_1based": 5,
+              "post_jump_type": "inferred_post_jump",
+              "displacement_bucket": "[1.0,2.0)_m",
+              "roll_deg": 14.316336631774902,
+              "pitch_deg": -1.9083002805709839,
+              "root_z_m": 0.3498518764972687,
+              "body_force_n": 0.0,
+              "base_speed_mps": 0.6893607378005981,
+              "legal_return": true
+            }
+          }
+        ]
+      }
+    },
+    "projected": {
+      "schema": "eth-normal-hit-t02-causes-v2",
+      "disclaimer": "Triggering bits record the native termination predicate satisfied at the sampled tick, NOT inferred root biomechanical instability causes. Stratification yields correlational evidence only.",
+      "total_events_including_trunc": 1,
+      "total_term_events": 1,
+      "first_term_per_env": {
+        "count": 1,
+        "first_cause_combination_table": {
+          "bit2_roll": 1
+        },
+        "exact_simultaneous_bit_combination_table": {
+          "bit2_roll": 1
+        },
+        "multi_label_co_cause_table": {
+          "bit2_roll": 1
+        },
+        "contacting_ground_parts_table": {},
+        "buckets": {
+          "by_slot_1based": {
+            "5": 1
+          },
+          "by_phase": {
+            "reposition": 1
+          },
+          "by_post_jump_type": {
+            "inferred_post_jump": 1
+          },
+          "by_base_speed": {
+            ">=1.0_mps": 1
+          },
+          "by_yaw_abs_deg": {
+            ">=30_deg": 1
+          },
+          "by_target_displacement_m": {
+            ">=2.0_m": 1
+          },
+          "by_direction_reversal": {
+            "reversal": 1
+          },
+          "by_time_to_hit_s": {
+            "0.3_0.8_s": 1
+          }
+        }
+      },
+      "all_term_events": {
+        "count": 1,
+        "first_cause_combination_table": {
+          "bit2_roll": 1
+        },
+        "exact_simultaneous_bit_combination_table": {
+          "bit2_roll": 1
+        },
+        "multi_label_co_cause_table": {
+          "bit2_roll": 1
+        },
+        "contacting_ground_parts_table": {},
+        "buckets": {
+          "by_slot_1based": {
+            "5": 1
+          },
+          "by_phase": {
+            "reposition": 1
+          },
+          "by_post_jump_type": {
+            "inferred_post_jump": 1
+          },
+          "by_base_speed": {
+            ">=1.0_mps": 1
+          },
+          "by_yaw_abs_deg": {
+            ">=30_deg": 1
+          },
+          "by_target_displacement_m": {
+            ">=2.0_m": 1
+          },
+          "by_direction_reversal": {
+            "reversal": 1
+          },
+          "by_time_to_hit_s": {
+            "0.3_0.8_s": 1
+          }
+        }
+      },
+      "exposure_normalized_first_term_rates": {
+        "by_displacement_bucket": {
+          "<1.0_m": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 24,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 24,
+              "rate": 0.0,
+              "low": 1.3877787807814457e-17,
+              "high": 0.13797620467498017,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 13.7976
+            }
+          },
+          ">=2.0_m": {
+            "first_term_count": 1,
+            "at_risk_entered_slots": 9,
+            "rate": 0.1111111111111111,
+            "wilson_95": {
+              "k": 1,
+              "n": 9,
+              "rate": 0.1111111111111111,
+              "low": 0.019890887638544907,
+              "high": 0.434999705576656,
+              "pct": 11.1111,
+              "low_pct": 1.9891,
+              "high_pct": 43.5
+            }
+          },
+          "[1.0,2.0)_m": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 16,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 16,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.1936076805344365,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 19.3608
+            }
+          }
+        },
+        "by_direction_reversal": {
+          "continuation": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 10,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 10,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.2775327998628892,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 27.7533
+            }
+          },
+          "reversal": {
+            "first_term_count": 1,
+            "at_risk_entered_slots": 30,
+            "rate": 0.03333333333333333,
+            "wilson_95": {
+              "k": 1,
+              "n": 30,
+              "rate": 0.03333333333333333,
+              "low": 0.005908590381612455,
+              "high": 0.16670390991409173,
+              "pct": 3.3333,
+              "low_pct": 0.5909,
+              "high_pct": 16.6704
+            }
+          },
+          "slot0_initial": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 9,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 9,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.2991450484195441,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 29.9145
+            }
+          }
+        },
+        "by_slot_1based": {
+          "1": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 9,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 9,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.2991450484195441,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 29.9145
+            }
+          },
+          "2": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 9,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 9,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.2991450484195441,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 29.9145
+            }
+          },
+          "3": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 8,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 8,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.32440756488388023,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 32.4408
+            }
+          },
+          "4": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 8,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 8,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.32440756488388023,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 32.4408
+            }
+          },
+          "5": {
+            "first_term_count": 1,
+            "at_risk_entered_slots": 8,
+            "rate": 0.125,
+            "wilson_95": {
+              "k": 1,
+              "n": 8,
+              "rate": 0.125,
+              "low": 0.02241749145005667,
+              "high": 0.4708881822128535,
+              "pct": 12.5,
+              "low_pct": 2.2417,
+              "high_pct": 47.0888
+            }
+          },
+          "6": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 7,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 7,
+              "rate": 0.0,
+              "low": 5.551115123125783e-17,
+              "high": 0.35433043506668743,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 35.433
+            }
+          }
+        },
+        "by_post_jump_type": {
+          "inferred_nominal": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 38,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 38,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.09180986822558396,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 9.181
+            }
+          },
+          "inferred_post_jump": {
+            "first_term_count": 1,
+            "at_risk_entered_slots": 11,
+            "rate": 0.09090909090909091,
+            "wilson_95": {
+              "k": 1,
+              "n": 11,
+              "rate": 0.09090909090909091,
+              "low": 0.016232172885884855,
+              "high": 0.37735843645159567,
+              "pct": 9.0909,
+              "low_pct": 1.6232,
+              "high_pct": 37.7358
+            }
+          }
+        }
+      },
+      "body_ground_only_0p5s_analysis": {
+        "count": 0,
+        "status": "INSUFFICIENT_EVIDENCE_ZERO_BODY_ONLY_EVENTS",
+        "events": []
+      },
+      "paired_stable_comparison": {
+        "status": "PAIRED_BY_SLOT_POSTJUMP_DISP",
+        "pairs": [
+          {
+            "event_id": "ETH-20261215-T06-v3-projected-E0002-env1-ep0-t939",
+            "event_slot_1based": 5,
+            "event_post_jump_type": "inferred_post_jump",
+            "event_displacement_bucket": ">=2.0_m",
+            "event_roll_deg": -48.91840362548828,
+            "event_pitch_deg": 17.424222946166992,
+            "event_body_force_n": 0.0,
+            "matched_stable_controls_count": 1,
+            "stable_control_sample": {
+              "arm": "projected",
+              "env_id": 2,
+              "episode_id": 0,
+              "local_tick": 1107,
+              "slot_idx_1based": 5,
+              "post_jump_type": "inferred_post_jump",
+              "displacement_bucket": "[1.0,2.0)_m",
+              "roll_deg": 13.883575439453125,
+              "pitch_deg": -1.9639389514923096,
+              "root_z_m": 0.3497655987739563,
+              "body_force_n": 0.0,
+              "base_speed_mps": 0.709045946598053,
+              "legal_return": true
+            }
+          }
+        ]
+      }
+    }
+  }
+}

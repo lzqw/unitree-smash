@@ -1,0 +1,71 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "job_id": {
+      "type": "string"
+    },
+    "steps_paths": {
+      "type": "string"
+    },
+    "rationale": {
+      "type": "string"
+    },
+    "assumptions": {
+      "type": "string"
+    },
+    "risks": {
+      "type": "string"
+    },
+    "acceptance": {
+      "type": "string"
+    },
+    "epoch": {
+      "type": "string"
+    },
+    "task_sha256": {
+      "type": "string"
+    },
+    "proposal_sha256": {
+      "type": "string"
+    },
+    "question_sha256": {
+      "type": "string"
+    },
+    "response": {
+      "type": "string"
+    },
+    "round": {
+      "type": "integer",
+      "enum": [
+        1,
+        2,
+        3
+      ]
+    },
+    "resolution": {
+      "type": "string",
+      "enum": [
+        "CONFIRM",
+        "CLARIFY",
+        "REPLAN",
+        "ESCALATE"
+      ]
+    }
+  },
+  "required": [
+    "job_id",
+    "steps_paths",
+    "rationale",
+    "assumptions",
+    "risks",
+    "acceptance",
+    "epoch",
+    "task_sha256",
+    "proposal_sha256",
+    "question_sha256",
+    "response",
+    "round",
+    "resolution"
+  ]
+}

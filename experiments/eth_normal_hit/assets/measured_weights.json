@@ -18,12 +18,12 @@
     },
     "mount_plate_internal_dcdc_24v": {
       "mass_kg": 0.25,
-      "status": "estimated_pending_scale",
-      "note": "Internal PiPER 24V DC-DC regulator board + connectors + silicone harness + thermal pad (typical 10-15A / 240-360W module ~0.20-0.30 kg). Modeled inside the 140x101x41 mm aluminum cavity.",
+      "status": "overridden_by_20261208_scale_total",
+      "note": "Internal PiPER 24V DC-DC regulator board + connectors + silicone harness + thermal pad inside the 140x101x41 mm aluminum cavity. Effective mass auto-derived from measured total mount_plate_total_override_kg = 0.600 kg (0.600 - 0.3346 = 0.2654 kg).",
       "center_in_mount_plate_m": [0.0, 0.0, -0.003],
       "box_size_m": [0.10, 0.075, 0.032]
     },
-    "mount_plate_total_override_kg": null,
+    "mount_plate_total_override_kg": 0.600,
     "piper_flange_link": {
       "mass_kg": 0.04,
       "status": "estimated_from_measured_usdc",

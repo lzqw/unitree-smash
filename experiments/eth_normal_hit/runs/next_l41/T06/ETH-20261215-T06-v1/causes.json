@@ -1,0 +1,780 @@
+{
+  "schema": "eth-normal-hit-t06-v1-causes-v1",
+  "job_id": "ETH-20261215-T06-v1",
+  "arms": {
+    "baseline": {
+      "schema": "eth-normal-hit-t02-causes-v2",
+      "disclaimer": "Triggering bits record the native termination predicate satisfied at the sampled tick, NOT inferred root biomechanical instability causes. Stratification yields correlational evidence only.",
+      "total_events_including_trunc": 2,
+      "total_term_events": 2,
+      "first_term_per_env": {
+        "count": 2,
+        "first_cause_combination_table": {
+          "bit2_roll": 2
+        },
+        "exact_simultaneous_bit_combination_table": {
+          "bit2_roll": 2
+        },
+        "multi_label_co_cause_table": {
+          "bit2_roll": 2
+        },
+        "contacting_ground_parts_table": {},
+        "buckets": {
+          "by_slot_1based": {
+            "4": 1,
+            "5": 1
+          },
+          "by_phase": {
+            "pre_hit": 1,
+            "reposition": 1
+          },
+          "by_post_jump_type": {
+            "inferred_nominal": 2
+          },
+          "by_base_speed": {
+            ">=1.0_mps": 1,
+            "0.35_1.0_mps": 1
+          },
+          "by_yaw_abs_deg": {
+            ">=30_deg": 2
+          },
+          "by_target_displacement_m": {
+            ">=2.0_m": 1,
+            "[1.0,2.0)_m": 1
+          },
+          "by_direction_reversal": {
+            "reversal": 2
+          },
+          "by_time_to_hit_s": {
+            "0.3_0.8_s": 2
+          }
+        }
+      },
+      "all_term_events": {
+        "count": 2,
+        "first_cause_combination_table": {
+          "bit2_roll": 2
+        },
+        "exact_simultaneous_bit_combination_table": {
+          "bit2_roll": 2
+        },
+        "multi_label_co_cause_table": {
+          "bit2_roll": 2
+        },
+        "contacting_ground_parts_table": {},
+        "buckets": {
+          "by_slot_1based": {
+            "4": 1,
+            "5": 1
+          },
+          "by_phase": {
+            "pre_hit": 1,
+            "reposition": 1
+          },
+          "by_post_jump_type": {
+            "inferred_nominal": 2
+          },
+          "by_base_speed": {
+            ">=1.0_mps": 1,
+            "0.35_1.0_mps": 1
+          },
+          "by_yaw_abs_deg": {
+            ">=30_deg": 2
+          },
+          "by_target_displacement_m": {
+            ">=2.0_m": 1,
+            "[1.0,2.0)_m": 1
+          },
+          "by_direction_reversal": {
+            "reversal": 2
+          },
+          "by_time_to_hit_s": {
+            "0.3_0.8_s": 2
+          }
+        }
+      },
+      "exposure_normalized_first_term_rates": {
+        "by_displacement_bucket": {
+          "<1.0_m": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 23,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 23,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.14311661845042686,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 14.3117
+            }
+          },
+          ">=2.0_m": {
+            "first_term_count": 1,
+            "at_risk_entered_slots": 8,
+            "rate": 0.125,
+            "wilson_95": {
+              "k": 1,
+              "n": 8,
+              "rate": 0.125,
+              "low": 0.02241749145005667,
+              "high": 0.4708881822128535,
+              "pct": 12.5,
+              "low_pct": 2.2417,
+              "high_pct": 47.0888
+            }
+          },
+          "[1.0,2.0)_m": {
+            "first_term_count": 1,
+            "at_risk_entered_slots": 20,
+            "rate": 0.05,
+            "wilson_95": {
+              "k": 1,
+              "n": 20,
+              "rate": 0.05,
+              "low": 0.008881448800795402,
+              "high": 0.23613119344674205,
+              "pct": 5.0,
+              "low_pct": 0.8881,
+              "high_pct": 23.6131
+            }
+          }
+        },
+        "by_direction_reversal": {
+          "continuation": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 8,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 8,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.32440756488388023,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 32.4408
+            }
+          },
+          "reversal": {
+            "first_term_count": 2,
+            "at_risk_entered_slots": 33,
+            "rate": 0.06060606060606061,
+            "wilson_95": {
+              "k": 2,
+              "n": 33,
+              "rate": 0.06060606060606061,
+              "low": 0.016780883087191875,
+              "high": 0.1960624480864781,
+              "pct": 6.0606,
+              "low_pct": 1.6781,
+              "high_pct": 19.6062
+            }
+          },
+          "slot0_initial": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 10,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 10,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.2775327998628892,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 27.7533
+            }
+          }
+        },
+        "by_slot_1based": {
+          "1": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 10,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 10,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.2775327998628892,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 27.7533
+            }
+          },
+          "2": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 10,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 10,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.2775327998628892,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 27.7533
+            }
+          },
+          "3": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 9,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 9,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.2991450484195441,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 29.9145
+            }
+          },
+          "4": {
+            "first_term_count": 1,
+            "at_risk_entered_slots": 9,
+            "rate": 0.1111111111111111,
+            "wilson_95": {
+              "k": 1,
+              "n": 9,
+              "rate": 0.1111111111111111,
+              "low": 0.019890887638544907,
+              "high": 0.434999705576656,
+              "pct": 11.1111,
+              "low_pct": 1.9891,
+              "high_pct": 43.5
+            }
+          },
+          "5": {
+            "first_term_count": 1,
+            "at_risk_entered_slots": 7,
+            "rate": 0.14285714285714285,
+            "wilson_95": {
+              "k": 1,
+              "n": 7,
+              "rate": 0.14285714285714285,
+              "low": 0.02567962434474355,
+              "high": 0.5131278292743189,
+              "pct": 14.2857,
+              "low_pct": 2.568,
+              "high_pct": 51.3128
+            }
+          },
+          "6": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 6,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 6,
+              "rate": 0.0,
+              "low": 2.7755575615628914e-17,
+              "high": 0.3903342879021653,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 39.0334
+            }
+          }
+        },
+        "by_post_jump_type": {
+          "inferred_nominal": {
+            "first_term_count": 2,
+            "at_risk_entered_slots": 39,
+            "rate": 0.05128205128205128,
+            "wilson_95": {
+              "k": 2,
+              "n": 39,
+              "rate": 0.05128205128205128,
+              "low": 0.014177955415274113,
+              "high": 0.16885640047613612,
+              "pct": 5.1282,
+              "low_pct": 1.4178,
+              "high_pct": 16.8856
+            }
+          },
+          "inferred_post_jump": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 12,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 12,
+              "rate": 0.0,
+              "low": 2.7755575615628914e-17,
+              "high": 0.24249400665524085,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 24.2494
+            }
+          }
+        }
+      },
+      "body_ground_only_0p5s_analysis": {
+        "count": 0,
+        "status": "INSUFFICIENT_EVIDENCE_ZERO_BODY_ONLY_EVENTS",
+        "events": []
+      },
+      "paired_stable_comparison": {
+        "status": "PAIRED_BY_SLOT_POSTJUMP_DISP",
+        "pairs": [
+          {
+            "event_id": "ETH-20261215-T06-v1-baseline-E0001-env2-ep0-t680",
+            "event_slot_1based": 4,
+            "event_post_jump_type": "inferred_nominal",
+            "event_displacement_bucket": ">=2.0_m",
+            "event_roll_deg": -48.195770263671875,
+            "event_pitch_deg": 18.45819091796875,
+            "event_body_force_n": 0.0,
+            "matched_stable_controls_count": 5,
+            "stable_control_sample": {
+              "arm": "baseline",
+              "env_id": 1,
+              "episode_id": 0,
+              "local_tick": 821,
+              "slot_idx_1based": 4,
+              "post_jump_type": "inferred_nominal",
+              "displacement_bucket": "<1.0_m",
+              "roll_deg": 10.76564884185791,
+              "pitch_deg": 0.06550151854753494,
+              "root_z_m": 0.36078211665153503,
+              "body_force_n": 0.0,
+              "base_speed_mps": 0.7901004552841187,
+              "legal_return": false
+            }
+          },
+          {
+            "event_id": "ETH-20261215-T06-v1-baseline-E0002-env3-ep0-t1047",
+            "event_slot_1based": 5,
+            "event_post_jump_type": "inferred_nominal",
+            "event_displacement_bucket": "[1.0,2.0)_m",
+            "event_roll_deg": -49.41766357421875,
+            "event_pitch_deg": 43.03696823120117,
+            "event_body_force_n": 0.0,
+            "matched_stable_controls_count": 2,
+            "stable_control_sample": {
+              "arm": "baseline",
+              "env_id": 7,
+              "episode_id": 0,
+              "local_tick": 1074,
+              "slot_idx_1based": 5,
+              "post_jump_type": "inferred_nominal",
+              "displacement_bucket": "[1.0,2.0)_m",
+              "roll_deg": 14.920356750488281,
+              "pitch_deg": 0.7191096544265747,
+              "root_z_m": 0.3548792600631714,
+              "body_force_n": 0.0,
+              "base_speed_mps": 0.23883536458015442,
+              "legal_return": true
+            }
+          }
+        ]
+      }
+    },
+    "projected": {
+      "schema": "eth-normal-hit-t02-causes-v2",
+      "disclaimer": "Triggering bits record the native termination predicate satisfied at the sampled tick, NOT inferred root biomechanical instability causes. Stratification yields correlational evidence only.",
+      "total_events_including_trunc": 2,
+      "total_term_events": 2,
+      "first_term_per_env": {
+        "count": 2,
+        "first_cause_combination_table": {
+          "bit0_body_ground": 1,
+          "bit2_roll": 1
+        },
+        "exact_simultaneous_bit_combination_table": {
+          "bit0_body_ground": 1,
+          "bit2_roll": 1
+        },
+        "multi_label_co_cause_table": {
+          "bit0_body_ground": 1,
+          "bit2_roll": 1
+        },
+        "contacting_ground_parts_table": {
+          "body_ground_contact:RR_thigh": 1
+        },
+        "buckets": {
+          "by_slot_1based": {
+            "5": 2
+          },
+          "by_phase": {
+            "pre_hit": 1,
+            "reposition": 1
+          },
+          "by_post_jump_type": {
+            "inferred_post_jump": 1,
+            "inferred_nominal": 1
+          },
+          "by_base_speed": {
+            "0.35_1.0_mps": 2
+          },
+          "by_yaw_abs_deg": {
+            ">=30_deg": 2
+          },
+          "by_target_displacement_m": {
+            ">=2.0_m": 1,
+            "[1.0,2.0)_m": 1
+          },
+          "by_direction_reversal": {
+            "reversal": 2
+          },
+          "by_time_to_hit_s": {
+            "0.3_0.8_s": 1,
+            ">=0.8_s": 1
+          }
+        }
+      },
+      "all_term_events": {
+        "count": 2,
+        "first_cause_combination_table": {
+          "bit0_body_ground": 1,
+          "bit2_roll": 1
+        },
+        "exact_simultaneous_bit_combination_table": {
+          "bit0_body_ground": 1,
+          "bit2_roll": 1
+        },
+        "multi_label_co_cause_table": {
+          "bit0_body_ground": 1,
+          "bit2_roll": 1
+        },
+        "contacting_ground_parts_table": {
+          "body_ground_contact:RR_thigh": 1
+        },
+        "buckets": {
+          "by_slot_1based": {
+            "5": 2
+          },
+          "by_phase": {
+            "pre_hit": 1,
+            "reposition": 1
+          },
+          "by_post_jump_type": {
+            "inferred_post_jump": 1,
+            "inferred_nominal": 1
+          },
+          "by_base_speed": {
+            "0.35_1.0_mps": 2
+          },
+          "by_yaw_abs_deg": {
+            ">=30_deg": 2
+          },
+          "by_target_displacement_m": {
+            ">=2.0_m": 1,
+            "[1.0,2.0)_m": 1
+          },
+          "by_direction_reversal": {
+            "reversal": 2
+          },
+          "by_time_to_hit_s": {
+            "0.3_0.8_s": 1,
+            ">=0.8_s": 1
+          }
+        }
+      },
+      "exposure_normalized_first_term_rates": {
+        "by_displacement_bucket": {
+          "<1.0_m": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 21,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 21,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.154639018924847,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 15.4639
+            }
+          },
+          ">=2.0_m": {
+            "first_term_count": 1,
+            "at_risk_entered_slots": 9,
+            "rate": 0.1111111111111111,
+            "wilson_95": {
+              "k": 1,
+              "n": 9,
+              "rate": 0.1111111111111111,
+              "low": 0.019890887638544907,
+              "high": 0.434999705576656,
+              "pct": 11.1111,
+              "low_pct": 1.9891,
+              "high_pct": 43.5
+            }
+          },
+          "[1.0,2.0)_m": {
+            "first_term_count": 1,
+            "at_risk_entered_slots": 20,
+            "rate": 0.05,
+            "wilson_95": {
+              "k": 1,
+              "n": 20,
+              "rate": 0.05,
+              "low": 0.008881448800795402,
+              "high": 0.23613119344674205,
+              "pct": 5.0,
+              "low_pct": 0.8881,
+              "high_pct": 23.6131
+            }
+          }
+        },
+        "by_direction_reversal": {
+          "continuation": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 6,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 6,
+              "rate": 0.0,
+              "low": 2.7755575615628914e-17,
+              "high": 0.3903342879021653,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 39.0334
+            }
+          },
+          "reversal": {
+            "first_term_count": 2,
+            "at_risk_entered_slots": 34,
+            "rate": 0.058823529411764705,
+            "wilson_95": {
+              "k": 2,
+              "n": 34,
+              "rate": 0.058823529411764705,
+              "low": 0.016282655210122746,
+              "high": 0.19093606904280996,
+              "pct": 5.8824,
+              "low_pct": 1.6283,
+              "high_pct": 19.0936
+            }
+          },
+          "slot0_initial": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 10,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 10,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.2775327998628892,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 27.7533
+            }
+          }
+        },
+        "by_slot_1based": {
+          "1": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 10,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 10,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.2775327998628892,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 27.7533
+            }
+          },
+          "2": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 10,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 10,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.2775327998628892,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 27.7533
+            }
+          },
+          "3": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 8,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 8,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.32440756488388023,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 32.4408
+            }
+          },
+          "4": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 8,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 8,
+              "rate": 0.0,
+              "low": 0.0,
+              "high": 0.32440756488388023,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 32.4408
+            }
+          },
+          "5": {
+            "first_term_count": 2,
+            "at_risk_entered_slots": 8,
+            "rate": 0.25,
+            "wilson_95": {
+              "k": 2,
+              "n": 8,
+              "rate": 0.25,
+              "low": 0.071479212752109,
+              "high": 0.5907245696898311,
+              "pct": 25.0,
+              "low_pct": 7.1479,
+              "high_pct": 59.0725
+            }
+          },
+          "6": {
+            "first_term_count": 0,
+            "at_risk_entered_slots": 6,
+            "rate": 0.0,
+            "wilson_95": {
+              "k": 0,
+              "n": 6,
+              "rate": 0.0,
+              "low": 2.7755575615628914e-17,
+              "high": 0.3903342879021653,
+              "pct": 0.0,
+              "low_pct": 0.0,
+              "high_pct": 39.0334
+            }
+          }
+        },
+        "by_post_jump_type": {
+          "inferred_nominal": {
+            "first_term_count": 1,
+            "at_risk_entered_slots": 39,
+            "rate": 0.02564102564102564,
+            "wilson_95": {
+              "k": 1,
+              "n": 39,
+              "rate": 0.02564102564102564,
+              "low": 0.004540703100990098,
+              "high": 0.13180990169850076,
+              "pct": 2.5641,
+              "low_pct": 0.4541,
+              "high_pct": 13.181
+            }
+          },
+          "inferred_post_jump": {
+            "first_term_count": 1,
+            "at_risk_entered_slots": 11,
+            "rate": 0.09090909090909091,
+            "wilson_95": {
+              "k": 1,
+              "n": 11,
+              "rate": 0.09090909090909091,
+              "low": 0.016232172885884855,
+              "high": 0.37735843645159567,
+              "pct": 9.0909,
+              "low_pct": 1.6232,
+              "high_pct": 37.7358
+            }
+          }
+        }
+      },
+      "body_ground_only_0p5s_analysis": {
+        "count": 1,
+        "status": "ANALYZED",
+        "events": [
+          {
+            "event_id": "ETH-20261215-T06-v1-projected-E0003-env6-ep0-t958",
+            "env_id": 6,
+            "local_tick": 958,
+            "analysis": {
+              "window_ticks": 51,
+              "total_exceed_substeps_1khz": 9,
+              "max_continuous_exceed_ms": 9.0,
+              "peak_ground_force_n": 3562.310302734375,
+              "total_ground_impulse_ns": 4.418292999267578,
+              "max_abs_roll_deg": 24.870193481445312,
+              "max_abs_pitch_deg": 18.887248992919922,
+              "min_root_z_m": 0.29255276918411255,
+              "min_support_feet": 2,
+              "vx_sign_reversals": 0,
+              "vy_sign_reversals": 0,
+              "single_spike_hypothesis_refuted": true
+            }
+          }
+        ]
+      },
+      "paired_stable_comparison": {
+        "status": "PAIRED_BY_SLOT_POSTJUMP_DISP",
+        "pairs": [
+          {
+            "event_id": "ETH-20261215-T06-v1-projected-E0003-env6-ep0-t958",
+            "event_slot_1based": 5,
+            "event_post_jump_type": "inferred_post_jump",
+            "event_displacement_bucket": ">=2.0_m",
+            "event_roll_deg": 16.286081314086914,
+            "event_pitch_deg": -18.887248992919922,
+            "event_body_force_n": 109.72086334228516,
+            "matched_stable_controls_count": 1,
+            "stable_control_sample": {
+              "arm": "projected",
+              "env_id": 0,
+              "episode_id": 0,
+              "local_tick": 1023,
+              "slot_idx_1based": 5,
+              "post_jump_type": "inferred_post_jump",
+              "displacement_bucket": "<1.0_m",
+              "roll_deg": 7.218225955963135,
+              "pitch_deg": -1.4371265172958374,
+              "root_z_m": 0.3283371329307556,
+              "body_force_n": 0.0,
+              "base_speed_mps": 0.36410874128341675,
+              "legal_return": true
+            }
+          },
+          {
+            "event_id": "ETH-20261215-T06-v1-projected-E0004-env3-ep0-t1013",
+            "event_slot_1based": 5,
+            "event_post_jump_type": "inferred_nominal",
+            "event_displacement_bucket": "[1.0,2.0)_m",
+            "event_roll_deg": -49.44533920288086,
+            "event_pitch_deg": -0.45204925537109375,
+            "event_body_force_n": 0.0,
+            "matched_stable_controls_count": 2,
+            "stable_control_sample": {
+              "arm": "projected",
+              "env_id": 7,
+              "episode_id": 0,
+              "local_tick": 1074,
+              "slot_idx_1based": 5,
+              "post_jump_type": "inferred_nominal",
+              "displacement_bucket": "[1.0,2.0)_m",
+              "roll_deg": 16.801841735839844,
+              "pitch_deg": -0.3486538529396057,
+              "root_z_m": 0.3527100384235382,
+              "body_force_n": 0.0,
+              "base_speed_mps": 0.27605313062667847,
+              "legal_return": true
+            }
+          }
+        ]
+      }
+    }
+  }
+}

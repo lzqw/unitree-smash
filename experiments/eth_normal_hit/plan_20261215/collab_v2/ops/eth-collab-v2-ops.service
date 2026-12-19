@@ -1,0 +1,11 @@
+[Unit]
+Description=ETH B2 ops (operations thread only)
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/autodrive/LZQW/experiments/eth_normal_hit/plan_20261215/collab_v2
+ExecStart=/usr/bin/python3 -IB /home/autodrive/LZQW/experiments/eth_normal_hit/plan_20261215/collab_v2/ops/watchdog.py --dispatch
+NoNewPrivileges=yes
+UMask=0077
+TimeoutStartSec=65min
+Restart=no

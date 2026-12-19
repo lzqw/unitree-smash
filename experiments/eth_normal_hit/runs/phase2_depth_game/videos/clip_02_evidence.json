@@ -1,0 +1,167 @@
+{
+  "clip_id": "clip_02",
+  "simulation_only": true,
+  "disclaimer": "纯仿真回放，非实机",
+  "mode": "16khz_continuous_zero_reset_handover",
+  "handover_class": "J->N",
+  "policies": {
+    "normal_hit": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/R8/r8_leg_only_v7/best_s3.pt",
+    "jump_smash": "/home/autodrive/LZQW/REAL_SHUTTLE/champions/step32b_real_shuttle_L41_champion.pt"
+  },
+  "robot_usd": "/home/autodrive/LZQW/experiments/eth_normal_hit/assets/Go2_Piper_measured_calibrated.usda",
+  "physics_dt_s": 6.25e-05,
+  "capture_json": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/raw_captures/capture_handover16khz.json",
+  "trajectory_npz": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/raw_captures/handover16khz_J_to_N_lane05.npz",
+  "reference_128pair_summary": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/handover_v3_full_128pairs/summary_128pairs.json",
+  "verified_shot0": {
+    "lane": 5,
+    "shot": 0,
+    "handover": "J->N",
+    "prev_skill": 0,
+    "skill": 2,
+    "hit": true,
+    "legal": true,
+    "fall": false,
+    "landing_recovered": true,
+    "land_xy": [
+      3.521,
+      0.511
+    ],
+    "tilt_deg": 23.7
+  },
+  "verified_shot1": {
+    "lane": 5,
+    "shot": 1,
+    "handover": "J->N",
+    "prev_skill": 2,
+    "skill": 1,
+    "hit": true,
+    "legal": true,
+    "fall": false,
+    "landing_recovered": true,
+    "land_xy": [
+      2.663,
+      -0.035
+    ],
+    "tilt_deg": 5.11
+  },
+  "events": [
+    {
+      "type": "spawn",
+      "shot": 0,
+      "t": 0.0,
+      "skill": 2,
+      "p0": [
+        6.113,
+        -0.085,
+        1.328
+      ],
+      "tgt": [
+        1.1,
+        0.045,
+        1.835
+      ]
+    },
+    {
+      "type": "hit",
+      "shot": 0,
+      "t": 1.84,
+      "skill": 2,
+      "ball_xyz": [
+        1.133,
+        0.051,
+        1.835
+      ],
+      "ball_speed": 7.79,
+      "base_z": 0.665
+    },
+    {
+      "type": "net_cross",
+      "shot": 0,
+      "t": 1.9,
+      "net_z_m": 1.668
+    },
+    {
+      "type": "landing",
+      "shot": 0,
+      "t": 2.32,
+      "land_xy": [
+        3.521,
+        0.511
+      ],
+      "legal": true
+    },
+    {
+      "type": "spawn",
+      "shot": 1,
+      "t": 3.6,
+      "skill": 1,
+      "p0": [
+        3.381,
+        -0.472,
+        1.187
+      ],
+      "tgt": [
+        0.769,
+        -0.265,
+        1.072
+      ]
+    },
+    {
+      "type": "hit",
+      "shot": 1,
+      "t": 4.98,
+      "skill": 1,
+      "ball_xyz": [
+        0.798,
+        -0.263,
+        1.132
+      ],
+      "ball_speed": 4.92,
+      "base_z": 0.328
+    },
+    {
+      "type": "net_cross",
+      "shot": 1,
+      "t": 5.29,
+      "net_z_m": 1.816
+    },
+    {
+      "type": "landing",
+      "shot": 1,
+      "t": 5.99,
+      "land_xy": [
+        2.663,
+        -0.035
+      ],
+      "legal": true
+    },
+    {
+      "type": "recovered",
+      "shot": 1,
+      "t": 6.64,
+      "base_z": 0.28
+    }
+  ],
+  "electrical_safety": {
+    "nh_1khz_max_post_arm_a": 7.434,
+    "nh_1khz_max_post_leg_a": 36.848,
+    "nh_1khz_arm_gt8p5_ms": 0.0,
+    "nh_1khz_leg_gt42_ms": 0.0,
+    "max_sum12_nm_all": 169.66
+  },
+  "screenshots": [
+    {
+      "clip": 2,
+      "label": "jump_hit",
+      "sim_t_s": 1.84,
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/clip_02_keyframe_jump_hit.png"
+    },
+    {
+      "clip": 2,
+      "label": "landing_recovery",
+      "sim_t_s": 6.06,
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/clip_02_keyframe_landing_recovery.png"
+    }
+  ]
+}

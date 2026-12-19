@@ -903,3 +903,132 @@ def test_six_upgrades_rk4_shooting_optimal_intercept_world_vel_and_corridor():
     _, _, terms_net, _ = eng.compute(inp_hit_net, difficulty=1.0)
     assert float(terms_ok["legal_return"][0]) > float(cfg.rewards.legal_return_bonus_scale)
     assert float(terms_net["legal_return"][0]) < 0.0  # Fault explicitly penalized!
+
+
+def test_eth_real_shuttle_oracle_legal_and_anti_micro_step_rewards():
+    from eth_normal_hit.shuttle_perception import resolve_shuttle_drag_k, rollout_shuttle_flight_rk4
+
+    cfg = build_preset_config("go2_mocap_ppo_wm")
+    cfg.targets.shuttle_physics_mode = "eth_real"
+    cfg.targets.eth_aero_length_range_m = (4.1, 4.1)
+    cfg.targets.target_x_range_m = (-1.20, 1.05)
+    cfg.targets.target_y_range_m = (-1.85, 1.85)
+    cfg.targets.court_home_xy_m = (-0.15, 0.00)
+    cfg.targets.swing_speed_range_mps = (-0.8, 4.35)
+    cfg.targets.trajectory_pool_size = 128
+
+    drag_k = resolve_shuttle_drag_k(cfg.targets)
+    assert drag_k == pytest.approx(1.0 / 4.1, rel=1e-6)
+
+    pool = ShuttleTrajectoryPool(cfg.targets, device="cpu", seed=2026)
+    sched = MultiTargetSchedule(64, cfg.targets, cfg.curriculum, pool, device="cpu")
+    sched.resample(torch.arange(64), difficulty=1.0)
+
+    pos = sched.target_pos.reshape(-1, 3)
+    n_cmd = sched.target_normal.reshape(-1, 3)
+    v_cmd = sched.target_vel.reshape(-1, 3)
+    v_in = sched.incoming_vel.reshape(-1, 3)
+    aim_xy = sched.target_aim_xy.reshape(-1, 2)
+    zids = sched.target_zone_id.reshape(-1)
+
+    v_spd = v_cmd.norm(dim=-1)
+    assert float(v_spd.max().item()) <= 4.36
+    v_out = compute_outgoing_velocity(
+        v_in,
+        n_cmd,
+        v_cmd,
+        restitution=cfg.targets.shuttle_restitution,
+        tangential_retention=cfg.targets.shuttle_tangential_retention,
+    )
+    lxy, nz, cleared, legal = rollout_shuttle_flight_rk4(
+        pos,
+        v_out,
+        drag_k=drag_k,
+        net_x_m=cfg.targets.net_plane_x_m,
+        net_top_z_m=cfg.targets.net_center_top_m,
+        dt=0.030,
+        n_steps=100,
+    )
+    oracle_rate = float(legal.float().mean().item())
+    assert oracle_rate >= 0.99, f"Expected >=99% eth_real L=4.1m oracle legal rate, got {oracle_rate:.3f}"
+
+    zone_matches = sum(
+        1
+        for i in range(pos.shape[0])
+        if bool(legal[i].item())
+        and classify_landing_zone(float(lxy[i, 0].item()), float(lxy[i, 1].item()), shuttle_physics_mode="eth_real")
+        == int(zids[i].item())
+    )
+    assert zone_matches / max(1, int(legal.sum().item())) >= 0.90
+
+    # Verify Sim2Real anti-micro-stepping & planted-stance reward mechanics
+    cfg.rewards.stance_plant_scale = 12.0
+    cfg.rewards.stance_leg_vel_scale = 0.06
+    cfg.rewards.stance_leg_da_scale = 0.15
+    cfg.rewards.micro_step_penalty_scale = 14.0
+    cfg.rewards.feet_min_air_time_s = 0.16
+    cfg.rewards.feet_trot_min_dist_m = 0.32
+    cfg.rewards.feet_trot_min_vel_mps = 0.32
+    eng = EthNormalHitRewardEngine(cfg.rewards, cfg.constraints, cfg.targets, cfg.robot, device="cpu")
+
+    q_def = torch.zeros(18)
+    q_def[8:12] = -1.5
+    q_lim = torch.stack((torch.full((18,), -3.0), torch.full((18,), 3.0)), dim=-1)
+    base_planted = RewardInputs(
+        base_pos_court=torch.tensor([[-0.28, 0.0, 0.315]]),
+        base_lin_vel_w=torch.zeros((1, 3)),
+        base_ang_vel_w=torch.zeros((1, 3)),
+        projected_gravity_b=torch.tensor([[0.0, 0.0, -1.0]]),
+        base_heading_xy=torch.tensor([[1.0, 0.0]]),
+        q18=q_def.unsqueeze(0),
+        q18_default=q_def,
+        q18_limits=q_lim,
+        qd18=torch.zeros((1, 18)),
+        qdd18=torch.zeros((1, 18)),
+        tau18=torch.zeros((1, 18)),
+        effort_limits18=torch.full((18,), 30.0),
+        vel_limits18=torch.full((18,), 10.0),
+        act18=torch.zeros((1, 18)),
+        prev_act18=torch.zeros((1, 18)),
+        prev_prev_act18=torch.zeros((1, 18)),
+        ee_pos_court=torch.tensor([[0.0, 0.0, 1.05]]),
+        ee_normal_court=torch.tensor([[0.8, 0.0, 0.6]]),
+        ee_vel_court=torch.zeros((1, 3)),
+        incoming_vel_court=torch.tensor([[-2.0, 0.0, -5.0]]),
+        foot_contact=torch.ones((1, 4), dtype=torch.bool),
+        foot_z_w=torch.full((1, 4), 0.02),
+        body_collision=torch.zeros(1, dtype=torch.bool),
+        link_acc_z_sq_sum=torch.zeros(1),
+        target_pos_court=torch.tensor([[0.0, 0.0, 1.05]]),
+        target_normal_court=torch.tensor([[0.8, 0.0, 0.6]]),
+        target_vel_court=torch.tensor([[2.8, 0.0, 2.1]]),
+        time_to_hit_s=torch.tensor([0.12]),  # Inside swing brace stance zone!
+        target_active=torch.tensor([True]),
+        target_visible_cmd=torch.tensor([True]),
+        hit_step_mask=torch.tensor([False]),
+        terminated=torch.tensor([False]),
+        feet_first_contact_air_s=torch.zeros((1, 4)),
+    )
+    shuffling = RewardInputs(
+        **{
+            **base_planted.__dict__,
+            "foot_contact": torch.tensor([[True, False, False, True]]),
+            "qd18": torch.cat((torch.full((1, 12), 1.5), torch.zeros((1, 6))), dim=-1),
+            "feet_first_contact_air_s": torch.tensor([[0.06, 0.0, 0.0, 0.05]]),  # 50-60ms micro-steps!
+        }
+    )
+    clean_stride = RewardInputs(
+        **{
+            **base_planted.__dict__,
+            "feet_first_contact_air_s": torch.tensor([[0.22, 0.0, 0.0, 0.22]]),  # Clean 220ms trot stride!
+        }
+    )
+    _, _, t_plant, d_plant = eng.compute(base_planted, difficulty=1.0)
+    _, _, t_shuf, d_shuf = eng.compute(shuffling, difficulty=1.0)
+    _, _, t_stride, _ = eng.compute(clean_stride, difficulty=1.0)
+    assert float(d_plant["in_stance_zone"][0]) == 1.0
+    assert float(t_plant["stance_plant"][0]) >= 0.0
+    assert float(t_shuf["stance_plant"][0]) < -0.05  # Lifting 2 feet + leg chatter penalized!
+    assert float(t_shuf["micro_step"][0]) < -1.0  # Rapid 50-60ms foot taps heavily penalized!
+    assert float(d_shuf["micro_step_count"][0]) == 2.0
+    assert float(t_stride["micro_step"][0]) == 0.0  # Clean >=160ms stride pays zero micro-step penalty!

@@ -1,0 +1,89 @@
+{
+  "schema": "phase2-factorized-mphys-reground-v1",
+  "sources": [
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/dual_dog_l4_smoke16_v5/shot_records.jsonl",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/calib_explore_64/shot_records.jsonl",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/calib_d2_vs_go_48/shot_records.jsonl",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/calib_d1_vs_hfsm_48/shot_records.jsonl"
+  ],
+  "calibration": {
+    "n_total_records": 200,
+    "n_groups_train": 83,
+    "n_groups_val": 21,
+    "n_records_train": 162,
+    "n_records_val": 38,
+    "val_exec_legal_brier": 0.1327,
+    "val_exec_legal_nll": 1.3099,
+    "val_exec_fall_brier": 0.069,
+    "val_exec_land_rmse_m": 0.4642,
+    "val_opp_miss_brier": 0.2676,
+    "val_opp_miss_nll": 1.859,
+    "val_opp_ret_rmse_m": 0.663
+  },
+  "per_zone_empirical": {
+    "deep_center": {
+      "n": 88,
+      "legal_rate": 0.5909,
+      "fall_rate": 0.0227,
+      "opp_miss_given_legal": 0.0385,
+      "mean_land_x_m": 2.973
+    },
+    "deep_left": {
+      "n": 8,
+      "legal_rate": 0.5,
+      "fall_rate": 0.125,
+      "opp_miss_given_legal": 0.25,
+      "mean_land_x_m": 3.013
+    },
+    "deep_right": {
+      "n": 10,
+      "legal_rate": 0.7,
+      "fall_rate": 0.0,
+      "opp_miss_given_legal": 0.1429,
+      "mean_land_x_m": 2.596
+    },
+    "front_drop_left": {
+      "n": 20,
+      "legal_rate": 0.05,
+      "fall_rate": 0.2,
+      "opp_miss_given_legal": 0.0,
+      "mean_land_x_m": 1.928
+    },
+    "front_drop_right": {
+      "n": 15,
+      "legal_rate": 0.3333,
+      "fall_rate": 0.2,
+      "opp_miss_given_legal": 0.6,
+      "mean_land_x_m": 2.022
+    },
+    "jump_smash_center": {
+      "n": 1,
+      "legal_rate": 0.0,
+      "fall_rate": 0.0,
+      "opp_miss_given_legal": 0.0,
+      "mean_land_x_m": null
+    },
+    "jump_smash_left": {
+      "n": 5,
+      "legal_rate": 1.0,
+      "fall_rate": 0.0,
+      "opp_miss_given_legal": 0.6,
+      "mean_land_x_m": 3.584
+    },
+    "sharp_diag_left": {
+      "n": 27,
+      "legal_rate": 0.7407,
+      "fall_rate": 0.0,
+      "opp_miss_given_legal": 0.15,
+      "mean_land_x_m": 2.796
+    },
+    "sharp_diag_right": {
+      "n": 26,
+      "legal_rate": 0.6538,
+      "fall_rate": 0.0,
+      "opp_miss_given_legal": 0.1176,
+      "mean_land_x_m": 2.514
+    }
+  },
+  "checkpoint": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/m_phys_calibrated/m_phys_calibrated.pt"
+}

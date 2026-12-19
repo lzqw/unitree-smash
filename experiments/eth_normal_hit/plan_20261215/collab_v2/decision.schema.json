@@ -1,0 +1,53 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "job_id",
+    "receipt_sha256",
+    "verdict",
+    "next_id",
+    "steps_paths",
+    "rationale",
+    "assumptions",
+    "risks",
+    "acceptance"
+  ],
+  "properties": {
+    "job_id": {
+      "type": "string"
+    },
+    "receipt_sha256": {
+      "type": "string"
+    },
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "PASS",
+        "FAIL",
+        "HOLD",
+        "BLOCKED"
+      ]
+    },
+    "next_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "steps_paths": {
+      "type": "string"
+    },
+    "rationale": {
+      "type": "string"
+    },
+    "assumptions": {
+      "type": "string"
+    },
+    "risks": {
+      "type": "string"
+    },
+    "acceptance": {
+      "type": "string"
+    }
+  }
+}

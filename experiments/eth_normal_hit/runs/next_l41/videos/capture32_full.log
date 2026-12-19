@@ -1,0 +1,409 @@
+[INFO][AppLauncher]: Using device: cuda:0
+[INFO][AppLauncher]: Loading experience file: /home/autodrive/Isaac/IsaacLab/apps/isaaclab.python.headless.kit
+{
+  "wall_s": 151.1,
+  "checkpoint": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/R8/r8_leg_only_v7/best_s3.pt",
+  "az_ckpt": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/P05/dyna_physx_d2/az_dyna_physx_d2_champion.pt",
+  "body_names": [
+    "base",
+    "FL_hip",
+    "FR_hip",
+    "Head_upper",
+    "RL_hip",
+    "RR_hip",
+    "MountPlate",
+    "FL_thigh",
+    "FR_thigh",
+    "Head_lower",
+    "RL_thigh",
+    "RR_thigh",
+    "base_link",
+    "FL_calf",
+    "FR_calf",
+    "RL_calf",
+    "RR_calf",
+    "link1",
+    "FL_foot",
+    "FR_foot",
+    "RL_foot",
+    "RR_foot",
+    "link2",
+    "link3",
+    "link4",
+    "link5",
+    "link6",
+    "Racket"
+  ],
+  "all_lanes_shots": [
+    2,
+    2,
+    2,
+    4,
+    3,
+    3,
+    6,
+    2,
+    1,
+    3,
+    4,
+    12,
+    6,
+    6,
+    5,
+    2,
+    1,
+    2,
+    3,
+    4,
+    3,
+    3,
+    9,
+    3,
+    5,
+    3,
+    1,
+    4,
+    3,
+    2,
+    2,
+    1
+  ],
+  "chosen_rallies": [
+    {
+      "rally_idx": 1,
+      "lane": 11,
+      "shots": 12,
+      "frames_50hz": 511,
+      "duration_s": 10.2,
+      "winner": "draw",
+      "end_reason": "max_shots_reached",
+      "fell_any": false,
+      "hit_events": [
+        {
+          "t": 1.07,
+          "hitter": "B",
+          "shot": 1,
+          "pos": [
+            2.621,
+            -0.524,
+            1.121
+          ],
+          "speed": 6.45
+        },
+        {
+          "t": 2.01,
+          "hitter": "A",
+          "shot": 2,
+          "pos": [
+            0.582,
+            0.094,
+            1.088
+          ],
+          "speed": 5.51
+        },
+        {
+          "t": 2.89,
+          "hitter": "B",
+          "shot": 3,
+          "pos": [
+            1.995,
+            -0.03,
+            1.101
+          ],
+          "speed": 3.85
+        },
+        {
+          "t": 3.52,
+          "hitter": "A",
+          "shot": 4,
+          "pos": [
+            0.978,
+            0.026,
+            1.101
+          ],
+          "speed": 4.91
+        },
+        {
+          "t": 4.36,
+          "hitter": "B",
+          "shot": 5,
+          "pos": [
+            1.948,
+            0.081,
+            1.107
+          ],
+          "speed": 4.4
+        },
+        {
+          "t": 5.1,
+          "hitter": "A",
+          "shot": 6,
+          "pos": [
+            0.922,
+            0.041,
+            1.109
+          ],
+          "speed": 4.37
+        },
+        {
+          "t": 5.82,
+          "hitter": "B",
+          "shot": 7,
+          "pos": [
+            2.039,
+            -0.052,
+            1.106
+          ],
+          "speed": 5.82
+        },
+        {
+          "t": 6.7,
+          "hitter": "A",
+          "shot": 8,
+          "pos": [
+            0.306,
+            0.519,
+            1.092
+          ],
+          "speed": 5.94
+        },
+        {
+          "t": 7.59,
+          "hitter": "B",
+          "shot": 9,
+          "pos": [
+            2.173,
+            0.773,
+            1.09
+          ],
+          "speed": 4.41
+        },
+        {
+          "t": 8.24,
+          "hitter": "A",
+          "shot": 10,
+          "pos": [
+            0.914,
+            0.128,
+            1.06
+          ],
+          "speed": 4.12
+        },
+        {
+          "t": 8.95,
+          "hitter": "B",
+          "shot": 11,
+          "pos": [
+            1.803,
+            -0.003,
+            1.072
+          ],
+          "speed": 3.76
+        },
+        {
+          "t": 9.61,
+          "hitter": "A",
+          "shot": 12,
+          "pos": [
+            1.177,
+            0.294,
+            1.097
+          ],
+          "speed": 3.82
+        }
+      ],
+      "npz": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/videos/rally_01_lane11_12shots.npz"
+    },
+    {
+      "rally_idx": 2,
+      "lane": 22,
+      "shots": 9,
+      "frames_50hz": 429,
+      "duration_s": 8.56,
+      "winner": "B",
+      "end_reason": "net_fault_A",
+      "fell_any": false,
+      "hit_events": [
+        {
+          "t": 1.08,
+          "hitter": "A",
+          "shot": 1,
+          "pos": [
+            0.726,
+            0.173,
+            1.115
+          ],
+          "speed": 4.3
+        },
+        {
+          "t": 1.77,
+          "hitter": "B",
+          "shot": 2,
+          "pos": [
+            1.82,
+            -0.182,
+            1.135
+          ],
+          "speed": 5.17
+        },
+        {
+          "t": 2.64,
+          "hitter": "A",
+          "shot": 3,
+          "pos": [
+            0.728,
+            0.233,
+            1.107
+          ],
+          "speed": 5.84
+        },
+        {
+          "t": 3.5,
+          "hitter": "B",
+          "shot": 4,
+          "pos": [
+            2.676,
+            0.056,
+            1.074
+          ],
+          "speed": 5.81
+        },
+        {
+          "t": 4.39,
+          "hitter": "A",
+          "shot": 5,
+          "pos": [
+            1.052,
+            0.356,
+            1.118
+          ],
+          "speed": 5.59
+        },
+        {
+          "t": 5.28,
+          "hitter": "B",
+          "shot": 6,
+          "pos": [
+            2.641,
+            0.357,
+            1.058
+          ],
+          "speed": 5.81
+        },
+        {
+          "t": 6.21,
+          "hitter": "A",
+          "shot": 7,
+          "pos": [
+            1.157,
+            0.006,
+            1.071
+          ],
+          "speed": 4.54
+        },
+        {
+          "t": 6.96,
+          "hitter": "B",
+          "shot": 8,
+          "pos": [
+            2.299,
+            0.139,
+            1.078
+          ],
+          "speed": 5.06
+        },
+        {
+          "t": 7.87,
+          "hitter": "A",
+          "shot": 9,
+          "pos": [
+            1.219,
+            -0.092,
+            0.876
+          ],
+          "speed": 5.08
+        }
+      ],
+      "npz": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/videos/rally_02_lane22_9shots.npz"
+    },
+    {
+      "rally_idx": 3,
+      "lane": 6,
+      "shots": 6,
+      "frames_50hz": 357,
+      "duration_s": 7.12,
+      "winner": "A",
+      "end_reason": "net_fault_B",
+      "fell_any": false,
+      "hit_events": [
+        {
+          "t": 1.11,
+          "hitter": "A",
+          "shot": 1,
+          "pos": [
+            0.495,
+            0.191,
+            1.125
+          ],
+          "speed": 6.54
+        },
+        {
+          "t": 2.07,
+          "hitter": "B",
+          "shot": 2,
+          "pos": [
+            2.466,
+            -0.456,
+            1.112
+          ],
+          "speed": 5.87
+        },
+        {
+          "t": 2.98,
+          "hitter": "A",
+          "shot": 3,
+          "pos": [
+            0.799,
+            0.056,
+            1.102
+          ],
+          "speed": 6.11
+        },
+        {
+          "t": 3.85,
+          "hitter": "B",
+          "shot": 4,
+          "pos": [
+            2.793,
+            -0.48,
+            1.099
+          ],
+          "speed": 6.16
+        },
+        {
+          "t": 4.76,
+          "hitter": "A",
+          "shot": 5,
+          "pos": [
+            0.94,
+            0.001,
+            1.132
+          ],
+          "speed": 5.7
+        },
+        {
+          "t": 5.66,
+          "hitter": "B",
+          "shot": 6,
+          "pos": [
+            2.606,
+            -0.31,
+            1.083
+          ],
+          "speed": 5.65
+        }
+      ],
+      "npz": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/videos/rally_03_lane06_6shots.npz"
+    }
+  ]
+}

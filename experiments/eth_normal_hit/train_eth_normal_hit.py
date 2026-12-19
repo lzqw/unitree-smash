@@ -170,6 +170,33 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Override robot USD/USDC path (default: Go2_Piper_with_dock.usdc; use 'legacy_v4_r3' for old v4_r3)",
     )
     p.add_argument("--shuttle-physics", choices=("quadsmash_v2", "eth_real"), default=None)
+    p.add_argument("--aero-length", type=float, default=None, help="Override feathered shuttle aero length L (m), e.g. 4.1")
+    p.add_argument("--target-x-min", type=float, default=None, help="Override targets.target_x_range_m[0]")
+    p.add_argument("--target-x-max", type=float, default=None, help="Override targets.target_x_range_m[1]")
+    p.add_argument("--target-y-max", type=float, default=None, help="Override symmetric targets.target_y_range_m = (-y, +y)")
+    p.add_argument("--target-z-max", type=float, default=None, help="Override targets.target_z_range_m[1] & high_overlap band")
+    p.add_argument("--elev-max", type=float, default=None, help="Override targets.normal_elev_deg_range[1] (e.g. 66.0 for L=4.1m)")
+    p.add_argument("--home-x", type=float, default=None, help="Override targets.court_home_xy_m[0]")
+    p.add_argument("--swing-speed-max", type=float, default=None, help="Override targets.swing_speed_range_mps[1]")
+    p.add_argument("--pd-lag-comp", type=float, default=None, help="Override targets.high_drag_pd_lag_comp_mps (e.g. 0.44)")
+    p.add_argument("--termination-penalty", type=float, default=None, help="Override rewards.termination_penalty (e.g. -35.0)")
+    p.add_argument("--stance-plant-scale", type=float, default=None, help="Override rewards.stance_plant_scale")
+    p.add_argument("--stance-leg-vel-scale", type=float, default=None, help="Override rewards.stance_leg_vel_scale")
+    p.add_argument("--stance-leg-da-scale", type=float, default=None, help="Override rewards.stance_leg_da_scale")
+    p.add_argument("--micro-step-penalty", type=float, default=None, help="Override rewards.micro_step_penalty_scale")
+    p.add_argument("--stance-actor-reg", type=float, default=None, help="Override np3o.stance_actor_reg_weight")
+    p.add_argument("--stance-actor-deadzone", type=float, default=None, help="Override np3o.stance_actor_deadzone")
+    p.add_argument("--value-huber-beta", type=float, default=None, help="Override np3o.value_huber_beta")
+    p.add_argument("--kl-early-stop", type=float, default=None, help="Override np3o.kl_early_stop")
+    p.add_argument("--unsaturate-leg-head", type=float, default=None, help="Scale leg_head[-1] weights/bias by factor at warm-start (e.g. 0.32) to break tanh CPG saturation")
+    p.add_argument("--feet-min-air-s", type=float, default=None, help="Override rewards.feet_min_air_time_s")
+    p.add_argument("--feet-trot-min-dist", type=float, default=None, help="Override rewards.feet_trot_min_dist_m")
+    p.add_argument("--feet-trot-min-vel", type=float, default=None, help="Override rewards.feet_trot_min_vel_mps")
+    p.add_argument("--action-rate-leg", type=float, default=None, help="Override rewards.action_rate_leg_scale")
+    p.add_argument("--smoothness2-scale", type=float, default=None, help="Override rewards.action_smoothness2_scale")
+    p.add_argument("--feet-air-scale", type=float, default=None, help="Override rewards.feet_air_time_scale")
+    p.add_argument("--foot-clear-scale", type=float, default=None, help="Override rewards.foot_clearance_scale")
+    p.add_argument("--ema-decay", type=float, default=None, help="Override np3o.ema_decay")
     p.add_argument("--piper-real-caps", dest="piper_real_caps", action="store_true", default=None)
     p.add_argument("--sim-arm-caps", dest="piper_real_caps", action="store_false")
     p.add_argument(
@@ -315,6 +342,65 @@ def resolve_config(args: argparse.Namespace) -> EthNormalHitConfig:
         cfg.robot_usd_path = str(args.robot_usd).strip()
     if args.shuttle_physics is not None:
         cfg.targets.shuttle_physics_mode = str(args.shuttle_physics)
+    if getattr(args, "aero_length", None) is not None:
+        al = float(args.aero_length)
+        cfg.targets.eth_aero_length_range_m = (al, al)
+    if getattr(args, "target_x_min", None) is not None or getattr(args, "target_x_max", None) is not None:
+        x0 = float(args.target_x_min) if getattr(args, "target_x_min", None) is not None else float(cfg.targets.target_x_range_m[0])
+        x1 = float(args.target_x_max) if getattr(args, "target_x_max", None) is not None else float(cfg.targets.target_x_range_m[1])
+        cfg.targets.target_x_range_m = (x0, x1)
+    if getattr(args, "target_y_max", None) is not None:
+        ym = abs(float(args.target_y_max))
+        cfg.targets.target_y_range_m = (-ym, ym)
+    if getattr(args, "target_z_max", None) is not None:
+        zm = float(args.target_z_max)
+        z0 = float(cfg.targets.target_z_range_m[0])
+        z_split = round(max(z0 + 0.25, zm - 0.10), 3)
+        cfg.targets.target_z_range_m = (z0, zm)
+        cfg.targets.core_z_range_m = (z0, z_split)
+        cfg.targets.high_overlap_z_range_m = (z_split, zm)
+    if getattr(args, "elev_max", None) is not None:
+        cfg.targets.normal_elev_deg_range = (max(10.0, float(cfg.targets.normal_elev_deg_range[0])), float(args.elev_max))
+    if getattr(args, "home_x", None) is not None:
+        cfg.targets.court_home_xy_m = (float(args.home_x), float(cfg.targets.court_home_xy_m[1]))
+    if getattr(args, "swing_speed_max", None) is not None:
+        cfg.targets.swing_speed_range_mps = (float(cfg.targets.swing_speed_range_mps[0]), float(args.swing_speed_max))
+    if getattr(args, "pd_lag_comp", None) is not None:
+        cfg.targets.high_drag_pd_lag_comp_mps = float(args.pd_lag_comp)
+    if getattr(args, "termination_penalty", None) is not None:
+        cfg.rewards.termination_penalty = float(args.termination_penalty)
+    if getattr(args, "stance_plant_scale", None) is not None:
+        cfg.rewards.stance_plant_scale = float(args.stance_plant_scale)
+    if getattr(args, "stance_leg_vel_scale", None) is not None:
+        cfg.rewards.stance_leg_vel_scale = float(args.stance_leg_vel_scale)
+    if getattr(args, "stance_leg_da_scale", None) is not None:
+        cfg.rewards.stance_leg_da_scale = float(args.stance_leg_da_scale)
+    if getattr(args, "micro_step_penalty", None) is not None:
+        cfg.rewards.micro_step_penalty_scale = float(args.micro_step_penalty)
+    if getattr(args, "stance_actor_reg", None) is not None:
+        cfg.np3o.stance_actor_reg_weight = float(args.stance_actor_reg)
+    if getattr(args, "stance_actor_deadzone", None) is not None:
+        cfg.np3o.stance_actor_deadzone = float(args.stance_actor_deadzone)
+    if getattr(args, "value_huber_beta", None) is not None:
+        cfg.np3o.value_huber_beta = float(args.value_huber_beta)
+    if getattr(args, "kl_early_stop", None) is not None:
+        cfg.np3o.kl_early_stop = float(args.kl_early_stop)
+    if getattr(args, "feet_min_air_s", None) is not None:
+        cfg.rewards.feet_min_air_time_s = float(args.feet_min_air_s)
+    if getattr(args, "feet_trot_min_dist", None) is not None:
+        cfg.rewards.feet_trot_min_dist_m = float(args.feet_trot_min_dist)
+    if getattr(args, "feet_trot_min_vel", None) is not None:
+        cfg.rewards.feet_trot_min_vel_mps = float(args.feet_trot_min_vel)
+    if getattr(args, "action_rate_leg", None) is not None:
+        cfg.rewards.action_rate_leg_scale = float(args.action_rate_leg)
+    if getattr(args, "smoothness2_scale", None) is not None:
+        cfg.rewards.action_smoothness2_scale = float(args.smoothness2_scale)
+    if getattr(args, "feet_air_scale", None) is not None:
+        cfg.rewards.feet_air_time_scale = float(args.feet_air_scale)
+    if getattr(args, "foot_clear_scale", None) is not None:
+        cfg.rewards.foot_clearance_scale = float(args.foot_clear_scale)
+    if getattr(args, "ema_decay", None) is not None:
+        cfg.np3o.ema_decay = float(args.ema_decay)
     if args.piper_real_caps is not None:
         cfg.robot.piper_real_caps = bool(args.piper_real_caps)
     return cfg
@@ -369,11 +455,17 @@ def _evaluate_dev_val_in_env(env, actor, panel: dict[str, np.ndarray]) -> dict[s
         tids = (torch.arange(k, device=dev, dtype=torch.long) * 7) % env.traj_pool.pool_size
         v_in = env.traj_pool.v_at_hit[tids]
         gids = torch.tensor([i % 4 for i in range(k)], dtype=torch.long, device=dev)
-        centers = torch.tensor([get_tactical_zone_center(i) for i in range(4)], dtype=torch.float32, device=dev)
-        aim_xy = centers[gids]
+        mode = tcfg.shuttle_physics_mode
+        centers = torch.tensor(
+            [get_tactical_zone_center(i, shuttle_physics_mode=mode) for i in range(4)], dtype=torch.float32, device=dev
+        )
+        aim_xy = centers[gids].clone()
+        if mode == "eth_real":
+            max_feas_x = torch.where(gids == 3, (pos_t[:, 0] + 3.05).clamp(1.98, 2.65), (pos_t[:, 0] + 3.55).clamp_min(2.75))
+            aim_xy[:, 0] = torch.minimum(aim_xy[:, 0], max_feas_x)
         drag_k = (
             1.0 / (0.5 * sum(tcfg.eth_aero_length_range_m))
-            if tcfg.shuttle_physics_mode == "eth_real"
+            if mode == "eth_real"
             else float(tcfg.quadsmash_drag_k_per_m)
         )
         n_cmd, v_cmd = solve_ballistic_return_command(
@@ -388,6 +480,7 @@ def _evaluate_dev_val_in_env(env, actor, panel: dict[str, np.ndarray]) -> dict[s
             speed_bounds=tcfg.swing_speed_range_mps,
             elev_deg_bounds=tcfg.normal_elev_deg_range,
             yaw_deg_bounds=tcfg.normal_yaw_deg_range,
+            pd_lag_comp_mps=float(getattr(tcfg, "high_drag_pd_lag_comp_mps", 0.0)),
         )
 
         env.scheduler.target_pos[:k, 0] = pos_t
@@ -419,6 +512,9 @@ def _evaluate_dev_val_in_env(env, actor, panel: dict[str, np.ndarray]) -> dict[s
         max_sum12 = torch.zeros(k, device=dev)
         max_vxy = torch.zeros(k, device=dev)
         air_sum = torch.zeros(k, device=dev)
+        stance_air_sum = torch.zeros(k, device=dev)
+        stance_ticks = torch.zeros(k, device=dev)
+        micro_steps = torch.zeros(k, device=dev)
         base_rem = torch.full((k,), float("nan"), device=dev)
 
         with torch.no_grad():
@@ -434,6 +530,11 @@ def _evaluate_dev_val_in_env(env, actor, panel: dict[str, np.ndarray]) -> dict[s
                     max_vxy = torch.maximum(max_vxy, diag["base_speed_mps"][:k])
                 if "foot_air_frac" in diag:
                     air_sum += diag["foot_air_frac"][:k]
+                if "in_stance_zone" in diag and "stance_foot_air_frac" in diag:
+                    stance_air_sum += diag["stance_foot_air_frac"][:k]
+                    stance_ticks += diag["in_stance_zone"][:k]
+                if "micro_step_count" in diag:
+                    micro_steps += diag["micro_step_count"][:k]
                 if step == hit_tick:
                     pos_err.copy_(diag["ee_pos_err_m"][:k])
                     ori_err.copy_(diag["ee_ori_err_deg"][:k])
@@ -460,7 +561,13 @@ def _evaluate_dev_val_in_env(env, actor, panel: dict[str, np.ndarray]) -> dict[s
             tangential_retention=tcfg.shuttle_tangential_retention,
         )
         lxy, _nz, _cl, legal_fl = rollout_shuttle_flight_rk4(
-            pos_t, v_out_exec, drag_k=drag_k, net_x_m=tcfg.net_plane_x_m, net_top_z_m=tcfg.net_center_top_m
+            pos_t,
+            v_out_exec,
+            drag_k=drag_k,
+            net_x_m=tcfg.net_plane_x_m,
+            net_top_z_m=tcfg.net_center_top_m,
+            dt=0.030 if mode == "eth_real" else 0.035,
+            n_steps=100 if mode == "eth_real" else 80,
         )
         contact_ok = (pos_err <= 0.12) & (~fallen)
         legal_ok = contact_ok & legal_fl
@@ -469,7 +576,7 @@ def _evaluate_dev_val_in_env(env, actor, panel: dict[str, np.ndarray]) -> dict[s
         gids_np = gids.cpu().numpy()
         leg_np = legal_ok.cpu().numpy()
         for i in range(k):
-            if leg_np[i] and classify_landing_zone(float(lxy_np[i, 0]), float(lxy_np[i, 1])) == int(gids_np[i]):
+            if leg_np[i] and classify_landing_zone(float(lxy_np[i, 0]), float(lxy_np[i, 1]), shuttle_physics_mode=mode) == int(gids_np[i]):
                 zh_cnt += 1
 
         hit8 = float(((pos_err <= 0.08) & (~fallen)).float().mean().item())
@@ -477,6 +584,7 @@ def _evaluate_dev_val_in_env(env, actor, panel: dict[str, np.ndarray]) -> dict[s
         hit15 = float(((pos_err <= 0.15) & (~fallen)).float().mean().item())
         legal_rate = float(legal_ok.float().mean().item())
         zone_rate = float(zh_cnt / max(1, int(legal_ok.sum().item()))) if bool(legal_ok.any()) else 0.0
+        stance_air_pct = float((stance_air_sum.sum() / stance_ticks.sum().clamp_min(1.0)).item() * 100.0)
         return {
             "n_val": k,
             "hit_8cm": round(hit8, 4),
@@ -493,6 +601,8 @@ def _evaluate_dev_val_in_env(env, actor, panel: dict[str, np.ndarray]) -> dict[s
             "max_sum12_nm": round(float(max_sum12.max().item()), 1),
             "vxy_max_mps": round(float(max_vxy.mean().item()), 2),
             "foot_air_pct": round(float((air_sum / max(1, total_ticks)).mean().item() * 100.0), 1),
+            "stance_foot_air_pct": round(stance_air_pct, 1),
+            "micro_steps_per_ep": round(float(micro_steps.mean().item()), 2),
             "base_rem_cm": round(float(base_rem.nanmean().item() * 100.0), 1),
         }
     finally:
@@ -659,6 +769,17 @@ def _run_training(cfg: EthNormalHitConfig, args: argparse.Namespace, stop_flag: 
                 f"({old_arm_scale:.3f} -> {new_arm_scale:.3f})",
                 flush=True,
             )
+        if fresh_opt and getattr(args, "unsaturate_leg_head", None) is not None:
+            uf = float(args.unsaturate_leg_head)
+            with torch.no_grad():
+                for act_mod in (agent.actor, trainer.ema_actor):
+                    if act_mod.decoupled_leg_arm_heads and act_mod.leg_head is not None:
+                        act_mod.leg_head[-1].weight.mul_(uf)
+                        act_mod.leg_head[-1].bias.mul_(uf)
+                    elif act_mod.mean_head is not None:
+                        act_mod.mean_head.weight[:12].mul_(uf)
+                        act_mod.mean_head.bias[:12].mul_(uf)
+            print(f"[RESUME] Unsaturated leg_head[-1] by factor={uf:.4f} to break tanh CPG limit cycle", flush=True)
         if not fresh_opt:
             start_iter = trainer.iteration
             if ckpt.get("curriculum_state"):
@@ -686,6 +807,7 @@ def _run_training(cfg: EthNormalHitConfig, args: argparse.Namespace, stop_flag: 
             f"  [DEV_VAL it=   0] init(leg={v0.get('legal_return',0)*100:5.1f}% <8={v0.get('hit_8cm',0)*100:4.1f}%) | "
             f"zone|leg={v0.get('zone_given_legal',0)*100:4.1f}% pos={v0['pos_err_cm']:4.1f}cm "
             f"ori={v0['ori_err_deg']:4.1f}deg vel={v0['vel_err_mps']:4.2f}m/s "
+            f"stAir={v0.get('stance_foot_air_pct',0.0):4.1f}% uStep={v0.get('micro_steps_per_ep',0.0):4.2f} "
             f"s12={v0['max_sum12_nm']:5.1f}Nm fall={v0['fall_rate']*100:4.1f}%",
             flush=True,
         )
@@ -885,6 +1007,11 @@ def _run_training(cfg: EthNormalHitConfig, args: argparse.Namespace, stop_flag: 
             def _val_score(v: dict[str, float]) -> float:
                 if cfg.rewards.loco_pretrain_mode:
                     return -0.05 * v["base_rem_cm"] + 0.8 * v["vxy_max_mps"] - 8.0 * v["fall_rate"]
+                anti_shuf = (
+                    -0.015 * v.get("stance_foot_air_pct", 0.0) - 0.04 * v.get("micro_steps_per_ep", 0.0)
+                    if float(getattr(cfg.rewards, "stance_plant_scale", 0.0)) > 0.0
+                    else 0.0
+                )
                 return (
                     5.0 * v.get("legal_return", 0.0)
                     + 2.0 * v.get("zone_given_legal", 0.0)
@@ -893,6 +1020,7 @@ def _run_training(cfg: EthNormalHitConfig, args: argparse.Namespace, stop_flag: 
                     - 0.015 * v["ori_err_deg"]
                     - 0.10 * v["vel_err_mps"]
                     - 8.0 * v["fall_rate"]
+                    + anti_shuf
                 )
 
             s_live, s_ema = _val_score(v_live), _val_score(v_ema)
@@ -915,6 +1043,7 @@ def _run_training(cfg: EthNormalHitConfig, args: argparse.Namespace, stop_flag: 
                 f"ema(leg={v_ema.get('legal_return',0)*100:5.1f}% <8={v_ema.get('hit_8cm',0)*100:4.1f}%) | "
                 f"zone|leg={win_v.get('zone_given_legal',0)*100:4.1f}% pos={win_v['pos_err_cm']:4.1f}cm "
                 f"ori={win_v['ori_err_deg']:4.1f}deg vel={win_v['vel_err_mps']:4.2f}m/s "
+                f"stAir={win_v.get('stance_foot_air_pct',0.0):4.1f}% uStep={win_v.get('micro_steps_per_ep',0.0):4.2f} "
                 f"s12={win_v['max_sum12_nm']:5.1f}Nm fall={win_v['fall_rate']*100:4.1f}% "
                 f"{'*BEST(' + ('EMA' if use_ema else 'LIVE') + ')*' if is_best else ''}",
                 flush=True,

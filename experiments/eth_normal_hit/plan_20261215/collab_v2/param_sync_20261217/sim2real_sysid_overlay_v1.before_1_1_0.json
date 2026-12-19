@@ -1,0 +1,236 @@
+{
+  "schema": "eth-sim2real-sysid-overlay-v1",
+  "version": "1.0.0",
+  "enabled": false,
+  "isolated_comparison_only": true,
+  "promote_to_default_allowed": false,
+  "promotion_note": "Default OFF. Isolated Sim-to-Real comparison only; NEVER promote to default production path without independent closed-loop validation.",
+  "hardware_identity": {
+    "platform": "Unitree Go2 EDU (12-DoF) + AgileX PiPER (6-DoF) + R2.1 clamp + AXFORCE80 racket",
+    "piper_firmware": "S-V1.9-0",
+    "piper_control_mode": "MOVE_J_HIGH_FOLLOW_0xAD (0x01/0xAD); MOVE_CPV 0x05 confirmed unresponsive",
+    "piper_can_hz_measured": 202.67,
+    "piper_sv190_zero_offset_deg_qmodel_minus_qsdk": [0.0, 2.0, -2.0, 0.0, 0.0, 0.0],
+    "quadsmash_joint_order_18": [
+      "FL_hip_joint", "FR_hip_joint", "RL_hip_joint", "RR_hip_joint",
+      "FL_thigh_joint", "FR_thigh_joint", "RL_thigh_joint", "RR_thigh_joint",
+      "FL_calf_joint", "FR_calf_joint", "RL_calf_joint", "RR_calf_joint",
+      "joint1", "joint2", "joint3", "joint4", "joint5", "joint6"
+    ],
+    "go2_sdk2_leg_order_12": [
+      "FR_hip_joint", "FR_thigh_joint", "FR_calf_joint",
+      "FL_hip_joint", "FL_thigh_joint", "FL_calf_joint",
+      "RR_hip_joint", "RR_thigh_joint", "RR_calf_joint",
+      "RL_hip_joint", "RL_thigh_joint", "RL_calf_joint"
+    ],
+    "source_logs_readonly": [
+      "unitree_smash_sim2real_test/sim2real_test/live_logs/piper_latency_diag/20261208_211929_piper_latency_diag_live_with_racket.npz",
+      "unitree_smash_sim2real_test/sim2real_test/live_logs/piper_latency_diag/20261208_212502_piper_latency_diag_live_with_racket.npz",
+      "unitree_smash_sim2real_test/sim2real_test/live_logs/piper_latency_diag/20261208_212902_piper_latency_diag_live_with_racket.npz",
+      "unitree_smash_sim2real_test/sim2real_test/live_logs/test_eng6_sysid/20261208_213415_test_eng6b_static_live.npz",
+      "unitree_smash_sim2real_test/sim2real_test/live_logs/test_eng6_sysid/20261208_214708_test_eng6c_leg_sysid_suspended_live.npz",
+      "unitree_smash_sim2real_test/sim2real_test/live_logs/test_eng6_sysid/20261208_214950_test_eng6c_leg_sysid_grounded_live.npz",
+      "unitree_smash_sim2real_test/sim2real_test/reports/sysid_calibrated_params_0xAD_v2.json",
+      "unitree_smash_sim2real_test/sim2real_test/hardware_contract.py"
+    ]
+  },
+  "mass_verification_no_double_add": {
+    "status": "MEASURED_APPLICABLE",
+    "action": "VERIFY_ONLY_DO_NOT_ADD",
+    "locked_usd_path": "/home/autodrive/LZQW/experiments/eth_normal_hit/assets/Go2_Piper_measured_calibrated.usda",
+    "locked_usd_sha256": "01a3d1f499b60a158d5799eedb695f7d90c72367b350030c40e5e02e035fe83d",
+    "usd_header_calculated_model_mass_kg": 21.485,
+    "mount_plate_weighed_kg": 0.600,
+    "whole_robot_scale_weighed_mass_kg": "UNKNOWN",
+    "note_mass_provenance": "21.4850 kg is the USD header calculated model mass from measured_weights.json (MountPlate weighed 0.600 kg); NOT a 6B whole-robot scale measurement. Legacy 21.4696 kg was prior to MountPlate 0.585->0.600 kg update.",
+    "enforced_added_mass_kg_range": [0.0, 0.0],
+    "com_rear_bias_observation": {
+      "status": "MEASURED_APPLICABLE",
+      "stand_ready_front_rear_pct": [33.11, 66.89],
+      "half_crouch_front_rear_pct": [41.86, 58.14],
+      "note": "Observed rear CoM shift vs sim (~45/55); recorded for audit only, NOT applied to locked USD."
+    }
+  },
+  "safety_ceilings_immutable": {
+    "allow_limit_relaxation": false,
+    "arm_bus_plan_a": {
+      "value": 8.0,
+      "unit": "A",
+      "status": "ASSUMED_LEGACY",
+      "note": "Software planning constraint (from ETH paper/proxy model); NOT directly shunt-measured on this unit."
+    },
+    "arm_bus_hard_acceptance_a": {
+      "value": 8.5,
+      "unit": "A",
+      "status": "ASSUMED_LEGACY",
+      "note": "Hard simulation acceptance line; NEVER relax without direct 24V bus shunt + thermal test."
+    },
+    "piper_vel_ref_envelope_rad_s": {
+      "value": [3.14, 3.14, 3.14, 3.92, 3.92, 3.92],
+      "unit": "rad/s",
+      "status": "ASSUMED_LEGACY",
+      "note": "Current reference envelope (EEPROM 0x473 reports [0,3,3,3,3,3] rad/s; 212902 0xAD instantaneous peaks hit [2.90,3.10,3.28,0.56,5.11,0.63] rad/s on short bursts - NEVER used to raise limits)."
+    },
+    "piper_torque_envelope_nm": {
+      "value": [30.0, 32.0, 25.0, 12.0, 12.0, 8.0],
+      "unit": "Nm",
+      "status": "ASSUMED_LEGACY",
+      "note": "hardware_contract.py reference envelope; 212902 0xAD measured peaks were [1.84,9.25,5.13,0.77,6.12,0.60] Nm."
+    },
+    "leg_bus_plan_a": {
+      "value": 39.5,
+      "unit": "A",
+      "status": "ASSUMED_LEGACY",
+      "note": "Normal-hit 1 kHz DualGuardModule planning ceiling."
+    },
+    "leg_bus_hard_acceptance_a": {
+      "value": 42.0,
+      "unit": "A",
+      "status": "ASSUMED_LEGACY",
+      "note": "Normal-hit 1 kHz hard acceptance ceiling."
+    },
+    "go2_bms_sum12_limit_nm": {
+      "value": 225.0,
+      "unit": "Nm",
+      "max_burst_s": 0.030,
+      "status": "MEASURED_APPLICABLE",
+      "note": "Calibrated 69%-SoC BMS surge guardrail; 6C-2 live jumps reached 256.9-266.2 Nm for 20-30 ms."
+    }
+  },
+  "static_sensor_noise": {
+    "consume_mode": "REPLACE_BASE_OBS_NOISE",
+    "gyro_sigma_rad_s": {
+      "value": 0.0072,
+      "unit": "rad/s",
+      "status": "MEASURED_APPLICABLE",
+      "source": "20261208_213415_test_eng6b_static_live.npz (3 postures x 4500 samples @ 100 Hz)"
+    },
+    "gyro_t_corr_s": {
+      "value": 0.006,
+      "unit": "s",
+      "status": "MEASURED_APPLICABLE",
+      "note": "OU exponential correlation time; at 100 Hz (dt=0.01 s), rho = exp(-dt/t_corr) = 0.1889."
+    },
+    "leg_encoder_sigma_rad": {
+      "value": 0.00032,
+      "unit": "rad",
+      "status": "MEASURED_APPLICABLE",
+      "source": "20261208_213415_test_eng6b_static_live.npz"
+    },
+    "arm_encoder_sigma_rad": {
+      "value": 0.0,
+      "unit": "rad",
+      "status": "MEASURED_APPLICABLE",
+      "note": "Zero static quantization jitter at 0.001 deg CAN resolution; dynamic encoder noise unmeasured."
+    },
+    "base_lin_vel_std_mps": {
+      "value": 0.035,
+      "unit": "m/s",
+      "status": "ASSUMED_LEGACY",
+      "note": "Mocap was disabled (--udp-port 0) in 6B; retains existing sim assumption."
+    },
+    "gravity_std": {
+      "value": 0.012,
+      "unit": "unit_vec",
+      "status": "ASSUMED_LEGACY",
+      "note": "Dynamic attitude estimation drift under high-g impacts unmeasured in static 6B."
+    }
+  },
+  "go2_leg_actuator": {
+    "consume_mode": "REPLACE_BASE_LEG_FRICTION_AND_DELAY",
+    "tau_delay_s": {
+      "value": 0.013,
+      "unit": "s",
+      "status": "FITTED_TO_VERIFY",
+      "source": "20261208_214708 suspended 12-seg fit (lag RMSE 1.10 ms); zero base action_delay_prob to avoid double-stacking."
+    },
+    "t_lag_s": {
+      "value": 0.010,
+      "unit": "s",
+      "status": "FITTED_TO_VERIFY",
+      "source": "First-order actuator lag from suspended 6C-1 fit."
+    },
+    "coulomb_tau_nm": {
+      "value": 0.97,
+      "unit": "Nm",
+      "status": "FITTED_TO_VERIFY",
+      "source": "6C-1 suspended fit (front calf 0.25 Hz raw fit 1.219 Nm; multi-seg sysid 0.97 Nm)."
+    },
+    "coulomb_omega0_rad_s": {
+      "value": 0.12,
+      "unit": "rad/s",
+      "status": "FITTED_TO_VERIFY"
+    },
+    "viscous_b_nm_s_rad": {
+      "value": 0.038,
+      "unit": "Nm*s/rad",
+      "status": "FITTED_TO_VERIFY"
+    },
+    "rotor_armature_kgm2": {
+      "value": 0.015,
+      "unit": "kg*m^2",
+      "status": "FITTED_TO_VERIFY",
+      "note": "Must verify USD joint armature before enabling to avoid double-counting inertia."
+    }
+  },
+  "piper_pos_servo_0xAD": {
+    "consume_mode": "REPLACE_BASE_ARM_FRICTION_AND_DELAY_ISOLATED_ONLY",
+    "control_mode": "MOVE_J_HIGH_FOLLOW_0xAD",
+    "excited_joints": ["joint1", "joint2", "joint3", "joint5"],
+    "unverified_joints": ["joint4", "joint6"],
+    "cmd_deadtime_s": {
+      "value": 0.0516,
+      "unit": "s",
+      "status": "FITTED_TO_VERIFY",
+      "source": "20261208_212902_piper_latency_diag_live_with_racket.npz + sysid_calibrated_params_0xAD_v2.json"
+    },
+    "tau_comm_s": {
+      "value": 0.006,
+      "unit": "s",
+      "status": "MEASURED_APPLICABLE",
+      "note": "CAN RX p50=5.0 ms / p95=5.04 ms @ 200 Hz."
+    },
+    "dq_max_rad_s": {
+      "value": [2.3875, 2.48, 2.9875, 3.60, 3.70, 3.60],
+      "per_joint_status": [
+        "FITTED_TO_VERIFY", "FITTED_TO_VERIFY", "FITTED_TO_VERIFY",
+        "MISSING_UNKNOWN", "FITTED_TO_VERIFY", "MISSING_UNKNOWN"
+      ],
+      "unit": "rad/s",
+      "note": "J1/J2/J3/J5 fitted to 0xAD streaming; J4/J6 max measured speed in 212902 was only 0.56/0.63 rad/s -> UNVERIFIED."
+    },
+    "ddq_max_rad_s2": {
+      "value": [95.0, 81.5, 95.0, 35.0, 48.75, 35.0],
+      "per_joint_status": [
+        "FITTED_TO_VERIFY", "FITTED_TO_VERIFY", "FITTED_TO_VERIFY",
+        "MISSING_UNKNOWN", "FITTED_TO_VERIFY", "MISSING_UNKNOWN"
+      ],
+      "unit": "rad/s^2"
+    },
+    "t_track_s": {
+      "value": [0.008, 0.0261, 0.032, 0.035, 0.068, 0.035],
+      "per_joint_status": [
+        "FITTED_TO_VERIFY", "FITTED_TO_VERIFY", "FITTED_TO_VERIFY",
+        "MISSING_UNKNOWN", "FITTED_TO_VERIFY", "MISSING_UNKNOWN"
+      ],
+      "unit": "s"
+    },
+    "coulomb_tau_nm": {
+      "value": [0.30, 0.45, 0.35, 0.15, 0.12, 0.10],
+      "status": "FITTED_TO_VERIFY",
+      "unit": "Nm"
+    },
+    "viscous_b_nm_s_rad": {
+      "value": [0.14, 0.18, 0.15, 0.08, 0.06, 0.05],
+      "status": "FITTED_TO_VERIFY",
+      "unit": "Nm*s/rad"
+    }
+  },
+  "missing_and_unverified_gaps": [
+    "Direct 24V DC-DC input bus current (only CAN per-motor phase current_a logged; sum|I_phase|=17.11 A != 24V bus current).",
+    "Multi-minute sustained thermal and continuous current rating under repeated badminton swings (212902 covered ~17.1 s active, 30->33 C).",
+    "PiPER J4 and J6 high-speed loaded dynamics (barely excited in 12/08 logs: max 0.56/0.63 rad/s, 0.77/0.60 Nm).",
+    "Closed-loop real-robot 0xAD + Go2 running normal-hit interaction and optical mocap streaming latency/dropout.",
+    "Exact rigid-body mass distribution causing 33.1%F/66.9%R static rear CoM shift (pending component re-weighing)."
+  ]
+}

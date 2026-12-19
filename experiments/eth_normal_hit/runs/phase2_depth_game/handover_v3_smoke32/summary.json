@@ -1,0 +1,98 @@
+{
+  "schema": "phase2-16khz-dual-skill-handover-v3",
+  "normal_ckpt": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/R8/r8_leg_only_v7/best_s3.pt",
+  "step32b_ckpt": "/home/autodrive/LZQW/REAL_SHUTTLE/champions/step32b_real_shuttle_L41_champion.pt",
+  "batches": 1,
+  "lanes_per_batch": 32,
+  "total_pairs": 32,
+  "robot_reset_count_within_pair": 0,
+  "wall_s": 980.3,
+  "total_shots": 64,
+  "hit_shots": 61,
+  "hit_rate": 0.9531,
+  "legal_shots": 51,
+  "legal_rate": 0.7969,
+  "falls": 2,
+  "per_handover": {
+    "N->N": {
+      "shot0_n": 8,
+      "shot0_hit": 8,
+      "shot0_legal": 8,
+      "shot1_n": 8,
+      "shot1_hit": 8,
+      "shot1_legal": 7,
+      "shot1_legal_rate": 0.875,
+      "shot1_legal_ci95": [
+        0.5291,
+        0.9776
+      ],
+      "shot1_given_s0_legal_n": 8,
+      "shot1_given_s0_legal_rate": 0.875,
+      "shot1_landing_recovered": 8,
+      "shot1_falls": 0,
+      "total_falls": 0
+    },
+    "N->J": {
+      "shot0_n": 8,
+      "shot0_hit": 8,
+      "shot0_legal": 8,
+      "shot1_n": 8,
+      "shot1_hit": 8,
+      "shot1_legal": 8,
+      "shot1_legal_rate": 1.0,
+      "shot1_legal_ci95": [
+        0.6756,
+        1.0
+      ],
+      "shot1_given_s0_legal_n": 8,
+      "shot1_given_s0_legal_rate": 1.0,
+      "shot1_landing_recovered": 8,
+      "shot1_falls": 0,
+      "total_falls": 0
+    },
+    "J->N": {
+      "shot0_n": 8,
+      "shot0_hit": 8,
+      "shot0_legal": 8,
+      "shot1_n": 8,
+      "shot1_hit": 6,
+      "shot1_legal": 1,
+      "shot1_legal_rate": 0.125,
+      "shot1_legal_ci95": [
+        0.0224,
+        0.4709
+      ],
+      "shot1_given_s0_legal_n": 8,
+      "shot1_given_s0_legal_rate": 0.125,
+      "shot1_landing_recovered": 6,
+      "shot1_falls": 2,
+      "total_falls": 2
+    },
+    "J->J": {
+      "shot0_n": 8,
+      "shot0_hit": 8,
+      "shot0_legal": 8,
+      "shot1_n": 8,
+      "shot1_hit": 7,
+      "shot1_legal": 3,
+      "shot1_legal_rate": 0.375,
+      "shot1_legal_ci95": [
+        0.1368,
+        0.6943
+      ],
+      "shot1_given_s0_legal_n": 8,
+      "shot1_given_s0_legal_rate": 0.375,
+      "shot1_landing_recovered": 8,
+      "shot1_falls": 0,
+      "total_falls": 0
+    }
+  },
+  "electrical_safety": {
+    "max_sum12_nm_all": 170.43,
+    "max_bms_gt225_burst_ms": 0,
+    "nh_1khz_max_post_arm_a": 7.445,
+    "nh_1khz_max_post_leg_a": 38.563,
+    "nh_1khz_arm_gt8p5_ms": 0.0,
+    "nh_1khz_leg_gt42_ms": 0.0
+  }
+}

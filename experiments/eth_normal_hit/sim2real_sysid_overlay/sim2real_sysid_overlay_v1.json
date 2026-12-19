@@ -1,0 +1,4359 @@
+{
+  "schema": "eth-sim2real-sysid-overlay-v1",
+  "version": "1.1.0",
+  "enabled": false,
+  "isolated_comparison_only": true,
+  "promote_to_default_allowed": false,
+  "promotion_note": "Default OFF. Isolated Sim-to-Real comparison only; NEVER promote to default production path without independent closed-loop validation.",
+  "hardware_identity": {
+    "platform": "Unitree Go2 EDU (12-DoF) + AgileX PiPER (6-DoF) + R2.1 clamp + AXFORCE80 racket",
+    "piper_firmware": "S-V1.9-0",
+    "piper_control_mode": "Recorded MOVE_J (0x01) with is_mit_mode 0xAD. Project label: high follow. CPV (0x05) gave no motion in this test.",
+    "piper_can_hz_measured": 202.67,
+    "piper_sv190_zero_offset_deg_qmodel_minus_qsdk": [
+      0.0,
+      2.0,
+      -2.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "quadsmash_joint_order_18": [
+      "FL_hip_joint",
+      "FR_hip_joint",
+      "RL_hip_joint",
+      "RR_hip_joint",
+      "FL_thigh_joint",
+      "FR_thigh_joint",
+      "RL_thigh_joint",
+      "RR_thigh_joint",
+      "FL_calf_joint",
+      "FR_calf_joint",
+      "RL_calf_joint",
+      "RR_calf_joint",
+      "joint1",
+      "joint2",
+      "joint3",
+      "joint4",
+      "joint5",
+      "joint6"
+    ],
+    "go2_sdk2_leg_order_12": [
+      "FR_hip_joint",
+      "FR_thigh_joint",
+      "FR_calf_joint",
+      "FL_hip_joint",
+      "FL_thigh_joint",
+      "FL_calf_joint",
+      "RR_hip_joint",
+      "RR_thigh_joint",
+      "RR_calf_joint",
+      "RL_hip_joint",
+      "RL_thigh_joint",
+      "RL_calf_joint"
+    ],
+    "source_logs_readonly": [
+      "unitree_smash_sim2real_test/sim2real_test/live_logs/piper_latency_diag/20261208_211929_piper_latency_diag_live_with_racket.npz",
+      "unitree_smash_sim2real_test/sim2real_test/live_logs/piper_latency_diag/20261208_212502_piper_latency_diag_live_with_racket.npz",
+      "unitree_smash_sim2real_test/sim2real_test/live_logs/piper_latency_diag/20261208_212902_piper_latency_diag_live_with_racket.npz",
+      "unitree_smash_sim2real_test/sim2real_test/live_logs/test_eng6_sysid/20261208_213415_test_eng6b_static_live.npz",
+      "unitree_smash_sim2real_test/sim2real_test/live_logs/test_eng6_sysid/20261208_214708_test_eng6c_leg_sysid_suspended_live.npz",
+      "unitree_smash_sim2real_test/sim2real_test/live_logs/test_eng6_sysid/20261208_214950_test_eng6c_leg_sysid_grounded_live.npz",
+      "unitree_smash_sim2real_test/sim2real_test/reports/sysid_calibrated_params_0xAD_v2.json",
+      "unitree_smash_sim2real_test/sim2real_test/hardware_contract.py"
+    ]
+  },
+  "mass_verification_no_double_add": {
+    "status": "MIXED_VERIFY_ONLY",
+    "action": "VERIFY_ONLY_DO_NOT_ADD",
+    "locked_usd_path": "/home/autodrive/LZQW/experiments/eth_normal_hit/assets/Go2_Piper_measured_calibrated.usda",
+    "locked_usd_sha256": "01a3d1f499b60a158d5799eedb695f7d90c72367b350030c40e5e02e035fe83d",
+    "usd_header_calculated_model_mass_kg": 21.485,
+    "mount_plate_weighed_kg": 0.6,
+    "whole_robot_scale_weighed_mass_kg": "UNKNOWN",
+    "note_mass_provenance": "21.4850 kg is the USD header calculated model mass from measured_weights.json (MountPlate weighed 0.600 kg); NOT a 6B whole-robot scale measurement. Legacy 21.4696 kg was prior to MountPlate 0.585->0.600 kg update.",
+    "enforced_added_mass_kg_range": [
+      0.0,
+      0.0
+    ],
+    "com_rear_bias_observation": {
+      "status": "MEASURED_APPLICABLE",
+      "stand_ready_front_rear_pct": [
+        33.11,
+        66.89
+      ],
+      "half_crouch_front_rear_pct": [
+        41.86,
+        58.14
+      ],
+      "note": "Observed rear CoM shift vs sim (~45/55); recorded for audit only, NOT applied to locked USD."
+    }
+  },
+  "safety_ceilings_immutable": {
+    "allow_limit_relaxation": false,
+    "arm_bus_plan_a": {
+      "value": 8.0,
+      "unit": "A",
+      "status": "ASSUMED_LEGACY",
+      "note": "Software planning constraint (from ETH paper/proxy model); NOT directly shunt-measured on this unit."
+    },
+    "arm_bus_hard_acceptance_a": {
+      "value": 8.5,
+      "unit": "A",
+      "status": "ASSUMED_LEGACY",
+      "note": "Hard simulation acceptance line; NEVER relax without direct 24V bus shunt + thermal test."
+    },
+    "piper_vel_ref_envelope_rad_s": {
+      "value": [
+        3.14,
+        3.14,
+        3.14,
+        3.92,
+        3.92,
+        3.92
+      ],
+      "unit": "rad/s",
+      "status": "ASSUMED_LEGACY",
+      "note": "Current reference envelope (EEPROM 0x473 reports [0,3,3,3,3,3] rad/s; 212902 0xAD instantaneous peaks hit [2.90,3.10,3.28,0.56,5.11,0.63] rad/s on short bursts - NEVER used to raise limits)."
+    },
+    "piper_torque_envelope_nm": {
+      "value": [
+        30.0,
+        32.0,
+        25.0,
+        12.0,
+        12.0,
+        8.0
+      ],
+      "unit": "Nm",
+      "status": "ASSUMED_LEGACY",
+      "note": "Engineering caps. The 12/08 effort channel derives from motor current, with no independent torque transducer."
+    },
+    "leg_bus_plan_a": {
+      "value": 39.5,
+      "unit": "A",
+      "status": "ASSUMED_LEGACY",
+      "note": "Normal-hit 1 kHz DualGuardModule planning ceiling."
+    },
+    "leg_bus_hard_acceptance_a": {
+      "value": 42.0,
+      "unit": "A",
+      "status": "ASSUMED_LEGACY",
+      "note": "Normal-hit 1 kHz hard acceptance ceiling."
+    },
+    "go2_bms_sum12_limit_nm": {
+      "value": 225.0,
+      "unit": "Nm",
+      "max_burst_s": 0.03,
+      "status": "PROJECT_GUARD_ONLY",
+      "note": "69% SoC project proxy. Keep 225 N m and 30 ms. OEM trip curve unverified."
+    }
+  },
+  "static_sensor_noise": {
+    "consume_mode": "REPLACE_BASE_OBS_NOISE",
+    "gyro_sigma_rad_s": {
+      "value": 0.0072,
+      "unit": "rad/s",
+      "status": "FITTED_TO_VERIFY",
+      "source": "20261208_213415_test_eng6b_static_live.npz (3 postures x 4500 samples @ 100 Hz)"
+    },
+    "gyro_t_corr_s": {
+      "value": 0.006,
+      "unit": "s",
+      "status": "FITTED_TO_VERIFY",
+      "note": "OU exponential correlation time; at 100 Hz (dt=0.01 s), rho = exp(-dt/t_corr) = 0.1889."
+    },
+    "leg_encoder_sigma_rad": {
+      "value": 0.00032,
+      "unit": "rad",
+      "status": "FITTED_TO_VERIFY",
+      "source": "20261208_213415_test_eng6b_static_live.npz"
+    },
+    "arm_encoder_sigma_rad": {
+      "value": 0.0,
+      "unit": "rad",
+      "status": "MEASURED_APPLICABLE",
+      "note": "Zero static quantization jitter at 0.001 deg CAN resolution; dynamic encoder noise unmeasured."
+    },
+    "base_lin_vel_std_mps": {
+      "value": 0.035,
+      "unit": "m/s",
+      "status": "ASSUMED_LEGACY",
+      "note": "Mocap was disabled (--udp-port 0) in 6B; retains existing sim assumption."
+    },
+    "gravity_std": {
+      "value": 0.012,
+      "unit": "unit_vec",
+      "status": "ASSUMED_LEGACY",
+      "note": "Dynamic attitude estimation drift under high-g impacts unmeasured in static 6B."
+    }
+  },
+  "go2_leg_actuator": {
+    "consume_mode": "REPLACE_BASE_LEG_FRICTION_AND_DELAY",
+    "tau_delay_s": {
+      "value": 0.013,
+      "unit": "s",
+      "status": "FITTED_TO_VERIFY",
+      "source": "20261208_214708 suspended 12-seg fit (lag RMSE 1.10 ms); zero base action_delay_prob to avoid double-stacking."
+    },
+    "t_lag_s": {
+      "value": 0.01,
+      "unit": "s",
+      "status": "FITTED_TO_VERIFY",
+      "source": "First-order actuator lag from suspended 6C-1 fit."
+    },
+    "coulomb_tau_nm": {
+      "value": 0.97,
+      "unit": "Nm",
+      "status": "FITTED_TO_VERIFY",
+      "source": "6C-1 suspended fit (front calf 0.25 Hz raw fit 1.219 Nm; multi-seg sysid 0.97 Nm)."
+    },
+    "coulomb_omega0_rad_s": {
+      "value": 0.12,
+      "unit": "rad/s",
+      "status": "FITTED_TO_VERIFY"
+    },
+    "viscous_b_nm_s_rad": {
+      "value": 0.038,
+      "unit": "Nm*s/rad",
+      "status": "FITTED_TO_VERIFY"
+    },
+    "rotor_armature_kgm2": {
+      "value": 0.015,
+      "unit": "kg*m^2",
+      "status": "FITTED_TO_VERIFY",
+      "note": "Must verify USD joint armature before enabling to avoid double-counting inertia."
+    }
+  },
+  "piper_pos_servo_0xAD": {
+    "consume_mode": "REPLACE_BASE_ARM_FRICTION_AND_DELAY_ISOLATED_ONLY",
+    "control_mode": "MOVE_J_HIGH_FOLLOW_0xAD",
+    "excited_joints": [
+      "joint1",
+      "joint2",
+      "joint3",
+      "joint5"
+    ],
+    "unverified_joints": [
+      "joint4",
+      "joint6"
+    ],
+    "cmd_deadtime_s": {
+      "value": 0.0516,
+      "unit": "s",
+      "status": "FITTED_TO_VERIFY",
+      "source": "20261208_212902_piper_latency_diag_live_with_racket.npz + sysid_calibrated_params_0xAD_v2.json"
+    },
+    "tau_comm_s": {
+      "value": 0.006,
+      "unit": "s",
+      "status": "FITTED_TO_VERIFY",
+      "note": "Model value. The measured RX interval does not identify one-way communication latency."
+    },
+    "dq_max_rad_s": {
+      "value": [
+        2.3875,
+        2.48,
+        2.9875,
+        3.6,
+        3.7,
+        3.6
+      ],
+      "per_joint_status": [
+        "FITTED_TO_VERIFY",
+        "FITTED_TO_VERIFY",
+        "FITTED_TO_VERIFY",
+        "MISSING_UNKNOWN",
+        "FITTED_TO_VERIFY",
+        "MISSING_UNKNOWN"
+      ],
+      "unit": "rad/s",
+      "note": "J1/J2/J3/J5 fitted to 0xAD streaming; J4/J6 max measured speed in 212902 was only 0.56/0.63 rad/s -> UNVERIFIED."
+    },
+    "ddq_max_rad_s2": {
+      "value": [
+        95.0,
+        81.5,
+        95.0,
+        35.0,
+        48.75,
+        35.0
+      ],
+      "per_joint_status": [
+        "FITTED_TO_VERIFY",
+        "FITTED_TO_VERIFY",
+        "FITTED_TO_VERIFY",
+        "MISSING_UNKNOWN",
+        "FITTED_TO_VERIFY",
+        "MISSING_UNKNOWN"
+      ],
+      "unit": "rad/s^2"
+    },
+    "t_track_s": {
+      "value": [
+        0.008,
+        0.0261,
+        0.032,
+        0.035,
+        0.068,
+        0.035
+      ],
+      "per_joint_status": [
+        "FITTED_TO_VERIFY",
+        "FITTED_TO_VERIFY",
+        "FITTED_TO_VERIFY",
+        "MISSING_UNKNOWN",
+        "FITTED_TO_VERIFY",
+        "MISSING_UNKNOWN"
+      ],
+      "unit": "s"
+    },
+    "coulomb_tau_nm": {
+      "value": [
+        0.3,
+        0.45,
+        0.35,
+        0.15,
+        0.12,
+        0.1
+      ],
+      "status": "FITTED_TO_VERIFY",
+      "unit": "Nm"
+    },
+    "viscous_b_nm_s_rad": {
+      "value": [
+        0.14,
+        0.18,
+        0.15,
+        0.08,
+        0.06,
+        0.05
+      ],
+      "status": "FITTED_TO_VERIFY",
+      "unit": "Nm*s/rad"
+    }
+  },
+  "missing_and_unverified_gaps": [
+    "Synchronized 24 V arm DC input current at the output of the converter. Per-motor CAN feedback cannot substitute for this measurement.",
+    "Multi-minute sustained thermal and continuous current rating under repeated badminton swings (212902 covered ~17.1 s active, 30->33 C).",
+    "PiPER J4 and J6 high-speed loaded dynamics (barely excited in 12/08 logs: max 0.56/0.63 rad/s, 0.77/0.60 Nm).",
+    "Closed-loop real-robot 0xAD + Go2 running normal-hit interaction and optical mocap streaming latency/dropout.",
+    "Exact rigid-body mass distribution causing 33.1%F/66.9%R static rear CoM shift (pending component re-weighing)."
+  ],
+  "performance_catalog": {
+    "schema": "eth-hardware-evidence-1",
+    "as_of": "2026-12-17",
+    "baseline_overlay_sha256": "a63bc95c4008ee5f94f81356546186ddb16f7bd6b11179c0cdaf2bbaac23855a",
+    "source_roots": {
+      "E": "experiments/eth_normal_hit",
+      "S": "unitree_smash_sim2real_test/sim2real_test"
+    },
+    "policy": {
+      "default_training_enabled": false,
+      "apply_catalog_as_overrides": false,
+      "unknown_value": null,
+      "allow_limit_relaxation": false,
+      "hardware_control": false,
+      "original_r9_unchanged": true,
+      "note": "来源与数值按组关联。仅原有显式白名单进入离线对照。目录中的额定值、观测峰值、固件读数、争议项和空值均不得自动写入控制器或默认训练。",
+      "missing_data_compatibility": "null in catalog, pre-existing legacy root mass field uses UNKNOWN.",
+      "consult_scope": "Only dynamic behavior missing for the matching revision. Inspect wiring and labels before matching a power port or board."
+    },
+    "sources": {
+      "arm_manual": {
+        "kind": "manufacturer",
+        "url": "https://new.agilex.ai/raw/upload/20241017/%EF%BC%88%E5%B7%B2%E5%8E%8B%E7%BC%A9%EF%BC%89%E6%AD%A3-PiPER%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C_%E4%B8%AD%E6%96%87%E7%89%880925_52071.pdf",
+        "locator": "PiPER 2024.09 §2.1 PDF page 6, §5 printed pages 09–10"
+      },
+      "arm_product": {
+        "kind": "manufacturer",
+        "url": "https://global.agilex.ai/products/piper-6-dof-robotic-arm",
+        "locator": "Standard PiPER"
+      },
+      "fw": {
+        "kind": "manufacturer",
+        "url": "https://github.com/agilexrobotics/pyAgxArm/blob/master/docs/piper/firmware_reference.md",
+        "locator": "v189, V188, move_mit and t_ff"
+      },
+      "sdk_presets": {
+        "kind": "manufacturer",
+        "url": "https://github.com/agilexrobotics/pyAgxArm/blob/master/pyAgxArm/api/constants.py",
+        "locator": "ROBOT_JOINT_LIMIT_PRESET_DEG.piper"
+      },
+      "arm_api": {
+        "kind": "manufacturer",
+        "url": "https://github.com/agilexrobotics/pyAgxArm/blob/master/docs/piper/piper_api.md",
+        "locator": "get_joint_angle_vel_limits, get_joint_acc_limits, get_motor_states, get_firmware, move_js"
+      },
+      "can_parser": {
+        "kind": "manufacturer",
+        "url": "https://github.com/agilexrobotics/pyAgxArm/blob/master/pyAgxArm/protocols/can_protocol/drivers/piper/default/parser.py",
+        "locator": "decode_47C_motor_max_acc_limit and 0x473"
+      },
+      "can_old_acc": {
+        "kind": "manufacturer",
+        "url": "https://github.com/agilexrobotics/piper_sdk/blob/master/piper_sdk/piper_msgs/msg_v2/feedback/arm_feedback_current_motor_max_acc_limit.py",
+        "locator": "0x47C"
+      },
+      "can_old_spd": {
+        "kind": "manufacturer",
+        "url": "https://github.com/agilexrobotics/piper_sdk/blob/master/piper_sdk/piper_msgs/msg_v2/feedback/arm_feedback_current_motor_angle_limit_max_spd.py",
+        "locator": "0x473, firmware >= V1.5-8"
+      },
+      "can_fast": {
+        "kind": "manufacturer",
+        "url": "https://github.com/agilexrobotics/piper_sdk/blob/master/piper_sdk/piper_msgs/msg_v2/feedback/arm_feedback_high_spd.py",
+        "locator": "0x251-0x256"
+      },
+      "can_slow": {
+        "kind": "manufacturer",
+        "url": "https://github.com/agilexrobotics/piper_sdk/blob/master/piper_sdk/piper_msgs/msg_v2/feedback/arm_feedback_low_spd.py",
+        "locator": "0x261-0x266, 1.5 kg joint motor bus_current caveat"
+      },
+      "can_ctrl": {
+        "kind": "manufacturer",
+        "url": "https://github.com/agilexrobotics/piper_sdk/blob/master/piper_sdk/piper_msgs/msg_v2/transmit/arm_motion_ctrl_2.py",
+        "locator": "MOVE_J and mit_mode are separate fields"
+      },
+      "go2_product": {
+        "kind": "manufacturer",
+        "url": "https://www.unitree.com/go2/",
+        "locator": "EDU column and footnote 1"
+      },
+      "battery": {
+        "kind": "manufacturer",
+        "url": "https://www.unitree.com/cn/go2/battery/",
+        "locator": "Standard pack shown, charging current only"
+      },
+      "go2_manual": {
+        "kind": "manufacturer_document_third_party_mirror",
+        "url": "https://www.ghostysky.com/storage/2025/10/GO2EduUserManual.pdf#page=31",
+        "locator": "Unitree 2023 Go2 EDU §7, rear DC port to dock BAT"
+      },
+      "go2_brochure": {
+        "kind": "manufacturer_document_third_party_mirror",
+        "url": "https://coredevx.com/site/wp-content/uploads/2024/04/Unitree-Go2-Brochure.pdf#page=7",
+        "locator": "Docking Station table, input only"
+      },
+      "LowState": {
+        "kind": "manufacturer",
+        "url": "https://github.com/unitreerobotics/unitree_ros2/blob/master/cyclonedds_ws/src/unitree/unitree_go/msg/LowState.msg",
+        "locator": "Go2 ROS2 message field definitions"
+      },
+      "MotorState": {
+        "kind": "manufacturer",
+        "url": "https://github.com/unitreerobotics/unitree_ros2/blob/master/cyclonedds_ws/src/unitree/unitree_go/msg/MotorState.msg",
+        "locator": "Go2 ROS2 message field definitions"
+      },
+      "BmsState": {
+        "kind": "manufacturer",
+        "url": "https://github.com/unitreerobotics/unitree_ros2/blob/master/cyclonedds_ws/src/unitree/unitree_go/msg/BmsState.msg",
+        "locator": "Go2 ROS2 message field definitions"
+      },
+      "IMUState": {
+        "kind": "manufacturer",
+        "url": "https://github.com/unitreerobotics/unitree_ros2/blob/master/cyclonedds_ws/src/unitree/unitree_go/msg/IMUState.msg",
+        "locator": "Go2 ROS2 message field definitions"
+      },
+      "arm_readout": {
+        "kind": "project",
+        "path": "S/piper_latency_diag_runner.py",
+        "sha256": "21ed25f961ef042b93b98649a44b92733adf725b48ebe8cbd0b29ec2a610104f",
+        "locator": "380-415,481-511"
+      },
+      "body_readout": {
+        "kind": "project",
+        "path": "S/real_robot_test_runner.py",
+        "sha256": "604866b612f75f27c730a73f5fc59ed5fc10efe52187830a280985928e086d51",
+        "locator": "122-142"
+      },
+      "leg_runner": {
+        "kind": "project",
+        "path": "S/sim2real_field_diag_runner.py",
+        "sha256": "d6eca41c3d95351704f2d32cae73ba0e8547ee9de695c030e7fad5a7d3679ae6",
+        "locator": "553-614,773-835"
+      },
+      "test_summary": {
+        "kind": "project",
+        "path": "S/reports/20261208_TEST_ENG6_REAL_ROBOT_REPORT.md",
+        "sha256": "528facff4d146f1a8ea45f965e19c9c1fbe52f65251c84f24d4daae09ef5a024",
+        "locator": "6A,6B,6C, platform and operating conditions"
+      },
+      "contract": {
+        "kind": "project",
+        "path": "S/hardware_contract.py",
+        "sha256": "bcbd56099e8a9e6e39ea3122104311b6cc668c32e583bf2d8249f2766c77716e",
+        "locator": "71-104"
+      },
+      "fit": {
+        "kind": "project",
+        "path": "S/reports/sysid_calibrated_params_0xAD_v2.json",
+        "sha256": "031d1acb89818ffdaf2c34910d05e4b61aa599865229fb79e38769fd434eddf0",
+        "locator": ""
+      },
+      "mass": {
+        "kind": "project",
+        "path": "E/assets/measured_weights.json",
+        "sha256": "e90488ad5bd4cda3b042ecd91dd72b954b3fcd8166803b4470f6a0b84e75d2e3",
+        "locator": ""
+      },
+      "usd": {
+        "kind": "project",
+        "path": "E/assets/Go2_Piper_measured_calibrated.usda",
+        "sha256": "01a3d1f499b60a158d5799eedb695f7d90c72367b350030c40e5e02e035fe83d",
+        "locator": "4,18-31,49-52"
+      },
+      "R9": {
+        "kind": "project",
+        "path": "E/runs/phase2_depth_game/R9_s3_stab_v1/resolved_config.json",
+        "sha256": "1f9a7de25e2fbefd1d107ed3c13b6f833a0b1796f5198b5fb45bf254ba853fee",
+        "locator": "robot, constraints, obs_noise, domain_rand"
+      },
+      "R9_guard": {
+        "kind": "project",
+        "path": "E/phase2_depth_game/train_phase2_r9.py",
+        "sha256": "66572c4659d775aad94525746a14f6b22b40116944ca541dac78bd2f1fecc5d8",
+        "locator": "75-76,172-177,265-280,304-327"
+      },
+      "projection": {
+        "kind": "project",
+        "path": "E/next_l41/gpu_guards.py",
+        "sha256": "c58f7660849254926246288624e60e9c7b6242c34b4654794d547c4b09029647",
+        "locator": "18-24,335-358"
+      },
+      "plan": {
+        "kind": "project",
+        "path": "E/plan_20261215/01_MASTER_PLAN.md",
+        "sha256": "de7ac167402712d6b7df1f99a614cc15fa52642d1d937a97664bd5c58b74b14d",
+        "locator": "62-68"
+      },
+      "replay": {
+        "kind": "project",
+        "path": "E/runs/sim2real_sysid_overlay/cpu_replay_report.json",
+        "sha256": "4da8cd265ef18c200eb8ed51f4f41f66b94b8c66c7bb80ee82411a35ba84e905",
+        "locator": "CPU signal tests only, 2026-12-17 corrected"
+      },
+      "overlay_code": {
+        "kind": "project",
+        "path": "E/sim2real_sysid_overlay/overlay_runtime.py",
+        "sha256": "5bde24328f538f5198d36dfc2670aa3626e46506eaaf92a1c336b248091bafba",
+        "locator": ""
+      },
+      "replay_code": {
+        "kind": "project",
+        "path": "E/sim2real_sysid_overlay/cpu_replay_verify.py",
+        "sha256": "4344c636c85b495a9d4a0cd43e14a1be96693ab72fbdaa9d66fe7f25fc78b21a",
+        "locator": ""
+      },
+      "audit": {
+        "kind": "project",
+        "path": "E/plan_20261215/collab_v2/SIM2REAL_VENDOR_AUDIT_20261217.md",
+        "sha256": "a66af9310521fd9f5439c5f4f94bbbb54ad4c79eaeae831fd30b6c438bfdcd1b",
+        "locator": "Preceding audit, revised SDK and supply findings in this catalog"
+      },
+      "go2_urdf": {
+        "kind": "manufacturer",
+        "url": "https://raw.githubusercontent.com/unitreerobotics/unitree_ros/master/robots/go2_description/urdf/go2_description.urdf",
+        "locator": "URDF joint limits and inertial frames in SI. Snapshot digest includes original line endings.",
+        "sha256": "7d19fe48e2e689ee1a032ab99f2a4a8b671d87e73de48d3e65811682a5b48b9e"
+      },
+      "piper_urdf": {
+        "kind": "manufacturer",
+        "url": "https://raw.githubusercontent.com/agilexrobotics/agx_arm_urdf/main/piper/urdf/piper_description.urdf",
+        "locator": "URDF joint limits and inertial frames in SI. Snapshot digest includes original line endings.",
+        "sha256": "d9e97fec40ae47d12cf482417acec48706ce4a1398b31b91f328d5b3d75f6183"
+      },
+      "legacy_piper_urdf": {
+        "kind": "manufacturer",
+        "url": "https://raw.githubusercontent.com/agilexrobotics/piper_ros/noetic/src/piper_description/urdf/piper_description.urdf",
+        "locator": "URDF joint limits and inertial frames in SI. Snapshot digest includes original line endings.",
+        "sha256": "c1a5c29ae9b91160557ed02bddd47365a71f0eb1653abb4997eb34f124021486"
+      },
+      "arm_211819": {
+        "kind": "project",
+        "path": "S/live_logs/piper_latency_diag/20261208_211819_piper_latency_diag_probe_with_racket_meta.json",
+        "sha256": "3abff1b30f2f19e971a8c897fb375ffcb3a34d5bc070e8cb38be7e27cc28f017",
+        "locator": ""
+      },
+      "arm_211929": {
+        "kind": "project",
+        "path": "S/live_logs/piper_latency_diag/20261208_211929_piper_latency_diag_live_with_racket_meta.json",
+        "sha256": "9770053245acdf0f1f66167b7b35eb3fe5c58eb03d545d98d8fe3ac7c8734736",
+        "locator": ""
+      },
+      "arm_211929_data": {
+        "kind": "project",
+        "path": "S/live_logs/piper_latency_diag/20261208_211929_piper_latency_diag_live_with_racket.npz",
+        "sha256": "2008a5a7c18f3bb50fb081d972c4bab1b5255f45bcc7eb27d5f24c6cdc8ae42d",
+        "locator": ""
+      },
+      "arm_212502": {
+        "kind": "project",
+        "path": "S/live_logs/piper_latency_diag/20261208_212502_piper_latency_diag_live_with_racket_meta.json",
+        "sha256": "fca3c1e82cdbf171008cadd66fa449aa0f883d77f33b2d6bdbddf19812494023",
+        "locator": ""
+      },
+      "arm_212502_data": {
+        "kind": "project",
+        "path": "S/live_logs/piper_latency_diag/20261208_212502_piper_latency_diag_live_with_racket.npz",
+        "sha256": "20df474fe02657d42b13ae77a40f99da45815b39e7867bd6c0f1133243609061",
+        "locator": ""
+      },
+      "arm_212902": {
+        "kind": "project",
+        "path": "S/live_logs/piper_latency_diag/20261208_212902_piper_latency_diag_live_with_racket_meta.json",
+        "sha256": "5d1e182a72ea82ea9bc8976d56f4cc0b83c2c18133a842d26b1e406af35f273a",
+        "locator": ""
+      },
+      "arm_212902_data": {
+        "kind": "project",
+        "path": "S/live_logs/piper_latency_diag/20261208_212902_piper_latency_diag_live_with_racket.npz",
+        "sha256": "52c914d20c250d2d651cd50a7d186f18ee949382531b68e943a7cdd9c25bc8bd",
+        "locator": ""
+      },
+      "static_postures_rep": {
+        "kind": "project",
+        "path": "S/live_logs/test_eng6_sysid/20261208_213415_test_eng6b_static_live_report.json",
+        "sha256": "b5d68e1927cf7b6539aeee052f7a04fef6ae96e98f8697f42e0ae91778b7caaf",
+        "locator": ""
+      },
+      "static_postures_npz": {
+        "kind": "project",
+        "path": "S/live_logs/test_eng6_sysid/20261208_213415_test_eng6b_static_live.npz",
+        "sha256": "776dfbefd5426b25f1a9cd77d4b82f5c879a957d64c7931c60315d4028f86cc9",
+        "locator": ""
+      },
+      "leg_suspended_rep": {
+        "kind": "project",
+        "path": "S/live_logs/test_eng6_sysid/20261208_214708_test_eng6c_leg_sysid_suspended_live_report.json",
+        "sha256": "31173bbd2b3afd893d7c5998dc7291774ef167b206aef3a5f30cca1c24a09605",
+        "locator": ""
+      },
+      "leg_suspended_npz": {
+        "kind": "project",
+        "path": "S/live_logs/test_eng6_sysid/20261208_214708_test_eng6c_leg_sysid_suspended_live.npz",
+        "sha256": "9daecdbfbe1f12889286b225e4c1a90c42667806898e841b558ea1d519f83b1d",
+        "locator": ""
+      },
+      "leg_grounded_rep": {
+        "kind": "project",
+        "path": "S/live_logs/test_eng6_sysid/20261208_214950_test_eng6c_leg_sysid_grounded_live_report.json",
+        "sha256": "2678362f33f67e06dbe39018ebf7a426bb416802d93a3bd4747a3a7d1f8153b5",
+        "locator": ""
+      },
+      "leg_grounded_npz": {
+        "kind": "project",
+        "path": "S/live_logs/test_eng6_sysid/20261208_214950_test_eng6c_leg_sysid_grounded_live.npz",
+        "sha256": "dc7bad907d937eeb830e77a003223e268508066abc36a1df12ae8d48d67a87b0",
+        "locator": ""
+      },
+      "jump_215256": {
+        "kind": "project",
+        "path": "S/live_logs/20261208_215256_stage10a_adv_highz_smash.npz",
+        "sha256": "9dbf58db3deb23fb28b1e3f479136710fdca6786896a8745f6245bad6e05c873",
+        "locator": ""
+      },
+      "jump_215423": {
+        "kind": "project",
+        "path": "S/live_logs/20261208_215423_stage10b_oblique_left_smash.npz",
+        "sha256": "bef00b09ef819c0678f0baf65100ae66f3325cb4630a5ce33082e34527e96e3f",
+        "locator": ""
+      },
+      "jump_221041": {
+        "kind": "project",
+        "path": "S/live_logs/20261208_221041_stage10b_oblique_left_smash.npz",
+        "sha256": "335c17e1a07cd519b520f8f5206acf722f7d0a9f624069b171eac46bb0216786",
+        "locator": ""
+      },
+      "jump_221231": {
+        "kind": "project",
+        "path": "S/live_logs/20261208_221231_stage10c_oblique_back_highz.npz",
+        "sha256": "745e1e1318788acda9c1ce75b11612a7e66d98bfbc71cb7bfbdf1dc83b487c89",
+        "locator": ""
+      },
+      "jump_221658": {
+        "kind": "project",
+        "path": "S/live_logs/20261208_221658_stage10c_oblique_back_highz.npz",
+        "sha256": "068d1f8e3da56b207a6e22a5ee6cba8f6632f0103b2d64bde75f1920e8fff898",
+        "locator": ""
+      },
+      "jump_221729": {
+        "kind": "project",
+        "path": "S/live_logs/20261208_221729_stage10c_oblique_back_highz.npz",
+        "sha256": "5a21bc601e2d68898633051c9170b14d5907b8fa6f2eea672f88788dd7de6900",
+        "locator": ""
+      }
+    },
+    "records": {
+      "go2_urdf": {
+        "kind": "official_model",
+        "sources": [
+          "go2_urdf"
+        ],
+        "use": "reference_only",
+        "production_enabled": false,
+        "values": {
+          "joints": {
+            "FL_hip_joint": {
+              "min_rad": -1.0472,
+              "max_rad": 1.0472,
+              "effort_nm": 23.7,
+              "vel_rad_s": 30.1,
+              "axis": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "origin_m": [
+                0.1934,
+                0.0465,
+                0.0
+              ],
+              "origin_rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "parent": "base",
+              "child": "FL_hip"
+            },
+            "FL_thigh_joint": {
+              "min_rad": -1.5708,
+              "max_rad": 3.4907,
+              "effort_nm": 23.7,
+              "vel_rad_s": 30.1,
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "origin_m": [
+                0.0,
+                0.0955,
+                0.0
+              ],
+              "origin_rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "parent": "FL_hip",
+              "child": "FL_thigh"
+            },
+            "FL_calf_joint": {
+              "min_rad": -2.7227,
+              "max_rad": -0.83776,
+              "effort_nm": 45.43,
+              "vel_rad_s": 15.7,
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "origin_m": [
+                0.0,
+                0.0,
+                -0.213
+              ],
+              "origin_rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "parent": "FL_thigh",
+              "child": "FL_calf"
+            },
+            "FR_hip_joint": {
+              "min_rad": -1.0472,
+              "max_rad": 1.0472,
+              "effort_nm": 23.7,
+              "vel_rad_s": 30.1,
+              "axis": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "origin_m": [
+                0.1934,
+                -0.0465,
+                0.0
+              ],
+              "origin_rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "parent": "base",
+              "child": "FR_hip"
+            },
+            "FR_thigh_joint": {
+              "min_rad": -1.5708,
+              "max_rad": 3.4907,
+              "effort_nm": 23.7,
+              "vel_rad_s": 30.1,
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "origin_m": [
+                0.0,
+                -0.0955,
+                0.0
+              ],
+              "origin_rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "parent": "FR_hip",
+              "child": "FR_thigh"
+            },
+            "FR_calf_joint": {
+              "min_rad": -2.7227,
+              "max_rad": -0.83776,
+              "effort_nm": 45.43,
+              "vel_rad_s": 15.7,
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "origin_m": [
+                0.0,
+                0.0,
+                -0.213
+              ],
+              "origin_rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "parent": "FR_thigh",
+              "child": "FR_calf"
+            },
+            "RL_hip_joint": {
+              "min_rad": -1.0472,
+              "max_rad": 1.0472,
+              "effort_nm": 23.7,
+              "vel_rad_s": 30.1,
+              "axis": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "origin_m": [
+                -0.1934,
+                0.0465,
+                0.0
+              ],
+              "origin_rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "parent": "base",
+              "child": "RL_hip"
+            },
+            "RL_thigh_joint": {
+              "min_rad": -0.5236,
+              "max_rad": 4.5379,
+              "effort_nm": 23.7,
+              "vel_rad_s": 30.1,
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "origin_m": [
+                0.0,
+                0.0955,
+                0.0
+              ],
+              "origin_rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "parent": "RL_hip",
+              "child": "RL_thigh"
+            },
+            "RL_calf_joint": {
+              "min_rad": -2.7227,
+              "max_rad": -0.83776,
+              "effort_nm": 45.43,
+              "vel_rad_s": 15.7,
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "origin_m": [
+                0.0,
+                0.0,
+                -0.213
+              ],
+              "origin_rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "parent": "RL_thigh",
+              "child": "RL_calf"
+            },
+            "RR_hip_joint": {
+              "min_rad": -1.0472,
+              "max_rad": 1.0472,
+              "effort_nm": 23.7,
+              "vel_rad_s": 30.1,
+              "axis": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "origin_m": [
+                -0.1934,
+                -0.0465,
+                0.0
+              ],
+              "origin_rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "parent": "base",
+              "child": "RR_hip"
+            },
+            "RR_thigh_joint": {
+              "min_rad": -0.5236,
+              "max_rad": 4.5379,
+              "effort_nm": 23.7,
+              "vel_rad_s": 30.1,
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "origin_m": [
+                0.0,
+                -0.0955,
+                0.0
+              ],
+              "origin_rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "parent": "RR_hip",
+              "child": "RR_thigh"
+            },
+            "RR_calf_joint": {
+              "min_rad": -2.7227,
+              "max_rad": -0.83776,
+              "effort_nm": 45.43,
+              "vel_rad_s": 15.7,
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "origin_m": [
+                0.0,
+                0.0,
+                -0.213
+              ],
+              "origin_rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "parent": "RR_thigh",
+              "child": "RR_calf"
+            }
+          },
+          "link_inertials": {
+            "base": {
+              "mass_kg": 6.921,
+              "com_m": [
+                0.021112,
+                0.0,
+                -0.005366
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.02448,
+                "ixy": 0.00012166,
+                "ixz": 0.0014849,
+                "iyy": 0.098077,
+                "iyz": -3.12e-05,
+                "izz": 0.107
+              }
+            },
+            "Head_upper": {
+              "mass_kg": 0.001,
+              "com_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 9.6e-06,
+                "ixy": 0.0,
+                "ixz": 0.0,
+                "iyy": 9.6e-06,
+                "iyz": 0.0,
+                "izz": 9.6e-06
+              }
+            },
+            "Head_lower": {
+              "mass_kg": 0.001,
+              "com_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 9.6e-06,
+                "ixy": 0.0,
+                "ixz": 0.0,
+                "iyy": 9.6e-06,
+                "iyz": 0.0,
+                "izz": 9.6e-06
+              }
+            },
+            "FL_hip": {
+              "mass_kg": 0.678,
+              "com_m": [
+                -0.0054,
+                0.00194,
+                -0.000105
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.00048,
+                "ixy": -3.01e-06,
+                "ixz": 1.11e-06,
+                "iyy": 0.000884,
+                "iyz": -1.42e-06,
+                "izz": 0.000596
+              }
+            },
+            "FL_hip_rotor": {
+              "mass_kg": 0.089,
+              "com_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.000111842,
+                "ixy": 0.0,
+                "ixz": 0.0,
+                "iyy": 5.9647e-05,
+                "iyz": 0.0,
+                "izz": 5.9647e-05
+              }
+            },
+            "FL_thigh": {
+              "mass_kg": 1.152,
+              "com_m": [
+                -0.00374,
+                -0.0223,
+                -0.0327
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.00584,
+                "ixy": 8.72e-05,
+                "ixz": -0.000289,
+                "iyy": 0.0058,
+                "iyz": 0.000808,
+                "izz": 0.00103
+              }
+            },
+            "FL_thigh_rotor": {
+              "mass_kg": 0.089,
+              "com_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 5.9647e-05,
+                "ixy": 0.0,
+                "ixz": 0.0,
+                "iyy": 0.000111842,
+                "iyz": 0.0,
+                "izz": 5.9647e-05
+              }
+            },
+            "FL_calf": {
+              "mass_kg": 0.154,
+              "com_m": [
+                0.00548,
+                -0.000975,
+                -0.115
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.00108,
+                "ixy": 3.4e-07,
+                "ixz": 1.72e-05,
+                "iyy": 0.0011,
+                "iyz": 8.28e-06,
+                "izz": 3.29e-05
+              }
+            },
+            "FL_calf_rotor": {
+              "mass_kg": 0.089,
+              "com_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 5.9647e-05,
+                "ixy": 0.0,
+                "ixz": 0.0,
+                "iyy": 0.000111842,
+                "iyz": 0.0,
+                "izz": 5.9647e-05
+              }
+            },
+            "FL_foot": {
+              "mass_kg": 0.04,
+              "com_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 9.6e-06,
+                "ixy": 0.0,
+                "ixz": 0.0,
+                "iyy": 9.6e-06,
+                "iyz": 0.0,
+                "izz": 9.6e-06
+              }
+            },
+            "FR_hip": {
+              "mass_kg": 0.678,
+              "com_m": [
+                -0.0054,
+                -0.00194,
+                -0.000105
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.00048,
+                "ixy": 3.01e-06,
+                "ixz": 1.11e-06,
+                "iyy": 0.000884,
+                "iyz": 1.42e-06,
+                "izz": 0.000596
+              }
+            },
+            "FR_hip_rotor": {
+              "mass_kg": 0.089,
+              "com_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.000111842,
+                "ixy": 0.0,
+                "ixz": 0.0,
+                "iyy": 5.9647e-05,
+                "iyz": 0.0,
+                "izz": 5.9647e-05
+              }
+            },
+            "FR_thigh": {
+              "mass_kg": 1.152,
+              "com_m": [
+                -0.00374,
+                0.0223,
+                -0.0327
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.00584,
+                "ixy": -8.72e-05,
+                "ixz": -0.000289,
+                "iyy": 0.0058,
+                "iyz": -0.000808,
+                "izz": 0.00103
+              }
+            },
+            "FR_thigh_rotor": {
+              "mass_kg": 0.089,
+              "com_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 5.9647e-05,
+                "ixy": 0.0,
+                "ixz": 0.0,
+                "iyy": 0.000111842,
+                "iyz": 0.0,
+                "izz": 5.9647e-05
+              }
+            },
+            "FR_calf": {
+              "mass_kg": 0.154,
+              "com_m": [
+                0.00548,
+                0.000975,
+                -0.115
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.00108,
+                "ixy": -3.4e-07,
+                "ixz": 1.72e-05,
+                "iyy": 0.0011,
+                "iyz": -8.28e-06,
+                "izz": 3.29e-05
+              }
+            },
+            "FR_calf_rotor": {
+              "mass_kg": 0.089,
+              "com_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 5.9647e-05,
+                "ixy": 0.0,
+                "ixz": 0.0,
+                "iyy": 0.000111842,
+                "iyz": 0.0,
+                "izz": 5.9647e-05
+              }
+            },
+            "FR_foot": {
+              "mass_kg": 0.04,
+              "com_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 9.6e-06,
+                "ixy": 0.0,
+                "ixz": 0.0,
+                "iyy": 9.6e-06,
+                "iyz": 0.0,
+                "izz": 9.6e-06
+              }
+            },
+            "RL_hip": {
+              "mass_kg": 0.678,
+              "com_m": [
+                0.0054,
+                0.00194,
+                -0.000105
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.00048,
+                "ixy": 3.01e-06,
+                "ixz": -1.11e-06,
+                "iyy": 0.000884,
+                "iyz": -1.42e-06,
+                "izz": 0.000596
+              }
+            },
+            "RL_hip_rotor": {
+              "mass_kg": 0.089,
+              "com_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.000111842,
+                "ixy": 0.0,
+                "ixz": 0.0,
+                "iyy": 5.9647e-05,
+                "iyz": 0.0,
+                "izz": 5.9647e-05
+              }
+            },
+            "RL_thigh": {
+              "mass_kg": 1.152,
+              "com_m": [
+                -0.00374,
+                -0.0223,
+                -0.0327
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.00584,
+                "ixy": 8.72e-05,
+                "ixz": -0.000289,
+                "iyy": 0.0058,
+                "iyz": 0.000808,
+                "izz": 0.00103
+              }
+            },
+            "RL_thigh_rotor": {
+              "mass_kg": 0.089,
+              "com_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 5.9647e-05,
+                "ixy": 0.0,
+                "ixz": 0.0,
+                "iyy": 0.000111842,
+                "iyz": 0.0,
+                "izz": 5.9647e-05
+              }
+            },
+            "RL_calf": {
+              "mass_kg": 0.154,
+              "com_m": [
+                0.00548,
+                -0.000975,
+                -0.115
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.00108,
+                "ixy": 3.4e-07,
+                "ixz": 1.72e-05,
+                "iyy": 0.0011,
+                "iyz": 8.28e-06,
+                "izz": 3.29e-05
+              }
+            },
+            "RL_calf_rotor": {
+              "mass_kg": 0.089,
+              "com_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 5.9647e-05,
+                "ixy": 0.0,
+                "ixz": 0.0,
+                "iyy": 0.000111842,
+                "iyz": 0.0,
+                "izz": 5.9647e-05
+              }
+            },
+            "RL_foot": {
+              "mass_kg": 0.04,
+              "com_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 9.6e-06,
+                "ixy": 0.0,
+                "ixz": 0.0,
+                "iyy": 9.6e-06,
+                "iyz": 0.0,
+                "izz": 9.6e-06
+              }
+            },
+            "RR_hip": {
+              "mass_kg": 0.678,
+              "com_m": [
+                0.0054,
+                -0.00194,
+                -0.000105
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.00048,
+                "ixy": -3.01e-06,
+                "ixz": -1.11e-06,
+                "iyy": 0.000884,
+                "iyz": 1.42e-06,
+                "izz": 0.000596
+              }
+            },
+            "RR_hip_rotor": {
+              "mass_kg": 0.089,
+              "com_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.000111842,
+                "ixy": 0.0,
+                "ixz": 0.0,
+                "iyy": 5.9647e-05,
+                "iyz": 0.0,
+                "izz": 5.9647e-05
+              }
+            },
+            "RR_thigh": {
+              "mass_kg": 1.152,
+              "com_m": [
+                -0.00374,
+                0.0223,
+                -0.0327
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.00584,
+                "ixy": -8.72e-05,
+                "ixz": -0.000289,
+                "iyy": 0.0058,
+                "iyz": -0.000808,
+                "izz": 0.00103
+              }
+            },
+            "RR_thigh_rotor": {
+              "mass_kg": 0.089,
+              "com_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 5.9647e-05,
+                "ixy": 0.0,
+                "ixz": 0.0,
+                "iyy": 0.000111842,
+                "iyz": 0.0,
+                "izz": 5.9647e-05
+              }
+            },
+            "RR_calf": {
+              "mass_kg": 0.154,
+              "com_m": [
+                0.00548,
+                0.000975,
+                -0.115
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.00108,
+                "ixy": -3.4e-07,
+                "ixz": 1.72e-05,
+                "iyy": 0.0011,
+                "iyz": -8.28e-06,
+                "izz": 3.29e-05
+              }
+            },
+            "RR_calf_rotor": {
+              "mass_kg": 0.089,
+              "com_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 5.9647e-05,
+                "ixy": 0.0,
+                "ixz": 0.0,
+                "iyy": 0.000111842,
+                "iyz": 0.0,
+                "izz": 5.9647e-05
+              }
+            },
+            "RR_foot": {
+              "mass_kg": 0.04,
+              "com_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 9.6e-06,
+                "ixy": 0.0,
+                "ixz": 0.0,
+                "iyy": 9.6e-06,
+                "iyz": 0.0,
+                "izz": 9.6e-06
+              }
+            },
+            "imu": {
+              "mass_kg": 0.0,
+              "com_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.0,
+                "ixy": 0.0,
+                "ixz": 0.0,
+                "iyy": 0.0,
+                "iyz": 0.0,
+                "izz": 0.0
+              }
+            },
+            "radar": {
+              "mass_kg": 0.0,
+              "com_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.0,
+                "ixy": 0.0,
+                "ixz": 0.0,
+                "iyy": 0.0,
+                "iyz": 0.0,
+                "izz": 0.0
+              }
+            }
+          }
+        },
+        "note": "仿真参考模型，不能证明实物硬限值、带载持续力矩或热安全。保留当前资产。"
+      },
+      "piper_urdf": {
+        "kind": "official_model",
+        "sources": [
+          "piper_urdf"
+        ],
+        "use": "reference_only",
+        "production_enabled": false,
+        "values": {
+          "joints": {
+            "joint1": {
+              "min_rad": -2.6179938,
+              "max_rad": 2.6179938,
+              "effort_nm": 100.0,
+              "vel_rad_s": 5.0,
+              "axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "origin_m": [
+                0.0,
+                0.0,
+                0.123
+              ],
+              "origin_rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "parent": "base_link",
+              "child": "link1"
+            },
+            "joint2": {
+              "min_rad": 0.0,
+              "max_rad": 3.1415926,
+              "effort_nm": 100.0,
+              "vel_rad_s": 5.0,
+              "axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "origin_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "origin_rpy_rad": [
+                1.5707963,
+                -0.1357866,
+                -3.1415926
+              ],
+              "parent": "link1",
+              "child": "link2"
+            },
+            "joint3": {
+              "min_rad": -2.9670597,
+              "max_rad": 0.0,
+              "effort_nm": 100.0,
+              "vel_rad_s": 5.0,
+              "axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "origin_m": [
+                0.28503,
+                0.0,
+                0.0
+              ],
+              "origin_rpy_rad": [
+                0.0,
+                0.0,
+                -1.7938494
+              ],
+              "parent": "link2",
+              "child": "link3"
+            },
+            "joint4": {
+              "min_rad": -1.7453292,
+              "max_rad": 1.7453292,
+              "effort_nm": 100.0,
+              "vel_rad_s": 5.0,
+              "axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "origin_m": [
+                -0.02198,
+                -0.25075,
+                0.0
+              ],
+              "origin_rpy_rad": [
+                1.5707963,
+                0.0,
+                0.0
+              ],
+              "parent": "link3",
+              "child": "link4"
+            },
+            "joint5": {
+              "min_rad": -1.2217304,
+              "max_rad": 1.2217304,
+              "effort_nm": 100.0,
+              "vel_rad_s": 5.0,
+              "axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "origin_m": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "origin_rpy_rad": [
+                -1.5707963,
+                0.0,
+                0.0
+              ],
+              "parent": "link4",
+              "child": "link5"
+            },
+            "joint6": {
+              "min_rad": -2.9670597,
+              "max_rad": 2.9670597,
+              "effort_nm": 100.0,
+              "vel_rad_s": 5.0,
+              "axis": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "origin_m": [
+                8.8259e-05,
+                -0.091,
+                0.0
+              ],
+              "origin_rpy_rad": [
+                1.5707963,
+                0.0,
+                0.0
+              ],
+              "parent": "link5",
+              "child": "link6"
+            }
+          },
+          "link_inertials": {
+            "base_link": {
+              "mass_kg": 1.02,
+              "com_m": [
+                -0.00473641164191482,
+                2.56829134630247e-05,
+                0.041451518036016
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.00267433,
+                "ixy": -7.3e-07,
+                "ixz": -0.00017389,
+                "iyy": 0.00282612,
+                "iyz": 4e-07,
+                "izz": 0.00089624
+              }
+            },
+            "link1": {
+              "mass_kg": 0.71,
+              "com_m": [
+                0.00032,
+                -0.00041,
+                -0.00348
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.00050027,
+                "ixy": 7.8e-07,
+                "ixz": 6.26e-06,
+                "iyy": 0.00040879,
+                "iyz": 4.62e-06,
+                "izz": 0.00045802
+              }
+            },
+            "link2": {
+              "mass_kg": 1.16,
+              "com_m": [
+                0.21852,
+                -0.00861,
+                0.00126
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.00111915,
+                "ixy": 0.00182916,
+                "ixz": 0.00019233,
+                "iyy": 0.06763251,
+                "iyz": 7.67e-06,
+                "izz": 0.067559
+              }
+            },
+            "link3": {
+              "mass_kg": 0.5,
+              "com_m": [
+                -0.01999,
+                -0.14808,
+                -0.00053
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.01347608,
+                "ixy": 0.00161034,
+                "ixz": 6.6e-07,
+                "iyy": 0.00046377,
+                "iyz": 1.62e-06,
+                "izz": 0.01363321
+              }
+            },
+            "link4": {
+              "mass_kg": 0.38,
+              "com_m": [
+                0.00013,
+                -0.00076,
+                -0.00394
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.00017844,
+                "ixy": 6.2e-07,
+                "ixz": 6.7e-07,
+                "iyy": 0.00018914,
+                "iyz": 4.08e-06,
+                "izz": 0.00014613
+              }
+            },
+            "link5": {
+              "mass_kg": 0.383,
+              "com_m": [
+                0.00018,
+                -0.06104,
+                -0.00227
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 0.00172318,
+                "ixy": 2.59e-06,
+                "ixz": 1e-07,
+                "iyy": 0.00017936,
+                "iyz": 9.9e-06,
+                "izz": 0.00171172
+              }
+            },
+            "link6": {
+              "mass_kg": 0.01655408133,
+              "com_m": [
+                0.00134940815,
+                0.0,
+                -0.00344975303
+              ],
+              "rpy_rad": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "inertia_kg_m2": {
+                "ixx": 1.52476803967e-06,
+                "ixy": 0.0,
+                "ixz": 1.0017156778e-07,
+                "iyy": 1.51721319881e-06,
+                "iyz": 0.0,
+                "izz": 2.84541364481e-06
+              }
+            }
+          }
+        },
+        "note": "仿真参考模型，不能证明实物硬限值、带载持续力矩或热安全。保留当前资产。"
+      },
+      "legacy_piper_urdf": {
+        "kind": "official_model",
+        "sources": [
+          "legacy_piper_urdf"
+        ],
+        "use": "reference_only",
+        "production_enabled": false,
+        "values": {
+          "joints": {
+            "joint1": {
+              "min_rad": -2.618,
+              "max_rad": 2.618,
+              "effort_nm": 100.0,
+              "vel_rad_s": 5.0
+            },
+            "joint2": {
+              "min_rad": 0.0,
+              "max_rad": 3.14,
+              "effort_nm": 100.0,
+              "vel_rad_s": 5.0
+            },
+            "joint3": {
+              "min_rad": -2.967,
+              "max_rad": 0.0,
+              "effort_nm": 100.0,
+              "vel_rad_s": 5.0
+            },
+            "joint4": {
+              "min_rad": -1.745,
+              "max_rad": 1.745,
+              "effort_nm": 100.0,
+              "vel_rad_s": 5.0
+            },
+            "joint5": {
+              "min_rad": -1.22,
+              "max_rad": 1.22,
+              "effort_nm": 100.0,
+              "vel_rad_s": 5.0
+            },
+            "joint6": {
+              "min_rad": -2.0944,
+              "max_rad": 2.0944,
+              "effort_nm": 100.0,
+              "vel_rad_s": 3.0
+            }
+          }
+        },
+        "note": "仿真参考模型，不能证明实物硬限值、带载持续力矩或热安全。保留当前资产。"
+      },
+      "identity": {
+        "kind": "project_record",
+        "sources": [
+          "test_summary",
+          "contract",
+          "mass"
+        ],
+        "use": "reference_only",
+        "production_enabled": false,
+        "values": {
+          "arm": "AgileX PiPER",
+          "arm_variant_basis": "standard per local contract, label not cross-checked",
+          "firmware": "S-V1.9-0",
+          "arm_can_bit_s": 1000000,
+          "platform": "Unitree Go2 EDU",
+          "dock_record": "Orin NX 100 TOPS",
+          "fixture": "R2.1",
+          "racket": "AXFORCE80",
+          "arm_axis_order": [
+            "J1",
+            "J2",
+            "J3",
+            "J4",
+            "J5",
+            "J6"
+          ],
+          "go2_axis_order": [
+            "FL_hip_joint",
+            "FR_hip_joint",
+            "RL_hip_joint",
+            "RR_hip_joint",
+            "FL_thigh_joint",
+            "FR_thigh_joint",
+            "RL_thigh_joint",
+            "RR_thigh_joint",
+            "FL_calf_joint",
+            "FR_calf_joint",
+            "RL_calf_joint",
+            "RR_calf_joint"
+          ],
+          "arm_sdk_to_model_offset_deg": [
+            0,
+            2,
+            -2,
+            0,
+            0,
+            0
+          ]
+        },
+        "note": "仅描述本项目 12 月 8 日平台。未凭商品系列反推本机批次。"
+      },
+      "piper_product": {
+        "kind": "official_spec",
+        "sources": [
+          "arm_manual",
+          "arm_product"
+        ],
+        "use": "reference_only",
+        "production_enabled": false,
+        "values": {
+          "variant": "PiPER standard",
+          "dof": 6,
+          "mass_kg": 4.2,
+          "rated_payload_kg": 1.5,
+          "reach_manual_mm": 626.75,
+          "reach_web_mm": 626,
+          "repeatability_plus_minus_mm": 0.1,
+          "can": true,
+          "environment_temp_c": [
+            -20,
+            50
+          ],
+          "humidity_noncondensing_pct": [
+            25,
+            85
+          ],
+          "joint_range_deg": [
+            [
+              -154,
+              154
+            ],
+            [
+              0,
+              195
+            ],
+            [
+              -175,
+              0
+            ],
+            [
+              -106,
+              106
+            ],
+            [
+              -75,
+              75
+            ],
+            [
+              -100,
+              100
+            ]
+          ],
+          "max_joint_speed_deg_s": [
+            180,
+            195,
+            180,
+            225,
+            225,
+            225
+          ],
+          "max_joint_speed_rad_s": [
+            3.1415927,
+            3.403392,
+            3.1415927,
+            3.9269908,
+            3.9269908,
+            3.9269908
+          ]
+        },
+        "note": "手册受控条件的最大值。动态负载和允许冲击另需验证。"
+      },
+      "piper_input": {
+        "kind": "official_spec",
+        "sources": [
+          "arm_manual"
+        ],
+        "use": "reference_only",
+        "production_enabled": false,
+        "values": {
+          "nominal_dc_v": 24,
+          "working_dc_v": [
+            24,
+            26
+          ],
+          "maximum_power_w_upper_bound": 120,
+          "comprehensive_power_w_upper_bound": 40,
+          "nonstandard_supply_max_v": 26,
+          "nonstandard_supply_min_current_capacity_a": 10,
+          "actual_supply_current_limit_a": null,
+          "power_averaging_window_ms": null
+        },
+        "note": "手册 §2.1 的 10 A 是非标配电源供电能力下界，§5 的功耗未给脉冲窗口。不可将 120/24、10 或仿真的 8/8.5 A 相互替代。"
+      },
+      "piper_sdk": {
+        "kind": "official_sdk",
+        "sources": [
+          "fw",
+          "arm_api",
+          "sdk_presets",
+          "can_ctrl",
+          "can_parser",
+          "can_old_acc",
+          "can_old_spd",
+          "can_slow",
+          "can_fast"
+        ],
+        "use": "reference_only",
+        "production_enabled": false,
+        "values": {
+          "sdk_software_range_deg": [
+            [
+              -150,
+              150
+            ],
+            [
+              0,
+              180
+            ],
+            [
+              -170,
+              0
+            ],
+            [
+              -100,
+              100
+            ],
+            [
+              -70,
+              70
+            ],
+            [
+              -170,
+              170
+            ]
+          ],
+          "firmware_driver_family_from_reference": "V189 (S-V1.8-9 or newer)",
+          "mit_feedforward_definition": "move_mit only, ±16 times coefficient c; not the MOVE_J envelope",
+          "read_capabilities": [
+            "get_firmware",
+            "get_joint_angle_vel_limits",
+            "get_joint_acc_limits",
+            "get_flange_vel_acc_limits",
+            "get_motor_states"
+          ],
+          "feedback_can_0x473_speed_rad_s_per_lsb": 0.01,
+          "feedback_0x47c_new_rad_s2_per_lsb": 0.01,
+          "feedback_0x47c_old_comment_rad_s2_per_lsb": 0.001,
+          "motor_current_a_per_lsb": 0.001,
+          "driver_voltage_v_per_lsb": 0.1,
+          "legacy_effort_nm_per_amp": [
+            1.18125,
+            1.18125,
+            1.18125,
+            0.95844,
+            0.95844,
+            0.95844
+          ],
+          "driver_bus_current_available_on_this_unit": null,
+          "new_parser_verified": "decode_47C_motor_max_acc_limit scales unsigned 16-bit raw by 1e-2",
+          "feedback_0x47c_scale_precedence": "current pyAgxArm parse logic; check live revision separately"
+        },
+        "note": "旧 SDK 提醒 1.5 kg 关节电机无母线电流采样时发零。驱动器反馈字段不保证能测整臂支路电流。当前 pyAgxArm 解析器的读回缩放比旧注释可信，保留原始记录。"
+      },
+      "go2_edu": {
+        "kind": "official_spec",
+        "sources": [
+          "go2_product"
+        ],
+        "use": "reference_only",
+        "production_enabled": false,
+        "values": {
+          "dof": 12,
+          "weight_with_battery_approx_kg": 15,
+          "approx_payload_kg": 8,
+          "approx_max_payload_kg": 12,
+          "operating_voltage_v": [
+            28,
+            33.6
+          ],
+          "approx_max_whole_robot_power_w": 3000,
+          "largest_motor_only_approx_max_torque_nm": 45,
+          "optional_orin_tops": [
+            40,
+            100
+          ],
+          "listed_edu_battery_mah": 15000
+        },
+        "note": "整机规格，只对 EDU 产品列有效。未核实铭牌和电池包，整机功率不分配给臂。"
+      },
+      "go2_standard_pack_reference": {
+        "kind": "official_spec",
+        "sources": [
+          "battery"
+        ],
+        "use": "reference_only",
+        "production_enabled": false,
+        "values": {
+          "standard_pack_mah": 8000,
+          "standard_pack_wh": 236.8,
+          "standard_nominal_v": 29.6,
+          "charge_limit_v": 33.6,
+          "charging_current_range_a": [
+            3.5,
+            9
+          ]
+        },
+        "note": "官网标准电池参考，不能指认为实装长续航电池。充电电流不代表放电或背口电流。"
+      },
+      "go2_sdk": {
+        "kind": "official_sdk",
+        "sources": [
+          "LowState",
+          "MotorState",
+          "BmsState",
+          "IMUState"
+        ],
+        "use": "reference_only",
+        "production_enabled": false,
+        "values": {
+          "motor_fields": [
+            "q",
+            "dq",
+            "ddq",
+            "tau_est",
+            "temperature"
+          ],
+          "body_fields": [
+            "imu_state",
+            "foot_force",
+            "foot_force_est",
+            "bms_state"
+          ],
+          "pack_fields": [
+            "soc",
+            "current",
+            "cell_vol",
+            "cycle",
+            "version_high",
+            "version_low",
+            "bq_ntc",
+            "mcu_ntc"
+          ],
+          "requires_live_version_check": true
+        },
+        "note": "消息接口可查，不代表所有字段在该硬件都有有效采样。没有连接真机。"
+      },
+      "rear_port_and_dock": {
+        "kind": "manufacturer_mirror",
+        "sources": [
+          "go2_manual",
+          "go2_brochure"
+        ],
+        "use": "reference_only",
+        "production_enabled": false,
+        "values": {
+          "manual_link": "Go2 rear DC output to compute module BAT input",
+          "rear_documented_dc_v": 28.8,
+          "dock_input_range_v": [
+            16,
+            60
+          ],
+          "catalog_variants": [
+            {
+              "kind": "Orin Nano",
+              "ram_gb": 8,
+              "max_tops": 40
+            },
+            {
+              "kind": "Orin NX",
+              "ram_gb": 16,
+              "max_tops": 100
+            }
+          ],
+          "supply_to_arm_confirmed": null
+        },
+        "note": "宇树署名转载件，仅作输入和接线线索。不沿用 D1 机械臂或其他载板输出规格，不假定机械臂从坞取电。"
+      },
+      "dock_and_tool_model": {
+        "kind": "project_model_estimate",
+        "sources": [
+          "mass",
+          "usd"
+        ],
+        "use": "reference_only",
+        "production_enabled": false,
+        "values": {
+          "dock_mass_kg": 0.415,
+          "dock_envelope_m": [
+            0.18709,
+            0.104,
+            0.0285
+          ],
+          "dock_center_in_base_m": [
+            -0.024515,
+            -0.00022,
+            0.07125
+          ],
+          "modeled_whole_robot_mass_kg": 21.485,
+          "mount_internal_dcdc_nominal_v": 24,
+          "mount_electronics_derived_kg": 0.2654,
+          "legacy_board_mass_superseded_kg": 0.25,
+          "flange_kg": 0.04,
+          "gripped_racket_kg": 0.088,
+          "fixture_kg": 0.085,
+          "racket_plus_fixture_kg": 0.173
+        },
+        "note": "模型或估算，包含已计入资产的部件。禁止重复加质量。"
+      },
+      "mount": {
+        "kind": "measured",
+        "sources": [
+          "mass",
+          "usd",
+          "fit"
+        ],
+        "use": "verify_only",
+        "production_enabled": false,
+        "values": {
+          "mount_assembly_kg": 0.6,
+          "whole_robot_scale_kg": null
+        },
+        "note": "安装连接件总成称重。另行核对线材覆盖范围。"
+      },
+      "R9_reference": {
+        "kind": "project_guard",
+        "sources": [
+          "R9",
+          "R9_guard",
+          "projection",
+          "plan"
+        ],
+        "use": "unchanged_baseline",
+        "production_enabled": false,
+        "values": {
+          "robot": {
+            "control_dt_s": 0.01,
+            "physics_dt_s": 0.001,
+            "use_tanh_action_bound": true,
+            "leg_action_scale_rad": 0.75,
+            "arm_action_scale_rad": 2.65,
+            "action_clip": 1.0,
+            "go2_hip_thigh_effort_nm": 23.7,
+            "go2_calf_effort_nm": 35.0,
+            "go2_hip_thigh_vel_rad_s": 30.1,
+            "go2_calf_vel_rad_s": 15.7,
+            "go2_kp": 38.0,
+            "go2_kd": 1.25,
+            "piper_real_caps": true,
+            "piper_effort_nm": [
+              30.0,
+              32.0,
+              25.0,
+              12.0,
+              12.0,
+              8.0
+            ],
+            "piper_vel_rad_s": [
+              3.14,
+              3.14,
+              3.14,
+              3.92,
+              3.92,
+              3.92
+            ],
+            "piper_kp": 80.0,
+            "piper_kd": 4.0,
+            "enforce_arm_slew_rate": false,
+            "arm_max_slew_rad_s": 6.0,
+            "nominal_base_height_m": 0.315,
+            "use_badminton_ready_arm_default": true,
+            "badminton_ready_arm_rad": [
+              0.078686,
+              1.201023,
+              -2.585356,
+              -0.15647,
+              -1.056915,
+              0.13533
+            ]
+          },
+          "constraints": {
+            "arm_bus_voltage_v": 24.0,
+            "arm_motor_constants_nm_per_a": [
+              4.8,
+              4.8,
+              4.2,
+              2.4,
+              2.4,
+              1.8
+            ],
+            "arm_current_limit_a": 8.0,
+            "leg_bus_voltage_v": 28.0,
+            "leg_motor_constant_nm_per_a": 1.15,
+            "leg_current_limit_a": 39.5,
+            "bms_sum12_tau_limit_nm": 225.0,
+            "bms_max_burst_s": 0.03
+          },
+          "post_step_arm_accept_a": 8.5,
+          "post_step_leg_accept_a": 42,
+          "arm_projection_box_rad_s": [
+            3.5,
+            3.5,
+            3.5,
+            8.0,
+            4.25,
+            4.25
+          ],
+          "arm_planning_formula": "sum((tau/Km)^2 + abs(tau)*max(abs(qdot),Ubox))/24",
+          "arm_audit_formula": "sum((tau/Km)^2 + max(tau*qdot,0))/24",
+          "np3o": false,
+          "normal_hit_only": true
+        },
+        "note": "保持臂 8/8.5 A、腿 39.5/42 A、小腿 35 N·m、225 N·m 与 30 ms 边界。电气代理模型和软件投影无法证明实物保护阈值。"
+      },
+      "can_probe": {
+        "kind": "measured",
+        "sources": [
+          "arm_211819"
+        ],
+        "use": "reference_only",
+        "production_enabled": false,
+        "values": {
+          "poll_hz_target": 400.0,
+          "samples": 1200,
+          "duration_s": 2.998,
+          "unique_joint_updates": 608,
+          "duplicate_poll_ratio": 0.4929,
+          "effective_joint_rx_hz": 202.67,
+          "sdk_reported_joint_hz_mean": 200.33,
+          "sdk_reported_hispd_hz_mean": 100.33,
+          "inter_update_dt_ms": {
+            "p50": 5.0,
+            "p95": 5.044,
+            "max": 7.044
+          },
+          "static_encoder_noise_std_deg": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "static_q_mean_model_deg": [
+            10.68,
+            -0.154,
+            -0.555,
+            4.436,
+            23.74,
+            -169.48
+          ]
+        },
+        "note": "400 Hz 轮询时的实际观测。帧间隔不等于端到端控制延时。"
+      },
+      "arm_211929_groups": {
+        "kind": "measured",
+        "sources": [
+          "arm_211929",
+          "arm_211929_data",
+          "arm_readout",
+          "can_fast"
+        ],
+        "use": "verify_only",
+        "production_enabled": false,
+        "values": {
+          "log_hz": 200.0,
+          "n_rows": 9040,
+          "modes": {
+            "move_01_flag_00": {
+              "trials": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15,
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23,
+                24,
+                25,
+                26,
+                27,
+                28,
+                29,
+                30,
+                31,
+                32,
+                33,
+                34,
+                35,
+                36,
+                37,
+                38,
+                39,
+                40,
+                41,
+                42,
+                43,
+                44,
+                45,
+                46,
+                47,
+                48,
+                49
+              ],
+              "n_rows": 9040,
+              "cmd_hz": [
+                50.0,
+                100.0,
+                200.0
+              ],
+              "speed_pct": [
+                35,
+                60,
+                80,
+                100
+              ],
+              "peak_abs_motor_velocity_rad_s": [
+                1.558,
+                1.78,
+                1.724,
+                0.22,
+                1.953,
+                0.184
+              ],
+              "peak_abs_motor_current_a": [
+                0.577,
+                3.297,
+                1.822,
+                0.475,
+                2.306,
+                0.275
+              ],
+              "derived_peak_abs_effort_nm": [
+                0.6815812,
+                3.8945812,
+                2.1522375,
+                0.455259,
+                2.2101626,
+                0.263571
+              ],
+              "driver_voltage_range_v": [
+                23.0,
+                24.0
+              ],
+              "reported_temp_range_c": [
+                27.0,
+                30.0
+              ],
+              "max_single_trial_span_deg": [
+                28.12,
+                36.143,
+                35.042,
+                0.0,
+                40.171,
+                0.0
+              ]
+            }
+          },
+          "driver_v_median": 23.0
+        },
+        "note": "模式分别统计。逐轴峰值不同步，effort 为 SDK 电流换算。驱动电压低速反馈可能重复，不能推算供电板瞬时限流。"
+      },
+      "arm_212502_groups": {
+        "kind": "measured",
+        "sources": [
+          "arm_212502",
+          "arm_212502_data",
+          "arm_readout",
+          "can_fast"
+        ],
+        "use": "verify_only",
+        "production_enabled": false,
+        "values": {
+          "log_hz": 200.0,
+          "n_rows": 1440,
+          "modes": {
+            "move_01_flag_00": {
+              "trials": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "n_rows": 820,
+              "cmd_hz": [
+                100.0
+              ],
+              "speed_pct": [
+                35,
+                60,
+                80,
+                100
+              ],
+              "peak_abs_motor_velocity_rad_s": [
+                0.025,
+                1.497,
+                0.084,
+                0.176,
+                0.475,
+                0.172
+              ],
+              "peak_abs_motor_current_a": [
+                0.088,
+                2.707,
+                0.782,
+                0.207,
+                1.182,
+                0.11
+              ],
+              "derived_peak_abs_effort_nm": [
+                0.10395,
+                3.1976437,
+                0.9237375,
+                0.1983971,
+                1.1328761,
+                0.1054284
+              ],
+              "driver_voltage_range_v": [
+                23.0,
+                24.0
+              ],
+              "reported_temp_range_c": [
+                29.0,
+                32.0
+              ],
+              "max_single_trial_span_deg": [
+                0.0,
+                25.179,
+                0.0,
+                0.0,
+                0.505,
+                0.0
+              ]
+            },
+            "move_01_flag_AD": {
+              "trials": [
+                4,
+                5
+              ],
+              "n_rows": 310,
+              "cmd_hz": [
+                100.0
+              ],
+              "speed_pct": [
+                100
+              ],
+              "peak_abs_motor_velocity_rad_s": [
+                0.031,
+                2.554,
+                0.66,
+                0.299,
+                1.092,
+                0.276
+              ],
+              "peak_abs_motor_current_a": [
+                0.079,
+                5.596,
+                1.765,
+                0.384,
+                2.216,
+                0.245
+              ],
+              "derived_peak_abs_effort_nm": [
+                0.0933187,
+                6.610275,
+                2.0849062,
+                0.368041,
+                2.123903,
+                0.2348178
+              ],
+              "driver_voltage_range_v": [
+                23.0,
+                24.0
+              ],
+              "reported_temp_range_c": [
+                29.0,
+                32.0
+              ],
+              "max_single_trial_span_deg": [
+                0.0,
+                28.144,
+                3.25,
+                0.648,
+                6.718,
+                0.0
+              ]
+            },
+            "move_05_flag_00": {
+              "trials": [
+                6,
+                7
+              ],
+              "n_rows": 310,
+              "cmd_hz": [
+                100.0
+              ],
+              "speed_pct": [
+                100
+              ],
+              "peak_abs_motor_velocity_rad_s": [
+                0.021,
+                0.013,
+                0.032,
+                0.147,
+                0.164,
+                0.0
+              ],
+              "peak_abs_motor_current_a": [
+                0.094,
+                1.439,
+                0.397,
+                0.069,
+                0.678,
+                0.082
+              ],
+              "derived_peak_abs_effort_nm": [
+                0.1110375,
+                1.6998188,
+                0.4689562,
+                0.0661324,
+                0.6498223,
+                0.0785921
+              ],
+              "driver_voltage_range_v": [
+                23.0,
+                24.0
+              ],
+              "reported_temp_range_c": [
+                29.0,
+                32.0
+              ],
+              "max_single_trial_span_deg": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "driver_v_median": 23.0
+        },
+        "note": "模式分别统计。逐轴峰值不同步，effort 为 SDK 电流换算。驱动电压低速反馈可能重复，不能推算供电板瞬时限流。"
+      },
+      "firmware_readback": {
+        "kind": "firmware_readback",
+        "sources": [
+          "arm_212902",
+          "can_parser",
+          "can_old_spd",
+          "can_old_acc",
+          "arm_readout"
+        ],
+        "use": "verify_only",
+        "production_enabled": false,
+        "values": {
+          "firmware": "S-V1.9-0",
+          "max_speed_raw": [
+            0,
+            300,
+            300,
+            300,
+            300,
+            300
+          ],
+          "max_accel_raw": [
+            0,
+            500,
+            500,
+            500,
+            500,
+            500
+          ],
+          "raw_record_angle_deg": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              -180.0,
+              180.0
+            ],
+            [
+              -180.0,
+              180.0
+            ],
+            [
+              -180.0,
+              180.0
+            ],
+            [
+              -180.0,
+              180.0
+            ],
+            [
+              -180.0,
+              180.0
+            ]
+          ],
+          "historical_spd_rad_s": [
+            0.0,
+            3.0,
+            3.0,
+            3.0,
+            3.0,
+            3.0
+          ],
+          "historical_acc_rad_s2": [
+            0.0,
+            0.5,
+            0.5,
+            0.5,
+            0.5,
+            0.5
+          ],
+          "new_scale_speed_rad_s": [
+            null,
+            3.0,
+            3.0,
+            3.0,
+            3.0,
+            3.0
+          ],
+          "new_scale_acc_rad_s2": [
+            null,
+            5.0,
+            5.0,
+            5.0,
+            5.0,
+            5.0
+          ],
+          "end_vel_acc": {
+            "end_max_linear_vel_m_s": 1.0,
+            "end_max_angular_vel_rad_s": 0.25,
+            "end_max_linear_acc_m_s2": 1.5,
+            "end_max_angular_acc_rad_s2": 0.3
+          },
+          "collision_protection_level": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        },
+        "note": "J1 三项全零与实动矛盾，解析候选填 null。其余只表征回读设置，不能解释所有模式的性能。"
+      },
+      "arm_212902_groups": {
+        "kind": "measured",
+        "sources": [
+          "arm_212902",
+          "arm_212902_data",
+          "arm_readout",
+          "can_fast"
+        ],
+        "use": "verify_only",
+        "production_enabled": false,
+        "values": {
+          "log_hz": 200.0,
+          "n_rows": 3420,
+          "modes": {
+            "move_01_flag_00": {
+              "trials": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                9,
+                10,
+                11,
+                12,
+                13
+              ],
+              "n_rows": 1900,
+              "cmd_hz": [
+                100.0
+              ],
+              "speed_pct": [
+                100
+              ],
+              "peak_abs_motor_velocity_rad_s": [
+                1.573,
+                1.772,
+                1.728,
+                0.176,
+                1.986,
+                0.162
+              ],
+              "peak_abs_motor_current_a": [
+                0.611,
+                3.298,
+                1.77,
+                0.465,
+                2.232,
+                0.264
+              ],
+              "derived_peak_abs_effort_nm": [
+                0.7217438,
+                3.8957625,
+                2.0908125,
+                0.4456746,
+                2.1392381,
+                0.2530282
+              ],
+              "driver_voltage_range_v": [
+                23.0,
+                24.0
+              ],
+              "reported_temp_range_c": [
+                30.0,
+                33.0
+              ],
+              "max_single_trial_span_deg": [
+                28.126,
+                36.092,
+                35.086,
+                0.0,
+                40.158,
+                0.0
+              ]
+            },
+            "move_01_flag_AD": {
+              "trials": [
+                5,
+                6,
+                7,
+                8,
+                14,
+                15,
+                16,
+                17
+              ],
+              "n_rows": 1520,
+              "cmd_hz": [
+                100.0
+              ],
+              "speed_pct": [
+                100
+              ],
+              "peak_abs_motor_velocity_rad_s": [
+                2.9,
+                3.104,
+                3.282,
+                0.556,
+                5.11,
+                0.632
+              ],
+              "peak_abs_motor_current_a": [
+                1.556,
+                7.832,
+                4.343,
+                0.802,
+                6.389,
+                0.621
+              ],
+              "derived_peak_abs_effort_nm": [
+                1.838025,
+                9.25155,
+                5.1301688,
+                0.7686689,
+                6.1234732,
+                0.5951912
+              ],
+              "driver_voltage_range_v": [
+                22.0,
+                26.0
+              ],
+              "reported_temp_range_c": [
+                30.0,
+                33.0
+              ],
+              "max_single_trial_span_deg": [
+                28.97,
+                40.695,
+                36.712,
+                2.071,
+                44.445,
+                1.194
+              ]
+            }
+          },
+          "driver_v_median": 23.0
+        },
+        "note": "模式分别统计。逐轴峰值不同步，effort 为 SDK 电流换算。驱动电压低速反馈可能重复，不能推算供电板瞬时限流。"
+      },
+      "static_postures": {
+        "kind": "measured_summary",
+        "sources": [
+          "static_postures_rep",
+          "static_postures_npz",
+          "leg_runner",
+          "replay"
+        ],
+        "use": "verify_only",
+        "production_enabled": false,
+        "values": {
+          "postures": {
+            "STAND_READY": {
+              "samples": 4500,
+              "duration_s": 45.0,
+              "pitch_deg_mean_std": [
+                16.825,
+                0.127
+              ],
+              "roll_deg_mean_std": [
+                0.761,
+                0.03
+              ],
+              "foot_force_mean_FR_FL_RR_RL": [
+                17.91,
+                16.09,
+                33.99,
+                34.72
+              ],
+              "weight_split_front_rear_pct": [
+                33.11,
+                66.89
+              ],
+              "weight_split_left_right_pct": [
+                49.47,
+                50.53
+              ],
+              "front_to_rear_ratio": 0.495,
+              "calf_tau_mean_FL_FR_RL_RR_nm": [
+                4.72,
+                4.2,
+                26.75,
+                28.1
+              ],
+              "sum12_abs_tau_mean_p95_nm": [
+                97.67,
+                97.91
+              ],
+              "sensor_noise": {
+                "gyro_std_rad_s": [
+                  0.00765,
+                  0.00795,
+                  0.00632
+                ],
+                "gyro_tcorr_s": [
+                  0.0062,
+                  0.0044,
+                  0.0049
+                ],
+                "pitch_tcorr_s": 1.8839,
+                "leg_enc_std_deg_mean_max": [
+                  0.0184,
+                  0.0429
+                ],
+                "arm_enc_std_deg_mean_max": [
+                  0.0,
+                  0.0
+                ],
+                "arm_enc_tcorr_s": 0.0
+              }
+            },
+            "HALF_CROUCH_PRE_TAKEOFF": {
+              "samples": 4500,
+              "duration_s": 45.0,
+              "pitch_deg_mean_std": [
+                8.108,
+                0.109
+              ],
+              "roll_deg_mean_std": [
+                0.12,
+                0.025
+              ],
+              "foot_force_mean_FR_FL_RR_RL": [
+                32.0,
+                27.76,
+                41.0,
+                41.99
+              ],
+              "weight_split_front_rear_pct": [
+                41.86,
+                58.14
+              ],
+              "weight_split_left_right_pct": [
+                48.86,
+                51.14
+              ],
+              "front_to_rear_ratio": 0.72,
+              "calf_tau_mean_FL_FR_RL_RR_nm": [
+                3.28,
+                3.33,
+                12.12,
+                13.47
+              ],
+              "sum12_abs_tau_mean_p95_nm": [
+                58.34,
+                58.58
+              ],
+              "sensor_noise": {
+                "gyro_std_rad_s": [
+                  0.00669,
+                  0.00776,
+                  0.00608
+                ],
+                "gyro_tcorr_s": [
+                  0.0011,
+                  0.0028,
+                  0.0039
+                ],
+                "pitch_tcorr_s": 2.4356,
+                "leg_enc_std_deg_mean_max": [
+                  0.0082,
+                  0.0174
+                ],
+                "arm_enc_std_deg_mean_max": [
+                  0.0,
+                  0.0
+                ],
+                "arm_enc_tcorr_s": 0.0
+              }
+            },
+            "HIGH_SWING_HOLD": {
+              "samples": 4500,
+              "duration_s": 45.0,
+              "pitch_deg_mean_std": [
+                16.12,
+                0.108
+              ],
+              "roll_deg_mean_std": [
+                1.094,
+                0.022
+              ],
+              "foot_force_mean_FR_FL_RR_RL": [
+                22.0,
+                21.0,
+                31.03,
+                33.0
+              ],
+              "weight_split_front_rear_pct": [
+                40.18,
+                59.82
+              ],
+              "weight_split_left_right_pct": [
+                50.45,
+                49.55
+              ],
+              "front_to_rear_ratio": 0.672,
+              "calf_tau_mean_FL_FR_RL_RR_nm": [
+                6.21,
+                5.38,
+                25.95,
+                26.48
+              ],
+              "sum12_abs_tau_mean_p95_nm": [
+                96.38,
+                96.61
+              ],
+              "sensor_noise": {
+                "gyro_std_rad_s": [
+                  0.00659,
+                  0.00767,
+                  0.00598
+                ],
+                "gyro_tcorr_s": [
+                  0.0011,
+                  0.0011,
+                  0.003
+                ],
+                "pitch_tcorr_s": 5.8301,
+                "leg_enc_std_deg_mean_max": [
+                  0.0025,
+                  0.0068
+                ],
+                "arm_enc_std_deg_mean_max": [
+                  0.0,
+                  0.0
+                ],
+                "arm_enc_tcorr_s": 0.0
+              }
+            }
+          },
+          "measured_3posture_mean": {
+            "gyro_std_rad_s": 0.007,
+            "gyro_lag1_rho_100hz": 0.0489,
+            "leg_enc_std_rad": 0.000201,
+            "arm_enc_std_rad": 0.0
+          }
+        },
+        "note": "实际工况观测和按段统计。标记为 fit 的表观摩擦为拟合。悬空模型未通过落地验证。"
+      },
+      "leg_suspended": {
+        "kind": "measured_summary",
+        "sources": [
+          "leg_suspended_rep",
+          "leg_suspended_npz",
+          "leg_runner",
+          "replay"
+        ],
+        "use": "verify_only",
+        "production_enabled": false,
+        "values": {
+          "segments": [
+            {
+              "segment": "suspended_kp28_f0p5hz",
+              "kp": 28.0,
+              "freq_hz": 0.5,
+              "front_calf_lag_ms": 93.29,
+              "front_calf_gain": 0.933,
+              "front_calf_dc_sag_deg": 0.4,
+              "rear_calf_lag_ms": 121.38,
+              "rear_calf_gain": 0.85,
+              "rear_calf_dc_sag_deg": 0.25,
+              "rear_calf_tau_abs_mean_nm": 1.35,
+              "sum12_tau_abs_mean_nm": 10.52,
+              "est_rear_foot_stroke_cm": 8.68
+            },
+            {
+              "segment": "suspended_kp28_f1p0hz",
+              "kp": 28.0,
+              "freq_hz": 1.0,
+              "front_calf_lag_ms": 75.65,
+              "front_calf_gain": 0.924,
+              "front_calf_dc_sag_deg": 0.4,
+              "rear_calf_lag_ms": 89.03,
+              "rear_calf_gain": 0.845,
+              "rear_calf_dc_sag_deg": 0.3,
+              "rear_calf_tau_abs_mean_nm": 1.32,
+              "sum12_tau_abs_mean_nm": 10.47,
+              "est_rear_foot_stroke_cm": 8.66
+            },
+            {
+              "segment": "suspended_kp28_f2p0hz",
+              "kp": 28.0,
+              "freq_hz": 2.0,
+              "front_calf_lag_ms": 66.19,
+              "front_calf_gain": 0.879,
+              "front_calf_dc_sag_deg": 0.38,
+              "rear_calf_lag_ms": 72.24,
+              "rear_calf_gain": 0.798,
+              "rear_calf_dc_sag_deg": 0.35,
+              "rear_calf_tau_abs_mean_nm": 1.38,
+              "sum12_tau_abs_mean_nm": 10.98,
+              "est_rear_foot_stroke_cm": 8.4
+            },
+            {
+              "segment": "suspended_kp28_f3p0hz",
+              "kp": 28.0,
+              "freq_hz": 3.0,
+              "front_calf_lag_ms": 61.86,
+              "front_calf_gain": 0.798,
+              "front_calf_dc_sag_deg": 0.36,
+              "rear_calf_lag_ms": 65.52,
+              "rear_calf_gain": 0.713,
+              "rear_calf_dc_sag_deg": 0.37,
+              "rear_calf_tau_abs_mean_nm": 1.47,
+              "sum12_tau_abs_mean_nm": 12.37,
+              "est_rear_foot_stroke_cm": 7.74
+            },
+            {
+              "segment": "suspended_kp35_f0p5hz",
+              "kp": 35.0,
+              "freq_hz": 0.5,
+              "front_calf_lag_ms": 88.54,
+              "front_calf_gain": 0.948,
+              "front_calf_dc_sag_deg": 0.36,
+              "rear_calf_lag_ms": 112.23,
+              "rear_calf_gain": 0.862,
+              "rear_calf_dc_sag_deg": 0.2,
+              "rear_calf_tau_abs_mean_nm": 1.42,
+              "sum12_tau_abs_mean_nm": 11.44,
+              "est_rear_foot_stroke_cm": 8.76
+            },
+            {
+              "segment": "suspended_kp35_f1p0hz",
+              "kp": 35.0,
+              "freq_hz": 1.0,
+              "front_calf_lag_ms": 72.46,
+              "front_calf_gain": 0.93,
+              "front_calf_dc_sag_deg": 0.3,
+              "rear_calf_lag_ms": 83.62,
+              "rear_calf_gain": 0.856,
+              "rear_calf_dc_sag_deg": 0.25,
+              "rear_calf_tau_abs_mean_nm": 1.36,
+              "sum12_tau_abs_mean_nm": 11.19,
+              "est_rear_foot_stroke_cm": 8.83
+            },
+            {
+              "segment": "suspended_kp35_f2p0hz",
+              "kp": 35.0,
+              "freq_hz": 2.0,
+              "front_calf_lag_ms": 64.32,
+              "front_calf_gain": 0.862,
+              "front_calf_dc_sag_deg": 0.27,
+              "rear_calf_lag_ms": 69.5,
+              "rear_calf_gain": 0.8,
+              "rear_calf_dc_sag_deg": 0.27,
+              "rear_calf_tau_abs_mean_nm": 1.43,
+              "sum12_tau_abs_mean_nm": 11.55,
+              "est_rear_foot_stroke_cm": 8.47
+            },
+            {
+              "segment": "suspended_kp35_f3p0hz",
+              "kp": 35.0,
+              "freq_hz": 3.0,
+              "front_calf_lag_ms": 60.48,
+              "front_calf_gain": 0.768,
+              "front_calf_dc_sag_deg": 0.34,
+              "rear_calf_lag_ms": 63.57,
+              "rear_calf_gain": 0.706,
+              "rear_calf_dc_sag_deg": 0.27,
+              "rear_calf_tau_abs_mean_nm": 1.52,
+              "sum12_tau_abs_mean_nm": 13.11,
+              "est_rear_foot_stroke_cm": 7.67
+            },
+            {
+              "segment": "suspended_kp42_f0p5hz",
+              "kp": 42.0,
+              "freq_hz": 0.5,
+              "front_calf_lag_ms": 76.58,
+              "front_calf_gain": 0.955,
+              "front_calf_dc_sag_deg": 0.33,
+              "rear_calf_lag_ms": 98.09,
+              "rear_calf_gain": 0.898,
+              "rear_calf_dc_sag_deg": 0.17,
+              "rear_calf_tau_abs_mean_nm": 1.42,
+              "sum12_tau_abs_mean_nm": 11.74,
+              "est_rear_foot_stroke_cm": 9.28
+            },
+            {
+              "segment": "suspended_kp42_f1p0hz",
+              "kp": 42.0,
+              "freq_hz": 1.0,
+              "front_calf_lag_ms": 63.32,
+              "front_calf_gain": 0.949,
+              "front_calf_dc_sag_deg": 0.3,
+              "rear_calf_lag_ms": 73.39,
+              "rear_calf_gain": 0.893,
+              "rear_calf_dc_sag_deg": 0.19,
+              "rear_calf_tau_abs_mean_nm": 1.41,
+              "sum12_tau_abs_mean_nm": 11.66,
+              "est_rear_foot_stroke_cm": 9.29
+            },
+            {
+              "segment": "suspended_kp42_f2p0hz",
+              "kp": 42.0,
+              "freq_hz": 2.0,
+              "front_calf_lag_ms": 57.31,
+              "front_calf_gain": 0.908,
+              "front_calf_dc_sag_deg": 0.25,
+              "rear_calf_lag_ms": 62.25,
+              "rear_calf_gain": 0.858,
+              "rear_calf_dc_sag_deg": 0.17,
+              "rear_calf_tau_abs_mean_nm": 1.5,
+              "sum12_tau_abs_mean_nm": 12.0,
+              "est_rear_foot_stroke_cm": 9.09
+            },
+            {
+              "segment": "suspended_kp42_f3p0hz",
+              "kp": 42.0,
+              "freq_hz": 3.0,
+              "front_calf_lag_ms": 54.57,
+              "front_calf_gain": 0.846,
+              "front_calf_dc_sag_deg": 0.22,
+              "rear_calf_lag_ms": 57.47,
+              "rear_calf_gain": 0.795,
+              "rear_calf_dc_sag_deg": 0.22,
+              "rear_calf_tau_abs_mean_nm": 1.55,
+              "sum12_tau_abs_mean_nm": 13.26,
+              "est_rear_foot_stroke_cm": 8.59
+            },
+            {
+              "segment": "suspended_friction_sweep_kp35",
+              "kp": 35.0,
+              "freq_hz": 0.25,
+              "front_calf_lag_ms": 101.55,
+              "front_calf_gain": 0.943,
+              "front_calf_dc_sag_deg": 0.44,
+              "rear_calf_lag_ms": 134.65,
+              "rear_calf_gain": 0.878,
+              "rear_calf_dc_sag_deg": 0.06,
+              "rear_calf_tau_abs_mean_nm": 1.42,
+              "sum12_tau_abs_mean_nm": 10.26,
+              "est_rear_foot_stroke_cm": 10.58
+            }
+          ],
+          "gates": {
+            "rear_calf_tau_lt_15nm": true,
+            "sum12_lt_160nm": true,
+            "rear_foot_stroke_ge_5cm": true
+          },
+          "apparent_front_calf_friction_fit": {
+            "tau_coulomb_nm": 1.219,
+            "b_viscous_nm_s_rad": -0.818,
+            "static_bias_nm": -0.264
+          },
+          "kd_by_kp": {
+            "28": 1.2,
+            "35": 1.5,
+            "42": 1.5
+          },
+          "friction_sweep_kd": 1.0
+        },
+        "note": "实际工况观测和按段统计。标记为 fit 的表观摩擦为拟合。悬空模型未通过落地验证。"
+      },
+      "leg_grounded": {
+        "kind": "measured_summary",
+        "sources": [
+          "leg_grounded_rep",
+          "leg_grounded_npz",
+          "leg_runner",
+          "replay"
+        ],
+        "use": "verify_only",
+        "production_enabled": false,
+        "values": {
+          "segments": [
+            {
+              "segment": "grounded_kp28_f0p5hz",
+              "kp": 28.0,
+              "freq_hz": 0.5,
+              "front_calf_lag_ms": 230.36,
+              "front_calf_gain": 0.887,
+              "front_calf_dc_sag_deg": -8.64,
+              "rear_calf_lag_ms": 314.69,
+              "rear_calf_gain": 0.412,
+              "rear_calf_dc_sag_deg": -35.42,
+              "rear_calf_tau_abs_mean_nm": 17.46,
+              "sum12_tau_abs_mean_nm": 68.87,
+              "est_rear_foot_stroke_cm": 2.43
+            },
+            {
+              "segment": "grounded_kp28_f1p0hz",
+              "kp": 28.0,
+              "freq_hz": 1.0,
+              "front_calf_lag_ms": 152.93,
+              "front_calf_gain": 0.949,
+              "front_calf_dc_sag_deg": -7.69,
+              "rear_calf_lag_ms": 209.36,
+              "rear_calf_gain": 0.451,
+              "rear_calf_dc_sag_deg": -33.54,
+              "rear_calf_tau_abs_mean_nm": 16.52,
+              "sum12_tau_abs_mean_nm": 64.84,
+              "est_rear_foot_stroke_cm": 3.35
+            },
+            {
+              "segment": "grounded_kp28_f2p0hz",
+              "kp": 28.0,
+              "freq_hz": 2.0,
+              "front_calf_lag_ms": 151.65,
+              "front_calf_gain": 0.351,
+              "front_calf_dc_sag_deg": -6.51,
+              "rear_calf_lag_ms": 118.67,
+              "rear_calf_gain": 0.249,
+              "rear_calf_dc_sag_deg": -30.01,
+              "rear_calf_tau_abs_mean_nm": 14.79,
+              "sum12_tau_abs_mean_nm": 60.68,
+              "est_rear_foot_stroke_cm": 2.5
+            },
+            {
+              "segment": "grounded_kp35_f0p5hz",
+              "kp": 35.0,
+              "freq_hz": 0.5,
+              "front_calf_lag_ms": 163.25,
+              "front_calf_gain": 0.94,
+              "front_calf_dc_sag_deg": -3.62,
+              "rear_calf_lag_ms": 244.28,
+              "rear_calf_gain": 0.463,
+              "rear_calf_dc_sag_deg": -28.4,
+              "rear_calf_tau_abs_mean_nm": 17.66,
+              "sum12_tau_abs_mean_nm": 69.03,
+              "est_rear_foot_stroke_cm": 2.67
+            },
+            {
+              "segment": "grounded_kp35_f1p0hz",
+              "kp": 35.0,
+              "freq_hz": 1.0,
+              "front_calf_lag_ms": 133.91,
+              "front_calf_gain": 1.058,
+              "front_calf_dc_sag_deg": -3.5,
+              "rear_calf_lag_ms": 181.93,
+              "rear_calf_gain": 0.592,
+              "rear_calf_dc_sag_deg": -28.01,
+              "rear_calf_tau_abs_mean_nm": 17.54,
+              "sum12_tau_abs_mean_nm": 69.95,
+              "est_rear_foot_stroke_cm": 3.83
+            },
+            {
+              "segment": "grounded_kp35_f2p0hz",
+              "kp": 35.0,
+              "freq_hz": 2.0,
+              "front_calf_lag_ms": 91.76,
+              "front_calf_gain": 0.383,
+              "front_calf_dc_sag_deg": -3.17,
+              "rear_calf_lag_ms": 125.26,
+              "rear_calf_gain": 0.301,
+              "rear_calf_dc_sag_deg": -27.72,
+              "rear_calf_tau_abs_mean_nm": 17.24,
+              "sum12_tau_abs_mean_nm": 68.52,
+              "est_rear_foot_stroke_cm": 2.28
+            },
+            {
+              "segment": "grounded_kp42_f0p5hz",
+              "kp": 42.0,
+              "freq_hz": 0.5,
+              "front_calf_lag_ms": 144.11,
+              "front_calf_gain": 0.949,
+              "front_calf_dc_sag_deg": -1.97,
+              "rear_calf_lag_ms": 268.81,
+              "rear_calf_gain": 0.521,
+              "rear_calf_dc_sag_deg": -27.34,
+              "rear_calf_tau_abs_mean_nm": 20.47,
+              "sum12_tau_abs_mean_nm": 78.82,
+              "est_rear_foot_stroke_cm": 2.99
+            },
+            {
+              "segment": "grounded_kp42_f1p0hz",
+              "kp": 42.0,
+              "freq_hz": 1.0,
+              "front_calf_lag_ms": 122.62,
+              "front_calf_gain": 0.85,
+              "front_calf_dc_sag_deg": -1.35,
+              "rear_calf_lag_ms": 207.97,
+              "rear_calf_gain": 0.511,
+              "rear_calf_dc_sag_deg": -25.89,
+              "rear_calf_tau_abs_mean_nm": 19.5,
+              "sum12_tau_abs_mean_nm": 75.85,
+              "est_rear_foot_stroke_cm": 3.5
+            },
+            {
+              "segment": "grounded_kp42_f2p0hz",
+              "kp": 42.0,
+              "freq_hz": 2.0,
+              "front_calf_lag_ms": 70.82,
+              "front_calf_gain": 0.621,
+              "front_calf_dc_sag_deg": -1.66,
+              "rear_calf_lag_ms": 119.59,
+              "rear_calf_gain": 0.341,
+              "rear_calf_dc_sag_deg": -26.34,
+              "rear_calf_tau_abs_mean_nm": 19.75,
+              "sum12_tau_abs_mean_nm": 76.5,
+              "est_rear_foot_stroke_cm": 3.58
+            },
+            {
+              "segment": "grounded_friction_sweep_kp35",
+              "kp": 35.0,
+              "freq_hz": 0.25,
+              "front_calf_lag_ms": 280.94,
+              "front_calf_gain": 0.743,
+              "front_calf_dc_sag_deg": -3.78,
+              "rear_calf_lag_ms": 527.91,
+              "rear_calf_gain": 0.331,
+              "rear_calf_dc_sag_deg": -28.53,
+              "rear_calf_tau_abs_mean_nm": 18.13,
+              "sum12_tau_abs_mean_nm": 69.48,
+              "est_rear_foot_stroke_cm": 1.42
+            }
+          ],
+          "gates": {
+            "rear_calf_tau_lt_15nm": false,
+            "sum12_lt_160nm": true,
+            "rear_foot_stroke_ge_5cm": false
+          },
+          "apparent_front_calf_friction_fit": {
+            "tau_coulomb_nm": 3.374,
+            "b_viscous_nm_s_rad": -5.964,
+            "static_bias_nm": 2.219
+          },
+          "kd_by_kp": {
+            "28": 1.2,
+            "35": 1.5,
+            "42": 1.5
+          },
+          "friction_sweep_kd": 1.0
+        },
+        "note": "实际工况观测和按段统计。标记为 fit 的表观摩擦为拟合。悬空模型未通过落地验证。"
+      },
+      "jump_telemetry": {
+        "kind": "measured_summary",
+        "sources": [
+          "jump_215256",
+          "jump_215423",
+          "jump_221041",
+          "jump_221231",
+          "jump_221658",
+          "jump_221729",
+          "body_readout",
+          "contract"
+        ],
+        "use": "verify_only",
+        "production_enabled": false,
+        "values": {
+          "jump_215256": {
+            "rows": 1585,
+            "soc_pct": [
+              87.0,
+              87.0
+            ],
+            "pack_voltage_range_v": [
+              31.02,
+              32.498
+            ],
+            "peak_abs_joint_speed_rad_s": [
+              6.8984323,
+              6.7356601,
+              4.6622553,
+              4.1041799,
+              20.0287075,
+              20.6487904,
+              11.9094849,
+              12.61483,
+              23.6716995,
+              24.2944794,
+              22.6323853,
+              22.2482033
+            ],
+            "peak_abs_tau_est_nm": [
+              7.545176,
+              7.4462228,
+              13.8534374,
+              11.4290867,
+              27.1626339,
+              27.954258,
+              23.0066013,
+              21.8933792,
+              52.2513733,
+              51.2556572,
+              52.0617142,
+              51.3030739
+            ],
+            "peak_sum12_abs_tau_est_nm": 307.905,
+            "motor_temp_range_c": [
+              27.0,
+              42.0
+            ]
+          },
+          "jump_215423": {
+            "rows": 629,
+            "soc_pct": [
+              87.0,
+              87.0
+            ],
+            "pack_voltage_range_v": [
+              31.651,
+              32.671
+            ],
+            "peak_abs_joint_speed_rad_s": [
+              6.0458169,
+              6.0419416,
+              4.9102888,
+              6.0574436,
+              15.4594641,
+              15.490469,
+              12.5179415,
+              12.087759,
+              24.8606415,
+              24.0740795,
+              23.1904602,
+              24.0659924
+            ],
+            "peak_abs_tau_est_nm": [
+              7.4462228,
+              9.0789499,
+              7.545176,
+              8.0399418,
+              26.7668209,
+              26.6678677,
+              17.7126102,
+              23.6992741,
+              45.1391182,
+              51.0659981,
+              35.2767906,
+              47.4624557
+            ],
+            "peak_sum12_abs_tau_est_nm": 262.2031,
+            "motor_temp_range_c": [
+              27.0,
+              42.0
+            ]
+          },
+          "jump_221041": {
+            "rows": 1477,
+            "soc_pct": [
+              94.0,
+              95.0
+            ],
+            "pack_voltage_range_v": [
+              31.473,
+              32.896
+            ],
+            "peak_abs_joint_speed_rad_s": [
+              5.8636675,
+              6.0303154,
+              3.9607852,
+              7.7471724,
+              20.0790901,
+              20.1062164,
+              11.9094849,
+              11.3901644,
+              24.8444672,
+              24.8242455,
+              22.013649,
+              23.6049728
+            ],
+            "peak_abs_tau_est_nm": [
+              7.9657269,
+              9.1531639,
+              8.5347071,
+              8.8563051,
+              27.3605404,
+              28.1026878,
+              19.3700752,
+              19.5679817,
+              45.1391182,
+              53.0574303,
+              38.1216927,
+              49.3116417
+            ],
+            "peak_sum12_abs_tau_est_nm": 266.2128,
+            "motor_temp_range_c": [
+              25.0,
+              35.0
+            ]
+          },
+          "jump_221231": {
+            "rows": 1280,
+            "soc_pct": [
+              94.0,
+              94.0
+            ],
+            "pack_voltage_range_v": [
+              31.876,
+              32.828
+            ],
+            "peak_abs_joint_speed_rad_s": [
+              5.4179821,
+              5.2862148,
+              5.1079402,
+              4.9141641,
+              23.0787449,
+              23.5050507,
+              12.8124819,
+              11.9133596,
+              23.7141628,
+              23.127779,
+              23.3461552,
+              23.7788677
+            ],
+            "peak_abs_tau_est_nm": [
+              7.1988401,
+              5.3434687,
+              6.9019809,
+              7.2730551,
+              28.275856,
+              26.618391,
+              17.6631336,
+              18.1331615,
+              50.2599411,
+              51.6823959,
+              36.3673363,
+              35.9406013
+            ],
+            "peak_sum12_abs_tau_est_nm": 263.9286,
+            "motor_temp_range_c": [
+              27.0,
+              37.0
+            ]
+          },
+          "jump_221658": {
+            "rows": 1390,
+            "soc_pct": [
+              93.0,
+              93.0
+            ],
+            "pack_voltage_range_v": [
+              32.442,
+              32.746
+            ],
+            "peak_abs_joint_speed_rad_s": [
+              6.2047138,
+              6.6348968,
+              6.5961413,
+              5.4451108,
+              23.4352932,
+              22.7609501,
+              12.1962738,
+              12.2505312,
+              23.740448,
+              24.4319763,
+              23.968935,
+              22.6323853
+            ],
+            "peak_abs_tau_est_nm": [
+              7.9162502,
+              6.6545978,
+              8.9552584,
+              8.2625866,
+              27.8058281,
+              26.7173443,
+              15.6593323,
+              16.3272667,
+              51.9194679,
+              50.2599411,
+              34.7078094,
+              38.1216927
+            ],
+            "peak_sum12_abs_tau_est_nm": 262.4587,
+            "motor_temp_range_c": [
+              27.0,
+              36.0
+            ]
+          },
+          "jump_221729": {
+            "rows": 1551,
+            "soc_pct": [
+              93.0,
+              93.0
+            ],
+            "pack_voltage_range_v": [
+              29.485,
+              32.722
+            ],
+            "peak_abs_joint_speed_rad_s": [
+              6.6969056,
+              6.4798756,
+              6.2628465,
+              6.1310787,
+              23.6174431,
+              25.3187962,
+              12.5799503,
+              11.9714928,
+              23.5443134,
+              22.4463596,
+              22.7193317,
+              23.1479988
+            ],
+            "peak_abs_tau_est_nm": [
+              7.1741018,
+              5.9866643,
+              7.025672,
+              7.545176,
+              27.9789963,
+              27.1873722,
+              14.768754,
+              15.0161371,
+              51.6823959,
+              51.6349792,
+              35.1345444,
+              34.8500557
+            ],
+            "peak_sum12_abs_tau_est_nm": 256.8617,
+            "motor_temp_range_c": [
+              28.0,
+              37.0
+            ]
+          }
+        },
+        "note": "真实跳跃日志的采样峰值，只反映对应工况。电池电流采集代码采用量级猜测换算，不作为限流证据。电池电压也不等同于臂端电压。 按整文件记录计算，含起跳以外的阶段。"
+      },
+      "arm_fit": {
+        "kind": "fitted_or_assumed",
+        "sources": [
+          "fit",
+          "arm_212902_data",
+          "replay_code"
+        ],
+        "use": "isolated_comparison",
+        "production_enabled": false,
+        "values": {
+          "parameters": {
+            "tau_comm_s": 0.006,
+            "dq_max_rad_s": [
+              2.3875,
+              2.4799999999999995,
+              2.9875000000000003,
+              3.6,
+              3.6999999999999993,
+              3.6
+            ],
+            "ddq_max_rad_s2": [
+              95.0,
+              81.5,
+              95.0,
+              35.0,
+              48.75,
+              35.0
+            ],
+            "t_track_s": [
+              0.008,
+              0.026100000000000005,
+              0.032,
+              0.035,
+              0.068,
+              0.035
+            ],
+            "speed_pct_scale": 1.0,
+            "kp_eq": [
+              260.0,
+              52.25,
+              260.0,
+              28.0,
+              91.25,
+              18.0
+            ],
+            "kd_eq": [
+              6.460000000000001,
+              5.049999999999999,
+              8.45,
+              1.4,
+              3.9750000000000005,
+              0.9
+            ],
+            "viscous_b": [
+              0.14,
+              0.18,
+              0.15,
+              0.08,
+              0.06,
+              0.05
+            ],
+            "coulomb_tau_nm": [
+              0.3,
+              0.45,
+              0.35,
+              0.15,
+              0.12,
+              0.1
+            ],
+            "coulomb_omega0": 0.08,
+            "tau_max_nm": [
+              30.0,
+              32.0,
+              25.0,
+              12.0,
+              12.0,
+              8.0
+            ],
+            "j_eff_kgm2": [
+              0.08,
+              0.12,
+              0.07,
+              0.015,
+              0.015,
+              0.008
+            ],
+            "cmd_deadtime_s": 0.05159999999999999,
+            "source_sysid": "real_robot_20261208_0xAD_streaming_v2"
+          },
+          "fitted_trajectory_axes": [
+            1,
+            2,
+            3,
+            5
+          ],
+          "inadequate_excitation_axes": [
+            4,
+            6
+          ],
+          "holdout_stream": {
+            "num_windows": 3,
+            "joint_rmse_deg": 1.61,
+            "sweet_spot_rmse_500ms_mm": 42.08,
+            "face_normal_rmse_500ms_deg": 4.05,
+            "timing_lag_mae_ms": 10.0,
+            "per_variant": {
+              "V6f_stage10a_4joint_0xAD_smooth240ms": {
+                "pos_rmse_mm": 40.2,
+                "lag_err_ms": 0.0
+              },
+              "V6g_stage10a_4joint_0xAD_smooth160ms": {
+                "pos_rmse_mm": 50.0,
+                "lag_err_ms": 20.0
+              },
+              "V6i_stage10b_oblique_0xAD_smooth200ms": {
+                "pos_rmse_mm": 34.5,
+                "lag_err_ms": 10.0
+              }
+            }
+          },
+          "holdout_all": {
+            "num_windows": 4,
+            "joint_rmse_deg": 2.25,
+            "sweet_spot_rmse_500ms_mm": 63.53,
+            "face_normal_rmse_500ms_deg": 5.87,
+            "timing_lag_mae_ms": 22.5,
+            "per_variant": {
+              "V6f_stage10a_4joint_0xAD_smooth240ms": {
+                "pos_rmse_mm": 48.7,
+                "lag_err_ms": 10.0
+              },
+              "V6g_stage10a_4joint_0xAD_smooth160ms": {
+                "pos_rmse_mm": 30.1,
+                "lag_err_ms": 20.0
+              },
+              "V6h_stage10a_4joint_0xAD_oneshot": {
+                "pos_rmse_mm": 109.3,
+                "lag_err_ms": 60.0
+              },
+              "V6i_stage10b_oblique_0xAD_smooth200ms": {
+                "pos_rmse_mm": 30.5,
+                "lag_err_ms": 0.0
+              }
+            }
+          }
+        },
+        "note": "仅激励轴的轨迹模型可对照。未充分激励的值、力矩上界、惯量、摩擦等不得当成独立实测。留出窗拍面误差来自运动学推算。"
+      },
+      "leg_fit": {
+        "kind": "fitted_or_assumed",
+        "sources": [
+          "fit",
+          "leg_suspended_rep",
+          "leg_runner"
+        ],
+        "use": "isolated_comparison",
+        "production_enabled": false,
+        "values": {
+          "parameters": {
+            "tau_delay_s": 0.013,
+            "t_lag_s": 0.01,
+            "coulomb_tau_nm": 0.97,
+            "coulomb_omega0": 0.12,
+            "viscous_b_nm_s_rad": 0.038,
+            "rotor_armature_kgm2": 0.015,
+            "source_sysid": "real_robot_20261208_6c1_suspended_1p10ms_rmse"
+          },
+          "fit_metrics": {
+            "lag_rmse_ms_12seg": 1.1,
+            "gain_rmse_12seg": 0.0258
+          }
+        },
+        "note": "悬空拟合。仅对照，转子惯量另须排查叠加。"
+      },
+      "static_fit": {
+        "kind": "fitted_or_assumed",
+        "sources": [
+          "fit",
+          "static_postures_rep",
+          "replay"
+        ],
+        "use": "isolated_comparison",
+        "production_enabled": false,
+        "values": {
+          "candidate": {
+            "source": "20261208_213415_test_eng6b_static_live",
+            "leg_encoder_sigma_rad": 0.00032,
+            "arm_encoder_sigma_rad": 0.0,
+            "imu_gyro_sigma_rad_s": 0.0072,
+            "imu_gyro_t_corr_s": 0.006,
+            "level_body_com_front_rear_pct": [
+              48.5,
+              51.5
+            ],
+            "inverted_pendulum_slope_pct_per_sin_pitch": -57.9,
+            "robot_calibrated_mass_kg": 21.485,
+            "mount_plate_weighed_kg": 0.6
+          },
+          "observed_vs_model": {
+            "measured_3posture_mean": {
+              "gyro_std_rad_s": 0.007,
+              "gyro_lag1_rho_100hz": 0.0489,
+              "leg_enc_std_rad": 0.000201,
+              "arm_enc_std_rad": 0.0
+            },
+            "overlay_sim_100hz": {
+              "gyro_std_rad_s": 0.00724,
+              "gyro_lag1_rho_100hz": 0.191,
+              "leg_enc_std_rad": 0.00032,
+              "arm_enc_std_rad": 0.0
+            },
+            "rel_err_gyro_std": 0.0344,
+            "pass": true
+          }
+        },
+        "note": "候选值并非三姿均值。陀螺幅度相近，时序相关和腿编码器仍不一致。"
+      },
+      "replay_checks": {
+        "kind": "offline_validation",
+        "sources": [
+          "replay",
+          "replay_code",
+          "leg_runner"
+        ],
+        "use": "verify_only",
+        "production_enabled": false,
+        "values": {
+          "arm_rmse_deg": 1.9,
+          "arm_trials": [
+            5,
+            6,
+            7,
+            8,
+            14,
+            15,
+            16,
+            17
+          ],
+          "go2_fl_calf_suspended_mean_rmse_deg": 0.63925,
+          "leg_segments": 12,
+          "gyro_std_relative_error": 0.0344,
+          "leg_torque_clamp_nm": 35
+        },
+        "note": "同日 CPU 信号回放。未验证落地、真实击球、GPU 训练收益或安全部署。"
+      },
+      "inspect_locally": {
+        "kind": "pending_local",
+        "sources": [
+          "contract",
+          "mass",
+          "test_summary",
+          "go2_manual",
+          "arm_api",
+          "LowState"
+        ],
+        "use": "blocked",
+        "production_enabled": false,
+        "values": {
+          "dock_sku": null,
+          "installed_ram_gb": null,
+          "bms_firmware": null,
+          "battery_label_capacity_mah": null,
+          "dc_dc_part_number": null,
+          "actual_arm_supply_pickoff": null,
+          "installed_fuse_and_harness": null,
+          "dc_dc_label_rated_a": null,
+          "arm_rail_current_waveform_a": null,
+          "j4_j6_loaded_response": null,
+          "go2_board_revision": null,
+          "arm_motor_revision": null,
+          "supply_path": [
+            "Go2 pack / rear port or separate power source (unverified)",
+            "24 V DC-DC (project record)",
+            "PiPER arm input"
+          ],
+          "live_probe_performed": false
+        },
+        "note": "先用铭牌、接线、官方接口和已有日志核查。整臂支路同步测量及 J4/J6 带载动态需后续独立验证。"
+      },
+      "application_curves": {
+        "kind": "pending_vendor",
+        "sources": [
+          "arm_manual",
+          "go2_product",
+          "go2_manual",
+          "arm_api",
+          "BmsState"
+        ],
+        "use": "blocked",
+        "production_enabled": false,
+        "values": {
+          "piper_loaded_torque_speed_duration_temperature": null,
+          "go2_joint_torque_speed_duration_temperature": null,
+          "arm_24v_peak_duration_regen": null,
+          "go2_bms_discharge_trip_delay_vs_soc_temp": null,
+          "rear_port_peak_duration_shared_derating": null,
+          "converter_transient_derating_if_datasheet_missing": null
+        },
+        "note": "在已核公开资料中未找到与本机可直接匹配的动态曲线。先核对实装料号及资料，有曲线则不再询问。"
+      }
+    },
+    "conflicts": [
+      {
+        "topic": "arm_range_and_peak",
+        "records": [
+          "piper_product",
+          "piper_sdk",
+          "piper_urdf",
+          "legacy_piper_urdf",
+          "firmware_readback",
+          "arm_212902_groups",
+          "R9_reference"
+        ],
+        "resolution": "手册、软件限位、模型、回读和实测峰值并非同一物理量。J3/J5 观测短时超手册值，J6 不同模型行程与速度不一。原限值不动。"
+      },
+      {
+        "topic": "acceleration_readback",
+        "records": [
+          "piper_sdk",
+          "firmware_readback",
+          "arm_fit"
+        ],
+        "resolution": "旧记录 0.5，新解析 5.0 rad/s²。保留原码，J1 待核，不以回读或拟合放宽限制。"
+      },
+      {
+        "topic": "electrical_domains",
+        "records": [
+          "piper_input",
+          "arm_212902_groups",
+          "rear_port_and_dock",
+          "jump_telemetry",
+          "R9_reference"
+        ],
+        "resolution": "驱动反馈 22–26 V，和手册下界有差异。非标电源能力、24 V 臂电流代理、相电流、背口与电池包分开。没有把 10 A 用作新阈值。"
+      },
+      {
+        "topic": "leg_effort",
+        "records": [
+          "go2_urdf",
+          "R9_reference",
+          "leg_fit",
+          "leg_grounded"
+        ],
+        "resolution": "模型小腿 45.43 N·m，R9 和对照上限 35 N·m。原保护只适用于其既有仿真路径。"
+      },
+      {
+        "topic": "battery_and_dock_variants",
+        "records": [
+          "go2_edu",
+          "go2_standard_pack_reference",
+          "rear_port_and_dock",
+          "dock_and_tool_model",
+          "inspect_locally"
+        ],
+        "resolution": "不套用通用电机、其他机械臂或不同电池和载板。待铭牌和接线匹配。"
+      },
+      {
+        "topic": "mass",
+        "records": [
+          "mount",
+          "dock_and_tool_model",
+          "static_postures"
+        ],
+        "resolution": "21.485 kg 是模型合计。0.600 kg 安装总成已经计入，不重复叠加。"
+      },
+      {
+        "topic": "noise_and_delay",
+        "records": [
+          "can_probe",
+          "static_postures",
+          "static_fit",
+          "leg_fit",
+          "arm_fit"
+        ],
+        "resolution": "静态噪声和响应拟合只做隔离对照。帧间隔不等于关节跟随时延。"
+      },
+      {
+        "topic": "jump_signals",
+        "records": [
+          "jump_telemetry",
+          "go2_urdf",
+          "R9_reference"
+        ],
+        "resolution": "整文件峰值含姿态切换和落地，tau_est 与 dq 可能短时超过 URDF 值，不能据此提高持续力矩与速度，亦不能把全程峰值当成起跳阶段峰值。"
+      }
+    ],
+    "eligibility": {
+      "in_place_override_fields": [],
+      "comparison_config_only": {
+        "static_sensor_noise.gyro_sigma_rad_s": "obs_noise.base_ang_vel_std",
+        "static_sensor_noise.leg_encoder_sigma_rad": "obs_noise.joint_pos_std (shared field)",
+        "go2_leg_actuator.coulomb_tau_nm": "domain_rand.leg_coulomb_nm_range",
+        "go2_leg_actuator.viscous_b_nm_s_rad": "domain_rand.leg_viscous_nms_range"
+      },
+      "standalone_replay_only": {
+        "piper_pos_servo_0xAD": [
+          "cmd_deadtime_s",
+          "t_track_s",
+          "dq_max_rad_s",
+          "ddq_max_rad_s2"
+        ],
+        "go2_leg_actuator": [
+          "tau_delay_s",
+          "t_lag_s",
+          "coulomb_tau_nm",
+          "viscous_b_nm_s_rad",
+          "coulomb_omega0_rad_s",
+          "rotor_armature_kgm2"
+        ],
+        "static_sensor_noise": [
+          "gyro_sigma_rad_s",
+          "gyro_t_corr_s"
+        ]
+      },
+      "warning": "原副本路径会关闭随机动作延迟和臂摩擦。单独加载副本不会把 CPU 执行器接到 GPU 子步。未验证项不准晋升。"
+    }
+  }
+}

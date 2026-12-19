@@ -1,0 +1,110 @@
+{
+  "schema": "eth-normal-hit-t02-causes-v1",
+  "disclaimer": "Triggering bits record the native termination predicate satisfied at the sampled tick, NOT inferred root biomechanical instability causes. Batch size (8 envs) and RNG streams differ from historical 512-env runs; do NOT claim reproduction or elimination of 76/512.",
+  "total_events_including_trunc": 1,
+  "total_term_events": 1,
+  "first_term_per_env": {
+    "count": 1,
+    "first_cause_combination_table": {
+      "bit2_roll": 1
+    },
+    "exact_simultaneous_bit_combination_table": {
+      "bit2_roll": 1
+    },
+    "multi_label_co_cause_table": {
+      "bit2_roll": 1
+    },
+    "contacting_ground_parts_table": {},
+    "buckets": {
+      "by_slot_1based": {
+        "4": 1
+      },
+      "by_phase": {
+        "reposition": 1
+      },
+      "by_post_jump_type": {
+        "inferred_post_jump": 1
+      },
+      "by_base_speed": {
+        ">=1.0_mps": 1
+      },
+      "by_yaw_abs_deg": {
+        ">=30_deg": 1
+      },
+      "by_target_displacement_m": {
+        ">=1.2_m": 1
+      },
+      "by_time_to_hit_s": {
+        ">=0.8_s": 1
+      }
+    }
+  },
+  "all_term_events": {
+    "count": 1,
+    "first_cause_combination_table": {
+      "bit2_roll": 1
+    },
+    "exact_simultaneous_bit_combination_table": {
+      "bit2_roll": 1
+    },
+    "multi_label_co_cause_table": {
+      "bit2_roll": 1
+    },
+    "contacting_ground_parts_table": {},
+    "buckets": {
+      "by_slot_1based": {
+        "4": 1
+      },
+      "by_phase": {
+        "reposition": 1
+      },
+      "by_post_jump_type": {
+        "inferred_post_jump": 1
+      },
+      "by_base_speed": {
+        ">=1.0_mps": 1
+      },
+      "by_yaw_abs_deg": {
+        ">=30_deg": 1
+      },
+      "by_target_displacement_m": {
+        ">=1.2_m": 1
+      },
+      "by_time_to_hit_s": {
+        ">=0.8_s": 1
+      }
+    }
+  },
+  "body_ground_only_0p5s_analysis": {
+    "count": 0,
+    "status": "INSUFFICIENT_EVIDENCE_ZERO_BODY_ONLY_EVENTS",
+    "events": []
+  },
+  "paired_stable_comparison": {
+    "status": "PAIRED_BY_SLOT_AND_POST_JUMP_TYPE",
+    "pairs": [
+      {
+        "event_id": "ETH-20261215-T02-v2-E0001-env4-ep0-t661",
+        "event_slot_1based": 4,
+        "event_post_jump_type": "inferred_post_jump",
+        "event_max_abs_roll_deg": -48.10495376586914,
+        "event_max_abs_pitch_deg": 1.9924755096435547,
+        "event_body_force_n": 0.0,
+        "matched_stable_controls_count": 5,
+        "stable_control_sample": {
+          "env_id": 7,
+          "episode_id": 0,
+          "global_tick": 735,
+          "slot_idx_1based": 4,
+          "post_jump_type": "inferred_post_jump",
+          "roll_deg": 7.139282703399658,
+          "pitch_deg": -2.0952835083007812,
+          "root_z_m": 0.3514987528324127,
+          "body_force_n": 0.0,
+          "base_speed_mps": 0.7412517070770264,
+          "legal_return": true
+        }
+      }
+    ]
+  }
+}

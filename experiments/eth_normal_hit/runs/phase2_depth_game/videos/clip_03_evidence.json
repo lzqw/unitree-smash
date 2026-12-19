@@ -1,0 +1,79 @@
+{
+  "clip_id": "clip_03",
+  "simulation_only": true,
+  "disclaimer": "纯仿真回放，非实机",
+  "mode": "dual_dog_l4_multi_shot_rally",
+  "policies": {
+    "normal_hit": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/R8/r8_leg_only_v7/best_s3.pt",
+    "m_phys": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/m_phys_calibrated_v4/m_phys_calibrated_v4.pt",
+    "router_a": "d2_mcts",
+    "router_b": "ground_only"
+  },
+  "robot_usd": "/home/autodrive/LZQW/experiments/eth_normal_hit/assets/Go2_Piper_measured_calibrated.usda",
+  "physics_dt_s": 0.001,
+  "capture_json": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/raw_captures/capture_dualdog_l4.json",
+  "trajectory_npz": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/raw_captures/dualdog_l4_lane02_3shots.npz",
+  "shots": 3,
+  "winner": "A",
+  "end_reason": "winner_a_in_b",
+  "fall": false,
+  "hit_events": [
+    {
+      "shot": 1,
+      "hitter": "A",
+      "t": 1.19,
+      "speed": 4.73,
+      "zone": "sharp_diag_left",
+      "xyz": [
+        0.472,
+        0.258,
+        1.118
+      ]
+    },
+    {
+      "shot": 2,
+      "hitter": "B",
+      "t": 1.9,
+      "speed": 4.27,
+      "zone": "deep_center",
+      "xyz": [
+        1.875,
+        0.819,
+        1.083
+      ]
+    },
+    {
+      "shot": 3,
+      "hitter": "A",
+      "t": 2.55,
+      "speed": 4.47,
+      "zone": "front_drop_right",
+      "xyz": [
+        1.01,
+        -0.028,
+        1.132
+      ]
+    }
+  ],
+  "electrical_safety": {
+    "max_nh_arm_a": 7.358,
+    "max_nh_leg_a": 35.831,
+    "max_sum12_nm": 100.708,
+    "nh_arm_gt8p5_ms": 0.0,
+    "nh_leg_gt42_ms": 0.0
+  },
+  "screenshots": [
+    {
+      "clip": 3,
+      "label": "rally_shot_a",
+      "sim_t_s": 1.23,
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/clip_03_keyframe_rally_a.png"
+    },
+    {
+      "clip": 3,
+      "label": "rally_shot_b",
+      "sim_t_s": 1.94,
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/clip_03_keyframe_rally_b.png"
+    }
+  ]
+}

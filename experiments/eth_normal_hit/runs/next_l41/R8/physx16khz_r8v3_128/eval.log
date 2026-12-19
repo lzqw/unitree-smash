@@ -1,0 +1,76 @@
+[INFO][AppLauncher]: Using device: cuda:0
+[INFO][AppLauncher]: Loading experience file: /home/autodrive/Isaac/IsaacLab/apps/isaaclab.python.headless.kit
+[INFO]: Base environment:
+	Environment device    : cuda:0
+	Environment seed      : None
+	Physics step-size     : 6.25e-05
+	Rendering step-size   : 0.01
+	Environment step-size : 0.01
+[INFO]: Time taken for scene creation : 1.138402 seconds
+[INFO]: Scene manager:  <class InteractiveScene>
+	Number of environments: 128
+	Environment spacing   : 16.0
+	Source prim name      : /World/envs/env_0
+	Global prim paths     : ['/World/Ground']
+	Replicate physics     : True
+[INFO]: Starting the simulation. This may take a few seconds. Please wait...
+[INFO]: Time taken for simulation start : 0.731405 seconds
+[INFO]: Completed setting up the environment...
+[PHYSX16K] step= 50/460 t=0.50s elap=58.1s launched=128/128 in_play=128 str_hit=0 cross=0 legal=0
+[PHYSX16K] step=100/460 t=1.00s elap=127.6s launched=128/128 in_play=128 str_hit=0 cross=0 legal=0
+[PHYSX16K] step=150/460 t=1.50s elap=197.9s launched=128/128 in_play=128 str_hit=6 cross=0 legal=0
+[PHYSX16K] step=200/460 t=2.00s elap=265.2s launched=128/128 in_play=124 str_hit=125 cross=27 legal=0
+[PHYSX16K] step=250/460 t=2.50s elap=322.9s launched=128/128 in_play=112 str_hit=128 cross=112 legal=2
+[PHYSX16K] step=300/460 t=3.00s elap=380.1s launched=128/128 in_play=15 str_hit=128 cross=113 legal=98
+[PHYSX16K] Early exit at step=317 (all 128 rallies resolved)
+[ETH MOCAP EVAL DONE] Wrote /home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/R8/physx16khz_r8v3_128/m_phys_records_physx16khz.jsonl (128 records)
+[ETH MOCAP EVAL DONE] Wrote /home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/R8/physx16khz_r8v3_128/eval_physx16khz.json
+{
+  "mode": "physx16khz",
+  "checkpoint": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/R8/r8_stability_v3/best_s3.pt",
+  "robot_usd": "/home/autodrive/LZQW/experiments/eth_normal_hit/assets/Go2_Piper_measured_calibrated.usda",
+  "num_serves": 128,
+  "string_hit_rate": 1.0,
+  "crossed_net_rate": 0.8828,
+  "landed_legal_court_rate": 0.8828,
+  "landed_target_box_rate": 0.7344,
+  "tactical_zone_hit_rate": 0.4453,
+  "tactical_zone_hit_given_legal": 0.5044,
+  "by_tactical_zone": {
+    "deep_left": {
+      "n_serves": 32,
+      "string_hit_rate": 1.0,
+      "legal_return_rate": 0.9062,
+      "zone_hit_given_legal": 0.4138
+    },
+    "deep_center": {
+      "n_serves": 32,
+      "string_hit_rate": 1.0,
+      "legal_return_rate": 0.9062,
+      "zone_hit_given_legal": 0.6207
+    },
+    "deep_right": {
+      "n_serves": 32,
+      "string_hit_rate": 1.0,
+      "legal_return_rate": 0.9062,
+      "zone_hit_given_legal": 0.5517
+    },
+    "front_drop": {
+      "n_serves": 32,
+      "string_hit_rate": 1.0,
+      "legal_return_rate": 0.8125,
+      "zone_hit_given_legal": 0.4231
+    }
+  },
+  "fault_breakdown": {
+    "legal_return": 113,
+    "net_or_short": 15
+  },
+  "robot_net_faults": 0,
+  "body_ground_falls": 0,
+  "bms_violations": 0,
+  "max_sum12_tau_nm": 129.11,
+  "mean_outgoing_speed_mps": 6.236,
+  "sweep_misses": 0,
+  "sweep_unresolved": 0
+}

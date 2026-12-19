@@ -1,0 +1,345 @@
+{
+  "dataset_counts": {
+    "normal_hit_physx": 504,
+    "jump_smash_16khz": 600,
+    "counterfactual_ood_probes": 220
+  },
+  "phase0": {
+    "n_samples": 1324,
+    "gmm_skills_fitted": 2,
+    "p_nat_ce_loss": 0.9643,
+    "m_phys_loss": 0.7587
+  },
+  "stage1_cql": {
+    "stage": 1.0,
+    "td_loss": 0.0937,
+    "cql_gap": 1.7913
+  },
+  "stage2_history": [
+    {
+      "iter": 1.0,
+      "win_rate": 0.6429,
+      "smash_usage": 0.3043,
+      "pol_loss": 1.2469,
+      "val_loss": 1.1414,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 2.0,
+      "win_rate": 0.75,
+      "smash_usage": 0.3333,
+      "pol_loss": 1.0029,
+      "val_loss": 0.8582,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 3.0,
+      "win_rate": 0.6786,
+      "smash_usage": 0.325,
+      "pol_loss": 0.9096,
+      "val_loss": 0.8175,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 4.0,
+      "win_rate": 0.6786,
+      "smash_usage": 0.2642,
+      "pol_loss": 0.8956,
+      "val_loss": 0.764,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 5.0,
+      "win_rate": 0.8929,
+      "smash_usage": 0.1818,
+      "pol_loss": 0.9205,
+      "val_loss": 0.702,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 6.0,
+      "win_rate": 0.6786,
+      "smash_usage": 0.2273,
+      "pol_loss": 0.9652,
+      "val_loss": 0.6748,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 7.0,
+      "win_rate": 0.6429,
+      "smash_usage": 0.3913,
+      "pol_loss": 0.8882,
+      "val_loss": 0.7477,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 8.0,
+      "win_rate": 0.6429,
+      "smash_usage": 0.2766,
+      "pol_loss": 0.9214,
+      "val_loss": 0.7263,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 9.0,
+      "win_rate": 0.8571,
+      "smash_usage": 0.2041,
+      "pol_loss": 0.9083,
+      "val_loss": 0.652,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 10.0,
+      "win_rate": 0.5714,
+      "smash_usage": 0.15,
+      "pol_loss": 0.8733,
+      "val_loss": 0.6679,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 11.0,
+      "win_rate": 0.7143,
+      "smash_usage": 0.2115,
+      "pol_loss": 0.8787,
+      "val_loss": 0.6444,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 12.0,
+      "win_rate": 0.6786,
+      "smash_usage": 0.3396,
+      "pol_loss": 0.8544,
+      "val_loss": 0.6067,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 13.0,
+      "win_rate": 0.8214,
+      "smash_usage": 0.2391,
+      "pol_loss": 0.8483,
+      "val_loss": 0.5856,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 14.0,
+      "win_rate": 0.7143,
+      "smash_usage": 0.1912,
+      "pol_loss": 0.8293,
+      "val_loss": 0.5918,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 15.0,
+      "win_rate": 0.6429,
+      "smash_usage": 0.3023,
+      "pol_loss": 0.8243,
+      "val_loss": 0.5658,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 16.0,
+      "win_rate": 0.6071,
+      "smash_usage": 0.2917,
+      "pol_loss": 0.8213,
+      "val_loss": 0.5679,
+      "regrounded_samples": 0.0
+    }
+  ],
+  "stage3_history": [
+    {
+      "iter": 1.0,
+      "win_rate": 0.6786,
+      "smash_usage": 0.2885,
+      "pol_loss": 1.1544,
+      "val_loss": 0.9466,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 2.0,
+      "win_rate": 0.8214,
+      "smash_usage": 0.3043,
+      "pol_loss": 1.0397,
+      "val_loss": 0.7893,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 3.0,
+      "win_rate": 0.75,
+      "smash_usage": 0.3488,
+      "pol_loss": 0.9921,
+      "val_loss": 0.6825,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 4.0,
+      "win_rate": 0.6071,
+      "smash_usage": 0.1667,
+      "pol_loss": 0.9589,
+      "val_loss": 0.8077,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 5.0,
+      "win_rate": 0.7857,
+      "smash_usage": 0.1724,
+      "pol_loss": 0.9238,
+      "val_loss": 0.7763,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 6.0,
+      "win_rate": 0.7143,
+      "smash_usage": 0.3556,
+      "pol_loss": 0.8889,
+      "val_loss": 0.7549,
+      "regrounded_samples": 1356.0
+    },
+    {
+      "iter": 7.0,
+      "win_rate": 0.6071,
+      "smash_usage": 0.3922,
+      "pol_loss": 0.8619,
+      "val_loss": 0.8091,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 8.0,
+      "win_rate": 0.7857,
+      "smash_usage": 0.1818,
+      "pol_loss": 0.8519,
+      "val_loss": 0.7714,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 9.0,
+      "win_rate": 0.6429,
+      "smash_usage": 0.2632,
+      "pol_loss": 0.8276,
+      "val_loss": 0.7691,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 10.0,
+      "win_rate": 0.7857,
+      "smash_usage": 0.3,
+      "pol_loss": 0.8173,
+      "val_loss": 0.7428,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 11.0,
+      "win_rate": 0.75,
+      "smash_usage": 0.3051,
+      "pol_loss": 0.7977,
+      "val_loss": 0.7267,
+      "regrounded_samples": 0.0
+    },
+    {
+      "iter": 12.0,
+      "win_rate": 0.7143,
+      "smash_usage": 0.2889,
+      "pol_loss": 0.78,
+      "val_loss": 0.7183,
+      "regrounded_samples": 1356.0
+    }
+  ],
+  "table3_benchmark": {
+    "ETH_Ground_Only": {
+      "method": "ETH Ground-Only",
+      "num_rallies": 300,
+      "rally_win_rate_pct": 20.67,
+      "forced_opp_miss_olp_pct": 20.67,
+      "unforced_error_rate_pct": 24.33,
+      "fall_or_barrier_viol_pct": 1.33,
+      "jump_smash_usage_pct": 0.0,
+      "avg_rally_shots_ac": 2.83,
+      "mean_transition_cost": 0.1153,
+      "mean_decision_latency_ms": 0.0
+    },
+    "Height_Threshold_FSM": {
+      "method": "Height-Threshold FSM",
+      "num_rallies": 300,
+      "rally_win_rate_pct": 42.33,
+      "forced_opp_miss_olp_pct": 42.33,
+      "unforced_error_rate_pct": 46.33,
+      "fall_or_barrier_viol_pct": 6.67,
+      "jump_smash_usage_pct": 64.21,
+      "avg_rally_shots_ac": 1.54,
+      "mean_transition_cost": 0.2858,
+      "mean_decision_latency_ms": 0.009
+    },
+    "Myopic_Bandit_Greedy": {
+      "method": "Myopic Bandit Greedy",
+      "num_rallies": 300,
+      "rally_win_rate_pct": 35.0,
+      "forced_opp_miss_olp_pct": 35.0,
+      "unforced_error_rate_pct": 43.67,
+      "fall_or_barrier_viol_pct": 1.67,
+      "jump_smash_usage_pct": 0.33,
+      "avg_rally_shots_ac": 2.02,
+      "mean_transition_cost": 0.1405,
+      "mean_decision_latency_ms": 3.55
+    },
+    "One_Ply_Myopic_Attack": {
+      "method": "1-Ply Myopic Attack",
+      "num_rallies": 300,
+      "rally_win_rate_pct": 55.0,
+      "forced_opp_miss_olp_pct": 55.0,
+      "unforced_error_rate_pct": 43.67,
+      "fall_or_barrier_viol_pct": 3.33,
+      "jump_smash_usage_pct": 66.67,
+      "avg_rally_shots_ac": 1.29,
+      "mean_transition_cost": 0.2866,
+      "mean_decision_latency_ms": 3.85
+    },
+    "Offline_CQL_Only": {
+      "method": "Offline CQL Only",
+      "num_rallies": 300,
+      "rally_win_rate_pct": 64.33,
+      "forced_opp_miss_olp_pct": 64.33,
+      "unforced_error_rate_pct": 32.67,
+      "fall_or_barrier_viol_pct": 2.0,
+      "jump_smash_usage_pct": 39.2,
+      "avg_rally_shots_ac": 1.59,
+      "mean_transition_cost": 0.2266,
+      "mean_decision_latency_ms": 3.018
+    },
+    "Ours_wo_Stage1_CQL": {
+      "method": "Ours w/o Stage 1 (No CQL)",
+      "num_rallies": 300,
+      "rally_win_rate_pct": 57.0,
+      "forced_opp_miss_olp_pct": 57.0,
+      "unforced_error_rate_pct": 38.33,
+      "fall_or_barrier_viol_pct": 4.33,
+      "jump_smash_usage_pct": 60.93,
+      "avg_rally_shots_ac": 1.36,
+      "mean_transition_cost": 0.2727,
+      "mean_decision_latency_ms": 5.404
+    },
+    "Ours_Always_High_Style": {
+      "method": "Ours Always-High Style (No Stage 2 Decoupling)",
+      "num_rallies": 300,
+      "rally_win_rate_pct": 58.0,
+      "forced_opp_miss_olp_pct": 58.0,
+      "unforced_error_rate_pct": 18.0,
+      "fall_or_barrier_viol_pct": 2.0,
+      "jump_smash_usage_pct": 0.3,
+      "avg_rally_shots_ac": 2.23,
+      "mean_transition_cost": 0.1175,
+      "mean_decision_latency_ms": 5.742
+    },
+    "Ours_Full_Embodied_AlphaZero": {
+      "method": "Ours (Full Embodied AlphaZero)",
+      "num_rallies": 300,
+      "rally_win_rate_pct": 73.0,
+      "forced_opp_miss_olp_pct": 73.0,
+      "unforced_error_rate_pct": 23.0,
+      "fall_or_barrier_viol_pct": 1.33,
+      "jump_smash_usage_pct": 26.33,
+      "avg_rally_shots_ac": 1.7,
+      "mean_transition_cost": 0.1905,
+      "mean_decision_latency_ms": 5.731
+    }
+  },
+  "champion_bundle": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/champion_physx_real_L41/embodied_alphazero/embodied_alphazero_champion.pt"
+}

@@ -1,0 +1,259 @@
+{
+  "job_id": "ETH-20261215-T01-v1",
+  "runtime": {
+    "python": "3.11.17",
+    "torch": "2.7.0+cu128",
+    "numpy": "1.26.0",
+    "torch_num_threads": 1,
+    "cuda_visible_devices": "",
+    "parity_seed": 20261215,
+    "parity_batch": 32
+  },
+  "input_verification": {
+    "all_verified": true,
+    "verified_count": 6,
+    "files": {
+      "live_pt": {
+        "sha256": "3c33b0f53d286a0d5ac2b6b1642bc19b21b50c5cf32c8b6f7e7116f09d16e431",
+        "size_bytes": 8958119,
+        "hash_verified": true,
+        "symlink_free": true
+      },
+      "live_npz": {
+        "sha256": "644adf5ea4dd867e669a9c1e800958d5620105fb0fc2872b9531fa6cbb6a792a",
+        "size_bytes": 1038304,
+        "hash_verified": true,
+        "symlink_free": true
+      },
+      "resolved_config": {
+        "sha256": "ae9f7f1b356208f6570337c466b8f29af0e0909fab4e2c5d027e99d796dc0c41",
+        "size_bytes": 9884,
+        "hash_verified": true,
+        "symlink_free": true
+      },
+      "az_bundle": {
+        "sha256": "6bc1cc291ab9ff7591643f3a9da5361d5dfce8da4767e255ea7e0c5a0621049f",
+        "size_bytes": 1081109,
+        "hash_verified": true,
+        "symlink_free": true
+      },
+      "measured_weights": {
+        "sha256": "e90488ad5bd4cda3b042ecd91dd72b954b3fcd8166803b4470f6a0b84e75d2e3",
+        "size_bytes": 3259,
+        "hash_verified": true,
+        "symlink_free": true
+      },
+      "robot_usd": {
+        "sha256": "01a3d1f499b60a158d5799eedb695f7d90c72367b350030c40e5e02e035fe83d",
+        "size_bytes": 2698,
+        "hash_verified": true,
+        "symlink_free": true
+      }
+    }
+  },
+  "manifest_sha256": "c06614185d5d0aa711af8fbd0ff2cc8d96a83667c31d911f63f097e0368c21e5",
+  "parity": {
+    "seed": 20261215,
+    "obs_shape": [
+      32,
+      104
+    ],
+    "pt_act_shape": [
+      32,
+      18
+    ],
+    "npz_act_shape": [
+      32,
+      18
+    ],
+    "pt_q_des_shape": [
+      32,
+      18
+    ],
+    "npz_q_des_shape": [
+      32,
+      18
+    ],
+    "shapes_ok": true,
+    "finite_ok": true,
+    "tolerance": 1e-05,
+    "action_max_abs_diff": 5.066394805908203e-07,
+    "q_des_max_abs_diff": 7.152557373046875e-07,
+    "parity_passed": true
+  },
+  "action_max_abs_diff": 5.066394805908203e-07,
+  "q_des_max_abs_diff": 7.152557373046875e-07,
+  "parity_passed": true,
+  "rejection_tests": {
+    "passed_count": 5,
+    "total_count": 5,
+    "all_passed": true,
+    "cases": [
+      {
+        "name": "wrong_hash",
+        "rejected": true,
+        "passed": true,
+        "expected_code": "ERR_HASH_MISMATCH",
+        "actual_code": "ERR_HASH_MISMATCH",
+        "message": "NPZ source_sha256 ('0000000000000000000000000000000000000000000000000000000000000000') does not match LIVE PT sha256 ('3c33b0f53d286a0d5ac2b6b1642bc19b21b50c5cf32c8b6f7e7116f09d16e431')"
+      },
+      {
+        "name": "missing_physics_no_trusted_binding",
+        "rejected": true,
+        "passed": true,
+        "expected_code": "ERR_MISSING_PHYSICS_MODE_NO_TRUSTED_BINDING",
+        "actual_code": "ERR_MISSING_PHYSICS_MODE_NO_TRUSTED_BINDING",
+        "message": "Legacy NPZ lacks 'shuttle_physics_mode' and no trusted R7 sidecar binding was supplied; silent fallback to low-drag preset is forbidden."
+      },
+      {
+        "name": "legacy_low_drag_fallback",
+        "rejected": true,
+        "passed": true,
+        "expected_code": "ERR_LEGACY_LOW_DRAG_FALLBACK",
+        "actual_code": "ERR_LEGACY_LOW_DRAG_FALLBACK",
+        "message": "Forbidden shuttle_physics_mode='quadsmash_v2'; R7 contract strictly requires 'eth_real'."
+      },
+      {
+        "name": "speed_limit_conflict",
+        "rejected": true,
+        "passed": true,
+        "expected_code": "ERR_SPEED_LIMIT_CONFLICT",
+        "actual_code": "ERR_SPEED_LIMIT_CONFLICT",
+        "message": "Speed bounds conflict with R7 LIVE (-1.2, 3.8): binding=(-1.2, 3.8), runtime=(-0.8, 4.35)"
+      },
+      {
+        "name": "swapped_joint_order",
+        "rejected": true,
+        "passed": true,
+        "expected_code": "ERR_JOINT_ORDER_MISMATCH",
+        "actual_code": "ERR_JOINT_ORDER_MISMATCH",
+        "message": "NPZ default_q18 does not match expected R7 joint order/default pose (max_abs_diff=0.2)"
+      }
+    ]
+  },
+  "diff_summary": {
+    "reference": "r7_live_pt",
+    "pt_vs_resolved_config_full_diff_count": 0,
+    "total_items_audited": 21,
+    "diff_items_count": 13,
+    "diff_keys": [
+      "shuttle_physics_mode",
+      "aero_length_m",
+      "drag_k_per_m",
+      "physics_dt_s",
+      "swing_speed_range_mps",
+      "normal_elev_deg_range",
+      "workspace_target_x_range_m",
+      "workspace_target_y_abs_max_m",
+      "workspace_target_z_range_m",
+      "court_home_xy_m",
+      "tactical_zones_centers_xy_m",
+      "front_drop_zone_prob",
+      "arm_current_limit_a_and_use_np3o"
+    ],
+    "key_highlights": {
+      "legacy_npz_silent_fallback": "quadsmash_v2 (k=0.02544/m, home=[-0.50,0], x=[-2.10,1.00], speed=[-1.2,6.2]) vs R7 eth_real (L=4.1m, k=0.24390/m, home=[0.42,0], x=[-0.18,1.08], speed=[-1.2,3.8])",
+      "router_vs_solver_vs_r7_speed_mps": {
+        "r7_config": [
+          -1.2,
+          3.8
+        ],
+        "r7_solver_effective": {
+          "drop": [
+            -1.2,
+            3.8
+          ],
+          "deep": [
+            -1.2,
+            3.8
+          ]
+        },
+        "router_passed": [
+          -0.8,
+          4.35
+        ],
+        "router_solver_effective": {
+          "drop": [
+            -1.2,
+            4.35
+          ],
+          "deep": [
+            -0.8,
+            4.35
+          ]
+        }
+      },
+      "router_vs_solver_vs_r7_elev_deg": {
+        "r7_config": [
+          10.0,
+          66.0
+        ],
+        "r7_solver_effective": [
+          6.0,
+          66.0
+        ],
+        "router_solver_effective": [
+          6.0,
+          62.0
+        ]
+      },
+      "router_vs_r7_workspace_m": {
+        "r7": {
+          "x": [
+            -0.18,
+            1.08
+          ],
+          "y_abs": 1.45,
+          "z": [
+            0.78,
+            1.34
+          ]
+        },
+        "az_action_catalog": {
+          "x": [
+            -0.2,
+            1.08
+          ],
+          "y_abs": 1.5,
+          "z": [
+            0.78,
+            1.35
+          ]
+        },
+        "height_fsm_legacy": {
+          "x": [
+            -2.4,
+            1.15
+          ],
+          "y_abs": 2.15,
+          "z": [
+            0.7,
+            1.48
+          ]
+        }
+      },
+      "arm_current_repro": "R7 LIVE retains arm_current_limit_a=25.0, use_np3o=False (NOT claiming 8.5 A satisfied)."
+    }
+  },
+  "downstream_adoptable": {
+    "cpu_offline_l41_via_contract_loader": true,
+    "legacy_npz_deployment_adapter_as_is": false,
+    "az_router_as_is_fully_aligned_with_r7": false,
+    "real_hardware_deployment_approved": false,
+    "rationale": "Strict L=4.1 m contract loader & PT/NPZ parity verified (<1e-5) with 5/5 mutation rejections; usable for downstream L=4.1 m simulation/CPU eval ONLY via next_l41/contract.py. Legacy deployment_adapter.py (.npz silent quadsmash_v2 fallback) and router speed cap (4.35 vs 3.8 m/s) diverge from R7 LIVE; real hardware deployment remains BLOCKED until joint names/limits/signs and 8.5 A spec are verified."
+  },
+  "unverified_items": [
+    "joint_names_serialized_in_artifact (UNKNOWN in PT/NPZ/resolved_config; code comment order only)",
+    "joint_limits_18x2_rad (UNKNOWN; not serialized in PT/NPZ/resolved_config)",
+    "hardware_sign_and_zero_offset (UNKNOWN; no hardware sign/zero calibration artifact)",
+    "arm_current_8_5a_spec_compliance (R7 repro uses arm_current_limit_a=25.0, use_np3o=False; NOT 8.5 A compliant)",
+    "external_usd_dependency_graph (not parsed per T01 boundary; USD verified by raw file SHA-256 only)"
+  ],
+  "artifacts": {
+    "contract_py": "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/contract.py",
+    "test_contract_py": "/home/autodrive/LZQW/experiments/eth_normal_hit/tests/next_l41/test_contract.py",
+    "manifest_json": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T01/ETH-20261215-T01-v1/manifest.json",
+    "config_diff_json": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T01/ETH-20261215-T01-v1/config_diff.json",
+    "metrics_json": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T01/ETH-20261215-T01-v1/metrics.json"
+  }
+}

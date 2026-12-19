@@ -1,0 +1,135 @@
+{
+  "schema": "phase2-league-macro-tournament-v1",
+  "m_phys_calibrated": false,
+  "n_paired_serves_per_matchup": 12,
+  "elo_ranking": {
+    "d2_full": 1253.7,
+    "d2_ground": 1233.3,
+    "d1_mcts": 1197.1,
+    "counter_fast_opp": 1196.4,
+    "height_fsm": 1188.8,
+    "ground_only": 1130.8
+  },
+  "matchups": {
+    "d2_full_vs_ground_only": {
+      "paired_bootstrap": {
+        "n_pairs": 24,
+        "rate_a": 0.75,
+        "rate_b": 0.25,
+        "diff_a_minus_b": 0.5,
+        "ci95_lo": 0.1667,
+        "ci95_hi": 0.8333,
+        "statistically_significant_gt0": true,
+        "flip_table": {
+          "both_win": 0,
+          "a_only_win": 18,
+          "b_only_win": 6,
+          "both_lose": 0
+        }
+      },
+      "mean_rally_shots": 1.0,
+      "a_jump_smashes": 11,
+      "a_deep_shots": 5
+    },
+    "d2_full_vs_height_fsm": {
+      "paired_bootstrap": {
+        "n_pairs": 24,
+        "rate_a": 0.625,
+        "rate_b": 0.375,
+        "diff_a_minus_b": 0.25,
+        "ci95_lo": -0.1667,
+        "ci95_hi": 0.5833,
+        "statistically_significant_gt0": false,
+        "flip_table": {
+          "both_win": 0,
+          "a_only_win": 15,
+          "b_only_win": 9,
+          "both_lose": 0
+        }
+      },
+      "mean_rally_shots": 1.12,
+      "a_jump_smashes": 12,
+      "a_deep_shots": 3
+    },
+    "d2_full_vs_d1_mcts": {
+      "paired_bootstrap": {
+        "n_pairs": 24,
+        "rate_a": 0.5833,
+        "rate_b": 0.4167,
+        "diff_a_minus_b": 0.1667,
+        "ci95_lo": -0.25,
+        "ci95_hi": 0.5833,
+        "statistically_significant_gt0": false,
+        "flip_table": {
+          "both_win": 0,
+          "a_only_win": 14,
+          "b_only_win": 10,
+          "both_lose": 0
+        }
+      },
+      "mean_rally_shots": 0.92,
+      "a_jump_smashes": 10,
+      "a_deep_shots": 2
+    },
+    "d2_full_vs_d2_ground": {
+      "paired_bootstrap": {
+        "n_pairs": 24,
+        "rate_a": 0.5417,
+        "rate_b": 0.4583,
+        "diff_a_minus_b": 0.0833,
+        "ci95_lo": -0.3333,
+        "ci95_hi": 0.5,
+        "statistically_significant_gt0": false,
+        "flip_table": {
+          "both_win": 0,
+          "a_only_win": 13,
+          "b_only_win": 11,
+          "both_lose": 0
+        }
+      },
+      "mean_rally_shots": 1.12,
+      "a_jump_smashes": 9,
+      "a_deep_shots": 5
+    },
+    "d2_full_vs_counter_fast_opp": {
+      "paired_bootstrap": {
+        "n_pairs": 24,
+        "rate_a": 0.5833,
+        "rate_b": 0.4167,
+        "diff_a_minus_b": 0.1667,
+        "ci95_lo": -0.25,
+        "ci95_hi": 0.5833,
+        "statistically_significant_gt0": false,
+        "flip_table": {
+          "both_win": 0,
+          "a_only_win": 14,
+          "b_only_win": 10,
+          "both_lose": 0
+        }
+      },
+      "mean_rally_shots": 1.08,
+      "a_jump_smashes": 5,
+      "a_deep_shots": 8
+    },
+    "d2_ground_vs_ground_only": {
+      "paired_bootstrap": {
+        "n_pairs": 24,
+        "rate_a": 0.7083,
+        "rate_b": 0.2917,
+        "diff_a_minus_b": 0.4167,
+        "ci95_lo": 0.0833,
+        "ci95_hi": 0.75,
+        "statistically_significant_gt0": true,
+        "flip_table": {
+          "both_win": 0,
+          "a_only_win": 17,
+          "b_only_win": 7,
+          "both_lose": 0
+        }
+      },
+      "mean_rally_shots": 1.62,
+      "a_jump_smashes": 0,
+      "a_deep_shots": 22
+    }
+  }
+}

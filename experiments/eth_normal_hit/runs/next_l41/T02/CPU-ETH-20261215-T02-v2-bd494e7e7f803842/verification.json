@@ -1,0 +1,539 @@
+{
+  "code": {
+    "termination_audit.py": "35504c365065bdfa930faaed6a3c8b4be1bc07615a64ea8cc6ae4a6d1de00e68",
+    "test_termination_audit.py": "680fd55a1dfb394dbab815390969a95c1da413662b6950e3822a0cde88efd288"
+  },
+  "cuda_visible_devices": "",
+  "eth_output_created": false,
+  "independent_cpu_probe_count": 48,
+  "inputs_after": {
+    "contract_py": "f90b47debc96edce590895415e670859dedb65c93adb9eb97595f248a8fb66fa",
+    "eth_normal_hit_env_py": "9acdd7bbb01d48f26926460703e0a1c652b27f241b0a7d7476bb6a102e847cc6",
+    "eval_mjx_benchmark_py": "078f84132331daff7d56f1959c1645cf0320b0775d373767fa46229124c678b2",
+    "evaluation_protocol_v2_json": "421497aa51eecac023c70b200e8a75ecafff01527dcf215665d5d96c1e8266a8",
+    "live_pt": "3c33b0f53d286a0d5ac2b6b1642bc19b21b50c5cf32c8b6f7e7116f09d16e431",
+    "measured_weights_json": "e90488ad5bd4cda3b042ecd91dd72b954b3fcd8166803b4470f6a0b84e75d2e3",
+    "reset_v4_json": "0d5246e0b39daabd0c0cb15f5259c7c61df455ccb191835932cc83f4886df25b",
+    "resolved_config": "ae9f7f1b356208f6570337c466b8f29af0e0909fab4e2c5d027e99d796dc0c41",
+    "t01_done": "1f715e706a17216a6b1d9ff3b6be90994a31b337aad05faac0f54bb7d47f6491",
+    "t01_manifest": "4169c0bd6b1467462a7c8048493ec354c81de77f754e84b9284a205d914edddc",
+    "usd_base": "cca44221a66023d1c666bc6b8c59091a431b42feee53f324bfef9e61ce1b0d38",
+    "usd_overlay": "01a3d1f499b60a158d5799eedb695f7d90c72367b350030c40e5e02e035fe83d"
+  },
+  "job_id": "ETH-20261215-T02-v2",
+  "neighbors": [
+    {
+      "center": 0.8377580409572782,
+      "dtype": "torch.float64",
+      "neighbors": [
+        0.8377580409572781,
+        0.8377580409572782,
+        0.8377580409572783
+      ],
+      "ulp": 1.1102230246251565e-16
+    },
+    {
+      "center": 0.8377580642700195,
+      "dtype": "torch.float32",
+      "neighbors": [
+        0.8377580046653748,
+        0.8377580642700195,
+        0.8377581238746643
+      ],
+      "ulp": 5.960464477539063e-08
+    }
+  ],
+  "offline_count": 17,
+  "offline_sha256": "3cbdcd52ba51b15828523aa5c026d357b1e89871d37074fa7d49df66984ee72c",
+  "physics_or_cuda_started": false,
+  "prior_artifacts_rejected": true,
+  "prior_cases_retained": 15,
+  "prior_code": {
+    "termination_audit.py": "dbbc938b7e76aa75e89a225db61c54f344838eb412aa085ac9efd8223291b1ae",
+    "test_termination_audit.py": "fcc3a1c41fccc77edc29ca239ef1ebcdc1697efad2872080d4be8f3197a706fd"
+  },
+  "prior_job": "ETH-20261215-T02-v1",
+  "probe_masks_disagreements": 0,
+  "production_comparisons": [
+    "pitch.abs() > math.radians(self.eth_cfg.max_pitch_deg)",
+    "roll.abs() > math.radians(self.eth_cfg.max_roll_deg)"
+  ],
+  "production_math_sha256": "48f7052ed30d9e7ae21e0e20ac963ccb52f784a076f1a602cae1c641e923e3cd",
+  "python": "/home/autodrive/Isaac/env_isaaclab/bin/python",
+  "roundtrips": [
+    {
+      "actual_masks": [
+        0,
+        4,
+        4
+      ],
+      "angles_deg": [
+        -47.999,
+        -48.0,
+        -48.001
+      ],
+      "axis": "roll",
+      "center_post_wrap_ulps": 2.0,
+      "cover": -1,
+      "dtype": "torch.float64",
+      "scalar_post_rad": [
+        -0.8377405876647583,
+        -0.8377580409572785,
+        -0.8377754942497981
+      ],
+      "scalar_pre_rad": [
+        -0.8377405876647582,
+        -0.8377580409572782,
+        -0.8377754942497981
+      ],
+      "sign": -1
+    },
+    {
+      "actual_masks": [
+        0,
+        4,
+        4
+      ],
+      "angles_deg": [
+        -47.999,
+        -48.0,
+        -48.001
+      ],
+      "axis": "roll",
+      "center_post_wrap_ulps": 2.0,
+      "cover": 1,
+      "dtype": "torch.float64",
+      "scalar_post_rad": [
+        -0.8377405876647583,
+        -0.8377580409572785,
+        -0.8377754942497981
+      ],
+      "scalar_pre_rad": [
+        -0.8377405876647582,
+        -0.8377580409572782,
+        -0.8377754942497981
+      ],
+      "sign": -1
+    },
+    {
+      "actual_masks": [
+        0,
+        4,
+        4
+      ],
+      "angles_deg": [
+        47.999,
+        48.0,
+        48.001
+      ],
+      "axis": "roll",
+      "center_post_wrap_ulps": 2.0,
+      "cover": -1,
+      "dtype": "torch.float64",
+      "scalar_post_rad": [
+        0.8377405876647583,
+        0.8377580409572785,
+        0.8377754942497981
+      ],
+      "scalar_pre_rad": [
+        0.8377405876647582,
+        0.8377580409572782,
+        0.8377754942497981
+      ],
+      "sign": 1
+    },
+    {
+      "actual_masks": [
+        0,
+        4,
+        4
+      ],
+      "angles_deg": [
+        47.999,
+        48.0,
+        48.001
+      ],
+      "axis": "roll",
+      "center_post_wrap_ulps": 2.0,
+      "cover": 1,
+      "dtype": "torch.float64",
+      "scalar_post_rad": [
+        0.8377405876647583,
+        0.8377580409572785,
+        0.8377754942497981
+      ],
+      "scalar_pre_rad": [
+        0.8377405876647582,
+        0.8377580409572782,
+        0.8377754942497981
+      ],
+      "sign": 1
+    },
+    {
+      "actual_masks": [
+        0,
+        8,
+        8
+      ],
+      "angles_deg": [
+        -47.999,
+        -48.0,
+        -48.001
+      ],
+      "axis": "pitch",
+      "center_post_wrap_ulps": 2.0,
+      "cover": -1,
+      "dtype": "torch.float64",
+      "scalar_post_rad": [
+        -0.8377405876647583,
+        -0.8377580409572785,
+        -0.8377754942497981
+      ],
+      "scalar_pre_rad": [
+        -0.8377405876647583,
+        -0.8377580409572782,
+        -0.8377754942497982
+      ],
+      "sign": -1
+    },
+    {
+      "actual_masks": [
+        0,
+        8,
+        8
+      ],
+      "angles_deg": [
+        -47.999,
+        -48.0,
+        -48.001
+      ],
+      "axis": "pitch",
+      "center_post_wrap_ulps": 2.0,
+      "cover": 1,
+      "dtype": "torch.float64",
+      "scalar_post_rad": [
+        -0.8377405876647583,
+        -0.8377580409572785,
+        -0.8377754942497981
+      ],
+      "scalar_pre_rad": [
+        -0.8377405876647583,
+        -0.8377580409572782,
+        -0.8377754942497982
+      ],
+      "sign": -1
+    },
+    {
+      "actual_masks": [
+        0,
+        8,
+        8
+      ],
+      "angles_deg": [
+        47.999,
+        48.0,
+        48.001
+      ],
+      "axis": "pitch",
+      "center_post_wrap_ulps": 2.0,
+      "cover": -1,
+      "dtype": "torch.float64",
+      "scalar_post_rad": [
+        0.8377405876647583,
+        0.8377580409572785,
+        0.8377754942497981
+      ],
+      "scalar_pre_rad": [
+        0.8377405876647583,
+        0.8377580409572782,
+        0.8377754942497982
+      ],
+      "sign": 1
+    },
+    {
+      "actual_masks": [
+        0,
+        8,
+        8
+      ],
+      "angles_deg": [
+        47.999,
+        48.0,
+        48.001
+      ],
+      "axis": "pitch",
+      "center_post_wrap_ulps": 2.0,
+      "cover": 1,
+      "dtype": "torch.float64",
+      "scalar_post_rad": [
+        0.8377405876647583,
+        0.8377580409572785,
+        0.8377754942497981
+      ],
+      "scalar_pre_rad": [
+        0.8377405876647583,
+        0.8377580409572782,
+        0.8377754942497982
+      ],
+      "sign": 1
+    },
+    {
+      "actual_masks": [
+        0,
+        0,
+        4
+      ],
+      "angles_deg": [
+        -47.999,
+        -48.0,
+        -48.001
+      ],
+      "axis": "roll",
+      "center_post_wrap_ulps": 0.0,
+      "cover": -1,
+      "dtype": "torch.float32",
+      "scalar_post_rad": [
+        -0.8377406597137451,
+        -0.8377580642700195,
+        -0.837775468826294
+      ],
+      "scalar_pre_rad": [
+        -0.8377406001091003,
+        -0.8377580642700195,
+        -0.8377755880355835
+      ],
+      "sign": -1
+    },
+    {
+      "actual_masks": [
+        0,
+        0,
+        4
+      ],
+      "angles_deg": [
+        -47.999,
+        -48.0,
+        -48.001
+      ],
+      "axis": "roll",
+      "center_post_wrap_ulps": 0.0,
+      "cover": 1,
+      "dtype": "torch.float32",
+      "scalar_post_rad": [
+        -0.8377406597137451,
+        -0.8377580642700195,
+        -0.837775468826294
+      ],
+      "scalar_pre_rad": [
+        -0.8377406001091003,
+        -0.8377580642700195,
+        -0.8377755880355835
+      ],
+      "sign": -1
+    },
+    {
+      "actual_masks": [
+        0,
+        0,
+        4
+      ],
+      "angles_deg": [
+        47.999,
+        48.0,
+        48.001
+      ],
+      "axis": "roll",
+      "center_post_wrap_ulps": 0.0,
+      "cover": -1,
+      "dtype": "torch.float32",
+      "scalar_post_rad": [
+        0.8377406597137451,
+        0.8377580642700195,
+        0.837775468826294
+      ],
+      "scalar_pre_rad": [
+        0.8377406001091003,
+        0.8377580642700195,
+        0.8377755880355835
+      ],
+      "sign": 1
+    },
+    {
+      "actual_masks": [
+        0,
+        0,
+        4
+      ],
+      "angles_deg": [
+        47.999,
+        48.0,
+        48.001
+      ],
+      "axis": "roll",
+      "center_post_wrap_ulps": 0.0,
+      "cover": 1,
+      "dtype": "torch.float32",
+      "scalar_post_rad": [
+        0.8377406597137451,
+        0.8377580642700195,
+        0.837775468826294
+      ],
+      "scalar_pre_rad": [
+        0.8377406001091003,
+        0.8377580642700195,
+        0.8377755880355835
+      ],
+      "sign": 1
+    },
+    {
+      "actual_masks": [
+        0,
+        0,
+        8
+      ],
+      "angles_deg": [
+        -47.999,
+        -48.0,
+        -48.001
+      ],
+      "axis": "pitch",
+      "center_post_wrap_ulps": 0.0,
+      "cover": -1,
+      "dtype": "torch.float32",
+      "scalar_post_rad": [
+        -0.8377406597137451,
+        -0.8377580642700195,
+        -0.837775468826294
+      ],
+      "scalar_pre_rad": [
+        -0.8377406597137451,
+        -0.8377580046653748,
+        -0.8377755880355835
+      ],
+      "sign": -1
+    },
+    {
+      "actual_masks": [
+        0,
+        0,
+        8
+      ],
+      "angles_deg": [
+        -47.999,
+        -48.0,
+        -48.001
+      ],
+      "axis": "pitch",
+      "center_post_wrap_ulps": 0.0,
+      "cover": 1,
+      "dtype": "torch.float32",
+      "scalar_post_rad": [
+        -0.8377406597137451,
+        -0.8377580642700195,
+        -0.837775468826294
+      ],
+      "scalar_pre_rad": [
+        -0.8377406597137451,
+        -0.8377580046653748,
+        -0.8377755880355835
+      ],
+      "sign": -1
+    },
+    {
+      "actual_masks": [
+        0,
+        0,
+        8
+      ],
+      "angles_deg": [
+        47.999,
+        48.0,
+        48.001
+      ],
+      "axis": "pitch",
+      "center_post_wrap_ulps": 0.0,
+      "cover": -1,
+      "dtype": "torch.float32",
+      "scalar_post_rad": [
+        0.8377406597137451,
+        0.8377580642700195,
+        0.837775468826294
+      ],
+      "scalar_pre_rad": [
+        0.8377406597137451,
+        0.8377580046653748,
+        0.8377755880355835
+      ],
+      "sign": 1
+    },
+    {
+      "actual_masks": [
+        0,
+        0,
+        8
+      ],
+      "angles_deg": [
+        47.999,
+        48.0,
+        48.001
+      ],
+      "axis": "pitch",
+      "center_post_wrap_ulps": 0.0,
+      "cover": 1,
+      "dtype": "torch.float32",
+      "scalar_post_rad": [
+        0.8377406597137451,
+        0.8377580642700195,
+        0.837775468826294
+      ],
+      "scalar_pre_rad": [
+        0.8377406597137451,
+        0.8377580046653748,
+        0.8377755880355835
+      ],
+      "sign": 1
+    }
+  ],
+  "scope": "Codex CPU offline verification only, independent of ETH formal output",
+  "static_source_sha256": {
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/__init__.py": "70eb69eb821e6a2e12871b478723f6d6da3c6196ae7938297c46da2c1015c4e7",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/config.py": "ef4f7cef9724c3a659243e5b1c55227059e446234ced06e2677b47d857da5c92",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/eth_normal_hit_env.py": "9acdd7bbb01d48f26926460703e0a1c652b27f241b0a7d7476bb6a102e847cc6",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/models.py": "ebbc10cece0fd50ea6efa9610d926b4e91ff8039617b387614888ac2c0244ba6",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/contract.py": "f90b47debc96edce590895415e670859dedb65c93adb9eb97595f248a8fb66fa",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/termination_audit.py": "35504c365065bdfa930faaed6a3c8b4be1bc07615a64ea8cc6ae4a6d1de00e68",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/rewards.py": "d227890382ac29e83326b7dffffa0d076a83ce6313bd3f301beb3f267861fcb9",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/shuttle_perception.py": "36cfa344d12a66de7cd9fc061c9b942f99df36b8cfa96ae8b3ce518abe5f22ba",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/tests/next_l41/test_termination_audit.py": "680fd55a1dfb394dbab815390969a95c1da413662b6950e3822a0cde88efd288",
+    "/home/autodrive/supermimic_e1_v2_recovery_scale/quadsmash/__init__.py": "bd0e05d5a7d196c7669bf030578635774ea2fff40cfd835b7f120a42d190dcde",
+    "/home/autodrive/supermimic_e1_v2_recovery_scale/quadsmash/physics/__init__.py": "ed0ad1bfece1ebb91d969c4fa68c64b17a623ec54ee68ddf1e22cc923a0d2923",
+    "/home/autodrive/supermimic_e1_v2_recovery_scale/quadsmash/physics/collision.py": "1ca12ab29955537d8ebf62aa02c14a1b8d54c131ef9bcb7b306a91f3f58bc57d",
+    "/home/autodrive/supermimic_e1_v2_recovery_scale/quadsmash/physics/full_racket_v4.py": "5124ef2758d3e09d510ee0ae668e45d264a46b43a20946571863d237b4ff2141",
+    "/home/autodrive/supermimic_e1_v2_recovery_scale/quadsmash/physics/native.py": "99d8cf53942ec535650b9c9848b5195b381f31c7f0ab3b1d232d59f4ad2e7340",
+    "/home/autodrive/supermimic_e1_v2_recovery_scale/quadsmash/physics/shuttlecock.py": "14f81ae4174d6aa1fe423fff1ad7621c93190c75ac0b562506ee26ca5dc61319",
+    "/home/autodrive/supermimic_e1_v2_recovery_scale/quadsmash/tasks/__init__.py": "d568e9e852d04f9ee90c3ab54fe492b93f4813090c9f97066b6f395a8926ac0d",
+    "/home/autodrive/supermimic_e1_v2_recovery_scale/quadsmash/tasks/events.py": "1044313c3e0c9b35d1f4408ad91eadff1fb16fff2cb6316cb9328fd1bcb1ff6c",
+    "/home/autodrive/supermimic_e1_v2_recovery_scale/quadsmash/tasks/goals.py": "ec2786ce0a00b73d308f84ec1dd2449b2f06df92403b027663bb7f8f9c36db1b",
+    "/home/autodrive/supermimic_e1_v2_recovery_scale/quadsmash/tasks/observations.py": "eeb3785b205b7a15ae8ad275e8111b6bfff72b9a5837cc8d54e05be73365eb52",
+    "/home/autodrive/supermimic_e1_v2_recovery_scale/quadsmash/tasks/quadsmash_env.py": "c6a4853138237c7bc0234bc74eb84d1701232b428ba92d0689ab0bb61dcd1228",
+    "/home/autodrive/supermimic_e1_v2_recovery_scale/quadsmash/tasks/rewards.py": "ab62f2272d478ae40879259ceb7a1eb8eafb35493640381a74133b22dcd7345b",
+    "/home/autodrive/supermimic_e1_v2_recovery_scale/quadsmash/tasks/stand/__init__.py": "961918be24016b3ab4bb0e137ec5847bca363cd8024f815621f5498437bbf42d",
+    "/home/autodrive/supermimic_e1_v2_recovery_scale/quadsmash/tasks/stand/coupled_env.py": "97c3997f703a9cf62fa9bc642ca3605da26b7507982d07ef525dff007300961c",
+    "/home/autodrive/supermimic_e1_v2_recovery_scale/quadsmash/tasks/stand/jump_env.py": "03c728433d3699899609b8a483d52ee74c798fa04cad560ceb98c16765a1415d",
+    "/home/autodrive/supermimic_e1_v2_recovery_scale/quadsmash/tasks/stand/jump_metrics.py": "96102348a875e297b0ae230a99ba02249663a06bb5d0c10e7f5ae1026c5abe7d",
+    "/home/autodrive/supermimic_e1_v2_recovery_scale/quadsmash/tasks/stand/observation_contract.py": "3e884b4c5d72a2f86aff74114ebf0d9ece0264ea4b9e59880375a1fcc23a5772"
+  },
+  "threads": [
+    1,
+    1
+  ],
+  "unchanged_source_segments": {
+    "TerminationThresholds": "20a5e4a6b3596f43f06ebdc47f87ebcdb956c225eaf4b390f7cd14713eb9d176",
+    "_make_clean_snapshot": "621846c0ce9f1a7874075455d4bc65e14b638fd62727d7c7ed118c7c6ec0c878",
+    "_quat_from_rpy_wxyz": "62a2d6fd864766db8c8606ba35cddad73458f74cec62600ffef85b7dbf928d29",
+    "decode": "aa4fc762ba88a96a55a291769ad6576106ba17ad31efddfa4ade8b1a05fe68b1",
+    "euler_xyz_from_quat_pure": "e09af5def1a81cf73ffb3a87b2ba6a2086e44c2ffeefc297e53a586b4e1ba523",
+    "get_locked_t02_inputs": "b0af417ffb69c6853dfbb89f239995e9414671914ac1d99713fb8c7af8d6bec4",
+    "wrap_to_pi_pure": "d99016b516b02d7de2408b845b08f62c278108916a34f21d4abf059934dd4a41"
+  }
+}

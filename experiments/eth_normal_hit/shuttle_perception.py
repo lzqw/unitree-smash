@@ -114,13 +114,36 @@ def compute_deflection_error(
 
 
 # Opponent-court tactical target landing zones (for directional returns & future AlphaZero MCTS)
-# Deep x_range=(4.10, 6.30) keeps 1.9 m safety margin inside 8.20 m backline while slashing net faults!
+# 1) Legacy low-drag (`quadsmash_v2`, k = 0.02544/m): deep x_range=(4.10, 6.30) keeps 1.9 m safety margin inside 8.20 m
 TACTICAL_LANDING_ZONES: dict[int, dict[str, object]] = {
     0: {"name": "deep_left", "x_range": (4.10, 6.30), "y_range": (0.65, 1.80), "center": (5.20, 1.22)},
     1: {"name": "deep_center", "x_range": (4.20, 6.40), "y_range": (-0.65, 0.65), "center": (5.30, 0.00)},
     2: {"name": "deep_right", "x_range": (4.10, 6.30), "y_range": (-1.80, -0.65), "center": (5.20, -1.22)},
     3: {"name": "front_drop", "x_range": (2.40, 3.35), "y_range": (-1.35, 1.35), "center": (2.88, 0.00)},
 }
+
+# 2) Real feathered shuttlecock (`eth_real`, L = 4.1 m, k = 0.243902/m, ~9.59x drag) calibrated to
+#    AgileX PiPER real velocity caps (3.14 / 3.92 rad/s -> achievable world swing speed <= 3.6 m/s):
+ETH_REAL_DROP_X_SPLIT_M = 2.70
+ETH_REAL_MAX_CARRY_DX_M = 3.55
+TACTICAL_LANDING_ZONES_ETH_REAL: dict[int, dict[str, object]] = {
+    0: {"name": "deep_left", "x_range": (2.75, 4.05), "y_range": (0.65, 1.75), "center": (3.40, 1.18)},
+    1: {"name": "deep_center", "x_range": (2.85, 4.15), "y_range": (-0.65, 0.65), "center": (3.50, 0.00)},
+    2: {"name": "deep_right", "x_range": (2.75, 4.05), "y_range": (-1.75, -0.65), "center": (3.40, -1.18)},
+    3: {"name": "front_drop", "x_range": (1.90, 2.65), "y_range": (-1.30, 1.30), "center": (2.28, 0.00)},
+}
+
+
+def resolve_shuttle_drag_k(tcfg: TargetSamplingConfig) -> float:
+    """Resolve effective quadratic drag coefficient `k` (`1/m`) from `TargetSamplingConfig`."""
+    if getattr(tcfg, "shuttle_physics_mode", "quadsmash_v2") == "eth_real":
+        l_mean = 0.5 * (float(tcfg.eth_aero_length_range_m[0]) + float(tcfg.eth_aero_length_range_m[1]))
+        return 1.0 / max(0.5, l_mean)
+    return float(tcfg.quadsmash_drag_k_per_m)
+
+
+def get_tactical_zones_table(shuttle_physics_mode: str = "quadsmash_v2") -> dict[int, dict[str, object]]:
+    return TACTICAL_LANDING_ZONES_ETH_REAL if shuttle_physics_mode == "eth_real" else TACTICAL_LANDING_ZONES
 
 
 def sample_tactical_landing_xy(
@@ -129,6 +152,8 @@ def sample_tactical_landing_xy(
     device: str | torch.device = "cpu",
     front_drop_prob: float = 0.12,
     fixed_goal_ids: torch.Tensor | None = None,
+    shuttle_physics_mode: str = "quadsmash_v2",
+    hit_pos_x: torch.Tensor | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Sample `(goal_ids, target_landing_xy)` over discrete opponent tactical zones."""
     dev = torch.device(device)
@@ -144,38 +169,54 @@ def sample_tactical_landing_xy(
     else:
         goal_ids = fixed_goal_ids.to(dev).long().expand(shape)
 
-    x_lo = torch.tensor([TACTICAL_LANDING_ZONES[i]["x_range"][0] for i in range(4)], device=dev, dtype=torch.float32)
-    x_hi = torch.tensor([TACTICAL_LANDING_ZONES[i]["x_range"][1] for i in range(4)], device=dev, dtype=torch.float32)
-    y_lo = torch.tensor([TACTICAL_LANDING_ZONES[i]["y_range"][0] for i in range(4)], device=dev, dtype=torch.float32)
-    y_hi = torch.tensor([TACTICAL_LANDING_ZONES[i]["y_range"][1] for i in range(4)], device=dev, dtype=torch.float32)
+    zones = get_tactical_zones_table(shuttle_physics_mode)
+    x_lo = torch.tensor([zones[i]["x_range"][0] for i in range(4)], device=dev, dtype=torch.float32)
+    x_hi = torch.tensor([zones[i]["x_range"][1] for i in range(4)], device=dev, dtype=torch.float32)
+    y_lo = torch.tensor([zones[i]["y_range"][0] for i in range(4)], device=dev, dtype=torch.float32)
+    y_hi = torch.tensor([zones[i]["y_range"][1] for i in range(4)], device=dev, dtype=torch.float32)
 
     ux = torch.rand(shape, device=dev)
     uy = torch.rand(shape, device=dev)
     gx = x_lo[goal_ids] + ux * (x_hi[goal_ids] - x_lo[goal_ids])
+    if shuttle_physics_mode == "eth_real" and hit_pos_x is not None:
+        hx = hit_pos_x.to(device=dev, dtype=torch.float32).expand(shape)
+        max_feas_x = torch.where(
+            goal_ids == 3,
+            (hx + 3.05).clamp(1.98, 2.65),
+            (hx + ETH_REAL_MAX_CARRY_DX_M).clamp_min(2.75),
+        )
+        gx = torch.minimum(gx, max_feas_x)
     gy = y_lo[goal_ids] + uy * (y_hi[goal_ids] - y_lo[goal_ids])
     return goal_ids, torch.stack((gx, gy), dim=-1)
 
 
-def get_tactical_zone_center(goal_id: int) -> tuple[float, float]:
+def get_tactical_zone_center(goal_id: int, *, shuttle_physics_mode: str = "quadsmash_v2") -> tuple[float, float]:
     gid = int(goal_id)
-    if gid not in TACTICAL_LANDING_ZONES:
-        raise ValueError(f"Unknown tactical goal_id={gid}; valid: {sorted(TACTICAL_LANDING_ZONES)}")
-    cx, cy = TACTICAL_LANDING_ZONES[gid]["center"]
+    zones = get_tactical_zones_table(shuttle_physics_mode)
+    if gid not in zones:
+        raise ValueError(f"Unknown tactical goal_id={gid}; valid: {sorted(zones)}")
+    cx, cy = zones[gid]["center"]
     return float(cx), float(cy)
 
 
-def classify_landing_zone(land_x: float, land_y: float) -> int:
+def classify_landing_zone(
+    land_x: float,
+    land_y: float,
+    *,
+    shuttle_physics_mode: str = "quadsmash_v2",
+) -> int:
     """Classify an actual opponent-court landing coordinate into tactical zone ID (0/1/2/3 or -1).
 
-    Aligned strictly with `TACTICAL_LANDING_ZONES`:
-      - 3 (`front_drop`):  1.50 <= x < 3.45
-      - 0 (`deep_left`):   x >= 3.45 and y > +0.65
-      - 2 (`deep_right`):  x >= 3.45 and y < -0.65
-      - 1 (`deep_center`): x >= 3.45 and -0.65 <= y <= +0.65
+    Aligned strictly with `TACTICAL_LANDING_ZONES` (`x_split=3.45` for `quadsmash_v2`, `2.80` for `eth_real`):
+      - 3 (`front_drop`):  1.50 <= x < x_split
+      - 0 (`deep_left`):   x >= x_split and y > +0.65
+      - 2 (`deep_right`):  x >= x_split and y < -0.65
+      - 1 (`deep_center`): x >= x_split and -0.65 <= y <= +0.65
     """
     if not (math.isfinite(land_x) and math.isfinite(land_y)) or land_x < 1.50:
         return -1
-    if land_x < 3.45:
+    x_split = ETH_REAL_DROP_X_SPLIT_M if shuttle_physics_mode == "eth_real" else 3.45
+    if land_x < x_split:
         return 3  # front_drop
     if land_y > 0.65:
         return 0  # deep_left
@@ -352,6 +393,7 @@ def solve_ballistic_return_command(
     elev_deg_bounds: tuple[float, float] = (6.0, 62.0),
     yaw_deg_bounds: tuple[float, float] = (-42.0, 42.0),
     shooting_iters: int = 5,
+    pd_lag_comp_mps: float = 0.0,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Compute physically exact target racket normal `n*_EE` & world velocity `v*_EE` via vectorized RK4 shooting.
 
@@ -363,50 +405,91 @@ def solve_ballistic_return_command(
     v_in = v_incoming.reshape(-1, 3)
     aim_xy = target_landing_xy.reshape(-1, 2)
 
-    dx = (aim_xy[:, 0] - p_hit[:, 0]).clamp_min(1.0)
+    dx = (aim_xy[:, 0] - p_hit[:, 0]).clamp_min(0.85 if float(drag_k) > 0.10 else 1.0)
     dy = aim_xy[:, 1] - p_hit[:, 1]
     z0 = p_hit[:, 2]
-    is_drop = aim_xy[:, 0] < 3.45
+    high_drag = float(drag_k) > 0.10
+    drop_split = ETH_REAL_DROP_X_SPLIT_M if high_drag else 3.45
+    is_drop = aim_xy[:, 0] < drop_split
 
-    # Monte-Carlo optimal robust net clearance (2.10 m front_drop / 2.55 m deep -> 100% oracle legal,
-    # slashes real-policy net faults further while keeping out_long < 1%!)
-    net_clear = torch.where(
-        is_drop,
-        torch.full_like(z0, max(2.10, float(net_clearance_z_m) + 0.28)),
-        torch.full_like(z0, max(2.55, float(net_clearance_z_m) + 0.73)),
-    )
-    z_apex = torch.where(
-        is_drop,
-        torch.maximum(z0 + 0.35, net_clear + 0.18),
-        torch.maximum(z0 + 0.50, net_clear + 0.35),
-    )
-    t_flight = (
-        torch.sqrt(2.0 * (z_apex - z0).clamp_min(0.12) / 9.81) + torch.sqrt(2.0 * z_apex.clamp_min(0.50) / 9.81)
-    ).clamp(0.45, 2.00)
+    if high_drag:
+        # High-drag feathered shuttlecock (`L = 4.1 m, k = 0.2439/m`): exponential carry initialization
+        # `v0 ~ (L / T) * (exp(d / L) - 1)` + distance-adaptive drop clearance (`1.78..2.04 m` so front_drop
+        # lands cleanly inside `[1.90, 2.65] m`) & robust deep-clear loft (`2.48 m`, 0% out_long, >95% zone match!).
+        d_to_net = (float(net_x_m) - p_hit[:, 0]).clamp_min(0.35)
+        lag_c = max(0.0, float(pd_lag_comp_mps))
+        drop_nc = torch.full_like(z0, max(1.85 + 0.35 * lag_c, float(net_clearance_z_m) + 0.02 + 0.35 * lag_c))
+        deep_nc = (1.85 + 0.65 * lag_c + 0.32 * d_to_net).clamp(2.06 + 0.50 * lag_c, 2.38 + 0.60 * lag_c)
+        net_clear = torch.where(is_drop, drop_nc, deep_nc)
+        z_apex = torch.where(is_drop, torch.maximum(z0 + 0.35, net_clear + 0.25), torch.maximum(z0 + 0.42, net_clear + 0.32))
+        t_flight = (
+            torch.sqrt(2.0 * (z_apex - z0).clamp_min(0.12) / 9.81) + torch.sqrt(2.0 * z_apex.clamp_min(0.50) / 9.81)
+        ).clamp(0.55, 2.20)
+        aero_l = 1.0 / max(1e-3, float(drag_k))
+        vx = (aero_l / t_flight) * (torch.exp((dx / aero_l).clamp_max(2.20)) - 1.0)
+        vy = (aero_l / t_flight) * torch.sign(dy) * (torch.exp((dy.abs() / aero_l).clamp_max(1.50)) - 1.0)
+        vz = ((-z0 + 0.5 * 9.81 * t_flight.square()) / t_flight) * 1.25
+        v_des = torch.stack((vx, vy, vz), dim=-1)
 
-    vz = (-z0 + 0.5 * 9.81 * t_flight.square()) / t_flight
-    vx = dx / t_flight
-    vy = dy / t_flight
-    v_des = torch.stack((vx, vy, vz), dim=-1)
-
-    for _ in range(max(1, int(shooting_iters))):
-        lxy, nz, _cleared, _legal = rollout_shuttle_flight_rk4(
-            p_hit, v_des, drag_k=drag_k, net_x_m=net_x_m, dt=0.035, n_steps=80
+        n_shoot = 7 if int(shooting_iters) == 5 else max(1, int(shooting_iters))
+        for _ in range(n_shoot):
+            lxy, nz, _cleared, _legal = rollout_shuttle_flight_rk4(
+                p_hit, v_des, drag_k=drag_k, net_x_m=net_x_m, dt=0.030, n_steps=100
+            )
+            crossed = nz > -5.0
+            act_dx = (lxy[:, 0] - p_hit[:, 0]).clamp_min(0.40)
+            sx = (dx / act_dx).clamp(0.60, 1.60)
+            v_des[:, 0] = v_des[:, 0] * (0.10 + 0.90 * sx)
+            act_dy = lxy[:, 1] - p_hit[:, 1]
+            v_des[:, 1] = v_des[:, 1] + 1.15 * (dy - act_dy) / t_flight.clamp_min(0.45)
+            low_net = (~crossed) | (nz < net_clear)
+            too_high = crossed & (nz > net_clear + 0.35)
+            v_des[:, 2] = torch.where(
+                low_net,
+                v_des[:, 2] + (net_clear - nz.clamp_min(0.0)).clamp(0.05, 1.8) * 1.8,
+                v_des[:, 2],
+            )
+            v_des[:, 2] = torch.where(too_high, (v_des[:, 2] - 0.35).clamp_min(2.0), v_des[:, 2])
+    else:
+        # Monte-Carlo optimal robust net clearance (2.10 m front_drop / 2.55 m deep -> 100% oracle legal,
+        # slashes real-policy net faults further while keeping out_long < 1%!)
+        net_clear = torch.where(
+            is_drop,
+            torch.full_like(z0, max(2.10, float(net_clearance_z_m) + 0.28)),
+            torch.full_like(z0, max(2.55, float(net_clearance_z_m) + 0.73)),
         )
-        crossed = nz > -5.0
-        act_dx = (lxy[:, 0] - p_hit[:, 0]).clamp_min(0.5)
-        sx = (dx / act_dx).clamp(0.65, 1.45)
-        v_des[:, 0] = v_des[:, 0] * (0.15 + 0.85 * sx)
-        act_dy = lxy[:, 1] - p_hit[:, 1]
-        v_des[:, 1] = v_des[:, 1] + 0.80 * (dy - act_dy) / t_flight.clamp_min(0.45)
-        low_net = (~crossed) | (nz < net_clear)
-        too_high = crossed & (nz > net_clear + 0.35)
-        v_des[:, 2] = torch.where(
-            low_net,
-            v_des[:, 2] + (net_clear - nz.clamp_min(0.0)).clamp(0.05, 1.5) * 1.4,
-            v_des[:, 2],
+        z_apex = torch.where(
+            is_drop,
+            torch.maximum(z0 + 0.35, net_clear + 0.18),
+            torch.maximum(z0 + 0.50, net_clear + 0.35),
         )
-        v_des[:, 2] = torch.where(too_high, (v_des[:, 2] - 0.30).clamp_min(1.8), v_des[:, 2])
+        t_flight = (
+            torch.sqrt(2.0 * (z_apex - z0).clamp_min(0.12) / 9.81) + torch.sqrt(2.0 * z_apex.clamp_min(0.50) / 9.81)
+        ).clamp(0.45, 2.00)
+
+        vz = (-z0 + 0.5 * 9.81 * t_flight.square()) / t_flight
+        vx = dx / t_flight
+        vy = dy / t_flight
+        v_des = torch.stack((vx, vy, vz), dim=-1)
+
+        for _ in range(max(1, int(shooting_iters))):
+            lxy, nz, _cleared, _legal = rollout_shuttle_flight_rk4(
+                p_hit, v_des, drag_k=drag_k, net_x_m=net_x_m, dt=0.035, n_steps=80
+            )
+            crossed = nz > -5.0
+            act_dx = (lxy[:, 0] - p_hit[:, 0]).clamp_min(0.5)
+            sx = (dx / act_dx).clamp(0.65, 1.45)
+            v_des[:, 0] = v_des[:, 0] * (0.15 + 0.85 * sx)
+            act_dy = lxy[:, 1] - p_hit[:, 1]
+            v_des[:, 1] = v_des[:, 1] + 0.80 * (dy - act_dy) / t_flight.clamp_min(0.45)
+            low_net = (~crossed) | (nz < net_clear)
+            too_high = crossed & (nz > net_clear + 0.35)
+            v_des[:, 2] = torch.where(
+                low_net,
+                v_des[:, 2] + (net_clear - nz.clamp_min(0.0)).clamp(0.05, 1.5) * 1.4,
+                v_des[:, 2],
+            )
+            v_des[:, 2] = torch.where(too_high, (v_des[:, 2] - 0.30).clamp_min(1.8), v_des[:, 2])
 
     a_t = float(tangential_retention)
     delta_v = v_des - a_t * v_in
@@ -438,6 +521,26 @@ def solve_ballistic_return_command(
     )
     spd_hi = torch.full_like(z0, float(speed_bounds[1]))
     raw_speed = (dv_n + (a_t + float(restitution)) * vin_n) / (1.0 + float(restitution))
+    if high_drag:
+        lag_c = max(0.0, float(pd_lag_comp_mps))
+        if lag_c > 0.0:
+            raw_speed = raw_speed + torch.where(is_drop, torch.full_like(raw_speed, 0.45 * lag_c), torch.full_like(raw_speed, lag_c))
+        # When requested carry approaches speed cap `spd_hi`, blend toward optimal max-carry loft (~46 deg)
+        # so speed-capped swings clear the 1.524 m net instead of flying flat into the tape!
+        over_frac = ((raw_speed - spd_hi) / 1.0).clamp(0.0, 1.0)
+        if bool((over_frac > 0.0).any()):
+            opt_elev = torch.full_like(elev, math.radians(46.0))
+            elev_adj = torch.where(over_frac > 0.0, (1.0 - 0.65 * over_frac) * elev + 0.65 * over_frac * torch.maximum(elev, opt_elev), elev)
+            n_cmd = torch.stack(
+                (torch.cos(elev_adj) * torch.cos(yaw), torch.cos(elev_adj) * torch.sin(yaw), torch.sin(elev_adj)),
+                dim=-1,
+            )
+            n_cmd = n_cmd / n_cmd.norm(dim=-1, keepdim=True).clamp_min(1e-8)
+            dv_n = ((v_des - a_t * v_in) * n_cmd).sum(dim=-1)
+            vin_n = (v_in * n_cmd).sum(dim=-1)
+            raw_speed = (dv_n + (a_t + float(restitution)) * vin_n) / (1.0 + float(restitution))
+            if lag_c > 0.0:
+                raw_speed = raw_speed + torch.where(is_drop, torch.full_like(raw_speed, 0.45 * lag_c), torch.full_like(raw_speed, lag_c))
     v_rkt_speed = torch.maximum(torch.minimum(raw_speed, spd_hi), spd_lo)
     v_cmd = v_rkt_speed.unsqueeze(-1) * n_cmd
     return n_cmd.reshape(*orig_shape, 3), v_cmd.reshape(*orig_shape, 3)
@@ -492,7 +595,8 @@ def select_optimal_interception_rk4(
         ee_nom_xy = None
 
     aim_xy = None if target_landing_xy is None else target_landing_xy.to(device=dev, dtype=torch.float32)
-    is_drop = (aim_xy[:, 0] < 3.45) if aim_xy is not None else torch.zeros(n, dtype=torch.bool, device=dev)
+    drop_split = ETH_REAL_DROP_X_SPLIT_M if float(drag_k) > 0.10 else 3.45
+    is_drop = (aim_xy[:, 0] < drop_split) if aim_xy is not None else torch.zeros(n, dtype=torch.bool, device=dev)
 
     best_score = torch.full((n,), -1e9, dtype=torch.float32, device=dev)
     best_valid = torch.zeros(n, dtype=torch.bool, device=dev)

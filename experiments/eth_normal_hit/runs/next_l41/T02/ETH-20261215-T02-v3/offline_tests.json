@@ -1,0 +1,204 @@
+{
+  "schema": "eth-normal-hit-t02-offline-tests-v3",
+  "job_id": "ETH-20261215-T02-v3",
+  "run_dir": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T02/ETH-20261215-T02-v3",
+  "passed_count": 22,
+  "total_count": 22,
+  "all_passed": true,
+  "cases": [
+    {
+      "name": "01_isolation_no_isaac_or_gpu",
+      "passed": true,
+      "detail": "no isaaclab/omni imported; CPU-only verified"
+    },
+    {
+      "name": "02_normal_clear",
+      "passed": true,
+      "detail": "all 6 bits & timeout false on normal nominal snapshot"
+    },
+    {
+      "name": "03_six_single_causes",
+      "passed": true,
+      "detail": "all 6 single-cause bits (1,2,4,8,16,32) verified independently"
+    },
+    {
+      "name": "04_exact_boundaries_and_both_sides",
+      "passed": true,
+      "detail": {
+        "quaternion_roundtrips": [
+          {
+            "axis": "roll",
+            "dtype": "torch.float64",
+            "delta_ulps": 2.0,
+            "term": [
+              false,
+              true,
+              true
+            ]
+          },
+          {
+            "axis": "roll",
+            "dtype": "torch.float64",
+            "delta_ulps": 2.0,
+            "term": [
+              false,
+              true,
+              true
+            ]
+          },
+          {
+            "axis": "pitch",
+            "dtype": "torch.float64",
+            "delta_ulps": 2.0,
+            "term": [
+              false,
+              true,
+              true
+            ]
+          },
+          {
+            "axis": "pitch",
+            "dtype": "torch.float64",
+            "delta_ulps": 2.0,
+            "term": [
+              false,
+              true,
+              true
+            ]
+          },
+          {
+            "axis": "roll",
+            "dtype": "torch.float32",
+            "delta_ulps": 0.0,
+            "term": [
+              false,
+              false,
+              true
+            ]
+          },
+          {
+            "axis": "roll",
+            "dtype": "torch.float32",
+            "delta_ulps": 0.0,
+            "term": [
+              false,
+              false,
+              true
+            ]
+          },
+          {
+            "axis": "pitch",
+            "dtype": "torch.float32",
+            "delta_ulps": 0.0,
+            "term": [
+              false,
+              false,
+              true
+            ]
+          },
+          {
+            "axis": "pitch",
+            "dtype": "torch.float32",
+            "delta_ulps": 0.0,
+            "term": [
+              false,
+              false,
+              true
+            ]
+          }
+        ],
+        "force_height_timeout": "below/equal/above"
+      }
+    },
+    {
+      "name": "05_norm_then_sum_anti_cancellation",
+      "passed": true,
+      "detail": "anti-cancellation norm-then-sum counterexample passed (1.6 N & 1.2 N)"
+    },
+    {
+      "name": "06_disabled_body_ground_gate",
+      "passed": true,
+      "detail": "terminate_on_body_ground=False verified"
+    },
+    {
+      "name": "07_angle_wrapping_and_quat_double_cover",
+      "passed": true,
+      "detail": "wrap_to_pi odd multiples & quaternion double-cover verified"
+    },
+    {
+      "name": "08_nonfinite_isolation_and_strict_json",
+      "passed": true,
+      "detail": "non-finite aux isolation & strict JSON verified"
+    },
+    {
+      "name": "09_simultaneous_multi_bits_and_single_event",
+      "passed": true,
+      "detail": "multi-bit simultaneous termination & tie-preserving first-cause verified"
+    },
+    {
+      "name": "10_pure_timeout_and_cooccurrence",
+      "passed": true,
+      "detail": "pure timeout & term+timeout co-occurrence verified"
+    },
+    {
+      "name": "11_same_tick_hit_and_term_and_shot_ledger",
+      "passed": true,
+      "detail": "same-tick hit+term, cancelled untriggered, and window-end censoring reconciled"
+    },
+    {
+      "name": "12_async_multi_env_reset_and_second_event",
+      "passed": true,
+      "detail": "async reset & 2nd event deduplication verified"
+    },
+    {
+      "name": "13_ring_wrap_and_source_tensor_zeroing",
+      "passed": true,
+      "detail": "60-tick ring wrap immune to post-push tensor zeroing"
+    },
+    {
+      "name": "14_zero_events_and_censoring",
+      "passed": true,
+      "detail": "zero-event accounting & null-on-zero-denom verified"
+    },
+    {
+      "name": "15_bad_clock_and_ring_boundary_rejection",
+      "passed": true,
+      "detail": "ring export rejected mixed episode_ids cleanly"
+    },
+    {
+      "name": "16_strict_post_wrap_neighbors",
+      "passed": true,
+      "detail": "24 exact post-wrap inputs: both signs, both axes, f32/f64, -1/0/+1 ULP"
+    },
+    {
+      "name": "17_action_handoff_and_run_binding",
+      "passed": true,
+      "detail": "action handoff & strict v3 offline report binding verified"
+    },
+    {
+      "name": "18_cross_suite_key_isolation_and_nonzero_clocks",
+      "passed": true,
+      "detail": "cross-suite key isolation, explicit reset exclusion & non-zero starting substeps verified"
+    },
+    {
+      "name": "19_last_tick_reset_and_short_window_first_shot",
+      "passed": true,
+      "detail": "last-tick reset & S1 short-window first-shot censoring reconciled"
+    },
+    {
+      "name": "20_overdue_untriggered_not_censored",
+      "passed": true,
+      "detail": "overdue untriggered shot cleanly separated from window-end censoring"
+    },
+    {
+      "name": "21_exposure_stratification_and_wilson_ci",
+      "passed": true,
+      "detail": "exposure-normalized displacement/reversal stratification & Wilson 95% CI verified"
+    },
+    {
+      "name": "22_strict_v3_cli_rejections",
+      "passed": true,
+      "detail": "strict v3 CLI rejects 8-env, single S3, reordered suites, wrong seed, stale v2, duplicate & unknown flags"
+    }
+  ]
+}

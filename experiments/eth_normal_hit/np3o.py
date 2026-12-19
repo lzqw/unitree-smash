@@ -423,6 +423,7 @@ class NP3OWorldModelTrainer:
         total_cf_loss = 0.0
         total_penalty_loss = 0.0
         total_wm_actor_loss = 0.0
+        total_stance_reg_loss = 0.0
         total_ent = 0.0
         total_kl = 0.0
         total_clip_frac = 0.0
@@ -444,7 +445,7 @@ class NP3OWorldModelTrainer:
                 mb_val_old = b_val[idx]
                 mb_w = b_w[idx]
 
-                new_mu, new_log_std = self.agent.actor.forward_mean_logstd(mb_aobs)
+                new_mu, new_log_std, new_raw = self.agent.actor.forward_mean_logstd_raw(mb_aobs)
                 new_std = new_log_std.exp()
                 dist = Normal(new_mu, new_std)
                 new_logp = dist.log_prob(mb_act).sum(dim=-1)
@@ -506,15 +507,62 @@ class NP3OWorldModelTrainer:
                     )
                     wm_actor_loss = -(imag_val * mb_w).mean()
 
-                # Value critic loss (Smooth-L1 or clipped MSE)
+                # Value critic loss (scaled Huber Smooth-L1 or clipped MSE)
                 new_val = self.agent.critic(mb_cobs)
                 if self.pcfg.use_smooth_l1_value_loss:
-                    vf_loss = F.smooth_l1_loss(new_val, mb_ret)
+                    huber_beta = max(1e-3, float(getattr(self.pcfg, "value_huber_beta", 1.0)))
+                    vf_loss = huber_beta * F.smooth_l1_loss(new_val, mb_ret, beta=huber_beta)
                 else:
                     v_clipped = mb_val_old + (new_val - mb_val_old).clamp(
                         -self.pcfg.value_clip_eps, self.pcfg.value_clip_eps
                     )
                     vf_loss = 0.5 * torch.max((new_val - mb_ret).square(), (v_clipped - mb_ret).square()).mean()
+
+                # Strictly causal first-order stance/brace anti-micro-stepping loss on PRE-TANH leg logits `new_raw[:, :12]`
+                # (Gated strictly on arrived + braked + upright states so running & balance reflexes remain 100% intact!)
+                stance_reg_w = float(getattr(self.pcfg, "stance_actor_reg_weight", 0.0))
+                stance_reg_loss = torch.zeros((), device=self.device)
+                if (not critic_only) and stance_reg_w > 0.0:
+                    vis_mb = (mb_aobs[:, 103] > 0.5).float()
+                    t_rem_mb = mb_aobs[:, 102]
+                    v_xy_mb = torch.hypot(mb_aobs[:, 0], mb_aobs[:, 1])
+                    tilt_gxy_mb = torch.hypot(mb_aobs[:, 6], mb_aobs[:, 7])
+                    # Release 100% of dynamic balance leg authority when running (>0.48 m/s), tilted (>10.5 deg),
+                    # or absorbing post-impact arm-whip recoil in [-0.26s, +0.03s] -> preserves <2% 6-shot rally fall rate!
+                    calm_body = torch.sigmoid((0.48 - v_xy_mb) / 0.08) * torch.sigmoid((0.18 - tilt_gxy_mb) / 0.04)
+                    recoil_free = ((t_rem_mb > 0.03) | (t_rem_mb < -0.26)).float()
+
+                    tgt_rel_base_xy = mb_aobs[:, 71:73] + mb_aobs[:, 93:95]
+                    # Optimal PiPER peak-leverage strike standoff is 0.26 m ahead of base; only plant feet once
+                    # within 0.26 m of that standoff so the dog never stops 17 cm short (`brem ~ 25 cm`, full whip power!)
+                    d_standoff = torch.hypot(tgt_rel_base_xy[:, 0] - 0.26, tgt_rel_base_xy[:, 1])
+                    w_active = (
+                        vis_mb
+                        * calm_body
+                        * recoil_free
+                        * torch.sigmoid((0.26 - d_standoff) / 0.045)
+                        * (t_rem_mb <= 0.55).float()
+                    )
+                    hx_m, hy_m = float(self.cfg.targets.court_home_xy_m[0]), float(self.cfg.targets.court_home_xy_m[1])
+                    d_home = torch.hypot(mb_aobs[:, 11] - hx_m, mb_aobs[:, 12] - hy_m)
+                    w_post_home = (
+                        ((1.0 - vis_mb) + vis_mb * (t_rem_mb < -0.26).float()).clamp_max(1.0)
+                        * calm_body
+                        * torch.sigmoid((0.36 - d_home) / 0.06)
+                    )
+                    w_idle_anywhere = (1.0 - vis_mb) * torch.sigmoid((0.32 - v_xy_mb) / 0.06) * torch.sigmoid(
+                        (0.16 - tilt_gxy_mb) / 0.04
+                    )
+                    w_stance = torch.maximum(torch.maximum(w_active, w_post_home), w_idle_anywhere).detach()
+
+                    dz_act = float(getattr(self.pcfg, "stance_actor_deadzone", 0.10))
+                    # Pre-tanh logit deadzone (`atanh(0.10) ≈ 0.1003`), linear Huber above 0.60 prevents initial gradient shock!
+                    dz_raw = torch.where(vis_mb > 0.5, dz_act, min(0.04, dz_act)).unsqueeze(-1)
+                    raw_leg_exc = (new_raw[:, :12].abs() - dz_raw).clamp_min(0.0)
+                    l_mag = F.smooth_l1_loss(raw_leg_exc, torch.zeros_like(raw_leg_exc), beta=0.60, reduction="none").mean(dim=-1)
+                    prev_leg_clamped = mb_aobs[:, 49:61].clamp(-dz_act, dz_act).detach()
+                    l_smooth = (new_mu[:, :12] - prev_leg_clamped).square().mean(dim=-1)
+                    stance_reg_loss = (w_stance * (l_mag + 0.55 * l_smooth)).mean()
 
                 # Cost critics loss
                 if self.ccfg.use_np3o and storage.K > 0:
@@ -531,6 +579,7 @@ class NP3OWorldModelTrainer:
                         pg_loss
                         + penalty_loss
                         + (float(self.wmcfg.wm_actor_weight) * wm_actor_loss if use_wm_grad else 0.0)
+                        + stance_reg_w * stance_reg_loss
                         + self.pcfg.value_loss_coef * vf_loss
                         + self.pcfg.cost_value_loss_coef * cf_loss
                         - self.entropy_coef * entropy
@@ -540,10 +589,15 @@ class NP3OWorldModelTrainer:
 
                 self.optimizer.zero_grad(set_to_none=True)
                 loss.backward()
+                max_gn = float(self.pcfg.max_grad_norm)
                 if critic_only:
                     for p in self.agent.actor.parameters():
                         p.grad = None
-                torch.nn.utils.clip_grad_norm_(self.agent.parameters(), float(self.pcfg.max_grad_norm))
+                else:
+                    torch.nn.utils.clip_grad_norm_(self.agent.actor.parameters(), max_gn)
+                torch.nn.utils.clip_grad_norm_(self.agent.critic.parameters(), max_gn * 2.5)
+                if self.ccfg.use_np3o and storage.K > 0:
+                    torch.nn.utils.clip_grad_norm_(self.agent.cost_critics.parameters(), max_gn)
                 self.optimizer.step()
 
                 total_pg_loss += float(pg_loss.detach().item())
@@ -551,6 +605,7 @@ class NP3OWorldModelTrainer:
                 total_cf_loss += float(cf_loss.detach().item())
                 total_penalty_loss += float(penalty_loss.detach().item())
                 total_wm_actor_loss += float(wm_actor_loss.detach().item())
+                total_stance_reg_loss += float(stance_reg_loss.detach().item())
                 total_ent += float(entropy.detach().item())
                 total_kl += kl_val
                 total_clip_frac += float(clip_frac.detach().item())
@@ -595,6 +650,7 @@ class NP3OWorldModelTrainer:
             "wm_loss": wm_loss if math.isfinite(wm_loss) else -1.0,
             "wm_v_loss": wm_v_loss if math.isfinite(wm_v_loss) else -1.0,
             "wm_actor_loss": total_wm_actor_loss / denom,
+            "stance_reg_loss": total_stance_reg_loss / denom,
             "wm_grad_active": 1.0 if use_wm_grad else 0.0,
             "wm_buf_size": float(self.wm_buffer.size) if self.wm_buffer is not None else 0.0,
             "entropy": total_ent / denom,

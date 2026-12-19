@@ -1,0 +1,46 @@
+{
+  "phase": "A",
+  "mode": "DISARMED",
+  "target": "3beec21c-c111-4b32-842b-ae1ae22316a5",
+  "metadata_queries": 2,
+  "metadata_gate_ms": 64.768,
+  "identity": "root UUID + LZQW workspace",
+  "send_count": 1,
+  "trigger_to_command_ms": 0.559,
+  "send_command_ms": 66.65,
+  "trigger_to_submit_ms": 67.208,
+  "trigger_to_delivery_observed_ms": 132.705,
+  "trigger_to_model_reply_observed_ms": 5800.825,
+  "steps": [
+    5344,
+    5345
+  ],
+  "response": "PROBE_OK",
+  "probe_tool_calls": false,
+  "service": {
+    "NRestarts": "0",
+    "NoNewPrivileges": "yes",
+    "ActiveState": "active",
+    "SubState": "running"
+  },
+  "isolated_cli": {
+    "elapsed_s": 8.178,
+    "ephemeral": true,
+    "events": [
+      "thread.started",
+      "turn.started",
+      "item.completed",
+      "turn.completed"
+    ],
+    "exit_code": 0,
+    "items": [
+      "agent_message"
+    ],
+    "sandbox_requested": "read-only",
+    "valid": true
+  },
+  "production_enabled": false,
+  "production_resume_tested": false,
+  "sidecar_runtime_sandbox": "unsandboxed",
+  "bridge_sha256": "ee57941b3a4757f3770893a31b9ee4b271a73c01018821a298918ee0fadbc71e"
+}

@@ -1,0 +1,119 @@
+{
+  "mode": "gait_sweep",
+  "checkpoint": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/champion_physx_real_L41/champion_physx_real_L41.pt",
+  "robot_usd": "/home/autodrive/LZQW/experiments/eth_normal_hit/assets/Go2_Piper_measured_calibrated.usda",
+  "scenarios": [
+    {
+      "name": "dist_0.0m_1.6s",
+      "lateral_dist_m": 0.0,
+      "duration_s": 1.6,
+      "ee_pos_err_cm": 4.75,
+      "duty_factor_fl_fr_rl_rr": [
+        0.735,
+        0.788,
+        0.596,
+        0.681
+      ],
+      "max_base_y_m": 0.002,
+      "max_ee_y_m": 0.25
+    },
+    {
+      "name": "dist_0.5m_1.6s",
+      "lateral_dist_m": 0.5,
+      "duration_s": 1.6,
+      "ee_pos_err_cm": 3.33,
+      "duty_factor_fl_fr_rl_rr": [
+        0.731,
+        0.796,
+        0.604,
+        0.646
+      ],
+      "max_base_y_m": 0.239,
+      "max_ee_y_m": 0.582
+    },
+    {
+      "name": "dist_1.0m_1.6s",
+      "lateral_dist_m": 1.0,
+      "duration_s": 1.6,
+      "ee_pos_err_cm": 6.9,
+      "duty_factor_fl_fr_rl_rr": [
+        0.708,
+        0.708,
+        0.519,
+        0.635
+      ],
+      "max_base_y_m": 0.741,
+      "max_ee_y_m": 1.068
+    },
+    {
+      "name": "dist_1.5m_1.6s",
+      "lateral_dist_m": 1.5,
+      "duration_s": 1.6,
+      "ee_pos_err_cm": 7.75,
+      "duty_factor_fl_fr_rl_rr": [
+        0.7,
+        0.669,
+        0.554,
+        0.658
+      ],
+      "max_base_y_m": 1.205,
+      "max_ee_y_m": 1.575
+    },
+    {
+      "name": "dist_2.0m_1.6s",
+      "lateral_dist_m": 2.0,
+      "duration_s": 1.6,
+      "ee_pos_err_cm": 4.79,
+      "duty_factor_fl_fr_rl_rr": [
+        0.742,
+        0.708,
+        0.558,
+        0.665
+      ],
+      "max_base_y_m": 1.516,
+      "max_ee_y_m": 2.035
+    },
+    {
+      "name": "time_1.5m_1.2s",
+      "lateral_dist_m": 1.5,
+      "duration_s": 1.2,
+      "ee_pos_err_cm": 3.72,
+      "duty_factor_fl_fr_rl_rr": [
+        0.746,
+        0.742,
+        0.592,
+        0.688
+      ],
+      "max_base_y_m": 1.113,
+      "max_ee_y_m": 1.538
+    },
+    {
+      "name": "time_1.5m_0.8s",
+      "lateral_dist_m": 1.5,
+      "duration_s": 0.8,
+      "ee_pos_err_cm": 8.21,
+      "duty_factor_fl_fr_rl_rr": [
+        0.796,
+        0.804,
+        0.538,
+        0.573
+      ],
+      "max_base_y_m": 0.911,
+      "max_ee_y_m": 1.561
+    },
+    {
+      "name": "time_1.5m_0.4s",
+      "lateral_dist_m": 1.5,
+      "duration_s": 0.4,
+      "ee_pos_err_cm": 62.08,
+      "duty_factor_fl_fr_rl_rr": [
+        0.427,
+        0.831,
+        0.135,
+        0.385
+      ],
+      "max_base_y_m": 0.275,
+      "max_ee_y_m": 1.283
+    }
+  ]
+}

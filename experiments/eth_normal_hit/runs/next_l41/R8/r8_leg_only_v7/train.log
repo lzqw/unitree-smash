@@ -1,0 +1,53 @@
+[INFO][AppLauncher]: Using device: cuda:0
+[INFO][AppLauncher]: Loading experience file: /home/autodrive/Isaac/IsaacLab/apps/isaaclab.python.headless.kit
+Setting seed: 20261216
+[INFO]: Base environment:
+	Environment device    : cuda:0
+	Environment seed      : 20261216
+	Physics step-size     : 0.001
+	Rendering step-size   : 0.01
+	Environment step-size : 0.01
+[INFO]: Time taken for scene creation : 0.717937 seconds
+[INFO]: Scene manager:  <class InteractiveScene>
+	Number of environments: 512
+	Environment spacing   : 0.0
+	Source prim name      : /World/envs/env_0
+	Global prim paths     : ['/World/Ground']
+	Replicate physics     : True
+[INFO]: Starting the simulation. This may take a few seconds. Please wait...
+[INFO]: Time taken for simulation start : 0.951912 seconds
+[INFO]: Completed setting up the environment...
+[R8] FROZE trunk + obs_norm + arm_head + arm_log_std! Trainable actor params: 18334/255652 (leg_head only)
+[R8] Warm-started actor from /home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/R8/r8_leg_only_v6b/best_s3.pt (fresh critics + cost critics + optimizer)
+[R8 INIT S1] leg= 80.5% zone|leg= 39.8% pos= 6.1cm ori= 8.6deg stAir=25.0% uStep=33.13 armPk=7.43A legPk=38.95/39.56A gt8.5=0ms gt42=0/0ms
+[R8 INIT S3] fall=97/512 (18.95%) leg= 70.9% zone|leg= 43.9% ori= 9.5deg stAir=26.2% armPk=7.46A(0ms) legPk=40.48/42.87A (gt42=0/1ms) s12=106.3Nm lim=74.5%/16.1%
+[R8 it   1/160] (   7.0s,  6994 sps) rew= -1.460 pos= nancm ori= nandeg vel= nan term=0.214% lim=67.5%/24.6% post=7.43A/38.5A pen=0.0000 kl=0.0000
+[R8 it  10/160] (  68.8s,  6891 sps) rew= +0.720 pos= 7.2cm ori=12.7deg vel=1.56 term=0.075% lim=83.9%/34.2% post=7.44A/40.3A pen=0.0000 kl=0.0000
+[R8 it  20/160] ( 138.7s,  6930 sps) rew= +0.715 pos= 7.1cm ori=12.9deg vel=1.58 term=0.069% lim=82.7%/31.9% post=7.43A/41.9A pen=0.0000 kl=0.0068
+  [S1 it= 20] live(leg= 78.1% z|l= 38.0% ori= 8.4 stA=25.1%) | ema(leg= 75.8% z|l= 43.3% ori= 8.4 stA=25.1%) armPk=7.45A legPk=38.85A *BEST_S1*
+[R8 it  30/160] ( 232.8s,  6909 sps) rew= +0.867 pos= 7.6cm ori=11.9deg vel=1.51 term=0.085% lim=83.2%/33.8% post=7.43A/39.1A pen=0.0000 kl=0.0073
+[R8 it  40/160] ( 303.7s,  6964 sps) rew= +0.989 pos= 8.7cm ori=12.5deg vel=1.71 term=0.065% lim=82.5%/31.9% post=7.40A/40.6A pen=0.0000 kl=0.0060
+  [S1 it= 40] live(leg= 78.1% z|l= 44.0% ori= 8.7 stA=25.5%) | ema(leg= 76.6% z|l= 41.8% ori= 8.6 stA=25.2%) armPk=7.46A legPk=39.58A *BEST_S1*
+  [S3 it= 40 (ema)] fall=98/512 (19.14%) [live=98,ema=98] leg= 71.8% z|l= 45.2% ori= 9.3deg stAir=26.3% armPk=7.46A(0ms) legPk=40.14/41.08A (gt42=0/0ms) s12=105.5Nm *BEST_S3*
+[R8 it  50/160] ( 481.5s,  7269 sps) rew= +0.923 pos= 7.3cm ori=12.6deg vel=1.76 term=0.047% lim=83.7%/33.4% post=7.40A/39.9A pen=0.0000 kl=0.0060
+[R8 it  60/160] ( 551.8s,  6670 sps) rew= +0.891 pos= 7.7cm ori=11.4deg vel=1.65 term=0.059% lim=83.1%/30.4% post=7.46A/41.3A pen=0.0000 kl=0.0062
+  [S1 it= 60] live(leg= 78.9% z|l= 40.6% ori= 8.8 stA=25.4%) | ema(leg= 78.1% z|l= 36.0% ori= 8.8 stA=25.3%) armPk=7.44A legPk=37.67A 
+[R8 it  70/160] ( 645.4s,  7166 sps) rew= +0.961 pos= 7.4cm ori=12.1deg vel=1.60 term=0.065% lim=84.7%/32.0% post=7.44A/41.0A pen=0.0000 kl=0.0044
+[R8 it  80/160] ( 716.1s,  7162 sps) rew= +0.868 pos= 7.6cm ori=13.0deg vel=1.66 term=0.045% lim=83.8%/32.4% post=7.43A/40.5A pen=0.0000 kl=0.0050
+  [S1 it= 80] live(leg= 82.8% z|l= 39.6% ori= 8.3 stA=25.6%) | ema(leg= 82.0% z|l= 39.1% ori= 8.5 stA=25.2%) armPk=7.44A legPk=39.15A *BEST_S1*
+  [S3 it= 80 (ema)] fall=86/512 (16.80%) [live=86,ema=86] leg= 70.2% z|l= 45.4% ori= 9.3deg stAir=26.0% armPk=7.46A(0ms) legPk=41.15/41.64A (gt42=0/0ms) s12=109.0Nm *BEST_S3*
+[R8 it  90/160] ( 895.9s,  7108 sps) rew= +1.026 pos= 7.8cm ori=11.8deg vel=1.55 term=0.061% lim=83.2%/31.0% post=7.43A/39.4A pen=0.0000 kl=0.0054
+[R8 it 100/160] ( 966.0s,  6921 sps) rew= +0.846 pos= 6.5cm ori=12.1deg vel=1.56 term=0.057% lim=84.1%/29.8% post=7.47A/41.6A pen=0.0000 kl=0.0054
+  [S1 it=100] live(leg= 82.0% z|l= 38.1% ori= 8.7 stA=25.2%) | ema(leg= 84.4% z|l= 38.9% ori= 8.7 stA=25.1%) armPk=7.45A legPk=37.19A *BEST_S1*
+[R8 it 110/160] (1058.7s,  6968 sps) rew= +0.786 pos= 7.3cm ori=13.3deg vel=1.60 term=0.053% lim=83.7%/29.4% post=7.43A/39.4A pen=0.0000 kl=0.0044
+[R8 it 120/160] (1128.6s,  7152 sps) rew= +0.947 pos= 6.9cm ori=12.8deg vel=1.52 term=0.051% lim=83.7%/28.8% post=7.42A/40.5A pen=0.0000 kl=0.0053
+  [S1 it=120] live(leg= 75.8% z|l= 37.1% ori= 8.8 stA=25.8%) | ema(leg= 81.2% z|l= 40.4% ori= 8.6 stA=25.3%) armPk=7.43A legPk=37.19A 
+  [S3 it=120 (ema)] fall=87/512 (16.99%) [live=87,ema=87] leg= 70.7% z|l= 43.0% ori= 9.5deg stAir=25.8% armPk=7.47A(0ms) legPk=39.84/41.41A (gt42=0/0ms) s12=108.2Nm 
+[R8 it 130/160] (1308.8s,  7071 sps) rew= +0.991 pos= 7.4cm ori=12.6deg vel=1.61 term=0.063% lim=84.1%/31.4% post=7.44A/40.8A pen=0.0000 kl=0.0038
+[R8 it 140/160] (1379.0s,  7035 sps) rew= +0.701 pos= 7.7cm ori=12.6deg vel=1.64 term=0.065% lim=82.6%/30.9% post=7.41A/38.9A pen=0.0000 kl=0.0039
+  [S1 it=140] live(leg= 77.3% z|l= 44.4% ori= 8.8 stA=25.6%) | ema(leg= 78.9% z|l= 41.6% ori= 8.4 stA=25.4%) armPk=7.44A legPk=37.86A 
+[R8 it 150/160] (1473.2s,  7001 sps) rew= +0.844 pos= 7.8cm ori=13.2deg vel=1.65 term=0.073% lim=83.9%/33.6% post=7.43A/40.6A pen=0.0000 kl=0.0033
+[R8 it 160/160] (1544.0s,  6899 sps) rew= +0.996 pos= 8.0cm ori=13.3deg vel=1.58 term=0.065% lim=84.1%/30.9% post=7.41A/39.3A pen=0.0000 kl=0.0036
+  [S1 it=160] live(leg= 75.8% z|l= 38.1% ori= 8.8 stA=25.5%) | ema(leg= 77.3% z|l= 34.3% ori= 8.8 stA=25.3%) armPk=7.45A legPk=37.08A 
+  [S3 it=160 (live)] fall=93/512 (18.16%) [live=93,ema=101] leg= 70.5% z|l= 45.2% ori= 9.7deg stAir=26.2% armPk=7.49A(0ms) legPk=39.90/41.65A (gt42=0/0ms) s12=108.5Nm 
+[R8 DONE] Finished 160 iters in 1739.7 s -> /home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/R8/r8_leg_only_v7

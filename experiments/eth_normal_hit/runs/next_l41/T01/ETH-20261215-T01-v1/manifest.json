@@ -1,0 +1,369 @@
+{
+  "schema": "eth-normal-hit-l41-contract-v1",
+  "contract_version": "1.0.0",
+  "reference_source": "live_pt:runs/champion_physx_real_L41/champion_physx_real_L41.pt",
+  "working_root": "/home/autodrive/LZQW/experiments/eth_normal_hit",
+  "model_architecture": {
+    "pt_schema": "eth-normal-hit-mocap-ppo-wm-v2",
+    "npz_schema": "eth-normal-hit-mocap-numpy-v2",
+    "primary_actor_source": "live",
+    "iteration": 80,
+    "obs_dim": 104,
+    "act_dim": 18,
+    "actor_hidden_dims": [
+      512,
+      256,
+      128
+    ],
+    "activation": "elu",
+    "use_layer_norm": true,
+    "decoupled_leg_arm_heads": true,
+    "use_tanh_action_bound": true,
+    "npz_has_embedded_physics_mode": false,
+    "legacy_npz_sidecar_binding_required": true
+  },
+  "obs_normalization": {
+    "obs_dim": 104,
+    "obs_clip": 8.0,
+    "mean_sha256": "35ba81c2d3f6b0f2b1bab0b5e3968f19078dca7d38366b9629bf6709b76a065f",
+    "var_sha256": "fac62a9d60f1bfa7926b489cb27cd307c30bd8c69c81ec9107d5cd25e8439fe6",
+    "mean_min": -2.3044910430908203,
+    "mean_max": 1.4742082357406616,
+    "mean_avg": 0.11477038264274597,
+    "mean_l2": 5.182658672332764,
+    "var_min": 0.0003285948187112808,
+    "var_max": 30.11726951599121,
+    "var_avg": 2.8793699741363525,
+    "std_min": 0.018127184361219406,
+    "std_max": 5.48792028427124,
+    "all_finite": true,
+    "pt_vs_npz_mean_max_abs_diff": 0.0,
+    "pt_vs_npz_var_max_abs_diff": 0.0
+  },
+  "action_and_control": {
+    "default_q18_rad": [
+      0.10000000149011612,
+      -0.10000000149011612,
+      0.10000000149011612,
+      -0.10000000149011612,
+      0.800000011920929,
+      0.800000011920929,
+      1.0,
+      1.0,
+      -1.5,
+      -1.5,
+      -1.5,
+      -1.5,
+      0.07868599891662598,
+      1.201022982597351,
+      -2.5853559970855713,
+      -0.15647000074386597,
+      -1.056915044784546,
+      0.13533000648021698
+    ],
+    "default_q18_sha256": "9f5b6014e0033b7bfcf0758309ea188b49739edb0330daa73cfd53d399e09fc8",
+    "pt_vs_npz_default_q18_max_abs_diff": 0.0,
+    "leg_action_scale_rad": 0.75,
+    "arm_action_scale_rad": 2.65,
+    "action_clip": 1.0,
+    "control_dt_s": 0.01,
+    "control_hz": 100.0,
+    "physics_dt_s": 0.001,
+    "go2_kp": 38.0,
+    "go2_kd": 1.25,
+    "piper_kp": 80.0,
+    "piper_kd": 4.0,
+    "piper_real_caps": true,
+    "piper_effort_nm": [
+      30.0,
+      32.0,
+      25.0,
+      12.0,
+      12.0,
+      8.0
+    ],
+    "piper_vel_rad_s": [
+      3.14,
+      3.14,
+      3.14,
+      3.92,
+      3.92,
+      3.92
+    ]
+  },
+  "joint_contract": {
+    "dof": 18,
+    "leg_dof": 12,
+    "arm_dof": 6,
+    "unit": "rad",
+    "default_q18_rad": [
+      0.10000000149011612,
+      -0.10000000149011612,
+      0.10000000149011612,
+      -0.10000000149011612,
+      0.800000011920929,
+      0.800000011920929,
+      1.0,
+      1.0,
+      -1.5,
+      -1.5,
+      -1.5,
+      -1.5,
+      0.07868599891662598,
+      1.201022982597351,
+      -2.5853559970855713,
+      -0.15647000074386597,
+      -1.056915044784546,
+      0.13533000648021698
+    ],
+    "joint_names_serialized_in_pt": "UNKNOWN",
+    "joint_names_serialized_in_npz": "UNKNOWN",
+    "joint_names_serialized_in_resolved_config": "UNKNOWN",
+    "joint_limits_18x2_rad": "UNKNOWN",
+    "hardware_sign_and_zero_offset": "UNKNOWN",
+    "unverified_code_comment_order_reference": {
+      "verified_in_artifact": false,
+      "source": "config.py:58 comments (NOT serialized in PT/NPZ/resolved_config)",
+      "order": [
+        "FL_hip_joint",
+        "FR_hip_joint",
+        "RL_hip_joint",
+        "RR_hip_joint",
+        "FL_thigh_joint",
+        "FR_thigh_joint",
+        "RL_thigh_joint",
+        "RR_thigh_joint",
+        "FL_calf_joint",
+        "FR_calf_joint",
+        "RL_calf_joint",
+        "RR_calf_joint",
+        "joint1",
+        "joint2",
+        "joint3",
+        "joint4",
+        "joint5",
+        "joint6"
+      ]
+    },
+    "deployment_approved": false,
+    "deployment_blockers": [
+      "joint_names_serialized_in_artifact == UNKNOWN (not serialized in PT/NPZ/resolved_config.json)",
+      "joint_limits_18x2_rad == UNKNOWN (not serialized in PT/NPZ/resolved_config.json)",
+      "hardware_sign_and_zero_offset == UNKNOWN (no real-robot calibration evidence)",
+      "hardware_constraints_repro: arm_current_limit_a=25.0 with use_np3o=False (does NOT satisfy 8.5 A real-hardware current spec)"
+    ]
+  },
+  "shuttle_physics_and_collision": {
+    "shuttle_physics_mode": "eth_real",
+    "eth_aero_length_range_m": [
+      4.1,
+      4.1
+    ],
+    "aero_length_m": 4.1,
+    "drag_k_per_m": 0.24390243902439027,
+    "shuttle_restitution": 0.584,
+    "shuttle_tangential_retention": 0.73,
+    "high_drag_pd_lag_comp_mps": 0.0
+  },
+  "execution_envelope": {
+    "target_x_range_m": [
+      -0.18,
+      1.08
+    ],
+    "target_y_range_m": [
+      -1.45,
+      1.45
+    ],
+    "target_y_abs_max_m": 1.45,
+    "target_z_range_m": [
+      0.78,
+      1.34
+    ],
+    "core_z_range_m": [
+      0.78,
+      1.24
+    ],
+    "high_overlap_z_range_m": [
+      1.24,
+      1.34
+    ],
+    "high_overlap_z_prob": 0.22,
+    "swing_speed_range_mps": [
+      -1.2,
+      3.8
+    ],
+    "normal_elev_deg_range": [
+      10.0,
+      66.0
+    ],
+    "normal_yaw_deg_range": [
+      -42.0,
+      42.0
+    ],
+    "front_drop_zone_prob": 0.34,
+    "court_home_xy_m": [
+      0.42,
+      0.0
+    ]
+  },
+  "court": {
+    "net_plane_x_m": 1.5,
+    "net_center_top_m": 1.524,
+    "own_court_home_xy_m": [
+      0.42,
+      0.0
+    ]
+  },
+  "tactical_zones_eth_real": {
+    "0": {
+      "zone_id": 0,
+      "name": "deep_left",
+      "center_xy_m": [
+        3.4,
+        1.18
+      ],
+      "x_range_m": [
+        2.75,
+        4.05
+      ],
+      "y_range_m": [
+        0.65,
+        1.75
+      ]
+    },
+    "1": {
+      "zone_id": 1,
+      "name": "deep_center",
+      "center_xy_m": [
+        3.5,
+        0.0
+      ],
+      "x_range_m": [
+        2.85,
+        4.15
+      ],
+      "y_range_m": [
+        -0.65,
+        0.65
+      ]
+    },
+    "2": {
+      "zone_id": 2,
+      "name": "deep_right",
+      "center_xy_m": [
+        3.4,
+        -1.18
+      ],
+      "x_range_m": [
+        2.75,
+        4.05
+      ],
+      "y_range_m": [
+        -1.75,
+        -0.65
+      ]
+    },
+    "3": {
+      "zone_id": 3,
+      "name": "front_drop",
+      "center_xy_m": [
+        2.28,
+        0.0
+      ],
+      "x_range_m": [
+        1.9,
+        2.65
+      ],
+      "y_range_m": [
+        -1.3,
+        1.3
+      ]
+    }
+  },
+  "hardware_constraints_repro": {
+    "use_np3o": false,
+    "arm_current_limit_a": 25.0,
+    "arm_8_5a_spec_satisfied": false,
+    "bms_sum12_tau_limit_nm": 225.0,
+    "bms_max_burst_s": 0.03,
+    "net_safety_margin_m": 0.42,
+    "reproduction_note": "Preserved verbatim from R7 LIVE training config (arm_current_limit_a=25.0, use_np3o=False). Do NOT modify or claim 8.5 A real-hardware current compliance."
+  },
+  "assets_and_model_fingerprints": {
+    "live_pt": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/champion_physx_real_L41/champion_physx_real_L41.pt",
+      "size_bytes": 8958119,
+      "nlink": 1,
+      "is_regular_file": true,
+      "symlink_free": true,
+      "sha256": "3c33b0f53d286a0d5ac2b6b1642bc19b21b50c5cf32c8b6f7e7116f09d16e431",
+      "expected_sha256": "3c33b0f53d286a0d5ac2b6b1642bc19b21b50c5cf32c8b6f7e7116f09d16e431",
+      "hash_verified": true
+    },
+    "live_npz": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/champion_physx_real_L41/policy_numpy_champion_physx_real_L41.npz",
+      "size_bytes": 1038304,
+      "nlink": 1,
+      "is_regular_file": true,
+      "symlink_free": true,
+      "sha256": "644adf5ea4dd867e669a9c1e800958d5620105fb0fc2872b9531fa6cbb6a792a",
+      "expected_sha256": "644adf5ea4dd867e669a9c1e800958d5620105fb0fc2872b9531fa6cbb6a792a",
+      "hash_verified": true,
+      "embedded_source_sha256": "3c33b0f53d286a0d5ac2b6b1642bc19b21b50c5cf32c8b6f7e7116f09d16e431",
+      "source_sha256_matches_live_pt": true
+    },
+    "resolved_config": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/champion_physx_real_L41/stage_r7/resolved_config.json",
+      "size_bytes": 9884,
+      "nlink": 1,
+      "is_regular_file": true,
+      "symlink_free": true,
+      "sha256": "ae9f7f1b356208f6570337c466b8f29af0e0909fab4e2c5d027e99d796dc0c41",
+      "expected_sha256": "ae9f7f1b356208f6570337c466b8f29af0e0909fab4e2c5d027e99d796dc0c41",
+      "hash_verified": true,
+      "value_diffs_vs_live_pt_config_count": 0
+    },
+    "az_bundle": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/champion_physx_real_L41/embodied_alphazero/embodied_alphazero_champion.pt",
+      "size_bytes": 1081109,
+      "nlink": 1,
+      "is_regular_file": true,
+      "symlink_free": true,
+      "sha256": "6bc1cc291ab9ff7591643f3a9da5361d5dfce8da4767e255ea7e0c5a0621049f",
+      "expected_sha256": "6bc1cc291ab9ff7591643f3a9da5361d5dfce8da4767e255ea7e0c5a0621049f",
+      "hash_verified": true,
+      "schema": ""
+    },
+    "measured_weights": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/assets/measured_weights.json",
+      "size_bytes": 3259,
+      "nlink": 1,
+      "is_regular_file": true,
+      "symlink_free": true,
+      "sha256": "e90488ad5bd4cda3b042ecd91dd72b954b3fcd8166803b4470f6a0b84e75d2e3",
+      "expected_sha256": "e90488ad5bd4cda3b042ecd91dd72b954b3fcd8166803b4470f6a0b84e75d2e3",
+      "hash_verified": true,
+      "summary": {
+        "go2_expansion_dock_kg": 0.415,
+        "mount_plate_total_override_kg": 0.6,
+        "piper_flange_link_kg": 0.04,
+        "racket_fixture_r2_kg": 0.085,
+        "badminton_racket_bare_total_kg": 0.088,
+        "external_usd_paths_followed": false
+      }
+    },
+    "robot_usd": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/assets/Go2_Piper_measured_calibrated.usda",
+      "size_bytes": 2698,
+      "nlink": 1,
+      "is_regular_file": true,
+      "symlink_free": true,
+      "sha256": "01a3d1f499b60a158d5799eedb695f7d90c72367b350030c40e5e02e035fe83d",
+      "expected_sha256": "01a3d1f499b60a158d5799eedb695f7d90c72367b350030c40e5e02e035fe83d",
+      "hash_verified": true,
+      "external_usd_dependencies_parsed": false,
+      "digest_only_note": "File bytes SHA-256 only; external USD sublayers/references not parsed."
+    }
+  },
+  "manifest_sha256": "c06614185d5d0aa711af8fbd0ff2cc8d96a83667c31d911f63f097e0368c21e5"
+}

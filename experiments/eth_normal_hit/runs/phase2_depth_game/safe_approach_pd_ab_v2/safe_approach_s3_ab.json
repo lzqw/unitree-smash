@@ -1,0 +1,59 @@
+{
+  "schema": "phase2-safe-approach-s3-ab-v1",
+  "ckpt": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/R8/r8_leg_only_v7/best_s3.pt",
+  "t_handoff_s": 0.5,
+  "handoff_radius_m": 0.22,
+  "standoff_x_m": 0.26,
+  "vy_max": 0.9,
+  "wall_s": 185.6,
+  "results": {
+    "seed_202901": {
+      "baseline_r8v7": {
+        "n_envs": 512,
+        "seed": 202901,
+        "s3_fall_envs": 86,
+        "s3_fall_rate": 0.168,
+        "s3_term_events": 87,
+        "s3_valid_shots": 2989,
+        "s3_legal_rate": 0.7026,
+        "s3_zone_given_legal": 0.4529,
+        "s3_pos_cm": 6.35,
+        "s3_ori_deg": 9.36,
+        "s3_stAir_pct": 26.03,
+        "s3_post_arm_cons_pk": 7.464,
+        "s3_post_leg_abs_pk": 41.151,
+        "s3_post_leg_cons_pk": 41.639,
+        "s3_arm_gt8p5_ms": 0.0,
+        "s3_leg_abs_gt42_ms": 0.0,
+        "s3_leg_cons_gt42_ms": 0.0,
+        "s3_max_sum12_nm": 109.0,
+        "s3_arm_lim_pct": 73.76,
+        "s3_leg_lim_pct": 15.74,
+        "s3_loco_active_pct": 0.0
+      },
+      "safe_approach_swing": {
+        "n_envs": 512,
+        "seed": 202901,
+        "s3_fall_envs": 399,
+        "s3_fall_rate": 0.7793,
+        "s3_term_events": 563,
+        "s3_valid_shots": 2771,
+        "s3_legal_rate": 0.3313,
+        "s3_zone_given_legal": 0.3377,
+        "s3_pos_cm": 11.85,
+        "s3_ori_deg": 16.58,
+        "s3_stAir_pct": 32.44,
+        "s3_post_arm_cons_pk": 7.463,
+        "s3_post_leg_abs_pk": 42.412,
+        "s3_post_leg_cons_pk": 43.557,
+        "s3_arm_gt8p5_ms": 0.0,
+        "s3_leg_abs_gt42_ms": 1.0,
+        "s3_leg_cons_gt42_ms": 13.0,
+        "s3_max_sum12_nm": 104.8,
+        "s3_arm_lim_pct": 32.5,
+        "s3_leg_lim_pct": 14.87,
+        "s3_loco_active_pct": 67.23
+      }
+    }
+  }
+}

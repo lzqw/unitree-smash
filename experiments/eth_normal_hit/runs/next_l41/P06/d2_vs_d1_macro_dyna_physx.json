@@ -1,0 +1,101 @@
+{
+  "az_ckpt": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/P05/dyna_physx_d2/az_dyna_physx_d2_champion.pt",
+  "num_rallies": 200,
+  "modes": {
+    "d2_mcts": {
+      "win_rate": 0.695,
+      "mean_shots": 1.67,
+      "fall_rate": 0.005,
+      "smash_shots": 0,
+      "normal_shots": 333,
+      "lat_p50_ms": 8.58,
+      "lat_p95_ms": 13.85,
+      "lat_p99_ms": 24.1,
+      "exec_d2_rate": 0.9489,
+      "both_br_rate": 0.9489
+    },
+    "d1_mcts": {
+      "win_rate": 0.675,
+      "mean_shots": 1.71,
+      "fall_rate": 0.005,
+      "smash_shots": 0,
+      "normal_shots": 342,
+      "lat_p50_ms": 2.17,
+      "lat_p95_ms": 4.71,
+      "lat_p99_ms": 15.89,
+      "exec_d2_rate": null,
+      "both_br_rate": null
+    },
+    "height_fsm": {
+      "win_rate": 0.315,
+      "mean_shots": 1.69,
+      "fall_rate": 0.015,
+      "smash_shots": 164,
+      "normal_shots": 173,
+      "lat_p50_ms": null,
+      "lat_p95_ms": null,
+      "lat_p99_ms": null,
+      "exec_d2_rate": null,
+      "both_br_rate": null
+    },
+    "ground_only": {
+      "win_rate": 0.085,
+      "mean_shots": 2.81,
+      "fall_rate": 0.0,
+      "smash_shots": 0,
+      "normal_shots": 561,
+      "lat_p50_ms": null,
+      "lat_p95_ms": null,
+      "lat_p99_ms": null,
+      "exec_d2_rate": null,
+      "both_br_rate": null
+    }
+  },
+  "paired_vs": {
+    "d1_mcts": {
+      "n_pairs": 200,
+      "rate_a": 0.695,
+      "rate_b": 0.675,
+      "diff_a_minus_b": 0.02,
+      "ci95_lo": -0.015,
+      "ci95_hi": 0.055,
+      "statistically_significant_gt0": false,
+      "flip_table": {
+        "both_win": 131,
+        "a_only_win": 8,
+        "b_only_win": 4,
+        "both_lose": 57
+      }
+    },
+    "height_fsm": {
+      "n_pairs": 200,
+      "rate_a": 0.695,
+      "rate_b": 0.315,
+      "diff_a_minus_b": 0.38,
+      "ci95_lo": 0.305,
+      "ci95_hi": 0.455,
+      "statistically_significant_gt0": true,
+      "flip_table": {
+        "both_win": 58,
+        "a_only_win": 81,
+        "b_only_win": 5,
+        "both_lose": 56
+      }
+    },
+    "ground_only": {
+      "n_pairs": 200,
+      "rate_a": 0.695,
+      "rate_b": 0.085,
+      "diff_a_minus_b": 0.61,
+      "ci95_lo": 0.545,
+      "ci95_hi": 0.68,
+      "statistically_significant_gt0": true,
+      "flip_table": {
+        "both_win": 17,
+        "a_only_win": 122,
+        "b_only_win": 0,
+        "both_lose": 61
+      }
+    }
+  }
+}

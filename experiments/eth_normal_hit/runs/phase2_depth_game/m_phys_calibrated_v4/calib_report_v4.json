@@ -1,0 +1,98 @@
+{
+  "schema": "phase2-factorized-mphys-reground-v1",
+  "sources": [
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/calib_v2_explore_80/shot_records.jsonl",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/calib_v3_clean_80/shot_records.jsonl",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/final_d2_vs_ground_only_128/shot_records.jsonl",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/final_d2_vs_height_fsm_64/shot_records.jsonl"
+  ],
+  "calibration": {
+    "n_total_records": 696,
+    "n_groups_train": 226,
+    "n_groups_val": 56,
+    "n_records_train": 556,
+    "n_records_val": 140,
+    "exec_logit_temp": 0.7,
+    "val_exec_legal_brier": 0.1119,
+    "val_exec_legal_nll": 0.3497,
+    "val_exec_fall_brier": 0.0112,
+    "val_exec_land_rmse_m": 0.4657,
+    "opp_logit_temp": 0.7,
+    "val_opp_miss_brier": 0.0305,
+    "val_opp_miss_nll": 0.1167,
+    "val_opp_ret_rmse_m": 0.5336
+  },
+  "per_zone_empirical": {
+    "deep_center": {
+      "n": 450,
+      "legal_rate": 0.7111,
+      "fall_rate": 0.0044,
+      "opp_miss_given_legal": 0.0219,
+      "mean_land_x_m": 2.861
+    },
+    "deep_left": {
+      "n": 28,
+      "legal_rate": 0.75,
+      "fall_rate": 0.0,
+      "opp_miss_given_legal": 0.0,
+      "mean_land_x_m": 2.963
+    },
+    "deep_right": {
+      "n": 35,
+      "legal_rate": 0.6571,
+      "fall_rate": 0.0857,
+      "opp_miss_given_legal": 0.0,
+      "mean_land_x_m": 2.684
+    },
+    "front_drop_left": {
+      "n": 49,
+      "legal_rate": 0.3878,
+      "fall_rate": 0.0204,
+      "opp_miss_given_legal": 0.2632,
+      "mean_land_x_m": 2.274
+    },
+    "front_drop_right": {
+      "n": 54,
+      "legal_rate": 0.463,
+      "fall_rate": 0.0,
+      "opp_miss_given_legal": 0.68,
+      "mean_land_x_m": 2.008
+    },
+    "high_lob": {
+      "n": 10,
+      "legal_rate": 1.0,
+      "fall_rate": 0.0,
+      "opp_miss_given_legal": 0.0,
+      "mean_land_x_m": 2.827
+    },
+    "jump_smash_center": {
+      "n": 2,
+      "legal_rate": 0.0,
+      "fall_rate": 0.0,
+      "opp_miss_given_legal": 0.0,
+      "mean_land_x_m": null
+    },
+    "jump_smash_left": {
+      "n": 2,
+      "legal_rate": 0.5,
+      "fall_rate": 0.0,
+      "opp_miss_given_legal": 0.0,
+      "mean_land_x_m": 3.356
+    },
+    "sharp_diag_left": {
+      "n": 25,
+      "legal_rate": 0.64,
+      "fall_rate": 0.0,
+      "opp_miss_given_legal": 0.1875,
+      "mean_land_x_m": 2.694
+    },
+    "sharp_diag_right": {
+      "n": 41,
+      "legal_rate": 0.3171,
+      "fall_rate": 0.122,
+      "opp_miss_given_legal": 0.1538,
+      "mean_land_x_m": 2.573
+    }
+  },
+  "checkpoint": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/m_phys_calibrated_v4/m_phys_calibrated_v4.pt"
+}

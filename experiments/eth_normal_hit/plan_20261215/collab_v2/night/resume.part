@@ -1,0 +1,46 @@
+    def night_resume(self):
+        # Continue one verified version. Never replay submission, start, reply or Codex turns.
+        checkdirs()
+        snap=load(V/'night/snapshot.json')
+        s=load(STATUS)
+        require(s==snap and s['mode']=='ACTIVE' and s['epoch']=='B2' and
+                s['codex']==SID and s['eth']==ETH and s['policy']==POLICY and
+                s['budget']==20 and s['max_fixes']==3 and 1<=s['used']<20 and
+                s['remaining']==20-s['used'] and s['phase'] in ('SUBMITTED','CHECK','ALIGNED','RUNNING','RECHECK'),
+                'not a stable B2 boundary')
+        j=job(s['job'])
+        queue(j)
+        pub=load(S/(j.id+'.publish'))
+        require(pub['slot']==s['used'] and pub['sha']==s['sha'] and pub['id']==j.id
+                and load(S/(j.id+'-task0.json'))['outcome']=='SUBMITTED','submission mismatch')
+        require(load(S/'head.json')['turn']==load(V/'night/head.json')['turn'],'controller head moved')
+        a=probe.query('status')
+        require(a['mode']=='SWITCH_ONLY' and a['eligible'] and a['night']==NIGHT_SHA and
+                a['consent']==POLICY and a['switched'] and a['used']==s['used'] and
+                a['budget']==LIMIT and a['max_fixes']==REPAIRS,'night bridge mismatch')
+        for k in range(1,s['used']+1):
+            m=load(bridge.DATA/f'B2-slot-{k}.intent')
+            old=job(m['job'])
+            record=load(S/(old.id+'.publish'))
+            require(m['slot']==record['slot']==k and m['sha']==record['sha'] and
+                    m==load(bridge.DATA/f'B2-job-{old.id}.intent') and
+                    load(bridge.DATA/f'B2-task-{k}.result')['outcome']=='SUBMITTED','slot drift')
+            if k<s['used']:
+                check_copy(old,old.archive,m['sha'])
+                require(load(S/(old.id+'.closed'))['sha']==digest(read_safe(old.receipt)),'past receipt drift')
+            else:require(m['job']==j.id and m['sha']==s['sha'],'wrong active task')
+        paths=[p for p in (j.pending,j.running,j.archive) if p.exists()]
+        require(len(paths)==1,'ambiguous claim')
+        check_copy(j,paths[0],s['sha'])
+        require(s['started']==(S/(j.id+'.start')).exists(),'start mismatch')
+        self.s=s
+        self.check_previous()
+        self.wire('arm')
+        self.save(s['phase'],s['last'],budget=LIMIT,remaining=LIMIT-s['used'],max_fixes=REPAIRS,
+                  night=NIGHT_SHA,night_activated_ns=time.time_ns())
+        once(V/'night/activated.json',self.s)
+        # One pinned read-only acknowledgement at an idle checkpoint. No second task/dispatch.
+        before=s['last']
+        reply=self.invoke('notice','[B2 夜间确认] 本条只同步夜间正式授权。当前 T02-v3 已投给 ETH，勿打断，勿重复派单。不使用任何工具、不读写文件、不执行实验。本次只回复 CODEX_ACK NIGHT 50/5，等接力器下一轮。',s['phase'])
+        self.save(s['phase'],before,night_notice_turn=load(S/'head.json')['turn'])
+        once(V/'night/codex.json',dict(id=SID,turn=load(S/'head.json')['turn'],notice=NIGHT_SHA,reply=reply[:240]))

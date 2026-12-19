@@ -1,0 +1,268 @@
+{
+  "schema": "eth-normal-hit-t06-v2-inputs-v1",
+  "job_id": "ETH-20261215-T06-v2",
+  "locked_count": 63,
+  "all_unchanged_before_and_after": true,
+  "manifest_sha256": "c06614185d5d0aa711af8fbd0ff2cc8d96a83667c31d911f63f097e0368c21e5",
+  "source_sha256": {
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/constrained_train.py": "90353508f6036d6fea612a54af43f707722662e60da9a2df23c6f38e362573a9",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/tests/next_l41/test_constrained_train.py": "76a4f7de71c3d30ea1ebef2100095955a7f41f4ea47de71e98fa6ec555bac402",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/arm_guard.py": "6f74a268de2b4bd04b04607c2375e330ba4d76fc3f30de10db0bcc7a008d1210",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/power_audit.py": "ea1f0e4f8ec79090c66c57f4bdfaad689994cc5a6dd0d20572e6409601d1d5dd",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/termination_audit.py": "df541c5ea654200afdd879031399daf53621b94a185658fbb7461bfdde0998e6"
+  },
+  "locked_inputs": {
+    "t01_done": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/plan_20261215/done/ETH-20261215-T01-v1.done.json",
+      "sha256": "1f715e706a17216a6b1d9ff3b6be90994a31b337aad05faac0f54bb7d47f6491"
+    },
+    "t01_manifest": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T01/ETH-20261215-T01-v1/manifest.json",
+      "sha256": "4169c0bd6b1467462a7c8048493ec354c81de77f754e84b9284a205d914edddc"
+    },
+    "contract_py": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/contract.py",
+      "sha256": "f90b47debc96edce590895415e670859dedb65c93adb9eb97595f248a8fb66fa"
+    },
+    "live_pt": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/champion_physx_real_L41/champion_physx_real_L41.pt",
+      "sha256": "3c33b0f53d286a0d5ac2b6b1642bc19b21b50c5cf32c8b6f7e7116f09d16e431"
+    },
+    "resolved_config": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/champion_physx_real_L41/stage_r7/resolved_config.json",
+      "sha256": "ae9f7f1b356208f6570337c466b8f29af0e0909fab4e2c5d027e99d796dc0c41"
+    },
+    "eth_normal_hit_env_py": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/eth_normal_hit_env.py",
+      "sha256": "9acdd7bbb01d48f26926460703e0a1c652b27f241b0a7d7476bb6a102e847cc6"
+    },
+    "eval_mjx_benchmark_py": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/eval_mjx_benchmark.py",
+      "sha256": "078f84132331daff7d56f1959c1645cf0320b0775d373767fa46229124c678b2"
+    },
+    "measured_weights_json": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/assets/measured_weights.json",
+      "sha256": "e90488ad5bd4cda3b042ecd91dd72b954b3fcd8166803b4470f6a0b84e75d2e3"
+    },
+    "usd_overlay": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/assets/Go2_Piper_measured_calibrated.usda",
+      "sha256": "01a3d1f499b60a158d5799eedb695f7d90c72367b350030c40e5e02e035fe83d"
+    },
+    "usd_base": {
+      "path": "/home/autodrive/LZQW/Go2_Piper_v2_Isaac/with_dock/measured/Go2_Piper_measured.usdc",
+      "sha256": "cca44221a66023d1c666bc6b8c59091a431b42feee53f324bfef9e61ce1b0d38"
+    },
+    "reset_v4_json": {
+      "path": "/home/autodrive/LZQW/unitree_smash/configs/full_racket_reset_v4.json",
+      "sha256": "0d5246e0b39daabd0c0cb15f5259c7c61df455ccb191835932cc83f4886df25b"
+    },
+    "evaluation_protocol_v2_json": {
+      "path": "/home/autodrive/supermimic_e1_v2_recovery_scale/configs/evaluation_protocol_v2.json",
+      "sha256": "421497aa51eecac023c70b200e8a75ecafff01527dcf215665d5d96c1e8266a8"
+    },
+    "config_py": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/config.py",
+      "sha256": "ef4f7cef9724c3a659243e5b1c55227059e446234ced06e2677b47d857da5c92"
+    },
+    "models_py": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/models.py",
+      "sha256": "ebbc10cece0fd50ea6efa9610d926b4e91ff8039617b387614888ac2c0244ba6"
+    },
+    "rewards_py": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/rewards.py",
+      "sha256": "d227890382ac29e83326b7dffffa0d076a83ce6313bd3f301beb3f267861fcb9"
+    },
+    "shuttle_perception_py": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/shuttle_perception.py",
+      "sha256": "36cfa344d12a66de7cd9fc061c9b942f99df36b8cfa96ae8b3ce518abe5f22ba"
+    },
+    "jump_env_py": {
+      "path": "/home/autodrive/supermimic_e1_v2_recovery_scale/quadsmash/tasks/stand/jump_env.py",
+      "sha256": "03c728433d3699899609b8a483d52ee74c798fa04cad560ceb98c16765a1415d"
+    },
+    "coupled_env_py": {
+      "path": "/home/autodrive/supermimic_e1_v2_recovery_scale/quadsmash/tasks/stand/coupled_env.py",
+      "sha256": "97c3997f703a9cf62fa9bc642ca3605da26b7507982d07ef525dff007300961c"
+    },
+    "observation_contract_py": {
+      "path": "/home/autodrive/supermimic_e1_v2_recovery_scale/quadsmash/tasks/stand/observation_contract.py",
+      "sha256": "3e884b4c5d72a2f86aff74114ebf0d9ece0264ea4b9e59880375a1fcc23a5772"
+    },
+    "full_racket_v4_py": {
+      "path": "/home/autodrive/supermimic_e1_v2_recovery_scale/quadsmash/physics/full_racket_v4.py",
+      "sha256": "5124ef2758d3e09d510ee0ae668e45d264a46b43a20946571863d237b4ff2141"
+    },
+    "native_py": {
+      "path": "/home/autodrive/supermimic_e1_v2_recovery_scale/quadsmash/physics/native.py",
+      "sha256": "99d8cf53942ec535650b9c9848b5195b381f31c7f0ab3b1d232d59f4ad2e7340"
+    },
+    "actuator_pd_py": {
+      "path": "/home/autodrive/Isaac/IsaacLab/source/isaaclab/isaaclab/actuators/actuator_pd.py",
+      "sha256": "1d2a9b80812714f5aade3ed7bbb7c74a403ab718868aa73d187eb77173695beb"
+    },
+    "articulation_py": {
+      "path": "/home/autodrive/Isaac/IsaacLab/source/isaaclab/isaaclab/assets/articulation/articulation.py",
+      "sha256": "9cc03b85642c36c801ff9683e94b8ccc3fbef1178761338974b433dacc78ef75"
+    },
+    "direct_rl_env_py": {
+      "path": "/home/autodrive/Isaac/IsaacLab/source/isaaclab/isaaclab/envs/direct_rl_env.py",
+      "sha256": "52f16e81cbde14abfffcb3946b612ba9f78b3d6394e54c6f5a13af67976f6bba"
+    },
+    "t02_v3_done": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/plan_20261215/done/ETH-20261215-T02-v3.done.json",
+      "sha256": "5c549ebd5866e10e9860b03fd7b5cbe39f16e143f4eebb3c4a6d6eba0a620f86"
+    },
+    "t02_v3_orig_md": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/plan_20261215/ETH-20261215-T02-v3.md",
+      "sha256": "33770b537b337f24e80e55d35b4f6b1e982c431138c50cfc8bda7108bf9a2bd8"
+    },
+    "t02_v3_done_md": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/plan_20261215/done/ETH-20261215-T02-v3.task.md",
+      "sha256": "33770b537b337f24e80e55d35b4f6b1e982c431138c50cfc8bda7108bf9a2bd8"
+    },
+    "termination_audit_py": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/termination_audit.py",
+      "sha256": "df541c5ea654200afdd879031399daf53621b94a185658fbb7461bfdde0998e6"
+    },
+    "test_termination_audit_py": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/tests/next_l41/test_termination_audit.py",
+      "sha256": "a49eafe405f1d2ccfb1ae1f530e53eaf97cf21afc29d81dd8cdfb368d40acb4e"
+    },
+    "t02_v3_result": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T02/ETH-20261215-T02-v3/result.json",
+      "sha256": "7f2fd8e4db417211cc01350270e790541a21add85d1f5bb9407cdb6e2db3dd17"
+    },
+    "t02_v3_s3_npz": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T02/ETH-20261215-T02-v3/s3_arm_tau_qd.npz",
+      "sha256": "dffabef98bebec69a58edca0f510d679c7dddb12efc4a2ac0bbdc40839587898"
+    },
+    "power_audit_py": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/power_audit.py",
+      "sha256": "ea1f0e4f8ec79090c66c57f4bdfaad689994cc5a6dd0d20572e6409601d1d5dd"
+    },
+    "test_power_audit_py": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/tests/next_l41/test_power_audit.py",
+      "sha256": "4acf2cff32d94b90a97b171d481ca18334ab4061a58bcda4fc8e85cec15aef9d"
+    },
+    "t05_tests_json": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T05/CPU-ETH-20261215-T05-54095e4e9353035a/tests.json",
+      "sha256": "63d218a874ef7c4d6e75da024344e59d8143c1229db6634de2974a4b7b75cae6"
+    },
+    "t05_power_audit_json": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T05/CPU-ETH-20261215-T05-54095e4e9353035a/power_audit.json",
+      "sha256": "77a36549999be82c4c7f6714107490b76605b20240931b76bd797339fc7e1678"
+    },
+    "t05_highest_five_json": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T05/CPU-ETH-20261215-T05-54095e4e9353035a/highest_five.json",
+      "sha256": "cca4a69ebac55a6565081cac23ad47b2ff69df44b65d82cab5ee2f051c85ac84"
+    },
+    "t05_crosscheck_json": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T05/CPU-ETH-20261215-T05-54095e4e9353035a/t02_crosscheck.json",
+      "sha256": "7c6661ec945d87130f9215871dce9d5a73a3128c1a2e33734d1ce9d6ae23e328"
+    },
+    "arm_guard_py": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/arm_guard.py",
+      "sha256": "6f74a268de2b4bd04b04607c2375e330ba4d76fc3f30de10db0bcc7a008d1210"
+    },
+    "test_arm_guard_py": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/tests/next_l41/test_arm_guard.py",
+      "sha256": "9ffff18bfa5e0c855d61c121fcb5bce5e97ef2f57561a011d2a2ed5e29823561"
+    },
+    "t06_cpu_tests_json": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T06/CPU-ETH-20261215-T06-e605beaabc74df65/tests.json",
+      "sha256": "ac466b120a924f1c45937846ce1c2fd0a674e01d0a22ebcd728739c849f4f664"
+    },
+    "t06_cpu_projection_json": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T06/CPU-ETH-20261215-T06-e605beaabc74df65/projection.json",
+      "sha256": "947d305bffc675b52cd5de1c7ecf8de93633654ca9ce836395645a1caedac480"
+    },
+    "t06_cpu_projection_npz": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T06/CPU-ETH-20261215-T06-e605beaabc74df65/projection_samples.npz",
+      "sha256": "9e579c06e320089874c93e5f39efa330cb741b9c303e21b1f8b15c6b4f6299b6"
+    },
+    "t06_v1_done": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/plan_20261215/done/ETH-20261215-T06-v1.done.json",
+      "sha256": "f81cb16191a77af50ae9166d5fe9df2a11a03bf5e33e4742afba3782b77cc536"
+    },
+    "t06_v1_orig_md": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/plan_20261215/ETH-20261215-T06-v1.md",
+      "sha256": "deaf7d73a896e779e874e2a39cb940e0c2cbfc161ade19730c8bfb9f7fcdbcce"
+    },
+    "t06_v1_done_md": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/plan_20261215/done/ETH-20261215-T06-v1.task.md",
+      "sha256": "deaf7d73a896e779e874e2a39cb940e0c2cbfc161ade19730c8bfb9f7fcdbcce"
+    },
+    "t06_v1_causes": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T06/ETH-20261215-T06-v1/causes.json",
+      "sha256": "991549573aa08f972dec1dc5cc8b5d09f7cfe8cff22d294762da7318cb43318b"
+    },
+    "t06_v1_prefixes": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T06/ETH-20261215-T06-v1/event_prefixes.json",
+      "sha256": "41492f86fb1dacaf7579d854634c0fd1cc76c5ef14f24c243958259bbab7cdfe"
+    },
+    "t06_v1_input_sha": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T06/ETH-20261215-T06-v1/input_sha256.json",
+      "sha256": "3ffac35ce2f1206531ec1ddb4f6ab4ef0820236b981192720ce3b8e622b74eb4"
+    },
+    "t06_v1_offline_log": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T06/ETH-20261215-T06-v1/offline.log",
+      "sha256": "20318e9c516efe2e32962f3fd0f45c4c2c0709995f16eec76b109e754e3c0b96"
+    },
+    "t06_v1_offline_json": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T06/ETH-20261215-T06-v1/offline_tests.json",
+      "sha256": "d5065bdbdc1dabbd06370f7240e1e0704f8caa08747849d244287bf27861abed"
+    },
+    "t06_v1_pairs": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T06/ETH-20261215-T06-v1/pairs.json",
+      "sha256": "346a03f68c24aaf91199f02244dcaf294b3d1efc76c943bb9d187508c539c46e"
+    },
+    "t06_v1_result": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T06/ETH-20261215-T06-v1/result.json",
+      "sha256": "547a223aa6f20f0427087116e8025186a0139270d4b420e09601751e9d9e6138"
+    },
+    "t06_v1_run_log": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T06/ETH-20261215-T06-v1/run.log",
+      "sha256": "6af2c2fbd9e0ca31db14b7d0755d09b80615a3d5c5cc88878dc8e9160858222e"
+    },
+    "t06_v1_shots": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T06/ETH-20261215-T06-v1/shots.jsonl",
+      "sha256": "53d034eab912bd85f837960f9ad5772b5dfd84accafe4aca8c48195b32a52267"
+    },
+    "t06_v1_source_sha": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T06/ETH-20261215-T06-v1/source.sha256",
+      "sha256": "00ee428a85bad326fdb1aa8ff38187ba6ba4b305eb3255ba6072d75f7250c2df"
+    },
+    "t06_v1_substeps": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T06/ETH-20261215-T06-v1/substeps.npz",
+      "sha256": "ebd91286c96cb7d37f8f97cce0bb196ae86c092d6b9e333e76708c7fa25d61fa"
+    },
+    "t06_v1_term_events": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T06/ETH-20261215-T06-v1/term_events.jsonl",
+      "sha256": "9ad5a578520aa420fc31285d3f0a9ff9a8e997378161d9b9de9d02630d4de6f9"
+    },
+    "t06_v1_ticks": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T06/ETH-20261215-T06-v1/ticks.jsonl",
+      "sha256": "edbbe15cede697fb7f50b5f715acc36c8561c6e1895c4da3f62910f1069eb612"
+    },
+    "t06_v2_cpu_v1_verify": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T06/CPU-ETH-20261215-T06-v2-49f7d0b99a052deb/v1_verification.json",
+      "sha256": "0224d07f183c0491a39964afb6757c176df22e0561f15c54b34fdbfc688be6ab"
+    },
+    "t06_v2_cpu_counterfactual": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T06/CPU-ETH-20261215-T06-v2-49f7d0b99a052deb/counterfactual.json",
+      "sha256": "deacbdbb15355636f86a61274bb12076ffa05a9b38d5812f02453c4b9fdb0caa"
+    },
+    "t06_v2_cpu_parity_npz": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T06/CPU-ETH-20261215-T06-v2-49f7d0b99a052deb/parity_vectors.npz",
+      "sha256": "e69fd1cf0d093fff44cb0e692ed58254ae67ca4b22cb3cd5602f7093b74f590b"
+    },
+    "t06_v1_snap_constrained": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T06/CPU-ETH-20261215-T06-v2-49f7d0b99a052deb/v1_constrained_train.py.txt",
+      "sha256": "2494e06612c123c9dd524481e0dd4e618a0dde2151333c3e8e04f9edb807557a"
+    },
+    "t06_v1_snap_test": {
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T06/CPU-ETH-20261215-T06-v2-49f7d0b99a052deb/v1_test_constrained_train.py.txt",
+      "sha256": "ad08d191316fb4cbf7df468e487a9ea92bebfd5b7a9bcc1dcf2ee24e58ca8030"
+    }
+  }
+}

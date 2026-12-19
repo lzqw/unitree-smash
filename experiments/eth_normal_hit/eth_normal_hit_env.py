@@ -35,6 +35,7 @@ from .shuttle_perception import (
     ShuttleTrajectoryPool,
     quat_inverse_rotate,
     quat_rotate,
+    resolve_shuttle_drag_k,
     sample_tactical_landing_xy,
     solve_ballistic_return_command,
 )
@@ -200,7 +201,11 @@ class MultiTargetSchedule:
             if tcfg.use_tactical_landing_zones:
                 drop_p = float(tcfg.front_drop_zone_prob) if diff >= 0.35 else 0.0
                 zone_ids, opp_xy = sample_tactical_landing_xy(
-                    (k, self.M), device=dev, front_drop_prob=drop_p
+                    (k, self.M),
+                    device=dev,
+                    front_drop_prob=drop_p,
+                    shuttle_physics_mode=tcfg.shuttle_physics_mode,
+                    hit_pos_x=pos[:, :, 0],
                 )
             else:
                 opp_x = torch.empty((k, self.M), device=dev).uniform_(*tcfg.opponent_aim_x_range_m)
@@ -209,11 +214,7 @@ class MultiTargetSchedule:
                 zone_ids = torch.ones((k, self.M), dtype=torch.long, device=dev)
             self.target_zone_id[env_ids] = zone_ids
             self.target_aim_xy[env_ids] = opp_xy
-            drag_k = (
-                1.0 / (0.5 * sum(tcfg.eth_aero_length_range_m))
-                if tcfg.shuttle_physics_mode == "eth_real"
-                else float(tcfg.quadsmash_drag_k_per_m)
-            )
+            drag_k = resolve_shuttle_drag_k(tcfg)
             n_cmd, v_cmd = solve_ballistic_return_command(
                 pos,
                 v_in,
@@ -226,6 +227,7 @@ class MultiTargetSchedule:
                 speed_bounds=(spd_lo, spd_hi),
                 elev_deg_bounds=tcfg.normal_elev_deg_range,
                 yaw_deg_bounds=tcfg.normal_yaw_deg_range,
+                pd_lag_comp_mps=float(getattr(tcfg, "high_drag_pd_lag_comp_mps", 0.0)),
             )
         else:
             elev = torch.empty((k, self.M), device=dev).uniform_(
@@ -589,7 +591,9 @@ def create_eth_normal_hit_env(cfg: EthNormalHitConfig):
             self._configure_actuators()
 
             self.traj_pool = ShuttleTrajectoryPool(eth_cfg.targets, device=dev, seed=eth_cfg.np3o.seed + 17)
-            self.mocap_tracker = MocapShuttleTracker(n, eth_cfg.mocap, device=dev)
+            self.mocap_tracker = MocapShuttleTracker(
+                n, eth_cfg.mocap, device=dev, nominal_drag_k=resolve_shuttle_drag_k(eth_cfg.targets)
+            )
             self.bms_monitor = Go2BMSMonitor(
                 n, dt_s=eth_cfg.robot.control_dt_s, tau_limit_nm=eth_cfg.constraints.bms_sum12_tau_limit_nm, device=dev
             )

@@ -1,0 +1,259 @@
+{
+  "schema": "eth-normal-hit-t02-offline-tests-v2",
+  "job_id": "ETH-20261215-T02-v2",
+  "run_dir": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T02/ETH-20261215-T02-v2",
+  "passed_count": 17,
+  "total_count": 17,
+  "all_passed": true,
+  "cases": [
+    {
+      "name": "01_isolation_no_isaac_or_gpu",
+      "passed": true,
+      "detail": "no isaaclab/omni imported; CPU-only verified"
+    },
+    {
+      "name": "02_normal_clear",
+      "passed": true,
+      "detail": "all 6 bits & timeout false on normal nominal snapshot"
+    },
+    {
+      "name": "03_six_single_causes",
+      "passed": true,
+      "detail": "all 6 single-cause bits (1,2,4,8,16,32) verified independently"
+    },
+    {
+      "name": "04_exact_boundaries_and_both_sides",
+      "passed": true,
+      "detail": {
+        "quaternion_roundtrips": [
+          {
+            "axis": "roll",
+            "degrees": [
+              47.999,
+              48.0,
+              48.001
+            ],
+            "dtype": "torch.float64",
+            "threshold_rad": 0.8377580409572782,
+            "pre_wrap_rad": 0.8377580409572782,
+            "post_wrap_rad": 0.8377580409572785,
+            "ulp_rad": 1.1102230246251565e-16,
+            "abs_delta_rad": 2.220446049250313e-16,
+            "delta_ulps": 2.0,
+            "term": [
+              false,
+              true,
+              true
+            ]
+          },
+          {
+            "axis": "roll",
+            "degrees": [
+              -47.999,
+              -48.0,
+              -48.001
+            ],
+            "dtype": "torch.float64",
+            "threshold_rad": 0.8377580409572782,
+            "pre_wrap_rad": -0.8377580409572782,
+            "post_wrap_rad": -0.8377580409572785,
+            "ulp_rad": 1.1102230246251565e-16,
+            "abs_delta_rad": 2.220446049250313e-16,
+            "delta_ulps": 2.0,
+            "term": [
+              false,
+              true,
+              true
+            ]
+          },
+          {
+            "axis": "pitch",
+            "degrees": [
+              47.999,
+              48.0,
+              48.001
+            ],
+            "dtype": "torch.float64",
+            "threshold_rad": 0.8377580409572782,
+            "pre_wrap_rad": 0.8377580409572782,
+            "post_wrap_rad": 0.8377580409572785,
+            "ulp_rad": 1.1102230246251565e-16,
+            "abs_delta_rad": 2.220446049250313e-16,
+            "delta_ulps": 2.0,
+            "term": [
+              false,
+              true,
+              true
+            ]
+          },
+          {
+            "axis": "pitch",
+            "degrees": [
+              -47.999,
+              -48.0,
+              -48.001
+            ],
+            "dtype": "torch.float64",
+            "threshold_rad": 0.8377580409572782,
+            "pre_wrap_rad": -0.8377580409572782,
+            "post_wrap_rad": -0.8377580409572785,
+            "ulp_rad": 1.1102230246251565e-16,
+            "abs_delta_rad": 2.220446049250313e-16,
+            "delta_ulps": 2.0,
+            "term": [
+              false,
+              true,
+              true
+            ]
+          },
+          {
+            "axis": "roll",
+            "degrees": [
+              47.999,
+              48.0,
+              48.001
+            ],
+            "dtype": "torch.float32",
+            "threshold_rad": 0.8377580642700195,
+            "pre_wrap_rad": 0.8377580642700195,
+            "post_wrap_rad": 0.8377580642700195,
+            "ulp_rad": 5.960464477539063e-08,
+            "abs_delta_rad": 0.0,
+            "delta_ulps": 0.0,
+            "term": [
+              false,
+              false,
+              true
+            ]
+          },
+          {
+            "axis": "roll",
+            "degrees": [
+              -47.999,
+              -48.0,
+              -48.001
+            ],
+            "dtype": "torch.float32",
+            "threshold_rad": 0.8377580642700195,
+            "pre_wrap_rad": -0.8377580642700195,
+            "post_wrap_rad": -0.8377580642700195,
+            "ulp_rad": 5.960464477539063e-08,
+            "abs_delta_rad": 0.0,
+            "delta_ulps": 0.0,
+            "term": [
+              false,
+              false,
+              true
+            ]
+          },
+          {
+            "axis": "pitch",
+            "degrees": [
+              47.999,
+              48.0,
+              48.001
+            ],
+            "dtype": "torch.float32",
+            "threshold_rad": 0.8377580642700195,
+            "pre_wrap_rad": 0.8377580046653748,
+            "post_wrap_rad": 0.8377580642700195,
+            "ulp_rad": 5.960464477539063e-08,
+            "abs_delta_rad": 0.0,
+            "delta_ulps": 0.0,
+            "term": [
+              false,
+              false,
+              true
+            ]
+          },
+          {
+            "axis": "pitch",
+            "degrees": [
+              -47.999,
+              -48.0,
+              -48.001
+            ],
+            "dtype": "torch.float32",
+            "threshold_rad": 0.8377580642700195,
+            "pre_wrap_rad": -0.8377580046653748,
+            "post_wrap_rad": -0.8377580642700195,
+            "ulp_rad": 5.960464477539063e-08,
+            "abs_delta_rad": 0.0,
+            "delta_ulps": 0.0,
+            "term": [
+              false,
+              false,
+              true
+            ]
+          }
+        ],
+        "force_height_timeout": "below/equal/above"
+      }
+    },
+    {
+      "name": "05_norm_then_sum_anti_cancellation",
+      "passed": true,
+      "detail": "anti-cancellation norm-then-sum counterexample passed (1.6 N & 1.2 N)"
+    },
+    {
+      "name": "06_disabled_body_ground_gate",
+      "passed": true,
+      "detail": "terminate_on_body_ground=False keeps ungated force true while bit0/term false"
+    },
+    {
+      "name": "07_angle_wrapping_and_quat_double_cover",
+      "passed": true,
+      "detail": "wrap_to_pi odd multiples & quaternion double-cover verified"
+    },
+    {
+      "name": "08_nonfinite_isolation_and_strict_json",
+      "passed": true,
+      "detail": "non-finite aux isolation & strict RFC-8259 JSON sanitization verified"
+    },
+    {
+      "name": "09_simultaneous_multi_bits_and_single_event",
+      "passed": true,
+      "detail": "multi-bit simultaneous termination & tie-preserving first-cause verified"
+    },
+    {
+      "name": "10_pure_timeout_and_cooccurrence",
+      "passed": true,
+      "detail": "pure timeout & term+timeout co-occurrence verified"
+    },
+    {
+      "name": "11_same_tick_hit_and_term_and_shot_ledger",
+      "passed": true,
+      "detail": "same-tick hit+term, cancelled untriggered, and window-end censoring reconciled exactly"
+    },
+    {
+      "name": "12_async_multi_env_reset_and_second_event",
+      "passed": true,
+      "detail": "async env 1 reset & 2nd event isolated from env 0; ring never crossed episode boundary"
+    },
+    {
+      "name": "13_ring_wrap_and_source_tensor_zeroing",
+      "passed": true,
+      "detail": "60-tick ring wrap -> exact [10..60] chronological order immune to post-push tensor zeroing"
+    },
+    {
+      "name": "14_zero_events_and_censoring",
+      "passed": true,
+      "detail": "zero-event accounting, null-on-zero-denom, and window-end non-trunc censoring verified"
+    },
+    {
+      "name": "15_bad_clock_and_strict_cli_rejection",
+      "passed": true,
+      "detail": "bad episode-crossing ring clock & duplicate/scaled/unknown CLI flags rejected"
+    },
+    {
+      "name": "16_strict_post_wrap_neighbors",
+      "passed": true,
+      "detail": "24 exact post-wrap inputs: both signs, both axes, f32/f64, -1/0/+1 ULP"
+    },
+    {
+      "name": "17_action_handoff_and_run_binding",
+      "passed": true,
+      "detail": "action sequence, tensor order, dtype, missing action and incomplete test evidence rejected"
+    }
+  ]
+}

@@ -1,0 +1,605 @@
+{
+  "schema": "eth-sim2real-sysid-cpu-replay-report-v1",
+  "overlay_json": "/home/autodrive/LZQW/experiments/eth_normal_hit/sim2real_sysid_overlay/sim2real_sysid_overlay_v1.json",
+  "overlay_default_enabled": false,
+  "static_noise_6b_replay": {
+    "source_npz": "/home/autodrive/LZQW/unitree_smash_sim2real_test/sim2real_test/live_logs/test_eng6_sysid/20261208_213415_test_eng6b_static_live.npz",
+    "measured_3posture_mean": {
+      "gyro_std_rad_s": 0.007,
+      "gyro_lag1_rho_100hz": 0.0489,
+      "leg_enc_std_rad": 0.000201,
+      "arm_enc_std_rad": 0.0
+    },
+    "overlay_sim_100hz": {
+      "gyro_std_rad_s": 0.00724,
+      "gyro_lag1_rho_100hz": 0.191,
+      "leg_enc_std_rad": 0.00032,
+      "arm_enc_std_rad": 0.0
+    },
+    "rel_err_gyro_std": 0.0344,
+    "pass": true
+  },
+  "piper_0xad_replay": {
+    "source_npz": "/home/autodrive/LZQW/unitree_smash_sim2real_test/sim2real_test/live_logs/piper_latency_diag/20261208_212902_piper_latency_diag_live_with_racket.npz",
+    "selection_rule": "meta['trials'] where is_mit_mode == 0xAD (173), indexed by explicit trial_idx",
+    "num_0xAD_trials": 8,
+    "selected_trial_idxs": [
+      5,
+      6,
+      7,
+      8,
+      14,
+      15,
+      16,
+      17
+    ],
+    "excited_joints_verified": [
+      "joint1",
+      "joint2",
+      "joint3",
+      "joint5"
+    ],
+    "unverified_joints_insufficiently_excited": [
+      "joint4",
+      "joint6"
+    ],
+    "j4_max_measured_span_deg": 2.071,
+    "j6_max_measured_span_deg": 1.194,
+    "overall_excited_joint_rmse_deg": 1.9,
+    "note": "Simple 1st-order rate-limited CPU model (isolated replay); J4 (max span 2.071 deg) & J6 (max span 1.194 deg) are insufficiently excited -> UNVERIFIED.",
+    "pass_rmse_le_4deg": true,
+    "per_trial": [
+      {
+        "trial_idx": 5,
+        "variant_id": "V6f_stage10a_4joint_0xAD_smooth240ms",
+        "excited_axes_1based": [
+          2,
+          3,
+          5
+        ],
+        "span_deg_6": [
+          0.145,
+          40.661,
+          36.712,
+          0.985,
+          44.201,
+          0.766
+        ],
+        "rmse_deg_6": [
+          0.08,
+          2.81,
+          1.23,
+          0.32,
+          2.34,
+          0.3
+        ],
+        "excited_mean_rmse_deg": 2.12,
+        "meas_peak_dq_6": [
+          0.08,
+          3.05,
+          3.1,
+          0.29,
+          3.78,
+          0.46
+        ],
+        "sim_peak_dq_6": [
+          0.0,
+          2.48,
+          2.99,
+          0.0,
+          3.7,
+          0.0
+        ]
+      },
+      {
+        "trial_idx": 6,
+        "variant_id": "V6g_stage10a_4joint_0xAD_smooth160ms",
+        "excited_axes_1based": [
+          2,
+          3,
+          5
+        ],
+        "span_deg_6": [
+          0.031,
+          40.291,
+          36.605,
+          1.277,
+          44.134,
+          0.906
+        ],
+        "rmse_deg_6": [
+          0.01,
+          2.34,
+          1.08,
+          0.32,
+          2.1,
+          0.29
+        ],
+        "excited_mean_rmse_deg": 1.84,
+        "meas_peak_dq_6": [
+          0.04,
+          3.09,
+          3.23,
+          0.4,
+          4.53,
+          0.45
+        ],
+        "sim_peak_dq_6": [
+          0.0,
+          2.48,
+          2.99,
+          0.0,
+          3.7,
+          0.0
+        ]
+      },
+      {
+        "trial_idx": 7,
+        "variant_id": "V6h_stage10a_4joint_0xAD_oneshot",
+        "excited_axes_1based": [
+          2,
+          3,
+          5
+        ],
+        "span_deg_6": [
+          0.023,
+          40.352,
+          36.545,
+          1.226,
+          44.273,
+          0.941
+        ],
+        "rmse_deg_6": [
+          0.01,
+          2.66,
+          1.66,
+          0.33,
+          2.21,
+          0.26
+        ],
+        "excited_mean_rmse_deg": 2.18,
+        "meas_peak_dq_6": [
+          0.04,
+          3.06,
+          3.28,
+          0.43,
+          5.08,
+          0.37
+        ],
+        "sim_peak_dq_6": [
+          0.0,
+          2.48,
+          2.99,
+          0.0,
+          3.7,
+          0.0
+        ]
+      },
+      {
+        "trial_idx": 8,
+        "variant_id": "V6i_stage10b_oblique_0xAD_smooth200ms",
+        "excited_axes_1based": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "span_deg_6": [
+          28.924,
+          39.932,
+          36.348,
+          2.025,
+          43.213,
+          1.178
+        ],
+        "rmse_deg_6": [
+          0.97,
+          2.08,
+          0.91,
+          0.51,
+          1.96,
+          0.36
+        ],
+        "excited_mean_rmse_deg": 1.48,
+        "meas_peak_dq_6": [
+          2.88,
+          3.1,
+          3.23,
+          0.45,
+          4.23,
+          0.63
+        ],
+        "sim_peak_dq_6": [
+          2.39,
+          2.48,
+          2.99,
+          0.0,
+          3.7,
+          0.0
+        ]
+      },
+      {
+        "trial_idx": 14,
+        "variant_id": "V6f_stage10a_4joint_0xAD_smooth240ms",
+        "excited_axes_1based": [
+          2,
+          3,
+          5
+        ],
+        "span_deg_6": [
+          0.172,
+          40.695,
+          36.692,
+          0.829,
+          44.445,
+          0.37
+        ],
+        "rmse_deg_6": [
+          0.1,
+          2.78,
+          1.22,
+          0.32,
+          2.32,
+          0.26
+        ],
+        "excited_mean_rmse_deg": 2.11,
+        "meas_peak_dq_6": [
+          0.06,
+          3.04,
+          3.09,
+          0.28,
+          3.75,
+          0.31
+        ],
+        "sim_peak_dq_6": [
+          0.0,
+          2.48,
+          2.99,
+          0.0,
+          3.7,
+          0.0
+        ]
+      },
+      {
+        "trial_idx": 15,
+        "variant_id": "V6g_stage10a_4joint_0xAD_smooth160ms",
+        "excited_axes_1based": [
+          2,
+          3,
+          5
+        ],
+        "span_deg_6": [
+          0.069,
+          40.521,
+          36.651,
+          1.116,
+          44.157,
+          0.923
+        ],
+        "rmse_deg_6": [
+          0.03,
+          2.35,
+          1.1,
+          0.31,
+          2.04,
+          0.28
+        ],
+        "excited_mean_rmse_deg": 1.83,
+        "meas_peak_dq_6": [
+          0.04,
+          3.09,
+          3.24,
+          0.49,
+          4.35,
+          0.38
+        ],
+        "sim_peak_dq_6": [
+          0.0,
+          2.48,
+          2.99,
+          0.0,
+          3.7,
+          0.0
+        ]
+      },
+      {
+        "trial_idx": 16,
+        "variant_id": "V6h_stage10a_4joint_0xAD_oneshot",
+        "excited_axes_1based": [
+          2,
+          3,
+          5
+        ],
+        "span_deg_6": [
+          0.069,
+          40.306,
+          36.584,
+          1.25,
+          44.315,
+          0.888
+        ],
+        "rmse_deg_6": [
+          0.03,
+          2.66,
+          1.37,
+          0.33,
+          2.37,
+          0.25
+        ],
+        "excited_mean_rmse_deg": 2.13,
+        "meas_peak_dq_6": [
+          0.04,
+          3.1,
+          3.27,
+          0.43,
+          5.11,
+          0.51
+        ],
+        "sim_peak_dq_6": [
+          0.0,
+          2.48,
+          2.99,
+          0.0,
+          3.7,
+          0.0
+        ]
+      },
+      {
+        "trial_idx": 17,
+        "variant_id": "V6i_stage10b_oblique_0xAD_smooth200ms",
+        "excited_axes_1based": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "span_deg_6": [
+          28.97,
+          40.034,
+          36.42,
+          2.071,
+          43.375,
+          1.194
+        ],
+        "rmse_deg_6": [
+          0.97,
+          2.12,
+          0.92,
+          0.53,
+          1.99,
+          0.33
+        ],
+        "excited_mean_rmse_deg": 1.5,
+        "meas_peak_dq_6": [
+          2.9,
+          3.08,
+          3.21,
+          0.56,
+          4.24,
+          0.62
+        ],
+        "sim_peak_dq_6": [
+          2.39,
+          2.48,
+          2.99,
+          0.0,
+          3.7,
+          0.0
+        ]
+      }
+    ]
+  },
+  "go2_suspended_leg_replay": {
+    "source_npz": "/home/autodrive/LZQW/unitree_smash_sim2real_test/sim2real_test/live_logs/test_eng6_sysid/20261208_214708_test_eng6c_leg_sysid_suspended_live.npz",
+    "kd_source": "unitree_smash_sim2real_test/sim2real_test/sim2real_field_diag_runner.py:601 (Kp=28 -> Kd=1.2; Kp=35/42 -> Kd=1.5)",
+    "tau_clamp_nm": 35.0,
+    "num_active_freq_segments": 12,
+    "excluded_friction_seg_ids": [
+      12
+    ],
+    "mean_fl_calf_rmse_deg": 0.63925,
+    "pass_rmse_le_3p5deg": true,
+    "lag_boundary_note_from_B": "13 ms delay + 10 ms 1st-order lag yields ~22.95 ms phase lag at 2 Hz before mechanical inertia/PD loop; closed-loop 1-DoF replay with j_eff=0.024 kg*m^2 + PD + friction matches measured 57-62 ms suspended response.",
+    "segments": [
+      {
+        "seg_id": 0,
+        "segment": "suspended_kp28_f0p5hz",
+        "n_samples": 300,
+        "freq_hz": 0.5,
+        "cmd_fft_dom_hz": 0.333,
+        "kp": 28.0,
+        "kd_from_runner_line601": 1.2,
+        "tau_clamp_nm": 35.0,
+        "fl_calf_rmse_deg": 0.5495,
+        "amp_ratio_sim_over_meas": 1.014
+      },
+      {
+        "seg_id": 1,
+        "segment": "suspended_kp28_f1p0hz",
+        "n_samples": 300,
+        "freq_hz": 1.0,
+        "cmd_fft_dom_hz": 1.0,
+        "kp": 28.0,
+        "kd_from_runner_line601": 1.2,
+        "tau_clamp_nm": 35.0,
+        "fl_calf_rmse_deg": 0.44658,
+        "amp_ratio_sim_over_meas": 1.003
+      },
+      {
+        "seg_id": 2,
+        "segment": "suspended_kp28_f2p0hz",
+        "n_samples": 300,
+        "freq_hz": 2.0,
+        "cmd_fft_dom_hz": 2.0,
+        "kp": 28.0,
+        "kd_from_runner_line601": 1.2,
+        "tau_clamp_nm": 35.0,
+        "fl_calf_rmse_deg": 0.60472,
+        "amp_ratio_sim_over_meas": 1.027
+      },
+      {
+        "seg_id": 3,
+        "segment": "suspended_kp28_f3p0hz",
+        "n_samples": 300,
+        "freq_hz": 3.0,
+        "cmd_fft_dom_hz": 3.0,
+        "kp": 28.0,
+        "kd_from_runner_line601": 1.2,
+        "tau_clamp_nm": 35.0,
+        "fl_calf_rmse_deg": 0.84477,
+        "amp_ratio_sim_over_meas": 1.081
+      },
+      {
+        "seg_id": 4,
+        "segment": "suspended_kp35_f0p5hz",
+        "n_samples": 300,
+        "freq_hz": 0.5,
+        "cmd_fft_dom_hz": 0.333,
+        "kp": 35.0,
+        "kd_from_runner_line601": 1.5,
+        "tau_clamp_nm": 35.0,
+        "fl_calf_rmse_deg": 0.421,
+        "amp_ratio_sim_over_meas": 1.01
+      },
+      {
+        "seg_id": 5,
+        "segment": "suspended_kp35_f1p0hz",
+        "n_samples": 300,
+        "freq_hz": 1.0,
+        "cmd_fft_dom_hz": 1.0,
+        "kp": 35.0,
+        "kd_from_runner_line601": 1.5,
+        "tau_clamp_nm": 35.0,
+        "fl_calf_rmse_deg": 0.35556,
+        "amp_ratio_sim_over_meas": 1.01
+      },
+      {
+        "seg_id": 6,
+        "segment": "suspended_kp35_f2p0hz",
+        "n_samples": 300,
+        "freq_hz": 2.0,
+        "cmd_fft_dom_hz": 2.0,
+        "kp": 35.0,
+        "kd_from_runner_line601": 1.5,
+        "tau_clamp_nm": 35.0,
+        "fl_calf_rmse_deg": 0.66846,
+        "amp_ratio_sim_over_meas": 1.043
+      },
+      {
+        "seg_id": 7,
+        "segment": "suspended_kp35_f3p0hz",
+        "n_samples": 300,
+        "freq_hz": 3.0,
+        "cmd_fft_dom_hz": 3.0,
+        "kp": 35.0,
+        "kd_from_runner_line601": 1.5,
+        "tau_clamp_nm": 35.0,
+        "fl_calf_rmse_deg": 1.07564,
+        "amp_ratio_sim_over_meas": 1.101
+      },
+      {
+        "seg_id": 8,
+        "segment": "suspended_kp42_f0p5hz",
+        "n_samples": 300,
+        "freq_hz": 0.5,
+        "cmd_fft_dom_hz": 0.333,
+        "kp": 42.0,
+        "kd_from_runner_line601": 1.5,
+        "tau_clamp_nm": 35.0,
+        "fl_calf_rmse_deg": 0.42787,
+        "amp_ratio_sim_over_meas": 1.016
+      },
+      {
+        "seg_id": 9,
+        "segment": "suspended_kp42_f1p0hz",
+        "n_samples": 300,
+        "freq_hz": 1.0,
+        "cmd_fft_dom_hz": 1.0,
+        "kp": 42.0,
+        "kd_from_runner_line601": 1.5,
+        "tau_clamp_nm": 35.0,
+        "fl_calf_rmse_deg": 0.36999,
+        "amp_ratio_sim_over_meas": 1.011
+      },
+      {
+        "seg_id": 10,
+        "segment": "suspended_kp42_f2p0hz",
+        "n_samples": 300,
+        "freq_hz": 2.0,
+        "cmd_fft_dom_hz": 2.0,
+        "kp": 42.0,
+        "kd_from_runner_line601": 1.5,
+        "tau_clamp_nm": 35.0,
+        "fl_calf_rmse_deg": 0.7428,
+        "amp_ratio_sim_over_meas": 1.038
+      },
+      {
+        "seg_id": 11,
+        "segment": "suspended_kp42_f3p0hz",
+        "n_samples": 300,
+        "freq_hz": 3.0,
+        "cmd_fft_dom_hz": 3.0,
+        "kp": 42.0,
+        "kd_from_runner_line601": 1.5,
+        "tau_clamp_nm": 35.0,
+        "fl_calf_rmse_deg": 1.16407,
+        "amp_ratio_sim_over_meas": 1.085
+      }
+    ]
+  },
+  "protection_parity_audit": {
+    "total_dimensions": 6,
+    "consistent_count": 2,
+    "inconsistent_count": 4,
+    "items": [
+      {
+        "dimension": "Leg electrical current / torque protection",
+        "normal_hit_path": "1 kHz GPU DualGuardModule: leg_plan=39.5-40 A / hard 42 A (implies sum|tau|<=136.6 Nm by Cauchy-Schwarz) + BMS 225 Nm monitor",
+        "jump_smash_path": "Go2BMS69SoCGuard: allows short takeoff burst (calf_nm=40.5, sum|tau|<=225 Nm burst<=30 ms); NO 42 A steady-running guard",
+        "consistent": false,
+        "classification": "INTENTIONAL_REGIME_SPLIT_REQUIRES_SEPARATE_AUDIT",
+        "risk": "42 A steady guard mathematically blocks 257-266 Nm real jump takeoff impulse; must audit separately and NEVER claim Jump-Smash satisfies 42 A."
+      },
+      {
+        "dimension": "Arm 6-axis effort & velocity caps in PhysX env",
+        "normal_hit_path": "EthNormalHitEnv sets real caps: effort=[30,32,25,12,12,8] Nm, vel=[3.14,3.14,3.14,3.92,3.92,3.92] rad/s + 1 kHz 8.0 A DualGuardModule",
+        "jump_smash_path": "SuperMimicEnvV1 leaves URDF placeholder 100 Nm arm effort limit and NO 1 kHz 8.0 A arm guard",
+        "consistent": false,
+        "classification": "SIM_GAP_MUST_FIX_IN_HYBRID_ENV",
+        "risk": "Exposed in handover_ab_32: running normal-hit inside SuperMimicEnvV1 with 100 Hz-only guard spiked max_post_arm_nh_a=242.9 A! Must enforce real effort/vel caps + 1 kHz substep arm guard in hybrid/dual-dog envs."
+      },
+      {
+        "dimension": "PiPER 24V DC bus current vs CAN per-joint motor phase current",
+        "normal_hit_path": "Software proxy I_cons = sum((tau/Km)^2 + max(tau*qd,0))/24V <= 8.0/8.5 A",
+        "jump_smash_path": "No explicit 24V arm bus proxy; real 12/08 logs measured per-motor CAN phase current (max J2=7.83 A, sum=17.11 A) and 45.6 W mech power",
+        "consistent": false,
+        "classification": "HARDWARE_EVIDENCE_GAP",
+        "risk": "24V DC-DC input bus current has NOT been directly shunt-measured on hardware; retain 8.0/8.5 A proxy without loosening."
+      },
+      {
+        "dimension": "PiPER S-V1.9-0 zero offset & joint order",
+        "normal_hit_path": "Sim q_model frame (QuadSmash 18-joint order); contract.py marks real deployment_approved=False until artifact serializes joint names/offsets",
+        "jump_smash_path": "Sim q_model frame; hardware_contract.py applies q_model = q_sdk + [0,+2°,-2°,0,0,0] on real CAN bridge",
+        "consistent": true,
+        "classification": "CONSISTENT_IN_SIM_EXPLICIT_BRIDGE_FOR_REAL",
+        "risk": "Any future real bridge must pass through hardware_contract.quad_arm_to_piper_sdk / quad_legs_to_go2_sdk."
+      },
+      {
+        "dimension": "Robot mass & locked USD asset",
+        "normal_hit_path": "Go2_Piper_measured_calibrated.usda (USD header calculated model mass 21.4850 kg, SHA-256 01a3d1f4...), added_mass=(0,0)",
+        "jump_smash_path": "Go2_Piper_measured_calibrated.usda (identical locked USD; MountPlate weighed 0.600 kg; whole-robot scale mass = UNKNOWN)",
+        "consistent": true,
+        "classification": "CONSISTENT_VERIFIED_NO_DOUBLE_ADD",
+        "risk": "21.4850 kg is USD calculated model mass (NOT 6B whole-robot scale measurement). 6B static CoM is rear-shifted (33.1F/66.9R); do not patch locked USD without full re-weighing."
+      },
+      {
+        "dimension": "Queued delayed command protection across N<->J handovers (B review q-78512cc7)",
+        "normal_hit_path": "Guard projects live action at step entry; no explicit delay-queue release re-projection yet",
+        "jump_smash_path": "Separate Step32B command stream with 80 ms PD gain ramp; risk of stale queued command executing after skill switch if delay queue enabled",
+        "consistent": false,
+        "classification": "ISOLATED_OVERLAY_RISK_WHEN_ENABLED",
+        "risk": "If delay queues are enabled in future isolated runs, guards MUST re-project at queue release and preserve BMS/current latch state across skill switches."
+      }
+    ]
+  }
+}

@@ -136,6 +136,7 @@ class TargetSamplingConfig:
     #   e_eff = 0.5841 +/- 0.0040, tangential retention alpha_t = 0.7295 +/- 0.0084!
     shuttle_restitution: float = 0.584
     shuttle_tangential_retention: float = 0.730
+    high_drag_pd_lag_comp_mps: float = 0.0  # Optional feed-forward normal speed lead for real PiPER PD phase lag under L=4.1m
     trajectory_pool_size: int = 2048
     trajectory_dt_s: float = 0.01
 
@@ -248,6 +249,21 @@ class RewardConfig:
     base_flat_tilt_scale: float = -0.25  # Allows athletic forward sprint lean without tipping
     foot_clearance_scale: float = 6.0  # Clean 4-7 cm swing-foot clearance during trotting
     anti_rear_drag_scale: float = -1.5
+
+    # === 4. Sim2Real Anti-Micro-Stepping & Planted-Stance Hygiene (eliminates high-freq foot chatter!) ===
+    # Configurable minimum swing-foot air duration so `feet_air_time` rewards clean >=160 ms trot strides (~2.2 Hz)
+    # instead of 80 ms 6 Hz buzzing; defaults preserve bit-exact backward compatibility with legacy presets!
+    feet_min_air_time_s: float = 0.08
+    feet_trot_min_dist_m: float = 0.25
+    feet_trot_min_vel_mps: float = 0.20
+    # Planted 4-foot stance & leg velocity/delta damping when arrived at strike standoff, bracing in swing window,
+    # or settled at recovery ready spot (`in_stance_zone` -> enforces S_hub steady-state grounding!)
+    stance_plant_scale: float = 0.0
+    stance_leg_vel_scale: float = 0.0
+    stance_leg_da_scale: float = 0.0
+    # Touchdown penalty against rapid `< micro_step_max_air_s` micro-hops / foot-tapping chatter
+    micro_step_penalty_scale: float = 0.0
+    micro_step_max_air_s: float = 0.13
     calf_anti_lockup_scale: float = -2.0
     net_safety_scale: float = -4.0
     stand_base_vel_scale: float = -0.6
@@ -380,9 +396,12 @@ class NP3OConfig:
     clip_eps: float = 0.20
     value_clip_eps: float = 0.20
     use_smooth_l1_value_loss: bool = True  # Matches step5/step10b smash critic stability!
+    value_huber_beta: float = 1.0  # Set >1 (e.g. 25.0) so critic gradients don't starve on hit-reward spikes
     value_loss_coef: float = 0.8
     cost_value_loss_coef: float = 1.0
     max_grad_norm: float = 0.8
+    stance_actor_reg_weight: float = 0.0  # Causal first-order leg-quieting loss in stance/brace zones
+    stance_actor_deadzone: float = 0.10  # Allowed static lean amplitude (|mu_leg| <= deadzone) during brace
 
     # Hit-window sample upweighting (from step5 line 688: prevent long walk tails drowning swing ticks!)
     hit_window_sample_weight: float = 2.5

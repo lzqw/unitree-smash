@@ -1,0 +1,198 @@
+[INFO][AppLauncher]: Using device: cuda:0
+[INFO][AppLauncher]: Loading experience file: /home/autodrive/Isaac/IsaacLab/apps/isaaclab.python.headless.kit
+{
+  "wall_s": 69.3,
+  "checkpoint": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/R8/r8_leg_only_v7/best_s3.pt",
+  "az_ckpt": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/P05/dyna_physx_d2/az_dyna_physx_d2_champion.pt",
+  "all_lanes_shots": [
+    2,
+    3,
+    4,
+    1,
+    3,
+    2,
+    3,
+    2,
+    4,
+    2,
+    4,
+    3,
+    3,
+    2,
+    4,
+    3
+  ],
+  "chosen_rallies": [
+    {
+      "rally_idx": 1,
+      "lane": 2,
+      "shots": 4,
+      "frames_50hz": 267,
+      "duration_s": 5.32,
+      "winner": "A",
+      "end_reason": "winner_A_in_court",
+      "fell_any": false,
+      "hit_events": [
+        {
+          "t": 1.13,
+          "hitter": "A",
+          "shot": 1,
+          "pos": [
+            0.596,
+            0.302,
+            1.092
+          ],
+          "speed": 6.46
+        },
+        {
+          "t": 2.07,
+          "hitter": "B",
+          "shot": 2,
+          "pos": [
+            2.682,
+            -0.075,
+            1.075
+          ],
+          "speed": 5.86
+        },
+        {
+          "t": 2.99,
+          "hitter": "A",
+          "shot": 3,
+          "pos": [
+            1.127,
+            0.228,
+            1.093
+          ],
+          "speed": 4.62
+        },
+        {
+          "t": 3.68,
+          "hitter": "B",
+          "shot": 4,
+          "pos": [
+            2.536,
+            0.46,
+            1.114
+          ],
+          "speed": 4.32
+        }
+      ],
+      "npz": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/videos/rally_01_lane02_4shots.npz"
+    },
+    {
+      "rally_idx": 2,
+      "lane": 14,
+      "shots": 4,
+      "frames_50hz": 254,
+      "duration_s": 5.06,
+      "winner": "A",
+      "end_reason": "net_fault_B",
+      "fell_any": false,
+      "hit_events": [
+        {
+          "t": 1.1,
+          "hitter": "A",
+          "shot": 1,
+          "pos": [
+            0.385,
+            0.568,
+            1.121
+          ],
+          "speed": 6.29
+        },
+        {
+          "t": 2.06,
+          "hitter": "B",
+          "shot": 2,
+          "pos": [
+            2.178,
+            0.095,
+            1.09
+          ],
+          "speed": 6.02
+        },
+        {
+          "t": 3.01,
+          "hitter": "A",
+          "shot": 3,
+          "pos": [
+            0.795,
+            -0.702,
+            1.111
+          ],
+          "speed": 5.73
+        },
+        {
+          "t": 3.93,
+          "hitter": "B",
+          "shot": 4,
+          "pos": [
+            2.197,
+            -0.124,
+            1.088
+          ],
+          "speed": 3.33
+        }
+      ],
+      "npz": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/videos/rally_02_lane14_4shots.npz"
+    },
+    {
+      "rally_idx": 3,
+      "lane": 10,
+      "shots": 4,
+      "frames_50hz": 253,
+      "duration_s": 5.04,
+      "winner": "A",
+      "end_reason": "net_fault_B",
+      "fell_any": false,
+      "hit_events": [
+        {
+          "t": 1.09,
+          "hitter": "A",
+          "shot": 1,
+          "pos": [
+            0.455,
+            0.009,
+            1.108
+          ],
+          "speed": 6.18
+        },
+        {
+          "t": 1.99,
+          "hitter": "B",
+          "shot": 2,
+          "pos": [
+            2.37,
+            -0.724,
+            1.103
+          ],
+          "speed": 5.65
+        },
+        {
+          "t": 2.91,
+          "hitter": "A",
+          "shot": 3,
+          "pos": [
+            0.951,
+            -0.281,
+            1.05
+          ],
+          "speed": 5.62
+        },
+        {
+          "t": 3.78,
+          "hitter": "B",
+          "shot": 4,
+          "pos": [
+            2.401,
+            0.417,
+            1.081
+          ],
+          "speed": 4.41
+        }
+      ],
+      "npz": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/videos/rally_03_lane10_4shots.npz"
+    }
+  ]
+}

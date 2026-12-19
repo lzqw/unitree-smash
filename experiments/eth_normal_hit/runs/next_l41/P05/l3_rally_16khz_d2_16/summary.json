@@ -1,0 +1,67 @@
+{
+  "schema": "eth-normal-hit-16khz-dual-skill-rally-v1",
+  "mode": "l3_rally",
+  "router": "d2_mcts",
+  "lanes": 16,
+  "robot_reset_count": 0,
+  "wall_s": 901.7,
+  "total_shots": 35,
+  "hit_shots": 35,
+  "hit_rate": 1.0,
+  "legal_shots": 34,
+  "legal_rate": 0.9714,
+  "falls": 0,
+  "per_handover": {
+    "N->N": {
+      "shot0_n": 4,
+      "shot0_hit": 4,
+      "shot0_legal": 4,
+      "shot1_n": 3,
+      "shot1_hit": 3,
+      "shot1_legal": 3,
+      "falls": 0
+    },
+    "N->J": {
+      "shot0_n": 4,
+      "shot0_hit": 4,
+      "shot0_legal": 4,
+      "shot1_n": 4,
+      "shot1_hit": 4,
+      "shot1_legal": 4,
+      "falls": 0
+    },
+    "J->N": {
+      "shot0_n": 4,
+      "shot0_hit": 4,
+      "shot0_legal": 4,
+      "shot1_n": 4,
+      "shot1_hit": 4,
+      "shot1_legal": 3,
+      "falls": 0
+    },
+    "J->J": {
+      "shot0_n": 4,
+      "shot0_hit": 4,
+      "shot0_legal": 4,
+      "shot1_n": 4,
+      "shot1_hit": 4,
+      "shot1_legal": 4,
+      "falls": 0
+    }
+  },
+  "rally_outcomes": {
+    "ongoing": 9,
+    "opp_fault": 1,
+    "self_win": 6
+  },
+  "mean_rally_shots": 2.19,
+  "max_sum12_nm": 177.88,
+  "max_arm_a": 27.74,
+  "max_leg_a": 129.63,
+  "tick_ctrl_p50_ms": 77.534,
+  "tick_ctrl_p95_ms": 178.824,
+  "tick_ctrl_p99_ms": 297.947,
+  "mcts_calls": 592,
+  "mcts_exec_d2_rate": 0.8868,
+  "mcts_p95_ms": 16.888
+}

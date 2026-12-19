@@ -1,0 +1,12 @@
+usage: test_termination_audit.py [-h] --job-id JOB_ID --output-dir OUTPUT_DIR
+                                 --receipt RECEIPT --manifest MANIFEST
+                                 --checkpoint CHECKPOINT --resolved-config
+                                 RESOLVED_CONFIG --backend {isaaclab}
+                                 --headless --device DEVICE --actor {live}
+                                 --suite {S3} --num-envs NUM_ENVS --ticks
+                                 TICKS --physics-dt PHYSICS_DT --control-dt
+                                 CONTROL_DT --base-seed BASE_SEED --suite-seed
+                                 SUITE_SEED --post-jump-reset-prob
+                                 POST_JUMP_RESET_PROB
+test_termination_audit.py: error: unrecognized arguments: --extra-foo 1
+{"passed_count": 14, "total_count": 15, "all_passed": false}

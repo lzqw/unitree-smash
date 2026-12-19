@@ -1,0 +1,16 @@
+[Phase 0] Built PhysX counterfactual dataset D_cf: total=1251 {'normal_hit_physx': 431, 'jump_smash_16khz': 600, 'counterfactual_ood_probes': 220}
+[Phase 0] Grounding fitted: {'n_samples': 1251, 'gmm_skills_fitted': 2, 'p_nat_ce_loss': 0.9553, 'm_phys_loss': 1.4032}
+[Stage 1] Exact Discrete CQL Cold-Start: {'stage': 1.0, 'td_loss': 0.1638, 'cql_gap': 2.0783}
+[Stage 2] Opponent League Pure-Win Self-Play finished: last={'iter': 16.0, 'win_rate': 0.1429, 'smash_usage': 0.0459, 'pol_loss': 0.6594, 'val_loss': 0.1968, 'regrounded_samples': 0.0}
+[Stage 3] Naturalness + Dyna-PhysX Re-grounding finished: last={'iter': 12.0, 'win_rate': 0.0714, 'smash_usage': 0.0303, 'pol_loss': 0.6788, 'val_loss': 0.1839, 'regrounded_samples': 1283.0}
+
+=== Table 3: Embodied AlphaZero Multi-Shot Rally Benchmark (L = 4.1 m Real Shuttlecock) ===
+  ETH Ground-Only                          | Win=  5.3% | OLP=  5.3% | UFE= 94.7% | Fall/OOD=77.7% | Smash= 0.0% | AC=1.83 | C_tr=0.344 | Lat=0.00ms
+  Height-Threshold FSM                     | Win=  3.0% | OLP=  3.0% | UFE= 97.0% | Fall/OOD=56.0% | Smash=65.6% | AC=1.27 | C_tr=0.395 | Lat=0.01ms
+  Myopic Bandit Greedy                     | Win= 13.7% | OLP= 13.7% | UFE= 86.3% | Fall/OOD=74.7% | Smash= 2.0% | AC=1.80 | C_tr=0.336 | Lat=4.67ms
+  1-Ply Myopic Attack                      | Win= 22.0% | OLP= 22.0% | UFE= 78.0% | Fall/OOD=53.3% | Smash=13.0% | AC=1.59 | C_tr=0.317 | Lat=4.79ms
+  Offline CQL Only                         | Win= 15.3% | OLP= 15.3% | UFE= 84.7% | Fall/OOD=51.7% | Smash=26.4% | AC=1.45 | C_tr=0.319 | Lat=4.25ms
+  Ours w/o Stage 1 (No CQL)                | Win= 27.0% | OLP= 27.0% | UFE= 73.0% | Fall/OOD=55.3% | Smash= 2.2% | AC=1.64 | C_tr=0.296 | Lat=17.60ms
+  Ours Always-High Style (No Stage 2 Decoupling) | Win= 27.3% | OLP= 27.3% | UFE= 72.7% | Fall/OOD=56.0% | Smash= 2.2% | AC=1.64 | C_tr=0.299 | Lat=17.57ms
+  Ours (Full Embodied AlphaZero)           | Win= 27.7% | OLP= 27.7% | UFE= 72.3% | Fall/OOD=56.0% | Smash= 2.2% | AC=1.64 | C_tr=0.300 | Lat=17.51ms
+[DONE] Saved Embodied AlphaZero bundle & Table 3 report to /home/autodrive/LZQW/experiments/eth_normal_hit/runs/champion_physx_real_L41/embodied_alphazero

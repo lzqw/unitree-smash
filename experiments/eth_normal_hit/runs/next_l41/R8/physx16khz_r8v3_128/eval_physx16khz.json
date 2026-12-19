@@ -1,0 +1,3980 @@
+{
+  "mode": "physx16khz",
+  "checkpoint": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/R8/r8_stability_v3/best_s3.pt",
+  "robot_usd": "/home/autodrive/LZQW/experiments/eth_normal_hit/assets/Go2_Piper_measured_calibrated.usda",
+  "num_serves": 128,
+  "string_hit_rate": 1.0,
+  "crossed_net_rate": 0.8828,
+  "landed_legal_court_rate": 0.8828,
+  "landed_target_box_rate": 0.7344,
+  "tactical_zone_hit_rate": 0.4453,
+  "tactical_zone_hit_given_legal": 0.5044,
+  "by_tactical_zone": {
+    "deep_left": {
+      "n_serves": 32,
+      "string_hit_rate": 1.0,
+      "legal_return_rate": 0.9062,
+      "zone_hit_given_legal": 0.4138
+    },
+    "deep_center": {
+      "n_serves": 32,
+      "string_hit_rate": 1.0,
+      "legal_return_rate": 0.9062,
+      "zone_hit_given_legal": 0.6207
+    },
+    "deep_right": {
+      "n_serves": 32,
+      "string_hit_rate": 1.0,
+      "legal_return_rate": 0.9062,
+      "zone_hit_given_legal": 0.5517
+    },
+    "front_drop": {
+      "n_serves": 32,
+      "string_hit_rate": 1.0,
+      "legal_return_rate": 0.8125,
+      "zone_hit_given_legal": 0.4231
+    }
+  },
+  "fault_breakdown": {
+    "legal_return": 113,
+    "net_or_short": 15
+  },
+  "robot_net_faults": 0,
+  "body_ground_falls": 0,
+  "bms_violations": 0,
+  "max_sum12_tau_nm": 129.11,
+  "mean_outgoing_speed_mps": 6.236,
+  "sweep_misses": 0,
+  "sweep_unresolved": 0,
+  "m_phys_records": [
+    {
+      "legal_return": true,
+      "net_clearance": 0.2413,
+      "p_land_xy": [
+        2.8998,
+        0.7122
+      ],
+      "v_out_xyz": [
+        4.0645,
+        0.8414,
+        4.571
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 101.22,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.0889,
+          -0.1723,
+          0.2742
+        ],
+        "base_vel_xy": [
+          0.005,
+          0.003
+        ]
+      },
+      "transition_jerk": 0.9248,
+      "tactical_goal_id": 0,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.168,
+      "p_land_xy": [
+        3.922,
+        -0.2291
+      ],
+      "v_out_xyz": [
+        4.9313,
+        -1.4961,
+        5.14
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 102.0,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.2975,
+          0.5056,
+          0.2765
+        ],
+        "base_vel_xy": [
+          0.008,
+          -0.002
+        ]
+      },
+      "transition_jerk": 0.9428,
+      "tactical_goal_id": 1,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.2746,
+      "p_land_xy": [
+        3.6345,
+        -0.5403
+      ],
+      "v_out_xyz": [
+        3.9831,
+        -0.6776,
+        5.5707
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 96.79,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.3841,
+          -0.277,
+          0.2719
+        ],
+        "base_vel_xy": [
+          0.019,
+          -0.004
+        ]
+      },
+      "transition_jerk": 0.9423,
+      "tactical_goal_id": 2,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3109,
+      "p_land_xy": [
+        3.4428,
+        -0.7521
+      ],
+      "v_out_xyz": [
+        3.7938,
+        -0.0677,
+        5.2465
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 107.25,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.2659,
+          -0.8524,
+          0.2765
+        ],
+        "base_vel_xy": [
+          0.04,
+          -0.006
+        ]
+      },
+      "transition_jerk": 1.0591,
+      "tactical_goal_id": 3,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.2062,
+      "p_land_xy": [
+        2.627,
+        -0.2831
+      ],
+      "v_out_xyz": [
+        3.4088,
+        0.9319,
+        4.3804
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 107.14,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.1603,
+          -0.7354,
+          0.2795
+        ],
+        "base_vel_xy": [
+          0.021,
+          0.017
+        ]
+      },
+      "transition_jerk": 0.9385,
+      "tactical_goal_id": 0,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.126,
+      "p_land_xy": [
+        2.7705,
+        -0.5115
+      ],
+      "v_out_xyz": [
+        4.3751,
+        0.9025,
+        4.1899
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 110.6,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.413,
+          -0.7208,
+          0.2778
+        ],
+        "base_vel_xy": [
+          0.004,
+          0.018
+        ]
+      },
+      "transition_jerk": 0.9603,
+      "tactical_goal_id": 1,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.6067,
+      "p_land_xy": [
+        3.1791,
+        -0.7793
+      ],
+      "v_out_xyz": [
+        3.8772,
+        -0.5174,
+        5.7217
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 120.11,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.0217,
+          -0.673,
+          0.2734
+        ],
+        "base_vel_xy": [
+          0.009,
+          0.015
+        ]
+      },
+      "transition_jerk": 1.1131,
+      "tactical_goal_id": 2,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.4628,
+      "p_land_xy": [
+        2.3887,
+        -0.4801
+      ],
+      "v_out_xyz": [
+        3.0848,
+        0.2248,
+        5.4715
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 95.16,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.4652,
+          -0.6396,
+          0.2779
+        ],
+        "base_vel_xy": [
+          0.048,
+          -0.035
+        ]
+      },
+      "transition_jerk": 0.9166,
+      "tactical_goal_id": 3,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.2432,
+      "p_land_xy": [
+        2.9378,
+        0.6241
+      ],
+      "v_out_xyz": [
+        4.3276,
+        0.8974,
+        4.5717
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 100.33,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.1801,
+          -0.2645,
+          0.2734
+        ],
+        "base_vel_xy": [
+          0.016,
+          -0.005
+        ]
+      },
+      "transition_jerk": 1.1115,
+      "tactical_goal_id": 0,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3266,
+      "p_land_xy": [
+        3.6317,
+        -0.1226
+      ],
+      "v_out_xyz": [
+        4.6052,
+        -0.0335,
+        5.2072
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 95.7,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.1825,
+          -0.3266,
+          0.2755
+        ],
+        "base_vel_xy": [
+          0.009,
+          -0.013
+        ]
+      },
+      "transition_jerk": 0.9378,
+      "tactical_goal_id": 1,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.371,
+      "p_land_xy": [
+        3.0498,
+        -1.0686
+      ],
+      "v_out_xyz": [
+        4.6252,
+        -1.6602,
+        4.9377
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 110.48,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.395,
+          -0.2242,
+          0.2732
+        ],
+        "base_vel_xy": [
+          -0.012,
+          0.0
+        ]
+      },
+      "transition_jerk": 0.8797,
+      "tactical_goal_id": 2,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3241,
+      "p_land_xy": [
+        2.9984,
+        0.2464
+      ],
+      "v_out_xyz": [
+        3.6024,
+        -0.0614,
+        4.6285
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 102.11,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.0919,
+          0.017,
+          0.2772
+        ],
+        "base_vel_xy": [
+          -0.021,
+          -0.001
+        ]
+      },
+      "transition_jerk": 1.0074,
+      "tactical_goal_id": 3,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.1996,
+      "p_land_xy": [
+        2.2548,
+        -0.3295
+      ],
+      "v_out_xyz": [
+        2.3058,
+        0.6586,
+        4.4103
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 105.98,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.0736,
+          -0.6617,
+          0.2825
+        ],
+        "base_vel_xy": [
+          -0.001,
+          0.01
+        ]
+      },
+      "transition_jerk": 1.0691,
+      "tactical_goal_id": 0,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.0739,
+      "p_land_xy": [
+        2.0286,
+        -0.1957
+      ],
+      "v_out_xyz": [
+        2.9601,
+        0.3027,
+        4.5006
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 104.46,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.4951,
+          -0.4498,
+          0.2788
+        ],
+        "base_vel_xy": [
+          0.057,
+          -0.019
+        ]
+      },
+      "transition_jerk": 1.0787,
+      "tactical_goal_id": 1,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.2759,
+      "p_land_xy": [
+        2.6689,
+        -0.6862
+      ],
+      "v_out_xyz": [
+        3.8077,
+        -1.8965,
+        4.6503
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 106.27,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.3384,
+          0.327,
+          0.2769
+        ],
+        "base_vel_xy": [
+          0.003,
+          0.013
+        ]
+      },
+      "transition_jerk": 0.9493,
+      "tactical_goal_id": 2,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.2271,
+      "p_land_xy": [
+        1.944,
+        0.4301
+      ],
+      "v_out_xyz": [
+        2.1441,
+        1.2006,
+        5.8434
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 100.82,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.3052,
+          -0.4668,
+          0.2803
+        ],
+        "base_vel_xy": [
+          0.021,
+          -0.003
+        ]
+      },
+      "transition_jerk": 0.9278,
+      "tactical_goal_id": 3,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.262,
+      "p_land_xy": [
+        3.1783,
+        0.264
+      ],
+      "v_out_xyz": [
+        4.3689,
+        0.5497,
+        4.4412
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 117.5,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.0033,
+          -0.3912,
+          0.2722
+        ],
+        "base_vel_xy": [
+          0.025,
+          0.003
+        ]
+      },
+      "transition_jerk": 1.074,
+      "tactical_goal_id": 0,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.4161,
+      "p_land_xy": [
+        2.4292,
+        -0.0579
+      ],
+      "v_out_xyz": [
+        3.293,
+        0.4758,
+        5.5287
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 102.67,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.4877,
+          -0.2587,
+          0.2763
+        ],
+        "base_vel_xy": [
+          -0.001,
+          0.032
+        ]
+      },
+      "transition_jerk": 1.0813,
+      "tactical_goal_id": 1,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.0214,
+      "p_land_xy": [
+        2.8773,
+        -0.775
+      ],
+      "v_out_xyz": [
+        4.4389,
+        -2.2359,
+        3.548
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 114.3,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.0755,
+          0.3921,
+          0.2728
+        ],
+        "base_vel_xy": [
+          0.01,
+          -0.003
+        ]
+      },
+      "transition_jerk": 1.0561,
+      "tactical_goal_id": 2,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3578,
+      "p_land_xy": [
+        3.0404,
+        0.1671
+      ],
+      "v_out_xyz": [
+        2.8972,
+        -0.1337,
+        5.1009
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 98.13,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.5167,
+          -0.0434,
+          0.2712
+        ],
+        "base_vel_xy": [
+          0.01,
+          0.012
+        ]
+      },
+      "transition_jerk": 0.9942,
+      "tactical_goal_id": 3,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.4317,
+      "p_land_xy": [
+        2.4873,
+        -0.6623
+      ],
+      "v_out_xyz": [
+        3.6897,
+        -0.5543,
+        5.5025
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 103.45,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.5175,
+          -0.5082,
+          0.2797
+        ],
+        "base_vel_xy": [
+          -0.012,
+          0.014
+        ]
+      },
+      "transition_jerk": 1.0236,
+      "tactical_goal_id": 0,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.4632,
+      "p_land_xy": [
+        2.7382,
+        -0.9159
+      ],
+      "v_out_xyz": [
+        3.3218,
+        0.4224,
+        5.1103
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 103.3,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.1891,
+          -1.1447,
+          0.2755
+        ],
+        "base_vel_xy": [
+          0.083,
+          -0.088
+        ]
+      },
+      "transition_jerk": 0.9612,
+      "tactical_goal_id": 1,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.284,
+      "p_land_xy": [
+        2.9263,
+        -0.7797
+      ],
+      "v_out_xyz": [
+        4.0418,
+        -1.4101,
+        4.5983
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 111.24,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.1983,
+          -0.1016,
+          0.278
+        ],
+        "base_vel_xy": [
+          0.008,
+          0.013
+        ]
+      },
+      "transition_jerk": 1.0546,
+      "tactical_goal_id": 2,
+      "zone_hit": true
+    },
+    {
+      "legal_return": false,
+      "net_clearance": null,
+      "p_land_xy": null,
+      "v_out_xyz": [
+        2.4253,
+        1.0172,
+        4.3472
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 104.93,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.429,
+          -0.5822,
+          0.2821
+        ],
+        "base_vel_xy": [
+          0.054,
+          -0.012
+        ]
+      },
+      "transition_jerk": 0.964,
+      "tactical_goal_id": 3,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.4339,
+      "p_land_xy": [
+        2.9024,
+        0.9253
+      ],
+      "v_out_xyz": [
+        3.3933,
+        1.4086,
+        5.0561
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 97.64,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.1966,
+          -0.3527,
+          0.2739
+        ],
+        "base_vel_xy": [
+          0.018,
+          -0.003
+        ]
+      },
+      "transition_jerk": 0.7474,
+      "tactical_goal_id": 0,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.4102,
+      "p_land_xy": [
+        3.2318,
+        0.3497
+      ],
+      "v_out_xyz": [
+        3.2612,
+        0.3478,
+        5.5105
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 129.11,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.4809,
+          -0.1907,
+          0.2683
+        ],
+        "base_vel_xy": [
+          0.003,
+          0.005
+        ]
+      },
+      "transition_jerk": 1.1681,
+      "tactical_goal_id": 1,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3201,
+      "p_land_xy": [
+        3.411,
+        -0.6387
+      ],
+      "v_out_xyz": [
+        4.2303,
+        -2.3184,
+        5.144
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 102.99,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.1103,
+          0.6855,
+          0.2756
+        ],
+        "base_vel_xy": [
+          -0.001,
+          0.005
+        ]
+      },
+      "transition_jerk": 0.9294,
+      "tactical_goal_id": 2,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.241,
+      "p_land_xy": [
+        2.8766,
+        0.1114
+      ],
+      "v_out_xyz": [
+        3.0434,
+        -1.1351,
+        4.2857
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 100.33,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.2392,
+          0.6047,
+          0.2734
+        ],
+        "base_vel_xy": [
+          0.004,
+          0.009
+        ]
+      },
+      "transition_jerk": 1.0134,
+      "tactical_goal_id": 3,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.0952,
+      "p_land_xy": [
+        3.7977,
+        0.3204
+      ],
+      "v_out_xyz": [
+        4.6386,
+        0.6683,
+        4.6008
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 106.19,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.4573,
+          -0.3986,
+          0.2721
+        ],
+        "base_vel_xy": [
+          0.017,
+          -0.004
+        ]
+      },
+      "transition_jerk": 0.9698,
+      "tactical_goal_id": 0,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3578,
+      "p_land_xy": [
+        2.5604,
+        0.2722
+      ],
+      "v_out_xyz": [
+        2.992,
+        -0.6496,
+        4.6958
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 112.21,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.0458,
+          0.4919,
+          0.2718
+        ],
+        "base_vel_xy": [
+          0.005,
+          0.01
+        ]
+      },
+      "transition_jerk": 0.9863,
+      "tactical_goal_id": 1,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.4741,
+      "p_land_xy": [
+        3.2513,
+        -1.3335
+      ],
+      "v_out_xyz": [
+        5.1817,
+        -3.5325,
+        5.4837
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 103.45,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.473,
+          0.6176,
+          0.2773
+        ],
+        "base_vel_xy": [
+          0.011,
+          0.019
+        ]
+      },
+      "transition_jerk": 1.0562,
+      "tactical_goal_id": 2,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.4064,
+      "p_land_xy": [
+        3.4573,
+        -0.1973
+      ],
+      "v_out_xyz": [
+        3.9895,
+        -0.6748,
+        5.4459
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 96.18,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.2734,
+          0.0129,
+          0.2732
+        ],
+        "base_vel_xy": [
+          -0.0,
+          0.006
+        ]
+      },
+      "transition_jerk": 1.0169,
+      "tactical_goal_id": 3,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3448,
+      "p_land_xy": [
+        3.0032,
+        -0.0369
+      ],
+      "v_out_xyz": [
+        4.4636,
+        0.1286,
+        4.8424
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 112.36,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.2941,
+          -0.4629,
+          0.2779
+        ],
+        "base_vel_xy": [
+          0.011,
+          0.004
+        ]
+      },
+      "transition_jerk": 0.929,
+      "tactical_goal_id": 0,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.375,
+      "p_land_xy": [
+        2.4107,
+        -0.545
+      ],
+      "v_out_xyz": [
+        3.3763,
+        -0.1271,
+        5.3536
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 101.01,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.5945,
+          -0.5934,
+          0.2776
+        ],
+        "base_vel_xy": [
+          0.032,
+          -0.0
+        ]
+      },
+      "transition_jerk": 0.9391,
+      "tactical_goal_id": 1,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3674,
+      "p_land_xy": [
+        2.9909,
+        -1.2071
+      ],
+      "v_out_xyz": [
+        4.1884,
+        -1.3296,
+        4.8043
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 115.28,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.2657,
+          -0.5642,
+          0.2719
+        ],
+        "base_vel_xy": [
+          0.014,
+          0.011
+        ]
+      },
+      "transition_jerk": 1.1379,
+      "tactical_goal_id": 2,
+      "zone_hit": true
+    },
+    {
+      "legal_return": false,
+      "net_clearance": null,
+      "p_land_xy": null,
+      "v_out_xyz": [
+        5.0054,
+        1.4905,
+        3.0048
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 110.42,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.4399,
+          -0.6383,
+          0.2763
+        ],
+        "base_vel_xy": [
+          0.02,
+          0.034
+        ]
+      },
+      "transition_jerk": 0.8051,
+      "tactical_goal_id": 3,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3153,
+      "p_land_xy": [
+        3.3461,
+        1.2998
+      ],
+      "v_out_xyz": [
+        3.5449,
+        0.67,
+        5.3246
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 93.59,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.3793,
+          0.5818,
+          0.2719
+        ],
+        "base_vel_xy": [
+          0.012,
+          -0.008
+        ]
+      },
+      "transition_jerk": 0.8541,
+      "tactical_goal_id": 0,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.25,
+      "p_land_xy": [
+        2.9962,
+        0.4374
+      ],
+      "v_out_xyz": [
+        3.404,
+        -0.1958,
+        4.4605
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 115.39,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.1684,
+          0.3638,
+          0.2739
+        ],
+        "base_vel_xy": [
+          0.012,
+          0.006
+        ]
+      },
+      "transition_jerk": 0.9613,
+      "tactical_goal_id": 1,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.4382,
+      "p_land_xy": [
+        3.1286,
+        -0.3926
+      ],
+      "v_out_xyz": [
+        3.5062,
+        -0.3519,
+        5.2217
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 105.25,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.1504,
+          -0.3331,
+          0.2732
+        ],
+        "base_vel_xy": [
+          0.013,
+          0.003
+        ]
+      },
+      "transition_jerk": 0.8884,
+      "tactical_goal_id": 2,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.1554,
+      "p_land_xy": [
+        2.578,
+        0.0652
+      ],
+      "v_out_xyz": [
+        3.8396,
+        -1.6103,
+        4.2315
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 106.36,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.355,
+          0.8371,
+          0.2737
+        ],
+        "base_vel_xy": [
+          -0.001,
+          -0.011
+        ]
+      },
+      "transition_jerk": 0.8581,
+      "tactical_goal_id": 3,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.2671,
+      "p_land_xy": [
+        2.5136,
+        0.0513
+      ],
+      "v_out_xyz": [
+        3.0529,
+        1.2776,
+        4.5662
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 105.94,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.0873,
+          -0.7387,
+          0.2828
+        ],
+        "base_vel_xy": [
+          0.046,
+          -0.048
+        ]
+      },
+      "transition_jerk": 0.957,
+      "tactical_goal_id": 0,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3772,
+      "p_land_xy": [
+        3.0447,
+        -0.5259
+      ],
+      "v_out_xyz": [
+        3.9641,
+        0.2688,
+        4.9543
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 94.28,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.217,
+          -0.8537,
+          0.2773
+        ],
+        "base_vel_xy": [
+          0.068,
+          -0.048
+        ]
+      },
+      "transition_jerk": 0.986,
+      "tactical_goal_id": 1,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.1996,
+      "p_land_xy": [
+        3.3426,
+        -0.5421
+      ],
+      "v_out_xyz": [
+        4.7789,
+        -1.4633,
+        4.542
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 94.67,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.153,
+          0.1564,
+          0.2741
+        ],
+        "base_vel_xy": [
+          0.003,
+          0.008
+        ]
+      },
+      "transition_jerk": 0.9196,
+      "tactical_goal_id": 2,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.4944,
+      "p_land_xy": [
+        3.3404,
+        -0.3233
+      ],
+      "v_out_xyz": [
+        5.0684,
+        -0.0137,
+        5.4292
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 103.01,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.4135,
+          -0.5752,
+          0.2736
+        ],
+        "base_vel_xy": [
+          0.017,
+          0.002
+        ]
+      },
+      "transition_jerk": 0.9886,
+      "tactical_goal_id": 3,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.1861,
+      "p_land_xy": [
+        2.866,
+        1.1858
+      ],
+      "v_out_xyz": [
+        3.3888,
+        0.352,
+        4.1989
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 96.36,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.1868,
+          0.6405,
+          0.2741
+        ],
+        "base_vel_xy": [
+          0.004,
+          0.001
+        ]
+      },
+      "transition_jerk": 0.835,
+      "tactical_goal_id": 0,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.1916,
+      "p_land_xy": [
+        3.565,
+        0.6838
+      ],
+      "v_out_xyz": [
+        6.2877,
+        -0.8898,
+        4.3789
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 114.91,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.4612,
+          0.8009,
+          0.2715
+        ],
+        "base_vel_xy": [
+          0.032,
+          -0.018
+        ]
+      },
+      "transition_jerk": 1.0453,
+      "tactical_goal_id": 1,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.149,
+      "p_land_xy": [
+        3.4891,
+        -0.8066
+      ],
+      "v_out_xyz": [
+        5.5888,
+        -2.1276,
+        4.3807
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 98.18,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.2494,
+          0.2192,
+          0.2711
+        ],
+        "base_vel_xy": [
+          0.003,
+          -0.0
+        ]
+      },
+      "transition_jerk": 0.9933,
+      "tactical_goal_id": 2,
+      "zone_hit": true
+    },
+    {
+      "legal_return": false,
+      "net_clearance": null,
+      "p_land_xy": null,
+      "v_out_xyz": [
+        1.8291,
+        1.3763,
+        4.8181
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 105.68,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.1846,
+          -0.597,
+          0.2784
+        ],
+        "base_vel_xy": [
+          0.031,
+          -0.005
+        ]
+      },
+      "transition_jerk": 0.9988,
+      "tactical_goal_id": 3,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.6333,
+      "p_land_xy": [
+        2.9157,
+        1.0222
+      ],
+      "v_out_xyz": [
+        3.4922,
+        2.5552,
+        5.8955
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 113.0,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.0044,
+          -0.5335,
+          0.2813
+        ],
+        "base_vel_xy": [
+          -0.016,
+          0.027
+        ]
+      },
+      "transition_jerk": 0.9515,
+      "tactical_goal_id": 0,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.1404,
+      "p_land_xy": [
+        3.5288,
+        -0.5252
+      ],
+      "v_out_xyz": [
+        5.8319,
+        -1.1909,
+        4.3152
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 111.94,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.2525,
+          -0.117,
+          0.2745
+        ],
+        "base_vel_xy": [
+          -0.002,
+          0.009
+        ]
+      },
+      "transition_jerk": 0.9606,
+      "tactical_goal_id": 1,
+      "zone_hit": true
+    },
+    {
+      "legal_return": false,
+      "net_clearance": null,
+      "p_land_xy": null,
+      "v_out_xyz": [
+        4.4916,
+        -1.9041,
+        3.2151
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 109.99,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.2196,
+          0.4775,
+          0.2734
+        ],
+        "base_vel_xy": [
+          0.0,
+          0.009
+        ]
+      },
+      "transition_jerk": 1.0013,
+      "tactical_goal_id": 2,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.4674,
+      "p_land_xy": [
+        2.9065,
+        0.0443
+      ],
+      "v_out_xyz": [
+        3.7553,
+        -0.7021,
+        5.0763
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 120.75,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.1415,
+          0.2413,
+          0.2728
+        ],
+        "base_vel_xy": [
+          0.004,
+          0.019
+        ]
+      },
+      "transition_jerk": 0.9303,
+      "tactical_goal_id": 3,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.384,
+      "p_land_xy": [
+        3.2398,
+        0.1675
+      ],
+      "v_out_xyz": [
+        3.9139,
+        1.1461,
+        5.226
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 105.29,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.0765,
+          -0.8065,
+          0.2776
+        ],
+        "base_vel_xy": [
+          0.03,
+          -0.019
+        ]
+      },
+      "transition_jerk": 1.0955,
+      "tactical_goal_id": 0,
+      "zone_hit": false
+    },
+    {
+      "legal_return": false,
+      "net_clearance": -1.2229,
+      "p_land_xy": [
+        1.7162,
+        0.2387
+      ],
+      "v_out_xyz": [
+        3.2366,
+        -1.4325,
+        -0.0349
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 108.39,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.3686,
+          0.6872,
+          0.2721
+        ],
+        "base_vel_xy": [
+          0.017,
+          -0.014
+        ]
+      },
+      "transition_jerk": 0.8277,
+      "tactical_goal_id": 1,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.4211,
+      "p_land_xy": [
+        2.8397,
+        -1.0748
+      ],
+      "v_out_xyz": [
+        3.8991,
+        -1.5556,
+        5.159
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 114.56,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.19,
+          -0.266,
+          0.2672
+        ],
+        "base_vel_xy": [
+          -0.006,
+          0.004
+        ]
+      },
+      "transition_jerk": 1.0516,
+      "tactical_goal_id": 2,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.1652,
+      "p_land_xy": [
+        2.3402,
+        -0.2303
+      ],
+      "v_out_xyz": [
+        3.3432,
+        1.1443,
+        4.7036
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 105.06,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.4382,
+          -0.7397,
+          0.2796
+        ],
+        "base_vel_xy": [
+          0.044,
+          -0.028
+        ]
+      },
+      "transition_jerk": 0.9026,
+      "tactical_goal_id": 3,
+      "zone_hit": true
+    },
+    {
+      "legal_return": false,
+      "net_clearance": null,
+      "p_land_xy": null,
+      "v_out_xyz": [
+        3.3483,
+        1.4261,
+        2.7495
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 103.2,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.1046,
+          -1.0557,
+          0.2852
+        ],
+        "base_vel_xy": [
+          0.043,
+          -0.041
+        ]
+      },
+      "transition_jerk": 0.9005,
+      "tactical_goal_id": 0,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.4382,
+      "p_land_xy": [
+        3.1561,
+        -0.4737
+      ],
+      "v_out_xyz": [
+        3.9352,
+        1.0022,
+        5.2453
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 103.09,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.0444,
+          -0.983,
+          0.2839
+        ],
+        "base_vel_xy": [
+          0.049,
+          -0.009
+        ]
+      },
+      "transition_jerk": 0.8735,
+      "tactical_goal_id": 1,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.285,
+      "p_land_xy": [
+        3.2748,
+        -0.7498
+      ],
+      "v_out_xyz": [
+        5.3961,
+        -3.3691,
+        4.7432
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 107.38,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.4254,
+          0.9924,
+          0.2746
+        ],
+        "base_vel_xy": [
+          0.008,
+          -0.005
+        ]
+      },
+      "transition_jerk": 1.0069,
+      "tactical_goal_id": 2,
+      "zone_hit": true
+    },
+    {
+      "legal_return": false,
+      "net_clearance": null,
+      "p_land_xy": null,
+      "v_out_xyz": [
+        3.7836,
+        0.5254,
+        2.3299
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 114.95,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.2617,
+          -0.6909,
+          0.2803
+        ],
+        "base_vel_xy": [
+          0.002,
+          0.026
+        ]
+      },
+      "transition_jerk": 0.7252,
+      "tactical_goal_id": 3,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.472,
+      "p_land_xy": [
+        3.091,
+        -0.2189
+      ],
+      "v_out_xyz": [
+        4.1608,
+        -0.114,
+        5.4079
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 93.05,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.2157,
+          -0.3234,
+          0.2811
+        ],
+        "base_vel_xy": [
+          -0.01,
+          0.028
+        ]
+      },
+      "transition_jerk": 1.1212,
+      "tactical_goal_id": 0,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3366,
+      "p_land_xy": [
+        3.5777,
+        -0.3077
+      ],
+      "v_out_xyz": [
+        5.7109,
+        -2.4578,
+        4.9945
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 100.25,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.3463,
+          0.8797,
+          0.2785
+        ],
+        "base_vel_xy": [
+          -0.003,
+          -0.003
+        ]
+      },
+      "transition_jerk": 1.0294,
+      "tactical_goal_id": 1,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.4157,
+      "p_land_xy": [
+        2.7142,
+        -1.1842
+      ],
+      "v_out_xyz": [
+        3.5617,
+        -0.4477,
+        5.1223
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 102.44,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.3962,
+          -0.8951,
+          0.2785
+        ],
+        "base_vel_xy": [
+          0.06,
+          -0.041
+        ]
+      },
+      "transition_jerk": 0.9315,
+      "tactical_goal_id": 2,
+      "zone_hit": true
+    },
+    {
+      "legal_return": false,
+      "net_clearance": null,
+      "p_land_xy": null,
+      "v_out_xyz": [
+        1.9583,
+        1.449,
+        3.412
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 102.77,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.0372,
+          -0.8668,
+          0.2795
+        ],
+        "base_vel_xy": [
+          0.069,
+          -0.018
+        ]
+      },
+      "transition_jerk": 0.9916,
+      "tactical_goal_id": 3,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3437,
+      "p_land_xy": [
+        3.1453,
+        -0.0508
+      ],
+      "v_out_xyz": [
+        3.1854,
+        0.8303,
+        5.2912
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 103.16,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.3224,
+          -0.7654,
+          0.2801
+        ],
+        "base_vel_xy": [
+          0.038,
+          -0.006
+        ]
+      },
+      "transition_jerk": 1.066,
+      "tactical_goal_id": 0,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.1526,
+      "p_land_xy": [
+        3.0924,
+        -0.8808
+      ],
+      "v_out_xyz": [
+        4.6176,
+        -0.6384,
+        4.1153
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 109.47,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.2884,
+          -0.7438,
+          0.2759
+        ],
+        "base_vel_xy": [
+          0.024,
+          0.005
+        ]
+      },
+      "transition_jerk": 0.9182,
+      "tactical_goal_id": 1,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.2098,
+      "p_land_xy": [
+        2.6303,
+        -1.4321
+      ],
+      "v_out_xyz": [
+        3.9386,
+        -0.2265,
+        4.6077
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 112.13,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.4674,
+          -0.9653,
+          0.2794
+        ],
+        "base_vel_xy": [
+          0.041,
+          0.007
+        ]
+      },
+      "transition_jerk": 0.9,
+      "tactical_goal_id": 2,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3243,
+      "p_land_xy": [
+        2.8399,
+        -0.245
+      ],
+      "v_out_xyz": [
+        3.5777,
+        -0.3488,
+        4.6108
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 110.05,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.0377,
+          -0.2834,
+          0.2721
+        ],
+        "base_vel_xy": [
+          0.004,
+          0.012
+        ]
+      },
+      "transition_jerk": 0.9863,
+      "tactical_goal_id": 3,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3322,
+      "p_land_xy": [
+        2.9064,
+        1.2124
+      ],
+      "v_out_xyz": [
+        4.0641,
+        0.0691,
+        4.756
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 111.39,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.2553,
+          0.8503,
+          0.277
+        ],
+        "base_vel_xy": [
+          0.013,
+          -0.004
+        ]
+      },
+      "transition_jerk": 0.8718,
+      "tactical_goal_id": 0,
+      "zone_hit": true
+    },
+    {
+      "legal_return": false,
+      "net_clearance": null,
+      "p_land_xy": null,
+      "v_out_xyz": [
+        3.4271,
+        -1.4231,
+        3.4621
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 97.97,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.1873,
+          0.7452,
+          0.2721
+        ],
+        "base_vel_xy": [
+          0.005,
+          0.012
+        ]
+      },
+      "transition_jerk": 0.9936,
+      "tactical_goal_id": 1,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.039,
+      "p_land_xy": [
+        2.8604,
+        -0.4794
+      ],
+      "v_out_xyz": [
+        4.9413,
+        -1.4524,
+        3.9624
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 98.05,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.5494,
+          0.1387,
+          0.2719
+        ],
+        "base_vel_xy": [
+          0.006,
+          -0.01
+        ]
+      },
+      "transition_jerk": 1.0176,
+      "tactical_goal_id": 2,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.4132,
+      "p_land_xy": [
+        2.9286,
+        0.372
+      ],
+      "v_out_xyz": [
+        3.1773,
+        -0.5218,
+        4.9569
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 107.03,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.1957,
+          0.4425,
+          0.2722
+        ],
+        "base_vel_xy": [
+          0.007,
+          0.013
+        ]
+      },
+      "transition_jerk": 0.8411,
+      "tactical_goal_id": 3,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.0293,
+      "p_land_xy": [
+        2.5955,
+        -0.0619
+      ],
+      "v_out_xyz": [
+        4.0796,
+        0.7432,
+        4.1347
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 97.98,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.5181,
+          -0.6886,
+          0.2773
+        ],
+        "base_vel_xy": [
+          0.046,
+          -0.038
+        ]
+      },
+      "transition_jerk": 0.887,
+      "tactical_goal_id": 0,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.2146,
+      "p_land_xy": [
+        3.0384,
+        -0.768
+      ],
+      "v_out_xyz": [
+        4.8629,
+        -1.0298,
+        4.4627
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 104.69,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.4357,
+          -0.3792,
+          0.278
+        ],
+        "base_vel_xy": [
+          0.006,
+          0.006
+        ]
+      },
+      "transition_jerk": 1.0322,
+      "tactical_goal_id": 1,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.4552,
+      "p_land_xy": [
+        2.8365,
+        -1.3898
+      ],
+      "v_out_xyz": [
+        3.4246,
+        -0.6239,
+        5.1384
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 99.23,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.1587,
+          -0.9449,
+          0.2804
+        ],
+        "base_vel_xy": [
+          0.058,
+          -0.024
+        ]
+      },
+      "transition_jerk": 1.0143,
+      "tactical_goal_id": 2,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3754,
+      "p_land_xy": [
+        3.2728,
+        -0.4948
+      ],
+      "v_out_xyz": [
+        3.3061,
+        0.398,
+        5.5688
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 108.75,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.3342,
+          -0.9368,
+          0.2772
+        ],
+        "base_vel_xy": [
+          0.037,
+          -0.015
+        ]
+      },
+      "transition_jerk": 1.0554,
+      "tactical_goal_id": 3,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.2022,
+      "p_land_xy": [
+        2.1656,
+        0.1938
+      ],
+      "v_out_xyz": [
+        2.9297,
+        0.9951,
+        5.315
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 100.19,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.4167,
+          -0.4436,
+          0.2808
+        ],
+        "base_vel_xy": [
+          0.035,
+          0.013
+        ]
+      },
+      "transition_jerk": 0.9451,
+      "tactical_goal_id": 0,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.5399,
+      "p_land_xy": [
+        3.0752,
+        0.4142
+      ],
+      "v_out_xyz": [
+        3.4129,
+        -0.7807,
+        5.4468
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 110.44,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.1091,
+          0.7395,
+          0.2737
+        ],
+        "base_vel_xy": [
+          0.003,
+          0.029
+        ]
+      },
+      "transition_jerk": 0.912,
+      "tactical_goal_id": 1,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.0574,
+      "p_land_xy": [
+        2.6748,
+        -0.4562
+      ],
+      "v_out_xyz": [
+        3.1539,
+        -1.0364,
+        3.5652
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 98.05,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.1265,
+          -0.0169,
+          0.2717
+        ],
+        "base_vel_xy": [
+          0.011,
+          0.007
+        ]
+      },
+      "transition_jerk": 0.9117,
+      "tactical_goal_id": 2,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3758,
+      "p_land_xy": [
+        2.607,
+        -0.4292
+      ],
+      "v_out_xyz": [
+        3.0279,
+        0.7466,
+        4.858
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 104.48,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.0591,
+          -0.8141,
+          0.2814
+        ],
+        "base_vel_xy": [
+          0.051,
+          -0.008
+        ]
+      },
+      "transition_jerk": 0.876,
+      "tactical_goal_id": 3,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.212,
+      "p_land_xy": [
+        3.1888,
+        0.3984
+      ],
+      "v_out_xyz": [
+        4.6526,
+        0.7505,
+        4.3593
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 92.81,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.08,
+          -0.4035,
+          0.2723
+        ],
+        "base_vel_xy": [
+          0.007,
+          0.002
+        ]
+      },
+      "transition_jerk": 0.859,
+      "tactical_goal_id": 0,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3603,
+      "p_land_xy": [
+        3.6679,
+        0.0094
+      ],
+      "v_out_xyz": [
+        5.0701,
+        -1.5544,
+        5.3046
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 105.73,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.0794,
+          0.7678,
+          0.275
+        ],
+        "base_vel_xy": [
+          0.006,
+          0.004
+        ]
+      },
+      "transition_jerk": 0.8925,
+      "tactical_goal_id": 1,
+      "zone_hit": true
+    },
+    {
+      "legal_return": false,
+      "net_clearance": null,
+      "p_land_xy": null,
+      "v_out_xyz": [
+        3.3006,
+        -1.4014,
+        2.131
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 103.45,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.3144,
+          0.1391,
+          0.2748
+        ],
+        "base_vel_xy": [
+          0.006,
+          0.012
+        ]
+      },
+      "transition_jerk": 0.9702,
+      "tactical_goal_id": 2,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.1198,
+      "p_land_xy": [
+        2.5755,
+        -0.4316
+      ],
+      "v_out_xyz": [
+        3.3946,
+        -1.3688,
+        3.9398
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 105.31,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.0681,
+          0.1744,
+          0.2723
+        ],
+        "base_vel_xy": [
+          0.007,
+          0.009
+        ]
+      },
+      "transition_jerk": 0.9707,
+      "tactical_goal_id": 3,
+      "zone_hit": true
+    },
+    {
+      "legal_return": false,
+      "net_clearance": -1.0949,
+      "p_land_xy": [
+        1.6052,
+        0.4392
+      ],
+      "v_out_xyz": [
+        1.9977,
+        1.146,
+        4.9531
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 103.53,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.3678,
+          -0.4308,
+          0.2795
+        ],
+        "base_vel_xy": [
+          0.008,
+          0.017
+        ]
+      },
+      "transition_jerk": 0.9718,
+      "tactical_goal_id": 0,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.5135,
+      "p_land_xy": [
+        2.9261,
+        -0.3923
+      ],
+      "v_out_xyz": [
+        3.5761,
+        0.9487,
+        5.3558
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 100.87,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.1571,
+          -0.9659,
+          0.2771
+        ],
+        "base_vel_xy": [
+          0.109,
+          -0.066
+        ]
+      },
+      "transition_jerk": 0.8568,
+      "tactical_goal_id": 1,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.4826,
+      "p_land_xy": [
+        2.8069,
+        -0.7772
+      ],
+      "v_out_xyz": [
+        2.9504,
+        -0.486,
+        5.2782
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 118.2,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.0622,
+          -0.57,
+          0.276
+        ],
+        "base_vel_xy": [
+          0.009,
+          0.003
+        ]
+      },
+      "transition_jerk": 1.1049,
+      "tactical_goal_id": 2,
+      "zone_hit": true
+    },
+    {
+      "legal_return": false,
+      "net_clearance": null,
+      "p_land_xy": null,
+      "v_out_xyz": [
+        4.375,
+        -1.132,
+        3.3382
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 107.77,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.4661,
+          0.368,
+          0.2726
+        ],
+        "base_vel_xy": [
+          0.004,
+          0.014
+        ]
+      },
+      "transition_jerk": 1.0632,
+      "tactical_goal_id": 3,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.2992,
+      "p_land_xy": [
+        3.0542,
+        1.3913
+      ],
+      "v_out_xyz": [
+        4.0849,
+        0.1896,
+        4.5762
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 115.52,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.0978,
+          0.9325,
+          0.2754
+        ],
+        "base_vel_xy": [
+          0.006,
+          0.014
+        ]
+      },
+      "transition_jerk": 1.0112,
+      "tactical_goal_id": 0,
+      "zone_hit": true
+    },
+    {
+      "legal_return": false,
+      "net_clearance": null,
+      "p_land_xy": null,
+      "v_out_xyz": [
+        2.6148,
+        -0.1993,
+        2.9077
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 107.02,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.4043,
+          0.7291,
+          0.2755
+        ],
+        "base_vel_xy": [
+          0.006,
+          0.012
+        ]
+      },
+      "transition_jerk": 0.8482,
+      "tactical_goal_id": 1,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.2451,
+      "p_land_xy": [
+        3.06,
+        -0.7919
+      ],
+      "v_out_xyz": [
+        4.5334,
+        -0.7153,
+        4.463
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 114.11,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.3386,
+          -0.6004,
+          0.2752
+        ],
+        "base_vel_xy": [
+          -0.003,
+          0.014
+        ]
+      },
+      "transition_jerk": 1.0193,
+      "tactical_goal_id": 2,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.2864,
+      "p_land_xy": [
+        2.2939,
+        -0.1851
+      ],
+      "v_out_xyz": [
+        2.8492,
+        0.8058,
+        5.0008
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 103.17,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.3178,
+          -0.7022,
+          0.2765
+        ],
+        "base_vel_xy": [
+          0.042,
+          -0.009
+        ]
+      },
+      "transition_jerk": 1.0645,
+      "tactical_goal_id": 3,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.2109,
+      "p_land_xy": [
+        3.0759,
+        1.1541
+      ],
+      "v_out_xyz": [
+        3.4495,
+        0.0662,
+        4.3879
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 105.11,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.24,
+          0.8087,
+          0.2746
+        ],
+        "base_vel_xy": [
+          0.018,
+          0.003
+        ]
+      },
+      "transition_jerk": 0.9826,
+      "tactical_goal_id": 0,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": -0.0045,
+      "p_land_xy": [
+        2.8592,
+        0.422
+      ],
+      "v_out_xyz": [
+        4.6233,
+        -1.0708,
+        3.7239
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 112.07,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.3559,
+          0.7855,
+          0.2733
+        ],
+        "base_vel_xy": [
+          0.017,
+          -0.014
+        ]
+      },
+      "transition_jerk": 0.9661,
+      "tactical_goal_id": 1,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3374,
+      "p_land_xy": [
+        3.0163,
+        0.2832
+      ],
+      "v_out_xyz": [
+        3.1619,
+        -0.9432,
+        5.0002
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 101.18,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.196,
+          0.7782,
+          0.2752
+        ],
+        "base_vel_xy": [
+          0.002,
+          0.012
+        ]
+      },
+      "transition_jerk": 0.9313,
+      "tactical_goal_id": 2,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.5709,
+      "p_land_xy": [
+        2.5669,
+        0.6395
+      ],
+      "v_out_xyz": [
+        3.0729,
+        2.0648,
+        5.5223
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 103.73,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.1605,
+          -0.704,
+          0.2774
+        ],
+        "base_vel_xy": [
+          0.046,
+          -0.012
+        ]
+      },
+      "transition_jerk": 0.825,
+      "tactical_goal_id": 3,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.1519,
+      "p_land_xy": [
+        2.8968,
+        0.2616
+      ],
+      "v_out_xyz": [
+        4.5961,
+        0.0689,
+        4.2466
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 104.7,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.3486,
+          -0.0798,
+          0.2722
+        ],
+        "base_vel_xy": [
+          0.005,
+          -0.006
+        ]
+      },
+      "transition_jerk": 0.9592,
+      "tactical_goal_id": 0,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3038,
+      "p_land_xy": [
+        2.6095,
+        -0.7791
+      ],
+      "v_out_xyz": [
+        3.8989,
+        -0.3189,
+        5.0337
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 97.6,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.645,
+          -0.6306,
+          0.2783
+        ],
+        "base_vel_xy": [
+          0.049,
+          -0.037
+        ]
+      },
+      "transition_jerk": 0.9197,
+      "tactical_goal_id": 1,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.148,
+      "p_land_xy": [
+        3.619,
+        -0.5251
+      ],
+      "v_out_xyz": [
+        5.8769,
+        -2.3582,
+        4.3379
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 107.18,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.2253,
+          0.5803,
+          0.2734
+        ],
+        "base_vel_xy": [
+          -0.0,
+          0.009
+        ]
+      },
+      "transition_jerk": 0.9255,
+      "tactical_goal_id": 2,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.2533,
+      "p_land_xy": [
+        2.482,
+        -0.2905
+      ],
+      "v_out_xyz": [
+        2.4422,
+        0.3589,
+        4.2048
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 107.13,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.2279,
+          -0.7908,
+          0.2746
+        ],
+        "base_vel_xy": [
+          0.015,
+          -0.006
+        ]
+      },
+      "transition_jerk": 1.1569,
+      "tactical_goal_id": 3,
+      "zone_hit": true
+    },
+    {
+      "legal_return": false,
+      "net_clearance": null,
+      "p_land_xy": null,
+      "v_out_xyz": [
+        4.4347,
+        -0.0946,
+        3.2516
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 109.93,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.4244,
+          0.3584,
+          0.274
+        ],
+        "base_vel_xy": [
+          0.005,
+          -0.004
+        ]
+      },
+      "transition_jerk": 0.9454,
+      "tactical_goal_id": 0,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3424,
+      "p_land_xy": [
+        3.3281,
+        -0.2293
+      ],
+      "v_out_xyz": [
+        5.6823,
+        -2.4993,
+        4.8838
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 112.13,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.54,
+          0.9759,
+          0.2764
+        ],
+        "base_vel_xy": [
+          -0.009,
+          0.001
+        ]
+      },
+      "transition_jerk": 0.9297,
+      "tactical_goal_id": 1,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.2446,
+      "p_land_xy": [
+        2.3316,
+        -0.3403
+      ],
+      "v_out_xyz": [
+        3.2581,
+        -2.0973,
+        4.9239
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 108.06,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.4762,
+          0.8929,
+          0.2741
+        ],
+        "base_vel_xy": [
+          -0.028,
+          -0.027
+        ]
+      },
+      "transition_jerk": 0.9149,
+      "tactical_goal_id": 2,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.2742,
+      "p_land_xy": [
+        2.9024,
+        -0.5062
+      ],
+      "v_out_xyz": [
+        3.5205,
+        -0.3804,
+        4.4632
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 103.24,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.013,
+          -0.4502,
+          0.274
+        ],
+        "base_vel_xy": [
+          0.012,
+          0.011
+        ]
+      },
+      "transition_jerk": 1.0784,
+      "tactical_goal_id": 3,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.2461,
+      "p_land_xy": [
+        2.8396,
+        0.8379
+      ],
+      "v_out_xyz": [
+        3.9176,
+        0.5884,
+        4.4029
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 111.3,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.1601,
+          0.1351,
+          0.2736
+        ],
+        "base_vel_xy": [
+          -0.001,
+          -0.003
+        ]
+      },
+      "transition_jerk": 1.0537,
+      "tactical_goal_id": 0,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3629,
+      "p_land_xy": [
+        3.742,
+        -0.496
+      ],
+      "v_out_xyz": [
+        6.2098,
+        -0.552,
+        5.2833
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 101.99,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.4114,
+          -0.447,
+          0.2747
+        ],
+        "base_vel_xy": [
+          0.014,
+          0.008
+        ]
+      },
+      "transition_jerk": 1.062,
+      "tactical_goal_id": 1,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.0328,
+      "p_land_xy": [
+        2.8675,
+        -0.7541
+      ],
+      "v_out_xyz": [
+        4.5556,
+        -0.9541,
+        3.7883
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 99.0,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.38,
+          -0.3886,
+          0.2732
+        ],
+        "base_vel_xy": [
+          0.003,
+          -0.003
+        ]
+      },
+      "transition_jerk": 1.0372,
+      "tactical_goal_id": 2,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.5044,
+      "p_land_xy": [
+        3.0576,
+        0.1336
+      ],
+      "v_out_xyz": [
+        4.1669,
+        -1.1242,
+        5.2015
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 105.78,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.2252,
+          0.5951,
+          0.2729
+        ],
+        "base_vel_xy": [
+          -0.003,
+          0.012
+        ]
+      },
+      "transition_jerk": 0.9539,
+      "tactical_goal_id": 3,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3732,
+      "p_land_xy": [
+        2.6383,
+        0.3399
+      ],
+      "v_out_xyz": [
+        3.1813,
+        1.3319,
+        4.8784
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 102.23,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.0628,
+          -0.693,
+          0.2785
+        ],
+        "base_vel_xy": [
+          0.038,
+          -0.01
+        ]
+      },
+      "transition_jerk": 1.0124,
+      "tactical_goal_id": 0,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.1961,
+      "p_land_xy": [
+        2.9905,
+        -1.0748
+      ],
+      "v_out_xyz": [
+        4.2251,
+        0.1044,
+        4.4754
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 103.4,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.2493,
+          -1.0164,
+          0.2803
+        ],
+        "base_vel_xy": [
+          0.069,
+          -0.035
+        ]
+      },
+      "transition_jerk": 0.7996,
+      "tactical_goal_id": 1,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.1408,
+      "p_land_xy": [
+        2.7817,
+        -0.5879
+      ],
+      "v_out_xyz": [
+        4.0836,
+        -2.1885,
+        4.0638
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 96.52,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.2928,
+          0.5961,
+          0.2751
+        ],
+        "base_vel_xy": [
+          0.0,
+          -0.026
+        ]
+      },
+      "transition_jerk": 1.0059,
+      "tactical_goal_id": 2,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.1143,
+      "p_land_xy": [
+        3.0843,
+        -0.0984
+      ],
+      "v_out_xyz": [
+        5.1703,
+        -1.5069,
+        3.9756
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 111.33,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.3393,
+          0.4971,
+          0.273
+        ],
+        "base_vel_xy": [
+          0.004,
+          -0.012
+        ]
+      },
+      "transition_jerk": 0.9229,
+      "tactical_goal_id": 3,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.2885,
+      "p_land_xy": [
+        2.8933,
+        0.7531
+      ],
+      "v_out_xyz": [
+        4.1853,
+        -0.2986,
+        4.5784
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 113.69,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.2223,
+          0.6061,
+          0.2718
+        ],
+        "base_vel_xy": [
+          -0.001,
+          -0.002
+        ]
+      },
+      "transition_jerk": 0.9216,
+      "tactical_goal_id": 0,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3604,
+      "p_land_xy": [
+        3.3674,
+        -0.5662
+      ],
+      "v_out_xyz": [
+        4.9428,
+        -0.5528,
+        4.9573
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 105.57,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.214,
+          -0.4803,
+          0.2749
+        ],
+        "base_vel_xy": [
+          0.013,
+          0.013
+        ]
+      },
+      "transition_jerk": 1.1118,
+      "tactical_goal_id": 1,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.5123,
+      "p_land_xy": [
+        2.8912,
+        -1.0497
+      ],
+      "v_out_xyz": [
+        3.4735,
+        -0.8404,
+        5.2943
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 96.16,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.0994,
+          -0.647,
+          0.2765
+        ],
+        "base_vel_xy": [
+          0.027,
+          0.002
+        ]
+      },
+      "transition_jerk": 1.0446,
+      "tactical_goal_id": 2,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.399,
+      "p_land_xy": [
+        3.2833,
+        0.3018
+      ],
+      "v_out_xyz": [
+        3.5476,
+        -1.0613,
+        5.4205
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 91.59,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.2697,
+          0.8203,
+          0.2743
+        ],
+        "base_vel_xy": [
+          0.001,
+          0.007
+        ]
+      },
+      "transition_jerk": 0.7853,
+      "tactical_goal_id": 3,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.1994,
+      "p_land_xy": [
+        3.1226,
+        1.156
+      ],
+      "v_out_xyz": [
+        4.8762,
+        -0.1288,
+        4.448
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 100.23,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.378,
+          0.9567,
+          0.2767
+        ],
+        "base_vel_xy": [
+          -0.01,
+          -0.014
+        ]
+      },
+      "transition_jerk": 0.938,
+      "tactical_goal_id": 0,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3062,
+      "p_land_xy": [
+        2.33,
+        -0.5037
+      ],
+      "v_out_xyz": [
+        2.735,
+        0.3683,
+        4.8776
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 111.08,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.1985,
+          -0.5683,
+          0.2818
+        ],
+        "base_vel_xy": [
+          0.006,
+          0.035
+        ]
+      },
+      "transition_jerk": 0.9973,
+      "tactical_goal_id": 1,
+      "zone_hit": false
+    },
+    {
+      "legal_return": false,
+      "net_clearance": null,
+      "p_land_xy": null,
+      "v_out_xyz": [
+        3.8806,
+        -0.5519,
+        3.3955
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 97.0,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.0556,
+          -0.4984,
+          0.2759
+        ],
+        "base_vel_xy": [
+          -0.017,
+          -0.003
+        ]
+      },
+      "transition_jerk": 1.0217,
+      "tactical_goal_id": 2,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.476,
+      "p_land_xy": [
+        3.3338,
+        -0.3389
+      ],
+      "v_out_xyz": [
+        5.2953,
+        -1.0914,
+        5.2574
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 105.95,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.4173,
+          0.0474,
+          0.2709
+        ],
+        "base_vel_xy": [
+          0.006,
+          0.007
+        ]
+      },
+      "transition_jerk": 0.9934,
+      "tactical_goal_id": 3,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.44,
+      "p_land_xy": [
+        3.2534,
+        0.0534
+      ],
+      "v_out_xyz": [
+        3.477,
+        1.59,
+        5.6857
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 114.64,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          0.292,
+          -1.2369,
+          0.2741
+        ],
+        "base_vel_xy": [
+          0.055,
+          -0.051
+        ]
+      },
+      "transition_jerk": 0.9454,
+      "tactical_goal_id": 0,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.5754,
+      "p_land_xy": [
+        2.9383,
+        0.028
+      ],
+      "v_out_xyz": [
+        3.7185,
+        -1.7409,
+        5.4203
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 102.15,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.1431,
+          0.9717,
+          0.2739
+        ],
+        "base_vel_xy": [
+          0.006,
+          0.002
+        ]
+      },
+      "transition_jerk": 0.9224,
+      "tactical_goal_id": 1,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.2207,
+      "p_land_xy": [
+        2.3667,
+        -1.0202
+      ],
+      "v_out_xyz": [
+        3.0742,
+        -0.2406,
+        4.7763
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 102.78,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.3846,
+          -0.6969,
+          0.2817
+        ],
+        "base_vel_xy": [
+          0.056,
+          -0.018
+        ]
+      },
+      "transition_jerk": 0.9073,
+      "tactical_goal_id": 2,
+      "zone_hit": false
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.462,
+      "p_land_xy": [
+        2.5713,
+        0.2337
+      ],
+      "v_out_xyz": [
+        3.4389,
+        -1.2259,
+        5.1824
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 115.75,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.3054,
+          0.8077,
+          0.276
+        ],
+        "base_vel_xy": [
+          -0.017,
+          -0.004
+        ]
+      },
+      "transition_jerk": 0.995,
+      "tactical_goal_id": 3,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3251,
+      "p_land_xy": [
+        3.2985,
+        0.683
+      ],
+      "v_out_xyz": [
+        5.4934,
+        -0.4436,
+        4.9228
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 110.51,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.5465,
+          0.6361,
+          0.2744
+        ],
+        "base_vel_xy": [
+          -0.006,
+          -0.037
+        ]
+      },
+      "transition_jerk": 0.8051,
+      "tactical_goal_id": 0,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.3864,
+      "p_land_xy": [
+        2.7061,
+        -0.6389
+      ],
+      "v_out_xyz": [
+        3.7703,
+        -0.3561,
+        5.0841
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 96.32,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.4968,
+          -0.534,
+          0.2744
+        ],
+        "base_vel_xy": [
+          0.023,
+          0.013
+        ]
+      },
+      "transition_jerk": 1.0891,
+      "tactical_goal_id": 1,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.396,
+      "p_land_xy": [
+        3.1109,
+        -1.0408
+      ],
+      "v_out_xyz": [
+        4.8248,
+        -1.1544,
+        4.966
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 123.55,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.5028,
+          -0.5293,
+          0.2763
+        ],
+        "base_vel_xy": [
+          0.001,
+          0.025
+        ]
+      },
+      "transition_jerk": 1.136,
+      "tactical_goal_id": 2,
+      "zone_hit": true
+    },
+    {
+      "legal_return": true,
+      "net_clearance": 0.2465,
+      "p_land_xy": [
+        2.4512,
+        0.2867
+      ],
+      "v_out_xyz": [
+        3.3082,
+        -0.7635,
+        4.6058
+      ],
+      "fall": false,
+      "bms_violation": false,
+      "peak_sum12_tau": 91.36,
+      "T_recovery": 0.45,
+      "post_robot_state": {
+        "base_pos_court": [
+          -0.252,
+          0.5114,
+          0.2732
+        ],
+        "base_vel_xy": [
+          -0.006,
+          0.012
+        ]
+      },
+      "transition_jerk": 0.8751,
+      "tactical_goal_id": 3,
+      "zone_hit": true
+    }
+  ]
+}

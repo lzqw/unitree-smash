@@ -1,0 +1,41 @@
+[INFO][AppLauncher]: Using device: cuda:0
+[INFO][AppLauncher]: Loading experience file: /home/autodrive/Isaac/IsaacLab/apps/isaaclab.python.headless.kit
+Setting seed: 20261216
+[INFO]: Base environment:
+	Environment device    : cuda:0
+	Environment seed      : 20261216
+	Physics step-size     : 0.001
+	Rendering step-size   : 0.01
+	Environment step-size : 0.01
+[INFO]: Time taken for scene creation : 0.728345 seconds
+[INFO]: Scene manager:  <class InteractiveScene>
+	Number of environments: 512
+	Environment spacing   : 0.0
+	Source prim name      : /World/envs/env_0
+	Global prim paths     : ['/World/Ground']
+	Replicate physics     : True
+[INFO]: Starting the simulation. This may take a few seconds. Please wait...
+[INFO]: Time taken for simulation start : 0.989815 seconds
+[INFO]: Completed setting up the environment...
+[R8] Warm-started actor from /home/autodrive/LZQW/experiments/eth_normal_hit/runs/champion_physx_real_L41/champion_physx_real_L41.pt (fresh critics + cost critics + optimizer)
+Traceback (most recent call last):
+  File "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/r8_train.py", line 736, in main
+    _run_r8(cfg, args, stop_flag)
+  File "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/r8_train.py", line 809, in _run_r8
+    v0 = evaluate_s1_guarded(env, agent.actor, dev_val_panel, hook_state)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/autodrive/Isaac/env_isaaclab/lib/python3.11/site-packages/torch/utils/_contextlib.py", line 116, in decorate_context
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/r8_train.py", line 470, in evaluate_s1_guarded
+    obs_dict, _rew, term, _trunc, extras = env.step(act)
+                                           ^^^^^^^^^^^^^
+  File "/home/autodrive/LZQW/experiments/eth_normal_hit/eth_normal_hit_env.py", line 1064, in step
+    result = super().step(actions)
+             ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/autodrive/supermimic_e1_v2_recovery_scale/quadsmash/tasks/stand/coupled_env.py", line 174, in step
+    result=super().step(actions)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/autodrive/Isaac/IsaacLab/source/isaaclab/isaaclab/envs/direct_rl_env.py", line 364, in step
+    self.scene.update(dt=self.physics_dt)
+TypeError: install_r8_env_hooks.<locals>.hooked_scene_update() got an unexpected keyword argument 'dt'

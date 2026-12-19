@@ -1,0 +1,51 @@
+[INFO][AppLauncher]: Using device: cuda:0
+[INFO][AppLauncher]: Loading experience file: /home/autodrive/Isaac/IsaacLab/apps/isaaclab.python.headless.kit
+Setting seed: 20261216
+[INFO]: Base environment:
+	Environment device    : cuda:0
+	Environment seed      : 20261216
+	Physics step-size     : 0.001
+	Rendering step-size   : 0.01
+	Environment step-size : 0.01
+[INFO]: Time taken for scene creation : 0.300816 seconds
+[INFO]: Scene manager:  <class InteractiveScene>
+	Number of environments: 128
+	Environment spacing   : 0.0
+	Source prim name      : /World/envs/env_0
+	Global prim paths     : ['/World/Ground']
+	Replicate physics     : True
+[INFO]: Starting the simulation. This may take a few seconds. Please wait...
+[INFO]: Time taken for simulation start : 0.609415 seconds
+[INFO]: Completed setting up the environment...
+[P0-4 VIRTUAL-WAYPOINT DONE] {
+  "method": "VirtualWaypointReadyPosController (zero-shot, zero-regression)",
+  "wall_s": 53.2,
+  "n_trials": 128,
+  "order_ok_rate": 0.8672,
+  "mean_y_left_m": 0.218,
+  "mean_y_center_m": -0.054,
+  "mean_y_right_m": -0.352,
+  "mean_sep_lr_m": 0.571,
+  "mean_err_center_cm": 23.8,
+  "mean_err_left_cm": 41.6,
+  "mean_err_right_cm": 31.5,
+  "legal_rate_per_branch": [
+    0.7656,
+    0.7734,
+    0.7734
+  ],
+  "s_hub_rate_per_branch": [
+    0.1094,
+    0.0391,
+    0.0938
+  ],
+  "falls_per_branch": [
+    0,
+    0,
+    0
+  ],
+  "max_arm_cons_a": 7.447,
+  "max_leg_abs_a": 42.114,
+  "arm_gt8p5_ms": 0.0,
+  "leg_abs_gt42_ms": 1.0
+}

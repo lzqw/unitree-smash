@@ -1,0 +1,91 @@
+{
+  "clip_id": "clip_03_dual_dog_decisive_rally",
+  "simulation_only": true,
+  "pure_visuals_no_text_no_hud": true,
+  "reference_match_dir": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/final_dyna_v4_d2_vs_ground_only_128",
+  "source_capture_json": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/clean_1080p_v2_meta/raw_dyna_v4_b0/capture_dyna_v4_b0.json",
+  "trajectory_npz": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/clean_1080p_v2_meta/raw_dyna_v4_b0/dyna_v4_rally15_3shots_winner_a_in_b.npz",
+  "rally_id": 15,
+  "swap_sides": true,
+  "router_side_a": "ground_only",
+  "router_side_b": "d2_mcts",
+  "shots": 3,
+  "winner_side": "A",
+  "end_reason": "winner_a_in_b",
+  "fall": false,
+  "final_ball_xy": [
+    1.902,
+    -0.068
+  ],
+  "tail_after_landing_s": 1.2,
+  "hit_events": [
+    {
+      "shot": 1,
+      "hitter": "A",
+      "router": "ground_only",
+      "t": 1.19,
+      "zone": "deep_center",
+      "xyz": [
+        0.454,
+        -0.474,
+        1.037
+      ],
+      "speed": 6.49
+    },
+    {
+      "shot": 2,
+      "hitter": "B",
+      "router": "d2_mcts",
+      "t": 2.13,
+      "zone": "sharp_diag_left",
+      "xyz": [
+        2.51,
+        -0.224,
+        1.068
+      ],
+      "speed": 4.92
+    },
+    {
+      "shot": 3,
+      "hitter": "A",
+      "router": "ground_only",
+      "t": 2.76,
+      "zone": "deep_center",
+      "xyz": [
+        0.903,
+        -0.851,
+        1.053
+      ],
+      "speed": 4.21
+    }
+  ],
+  "rendered_frames_50fps": 315,
+  "rendered_duration_s": 6.3,
+  "electrical_safety": {
+    "max_nh_arm_a": 7.347,
+    "max_nh_leg_a": 37.99,
+    "max_sum12_nm": 98.422,
+    "nh_arm_gt8p5_ms": 0.0,
+    "nh_leg_gt42_ms": 0.0
+  },
+  "screenshots": [
+    {
+      "clip": 3,
+      "label": "rally_mid",
+      "sim_t_s": 2.18,
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/clean_1080p_v2_meta/clip_03_rally_mid.png"
+    },
+    {
+      "clip": 3,
+      "label": "decisive_landing",
+      "sim_t_s": 3.74,
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/clean_1080p_v2_meta/clip_03_decisive_landing.png"
+    },
+    {
+      "clip": 3,
+      "label": "rally_end",
+      "sim_t_s": 4.8,
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/clean_1080p_v2_meta/clip_03_rally_end.png"
+    }
+  ]
+}

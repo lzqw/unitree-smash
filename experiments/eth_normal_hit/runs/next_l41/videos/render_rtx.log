@@ -1,0 +1,396 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+E0000 00:00:1797479417.010687 1326627 descriptor_database.cc:633] File already exists in database: grpc/health/v1/health.proto
+W0000 00:00:1797479417.010717 1326627 message.cc:301] Protobuf GeneratedMessageFactory: File is already registered: grpc/health/v1/health.proto
+2026-12-17T03:50:16Z [Info] [carb] Logging to file: /home/autodrive/Isaac/env_isaacsim_gui/lib/python3.12/site-packages/isaacsim/kit/logs/Kit/Isaac-Sim Python/6.0/kit_20261217_115016.log
+[0.215s] [ext: omni.assets.plugins-0.0.0] startup
+[0.216s] [ext: omni.blobkey-1.1.2] startup
+[0.216s] [ext: omni.kit.async_engine-0.0.3] startup
+[0.320s] [ext: omni.client.lib-1.1.1] startup
+[0.328s] [ext: omni.client-1.3.0] startup
+[0.331s] [ext: omni.protobuf.lib-1.0.0] startup
+[0.331s] [ext: omni.grpc.lib-1.0.0] startup
+[0.335s] [ext: omni.metrics.core-0.0.3] startup
+[0.335s] [ext: omni.datastore-0.0.0] startup
+[0.335s] [ext: omni.gpu_foundation.shadercache.vulkan-1.0.0] startup
+[0.337s] [ext: omni.hsscclient-1.1.4] startup
+[0.337s] [ext: omni.stats-1.0.1] startup
+[0.338s] [ext: omni.ujitso.default-1.0.0] startup
+[0.347s] [ext: omni.gpu_foundation-0.0.0] startup
+[0.510s] [ext: carb.windowing.plugins-1.0.1] startup
+[0.510s] [ext: omni.kit.renderer.init-1.0.1] startup
+
+|---------------------------------------------------------------------------------------------|
+| Driver Version: 595.99.02     | Graphics API: Vulkan
+|=============================================================================================|
+| GPU | Name                             | Active | LDA | GPU Memory | Vendor-ID | LUID       |
+|     |                                  |        |     |            | Device-ID | UUID       |
+|     |                                  |        |     |            | Bus-ID    |            |
+|---------------------------------------------------------------------------------------------|
+| 0   | NVIDIA GeForce RTX 5080          | Yes: 0 |     | 16303   MB | 10de      | 0          |
+|     |                                  |        |     |            | 2c02      | ac315b09.. |
+|     |                                  |        |     |            | 1         |            |
+|=============================================================================================|
+| OS: 24.04.4 LTS (Noble Numbat) ubuntu, Version: 24.04.4, Kernel: 7.0.0-43-generic
+| XServer Vendor: The X.Org Foundation, XServer Version: 12302006 (1.23.2.6)
+| Processor: Intel(R) Core(TM) i9-14900KF
+| Bare Metal Cores: 24 | Bare Metal Logical Cores: 48
+| Available Cores:  32 
+|---------------------------------------------------------------------------------------------|
+| Total Memory (MB): 64065 | Free Memory: 44760
+| Total Page/Swap (MB): 8191 | Free Page/Swap: 0
+|---------------------------------------------------------------------------------------------|
+2026-12-17T03:50:17Z [764ms] [Warning] [omni.rtx] CPU performance profile is set to powersave. This profile sets the CPU to the lowest frequency reducing performance.
+2026-12-17T03:50:17Z [773ms] [Warning] [omni.rtx] IOMMU is enabled.
+[1.018s] [ext: omni.kit.pipapi-0.0.0] startup
+[1.019s] [ext: omni.kit.telemetry-0.5.2] startup
+[1.041s] [ext: omni.kit.loop-isaac-1.6.0] startup
+[1.042s] [ext: omni.kit.test-2.0.7] startup
+[1.077s] [ext: omni.materialx.libs-1.0.9] startup
+[1.081s] [ext: omni.gpucompute.plugins-0.0.0] startup
+[1.082s] [ext: omni.usd.config-1.0.7] startup
+[1.085s] [ext: omni.usd.libs-1.0.3] startup
+[1.146s] [ext: omni.iray.libs-0.0.1] startup
+[1.150s] [ext: omni.mdl-57.0.3] startup
+[1.162s] [ext: omni.mdl.neuraylib-0.2.20] startup
+[1.164s] [ext: omni.kit.usd.mdl-1.1.9] startup
+[1.229s] [ext: omni.appwindow-1.2.2] startup
+[1.230s] [ext: omni.kit.renderer.core-1.2.2] startup
+[1.259s] [ext: omni.kit.renderer.capture-2.0.1] startup
+[1.280s] [ext: omni.kit.renderer.imgui-2.0.6] startup
+[1.314s] [ext: omni.ui-3.2.0] startup
+[1.320s] [ext: omni.kit.mainwindow-1.0.3] startup
+[1.321s] [ext: carb.audio-0.1.0] startup
+[1.323s] [ext: omni.uiaudio-1.0.0] startup
+[1.324s] [ext: omni.kit.uiapp-0.0.0] startup
+[1.324s] [ext: omni.usd.schema.metrics.assembler-110.1.0] startup
+[1.326s] [ext: omni.usd.schema.audio-0.0.1] startup
+[1.328s] [ext: omni.usd_resolver-1.0.0] startup
+[1.330s] [ext: omni.usd.core-1.8.3] startup
+[1.333s] [ext: omni.metropolis.schema-0.0.3] startup
+[1.333s] [ext: isaacsim.anim.robot.schema-0.1.1] startup
+[1.334s] [ext: omni.usd.schema.anim-0.0.1] startup
+[1.346s] [ext: omni.usd.schema.geospatial-0.0.1] startup
+[1.348s] [ext: omni.usd.schema.omnigraph-1.0.1] startup
+[1.351s] [ext: omni.usd.schema.semantics-0.0.0] startup
+[1.353s] [ext: omni.activity.core-1.0.3] startup
+[1.354s] [ext: omni.cubric-0.1.0] startup
+[1.354s] [ext: omni.graph.exec-0.9.6] startup
+[1.354s] [ext: omni.hydra.scene_delegate-0.3.5] startup
+[1.357s] [ext: usdrt.scenegraph-7.6.3] startup
+[1.375s] [ext: omni.hydra.usdrt_delegate-7.5.2] startup
+[1.380s] [ext: omni.inspect-1.0.2] startup
+[1.381s] [ext: omni.kit.actions.core-1.0.0] startup
+[1.382s] [ext: omni.kit.audiodeviceenum-1.0.2] startup
+[1.383s] [ext: omni.kit.commands-1.5.0] startup
+[1.385s] [ext: omni.kit.exec.core-0.13.5] startup
+[1.386s] [ext: omni.kit.usd_undo-0.1.8] startup
+[1.386s] [ext: omni.kit.window.popup_dialog-2.0.25] startup
+[1.388s] [ext: omni.kit.widget.nucleus_connector-2.3.1] startup
+[1.390s] [ext: omni.timeline-1.1.0] startup
+[1.391s] [ext: omni.usd-1.16.0] startup
+[1.422s] [ext: omni.graph.core-3.1.2] startup
+[1.424s] [ext: omni.kit.notification_manager-1.0.11] startup
+[1.425s] [ext: isaacsim.core.deprecation_manager-0.4.2] startup
+[1.425s] [ext: isaacsim.replicator.agent.schema-0.1.1] startup
+[1.426s] [ext: isaacsim.robot.schema-6.3.7] startup
+[1.429s] [ext: isaacsim.robot_motion.schema-0.2.1] startup
+[1.429s] [ext: omni.anim.behavior.schema-110.1.0] startup
+[1.432s] [ext: omni.anim.graph.schema-110.1.1] startup
+[1.435s] [ext: omni.anim.navigation.schema-110.1.0] startup
+[1.437s] [ext: omni.behavior.tree.schema-110.1.0] startup
+[1.438s] [ext: omni.kit.asset_converter-6.0.1] startup
+[1.445s] [ext: omni.usd.schema.flow-110.0.0] startup
+[1.446s] [ext: omni.usd.schema.mujoco-1.1.1] startup
+[1.446s] [ext: omni.usd.schema.newton-1.2.1] startup
+[1.446s] [ext: omni.usd.schema.omni_lens_distortion-1.0.0] startup
+[1.447s] [ext: omni.usd.schema.omni_projectors-1.0.0] startup
+[1.447s] [ext: omni.usd.schema.omni_sensors-0.0.0] startup
+[1.451s] [ext: omni.usd.schema.omniscripting-1.0.1] startup
+[1.454s] [ext: omni.usd.schema.physical_lighting-0.1.0] startup
+[1.456s] [ext: omni.usd.schema.physx-110.1.13] startup
+[1.475s] [ext: omni.usd.schema.render_settings.rtx-1.0.2] startup
+[1.477s] [ext: omni.usd.schema.usd_particle_field-1.0.0] startup
+[1.478s] [ext: isaacsim.core.version-2.1.1] startup
+[1.478s] [ext: omni.kit.menu.core-1.2.0] startup
+[1.478s] [ext: omni.kit.menu.utils-2.2.4] startup
+[1.483s] [ext: isaacsim.app.about-2.3.1] startup
+[1.486s] [ext: isaacsim.asset.transformer-1.2.5] startup
+[1.489s] [ext: omni.scene.optimizer.core-110.1.0] startup
+[1.534s] [ext: isaacsim.asset.importer.utils-1.8.1] startup
+[1.536s] [ext: omni.convexdecomposition-110.1.13] startup
+[1.538s] [ext: omni.physics-110.1.13] startup
+[1.540s] [ext: omni.physx.gpu-110.1.13] startup
+[1.540s] [ext: omni.physx.foundation-110.1.13] startup
+[1.541s] [ext: omni.usdphysics-110.1.13] startup
+[1.543s] [ext: omni.physx.cooking-110.1.13] startup
+[1.545s] [ext: omni.physx-110.1.13] startup
+[1.552s] [ext: omni.physics.physx-110.1.13] startup
+[1.553s] [ext: isaacsim.asset.exporter.urdf-2.0.5] startup
+[1.559s] [ext: omni.kit.clipboard-1.1.1] startup
+[1.559s] [ext: omni.kit.usd.layers-2.6.1] startup
+[1.565s] [ext: omni.kit.widget.context_menu-1.4.0] startup
+[1.566s] [ext: omni.kit.context_menu-1.9.0] startup
+[1.567s] [ext: omni.kit.helper.file_utils-0.1.10] startup
+[1.568s] [ext: omni.kit.widget.nucleus_info-2.0.2] startup
+[1.568s] [ext: omni.kit.search_core-1.0.8] startup
+[1.569s] [ext: omni.kit.widget.path_field-2.0.13] startup
+[1.569s] [ext: omni.kit.widget.browser_bar-2.0.10] startup
+[1.570s] [ext: omni.kit.widget.filebrowser-2.13.4] startup
+[1.573s] [ext: omni.kit.widget.options_menu-1.1.6] startup
+[1.575s] [ext: omni.kit.widget.options_button-1.0.3] startup
+[1.575s] [ext: omni.kit.widget.search_delegate-1.0.9] startup
+[1.576s] [ext: omni.ui.scene-2.0.3] startup
+[1.579s] [ext: omni.kit.window.filepicker-2.15.5] startup
+[1.588s] [ext: omni.kit.window.file_importer-1.1.21] startup
+[1.590s] [ext: omni.kit.material.library-3.1.2] startup
+[1.594s] [ext: isaacsim.asset.transformer.rules-1.7.10] startup
+[1.601s] [ext: omni.usdex.libs-2.2.2] startup
+[1.608s] [ext: isaacsim.asset.importer.mjcf-3.10.1] startup
+[1.609s] [ext: isaacsim.asset.importer.urdf-3.11.2] startup
+[1.611s] [ext: omni.kit.primitive.mesh-1.1.0] startup
+[1.613s] [ext: omni.kit.stage_template.core-1.1.22] startup
+[1.614s] [ext: omni.kit.stage_templates-2.0.2] startup
+[1.615s] [ext: omni.usd.metrics.assembler-110.1.2] startup
+[1.617s] [ext: omni.warp.core-1.13.0] startup
+[1.731s] [ext: isaacsim.core.experimental.utils-0.17.2] startup
+[1.732s] [ext: omni.physics.stageupdate-110.1.13] startup
+[1.733s] [ext: omni.physics.tensors-110.1.13] startup
+[1.736s] [ext: omni.physx.tensors-110.1.13] startup
+[1.739s] [ext: isaacsim.core.simulation_manager-1.15.6] startup
+[1.749s] [ext: isaacsim.storage.native-1.9.3] startup
+[1.750s] [ext: omni.usd.metrics.assembler.physics-110.1.13] startup
+[1.751s] [ext: isaacsim.core.utils-4.1.7] startup
+[1.753s] [ext: isaacsim.core.prims-0.11.7] startup
+[2.540s] [ext: isaacsim.core.api-5.2.13] startup
+[2.545s] [ext: isaacsim.core.cloner-1.7.3] startup
+[2.546s] [ext: isaacsim.test.docstring-1.3.2] startup
+[2.549s] [ext: isaacsim.core.experimental.prims-1.8.9] startup
+[2.565s] [ext: isaacsim.core.experimental.primdata-0.3.2] startup
+[2.567s] [ext: omni.graph.tools-1.81.0] startup
+[2.582s] [ext: omni.graph-1.142.5] startup
+[2.608s] [ext: isaacsim.core.experimental.actuators-0.1.2] startup
+[2.619s] [ext: isaacsim.core.experimental.materials-0.7.1] startup
+[2.621s] [ext: isaacsim.core.experimental.objects-0.8.1] startup
+[2.662s] [ext: omni.hydra.engine.stats-1.0.5] startup
+[2.664s] [ext: omni.hydra.rtx.shadercache.vulkan-1.0.0] startup
+[2.665s] [ext: omni.index.libs-387500.4413.0] startup
+[2.665s] [ext: omni.index-1.0.1] startup
+[2.666s] [ext: omni.ujitso.client-0.0.0] startup
+[2.666s] [ext: omni.usd.schema.playback-1.0.0] startup
+[2.668s] [ext: omni.volume-0.5.2] startup
+[2.672s] [ext: omni.hydra.rtx-1.0.4] startup
+2026-12-17T03:50:19Z [2,524ms] [Warning] [omni.log] Source: omni.hydra was already registered.
+[2.697s] [ext: omni.kit.hydra_texture-1.6.0] startup
+[2.700s] [ext: omni.kit.raycast.query-1.2.0] startup
+[2.704s] [ext: omni.kit.viewport.legacy_gizmos-1.0.24] startup
+[2.706s] [ext: omni.kit.viewport.registry-104.0.6] startup
+[2.706s] [ext: omni.kit.viewport.scene_camera_model-1.0.7] startup
+[2.710s] [ext: omni.kit.widget.viewport-109.2.0] startup
+[2.713s] [ext: omni.kit.window.drop_support-1.0.8] startup
+[2.713s] [ext: omni.kit.viewport.window-109.0.2] startup
+[2.726s] [ext: omni.kit.viewport.utility-2.0.1] startup
+[2.727s] [ext: isaacsim.core.rendering_manager-0.4.3] startup
+[2.738s] [ext: omni.graph.action_core-1.1.9] startup
+[2.740s] [ext: omni.graph.action_nodes_core-2.11.0] startup
+[2.743s] [ext: omni.graph.action_nodes-2.11.0] startup
+[2.761s] [ext: omni.graph.action-2.10.2] startup
+[2.762s] [ext: omni.graph.image.core-0.6.1] startup
+[2.763s] [ext: omni.graph.image.nodes-1.3.1] startup
+[2.764s] [ext: omni.graph.nodes_core-2.11.0] startup
+[2.768s] [ext: omni.graph.nodes-2.12.0] startup
+[2.773s] [ext: omni.kit.hotkeys.core-1.3.12] startup
+[2.774s] [ext: omni.kit.property.adapter.core-1.1.1] startup
+[2.776s] [ext: omni.kit.property.adapter.usd-1.0.5] startup
+[2.777s] [ext: omni.kit.widget.filter-1.1.5] startup
+[2.777s] [ext: omni.kit.widget.highlight_label-1.0.3] startup
+[2.778s] [ext: omni.kit.widget.searchfield-1.1.8] startup
+[2.779s] [ext: omni.kit.window.file_exporter-1.0.36] startup
+[2.780s] [ext: omni.kit.widget.stage-4.4.0] startup
+[2.786s] [ext: omni.kit.window.content_browser_registry-0.0.6] startup
+[2.787s] [ext: omni.kit.window.file-2.0.10] startup
+[2.789s] [ext: omni.kit.window.content_browser-3.1.8] startup
+[2.796s] [ext: omni.kit.window.property-1.15.1] startup
+[2.802s] [ext: omni.kit.property.usd-4.9.4] startup
+[2.810s] [ext: omni.graph.scriptnode-2.10.2] startup
+[2.816s] [ext: omni.kit.widget.searchable_combobox-1.0.7] startup
+[2.817s] [ext: omni.kit.widget.settings-2.0.0] startup
+[2.819s] [ext: omni.kit.window.preferences-1.8.3] startup
+[2.822s] [ext: omni.kit.viewport.menubar.core-107.2.2] startup
+[2.831s] [ext: omni.syntheticdata-0.6.15] startup
+[2.851s] [ext: omni.replicator.nv-1.1.1] startup
+[2.856s] [ext: omni.videoencoding-0.2.1] startup
+[2.857s] [ext: omni.replicator.core-1.13.27] startup
+2026-12-17T03:50:19Z [2,705ms] [Warning] [pxr.Semantics] pxr.Semantics is deprecated - please use Semantics instead
+2026-12-17T03:50:19Z [2,761ms] [Warning] [omni.replicator.core.scripts.extension] No material configuration file, adding configuration to material settings directly.
+[3.021s] [ext: isaacsim.core.nodes-5.10.5] startup
+[3.046s] [ext: isaacsim.core.throttling-2.3.5] startup
+[3.048s] [ext: omni.kit.manipulator.viewport-107.0.1] startup
+[3.049s] [ext: omni.graph.visualization.nodes-2.1.4] startup
+[3.059s] [ext: omni.kit.window.extensions-1.5.10] startup
+[3.063s] [ext: isaacsim.gui.components-1.8.5] startup
+[3.067s] [ext: isaacsim.robot.surface_gripper-3.6.2] startup
+[3.076s] [ext: isaacsim.robot.manipulators-3.4.4] startup
+[3.084s] [ext: isaacsim.robot_motion.lula-4.1.3] startup
+[3.089s] [ext: isaacsim.robot_motion.motion_generation-8.2.9] startup
+[3.094s] [ext: isaacsim.cortex.framework-1.0.18] startup
+[3.095s] [ext: isaacsim.cortex.behaviors-2.0.17] startup
+[3.097s] [ext: isaacsim.examples.base-1.3.2] startup
+[3.098s] [ext: omni.kit.widget.zoombar-1.0.7] startup
+[3.099s] [ext: omni.kit.browser.core-2.3.18] startup
+[3.101s] [ext: omni.kit.browser.folder.core-2.0.2] startup
+[3.105s] [ext: omni.kit.widget.stage_icons-1.0.8] startup
+[3.105s] [ext: omni.kit.window.stage-2.6.1] startup
+[3.108s] [ext: omni.kit.menu.stage-1.2.7] startup
+[3.109s] [ext: omni.kit.usd.collect-3.0.6] startup
+[3.111s] [ext: omni.kit.widget.prompt-1.0.7] startup
+[3.112s] [ext: omni.kit.tool.collect-2.2.19] startup
+[3.114s] [ext: isaacsim.examples.browser-0.3.2] startup
+[3.115s] [ext: omni.kit.search.files-1.0.4] startup
+[3.116s] [ext: omni.kit.widget.calendar-1.0.9] startup
+[3.117s] [ext: omni.kit.widget.extended_searchfield-1.0.31] startup
+[3.123s] [ext: omni.simready.content.browser-0.3.7] startup
+[3.187s] [ext: isaacsim.gui.content_browser-0.4.3] startup
+[3.189s] [ext: omni.kit.selection-0.1.6] startup
+[3.190s] [ext: isaacsim.gui.menu-2.10.5] startup
+[3.196s] [ext: isaacsim.gui.property-1.6.4] startup
+[3.201s] [ext: omni.kit.viewport.actions-110.0.0] startup
+[3.204s] [ext: omni.kit.viewport.menubar.display-107.1.3] startup
+[3.205s] [ext: isaacsim.gui.sensors.icon-2.2.1] startup
+[3.208s] [ext: omni.behavior.scripting.core-110.1.0] startup
+[3.211s] [ext: isaacsim.replicator.behavior-1.5.4] startup
+[3.211s] [ext: isaacsim.replicator.experimental.domain_randomization-1.2.5] startup
+[3.223s] [ext: isaacsim.replicator.domain_randomization-1.2.2] startup
+[3.275s] [ext: isaacsim.replicator.writers-1.5.4] startup
+[3.293s] [ext: isaacsim.robot.experimental.wheeled_robots-0.2.11] startup
+[3.308s] [ext: isaacsim.robot.policy.examples-5.2.12] startup
+[3.323s] [ext: isaacsim.robot.wheeled_robots-5.2.4] startup
+[3.326s] [ext: isaacsim.robot.wheeled_robots.nodes-0.1.5] startup
+[3.341s] [ext: isaacsim.robot_motion.experimental.motion_generation-6.1.3] startup
+[3.349s] [ext: isaacsim.robot_motion.cumotion-1.3.1] startup
+[3.358s] [ext: omni.kit.numpy.common-0.1.3] startup
+[3.360s] [ext: isaacsim.sensors.camera-1.7.9] startup
+[3.379s] [ext: isaacsim.sensors.experimental.physics-3.0.2] startup
+[3.385s] [ext: omni.sensors.net-1.0.1] startup
+[3.387s] [ext: omni.sensors.nv.common-3.0.0] startup
+[3.397s] [ext: omni.sensors.nv.materials-2.0.0] startup
+[3.400s] [ext: omni.sensors.nv.acoustic-3.0.0] startup
+[3.402s] [ext: omni.sensors.nv.ids-2.0.1] startup
+[3.404s] [ext: omni.sensors.nv.lidar-3.0.0] startup
+[3.407s] [ext: omni.sensors.nv.radar-3.0.0] startup
+[3.409s] [ext: isaacsim.sensors.experimental.rtx-1.4.6] startup
+[3.556s] [ext: isaacsim.sensors.physics.nodes-1.5.3] startup
+[3.561s] [ext: isaacsim.util.debug_draw-3.2.3] startup
+[3.566s] [ext: isaacsim.sensors.physx-2.5.5] startup
+[3.573s] [ext: isaacsim.sensors.rtx-15.17.1] startup
+[3.582s] [ext: isaacsim.simulation_app-2.18.4] startup
+[3.583s] [ext: omni.anim.curve.core-1.6.0] startup
+[3.590s] [ext: omni.graph.ui_nodes-2.11.1] startup
+[3.611s] [ext: omni.hydra.scene_api-0.1.3] startup
+[3.615s] [ext: omni.kit.manipulator.camera-110.0.0] startup
+[3.617s] [ext: omni.kit.manipulator.selector-1.1.4] startup
+[3.618s] [ext: omni.kit.manipulator.transform-107.0.0] startup
+[3.622s] [ext: omni.kit.widget.toolbar-2.1.0] startup
+[3.626s] [ext: omni.kit.manipulator.tool.snap-1.5.14] startup
+[3.629s] [ext: omni.kit.viewport.manipulator.transform-107.0.4] startup
+[3.630s] [ext: omni.kit.manipulator.prim.core-108.0.2] startup
+[3.634s] [ext: omni.kit.manipulator.prim.usd-107.0.3] startup
+[3.635s] [ext: omni.kit.manipulator.prim-108.0.0] startup
+[3.635s] [ext: omni.kit.manipulator.selection-109.0.1] startup
+[3.636s] [ext: omni.kit.menu.create-2.0.2] startup
+[3.637s] [ext: omni.kit.property.audio-1.0.16] startup
+[3.640s] [ext: omni.kit.property.camera-1.0.14] startup
+[3.641s] [ext: omni.kit.property.geometry-2.1.2] startup
+[3.643s] [ext: omni.kit.property.light-1.0.14] startup
+2026-12-17T03:50:20Z [3,505ms] [Warning] [omni.usd] Encountered USD Warnings but USD Diagnostics are currently muted. To view USD Warnings, please set the '/persistent/app/usd/muteUsdDiagnostics' setting to false in Preferences page.
+[3.672s] [ext: omni.kit.property.material-1.14.6] startup
+[3.677s] [ext: omni.kit.property.render-1.2.2] startup
+[3.678s] [ext: omni.kit.property.transform-1.6.9] startup
+[3.680s] [ext: omni.kit.property.bundle-1.5.1] startup
+[3.682s] [ext: omni.kit.usdz_export-1.1.0] startup
+[3.683s] [ext: omni.kit.tool.asset_importer-6.0.1] startup
+[3.687s] [ext: omni.kit.ui.actions-1.0.5] startup
+[3.688s] [ext: omni.kit.viewport.menubar.camera-107.0.10] startup
+[3.692s] [ext: omni.kit.viewport.menubar.lighting-107.3.2] startup
+[3.694s] [ext: omni.kit.viewport.menubar.render-110.0.0] startup
+[3.695s] [ext: omni.kit.viewport.menubar.settings-110.0.1] startup
+[3.698s] [ext: omni.kit.window.console-1.1.9] startup
+[3.701s] [ext: omni.kit.window.status_bar-0.1.11] startup
+[3.703s] [ext: omni.kit.window.toolbar-3.0.3] startup
+[3.705s] [ext: omni.ocio-0.1.1] startup
+[3.706s] [ext: omni.physx.commands-110.1.13] startup
+[3.708s] [ext: omni.replicator.replicator_yaml-2.0.12] startup
+[3.716s] [ext: omni.rtx.window.settings-0.8.0] startup
+[3.719s] [ext: omni.rtx.settings.core-0.7.1] startup
+[3.722s] [ext: omni.usd.metrics.assembler.ui-110.1.1] startup
+[3.727s] [ext: semantics.schema.editor-2.0.2] startup
+[3.729s] [ext: semantics.schema.property-2.0.2] startup
+[3.730s] [ext: omni.kit.menu.common-2.0.2] startup
+[3.731s] [ext: isaacsim.exp.base-6.0.1] startup
+[3.731s] [ext: isaacsim.exp.base.python-6.0.1] startup
+[3.732s] Simulation App Starting
+[4.487s] Simulation App Startup Complete
+[4.492s] app ready
+Starting kit application with the following args:  ['/home/autodrive/Isaac/env_isaacsim_gui/lib/python3.12/site-packages/isaacsim/exts/isaacsim.simulation_app/isaacsim/simulation_app/simulation_app.py', '/home/autodrive/Isaac/env_isaacsim_gui/lib/python3.12/site-packages/isaacsim/apps/isaacsim.exp.base.python.kit', '--/app/tokens/exe-path=/home/autodrive/Isaac/env_isaacsim_gui/lib/python3.12/site-packages/isaacsim/kit', '--/persistent/app/viewport/displayOptions=3094', '--/rtx/materialDb/syncLoads=True', '--/rtx/hydra/materialSyncLoads=True', '--/omni/kit/plugin/syncUsdLoads=True', '--/app/renderer/resolution/width=1920', '--/app/renderer/resolution/height=1080', '--/app/window/width=1920', '--/app/window/height=1080', '--/renderer/multiGpu/enabled=False', '--/app/fastShutdown=True', '--/app/installSignalHandlers=0', '--ext-folder', '/home/autodrive/Isaac/env_isaacsim_gui/lib/python3.12/site-packages/isaacsim/exts', '--ext-folder', '/home/autodrive/Isaac/env_isaacsim_gui/lib/python3.12/site-packages/isaacsim/apps', '--/physics/cudaDevice=0', '--/plugins/carb.tasking.plugin/threadCount=32', '--/plugins/omni.tbb.globalcontrol/maxThreadCount=32', '--portable', '--no-window', '--/app/window/hideUi=1']
+Passing the following args to the base kit application:  ['--manifest', '/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/videos/manifest.json', '--output-mp4', '/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/videos/dual_dog_l4_rally_showcase.mp4']
+Warp 1.13.0 initialized:
+   CUDA Toolkit 12.9, Driver 13.2
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 5080" (15 GiB, sm_120, mempool enabled)
+   Kernel cache:
+     /home/autodrive/.cache/warp/1.13.0
+[RTX SCENE] Bound 28/28 rigid-body links on /World/RobotA
+[RTX SCENE] Bound 28/28 rigid-body links on /World/RobotB
+[RTX RENDER] Pure Isaac Sim RTX 1080p pipeline warmed up!
+ffmpeg version 7.0.2-static https://johnvansickle.com/ffmpeg/  Copyright (c) 2000-2024 the FFmpeg developers
+  built with gcc 8 (Debian 8.3.0-6)
+  configuration: --enable-gpl --enable-version3 --enable-static --disable-debug --disable-ffplay --disable-indev=sndio --disable-outdev=sndio --cc=gcc --enable-fontconfig --enable-frei0r --enable-gnutls --enable-gmp --enable-libgme --enable-gray --enable-libaom --enable-libfribidi --enable-libass --enable-libvmaf --enable-libfreetype --enable-libmp3lame --enable-libopencore-amrnb --enable-libopencore-amrwb --enable-libopenjpeg --enable-librubberband --enable-libsoxr --enable-libspeex --enable-libsrt --enable-libvorbis --enable-libopus --enable-libtheora --enable-libvidstab --enable-libvo-amrwbenc --enable-libvpx --enable-libwebp --enable-libx264 --enable-libx265 --enable-libxml2 --enable-libdav1d --enable-libxvid --enable-libzvbi --enable-libzimg
+  libavutil      59.  8.100 / 59.  8.100
+  libavcodec     61.  3.100 / 61.  3.100
+  libavformat    61.  1.100 / 61.  1.100
+  libavdevice    61.  1.100 / 61.  1.100
+  libavfilter    10.  1.100 / 10.  1.100
+  libswscale      8.  1.100 /  8.  1.100
+  libswresample   5.  1.100 /  5.  1.100
+  libpostproc    58.  1.100 / 58.  1.100
+Input #0, rawvideo, from 'fd:':
+  Duration: N/A, start: 0.000000, bitrate: 2488320 kb/s
+  Stream #0:0: Video: rawvideo (RGB[24] / 0x18424752), rgb24, 1920x1080, 2488320 kb/s, 50 tbr, 50 tbn
+Stream mapping:
+  Stream #0:0 -> #0:0 (rawvideo (native) -> h264 (libx264))
+[libx264 @ 0x2e8e18c0] using cpu capabilities: MMX2 SSE2Fast SSSE3 SSE4.2 AVX FMA3 BMI2 AVX2
+[libx264 @ 0x2e8e18c0] profile High, level 4.2, 4:2:0, 8-bit
+[libx264 @ 0x2e8e18c0] 264 - core 164 r3191 4613ac3 - H.264/MPEG-4 AVC codec - Copyleft 2003-2024 - http://www.videolan.org/x264.html - options: cabac=1 ref=3 deblock=1:0:0 analyse=0x3:0x113 me=hex subme=7 psy=1 psy_rd=1.00:0.00 mixed_ref=1 me_range=16 chroma_me=1 trellis=1 8x8dct=1 cqm=0 deadzone=21,11 fast_pskip=1 chroma_qp_offset=-2 threads=34 lookahead_threads=5 sliced_threads=0 nr=0 decimate=1 interlaced=0 bluray_compat=0 constrained_intra=0 bframes=3 b_pyramid=2 b_adapt=1 b_bias=0 direct=1 weightb=1 open_gop=0 weightp=2 keyint=250 keyint_min=25 scenecut=40 intra_refresh=0 rc_lookahead=40 rc=crf mbtree=1 crf=18.0 qcomp=0.60 qpmin=0 qpmax=69 qpstep=4 ip_ratio=1.40 aq=1:1.00
+Output #0, mp4, to '/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/videos/dual_dog_l4_rally_showcase.mp4':
+  Metadata:
+    encoder         : Lavf61.1.100
+  Stream #0:0: Video: h264 (avc1 / 0x31637661), yuv420p(progressive), 1920x1080, q=2-31, 50 fps, 12800 tbn
+      Metadata:
+        encoder         : Lavc61.3.100 libx264
+      Side data:
+        cpb: bitrate max/min/avg: 0/0/0 buffer size: 0 vbv_delay: N/A
+frame=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A speed=N/A    frame=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A speed=N/A    frame=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A speed=N/A    frame=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A speed=N/A    frame=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A speed=N/A    frame=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A speed=N/A    frame=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A speed=N/A    frame=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A speed=N/A    frame=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A speed=N/A    frame=    0 fps=0.0 q=0.0 size=       0KiB time=N/A bitrate=N/A speed=N/A    frame=    3 fps=0.5 q=26.0 size=       0KiB time=00:00:00.02 bitrate=  19.2kbits/s speed=0.00364x    frame=   11 fps=1.8 q=26.0 size=       0KiB time=00:00:00.18 bitrate=   2.1kbits/s speed=0.03x    frame=   19 fps=2.9 q=26.0 size=       0KiB time=00:00:00.34 bitrate=   1.1kbits/s speed=0.0523x    frame=   26 fps=3.7 q=26.0 size=       0KiB time=00:00:00.48 bitrate=   0.8kbits/s speed=0.0686x    frame=   34 fps=4.5 q=26.0 size=       0KiB time=00:00:00.64 bitrate=   0.6kbits/s speed=0.0853x    frame=   42 fps=5.2 q=26.0 size=     256KiB time=00:00:00.80 bitrate=2621.9kbits/s speed= 0.1x    frame=   50 fps=5.9 q=26.0 size=     256KiB time=00:00:00.96 bitrate=2184.9kbits/s speed=0.113x    frame=   57 fps=6.3 q=26.0 size=     256KiB time=00:00:01.10 bitrate=1906.9kbits/s speed=0.122x    frame=   65 fps=6.8 q=26.0 size=     256KiB time=00:00:01.26 bitrate=1664.7kbits/s speed=0.133x    frame=   73 fps=7.3 q=26.0 size=     256KiB time=00:00:01.42 bitrate=1477.1kbits/s speed=0.142x    frame=   81 fps=7.7 q=26.0 size=     256KiB time=00:00:01.58 bitrate=1327.6kbits/s speed=0.15x    frame=   88 fps=8.0 q=26.0 size=     512KiB time=00:00:01.72 bitrate=2438.8kbits/s speed=0.156x    frame=   93 fps=8.1 q=26.0 size=     512KiB time=00:00:01.82 bitrate=2304.8kbits/s speed=0.158x    frame=  100 fps=8.3 q=26.0 size=     512KiB time=00:00:01.96 bitrate=2140.1kbits/s speed=0.163x    frame=  108 fps=8.6 q=26.0 size=     512KiB time=00:00:02.12 bitrate=1978.6kbits/s speed=0.17x    frame=  116 fps=8.9 q=26.0 size=     512KiB time=00:00:02.28 bitrate=1839.8kbits/s speed=0.175x    frame=  124 fps=9.2 q=26.0 size=     512KiB time=00:00:02.44 bitrate=1719.1kbits/s speed=0.181x    frame=  131 fps=9.4 q=26.0 size=     512KiB time=00:00:02.58 bitrate=1625.8kbits/s speed=0.184x    frame=  139 fps=9.6 q=26.0 size=     768KiB time=00:00:02.74 bitrate=2296.3kbits/s speed=0.189x    frame=  147 fps=9.8 q=26.0 size=     768KiB time=00:00:02.90 bitrate=2169.6kbits/s speed=0.193x    frame=  152 fps=9.8 q=26.0 size=     768KiB time=00:00:03.00 bitrate=2097.3kbits/s speed=0.194x    frame=  161 fps= 10 q=26.0 size=     768KiB time=00:00:03.18 bitrate=1978.6kbits/s speed=0.199x    frame=  168 fps= 10 q=26.0 size=     768KiB time=00:00:03.32 bitrate=1895.1kbits/s speed=0.201x    frame=  176 fps= 10 q=26.0 size=     768KiB time=00:00:03.48 bitrate=1808.0kbits/s speed=0.205x    frame=  184 fps= 11 q=26.0 size=    1024KiB time=00:00:03.64 bitrate=2304.7kbits/s speed=0.208x    frame=  192 fps= 11 q=26.0 size=    1024KiB time=00:00:03.80 bitrate=2207.6kbits/s speed=0.211x    frame=  200 fps= 11 q=26.0 size=    1024KiB time=00:00:03.96 bitrate=2118.4kbits/s speed=0.214x    frame=  208 fps= 11 q=26.0 size=    1024KiB time=00:00:04.12 bitrate=2036.2kbits/s speed=0.217x    frame=  215 fps= 11 q=26.0 size=    1024KiB time=00:00:04.26 bitrate=1969.2kbits/s speed=0.218x    frame=  223 fps= 11 q=26.0 size=    1024KiB time=00:00:04.42 bitrate=1898.0kbits/s speed=0.221x    frame=  231 fps= 11 q=26.0 size=    1280KiB time=00:00:04.58 bitrate=2289.6kbits/s speed=0.223x    frame=  238 fps= 11 q=26.0 size=    1280KiB time=00:00:04.72 bitrate=2221.6kbits/s speed=0.225x    frame=  246 fps= 11 q=26.0 size=    1280KiB time=00:00:04.88 bitrate=2148.8kbits/s speed=0.227x    frame=  254 fps= 12 q=26.0 size=    1280KiB time=00:00:05.04 bitrate=2080.6kbits/s speed=0.229x    frame=  261 fps= 12 q=26.0 size=    1280KiB time=00:00:05.18 bitrate=2024.4kbits/s speed=0.23x    frame=  269 fps= 12 q=26.0 size=    1536KiB time=00:00:05.34 bitrate=2356.4kbits/s speed=0.232x    frame=  276 fps= 12 q=26.0 size=    1536KiB time=00:00:05.48 bitrate=2296.2kbits/s speed=0.233x    frame=  284 fps= 12 q=26.0 size=    1536KiB time=00:00:05.64 bitrate=2231.1kbits/s speed=0.235x    frame=  292 fps= 12 q=26.0 size=    1536KiB time=00:00:05.80 bitrate=2169.5kbits/s speed=0.237x    frame=  300 fps= 12 q=26.0 size=    1536KiB time=00:00:05.96 bitrate=2111.3kbits/s speed=0.238x    frame=  307 fps= 12 q=26.0 size=    1536KiB time=00:00:06.10 bitrate=2062.8kbits/s speed=0.239x    frame=  315 fps= 12 q=26.0 size=    1792KiB time=00:00:06.26 bitrate=2345.1kbits/s speed=0.241x    frame=  323 fps= 12 q=26.0 size=    1792KiB time=00:00:06.42 bitrate=2286.7kbits/s speed=0.242x    frame=  331 fps= 12 q=26.0 size=    1792KiB time=00:00:06.58 bitrate=2231.1kbits/s speed=0.244x    frame=  338 fps= 12 q=26.0 size=    1792KiB time=00:00:06.72 bitrate=2184.6kbits/s speed=0.244x    frame=  346 fps= 12 q=26.0 size=    1792KiB time=00:00:06.88 bitrate=2133.8kbits/s speed=0.246x    frame=  353 fps= 12 q=26.0 size=    1792KiB time=00:00:07.02 bitrate=2091.2kbits/s speed=0.246x    frame=  361 fps= 12 q=26.0 size=    2048KiB time=00:00:07.18 bitrate=2336.7kbits/s speed=0.248x    frame=  369 fps= 13 q=26.0 size=    2048KiB time=00:00:07.34 bitrate=2285.8kbits/s speed=0.249x    frame=  377 fps= 13 q=26.0 size=    2048KiB time=00:00:07.50 bitrate=2237.0kbits/s speed=0.25x    frame=  385 fps= 13 q=26.0 size=    2048KiB time=00:00:07.66 bitrate=2190.3kbits/s speed=0.251x    frame=  393 fps= 13 q=26.0 size=    2048KiB time=00:00:07.82 bitrate=2145.5kbits/s speed=0.252x    frame=  400 fps= 13 q=26.0 size=    2048KiB time=00:00:07.96 bitrate=2107.7kbits/s speed=0.253x    frame=  408 fps= 13 q=26.0 size=    2048KiB time=00:00:08.12 bitrate=2066.2kbits/s speed=0.254x    frame=  416 fps= 13 q=26.0 size=    2304KiB time=00:00:08.28 bitrate=2279.6kbits/s speed=0.255x    frame=  423 fps= 13 q=26.0 size=    2304KiB time=00:00:08.42 bitrate=2241.7kbits/s speed=0.255x    frame=  428 fps= 13 q=26.0 size=    2304KiB time=00:00:08.52 bitrate=2215.3kbits/s speed=0.254x    [RTX RENDER] Finished Rally 1/3 (511 frames, 12 shots) wall=34.2s
+frame=  433 fps= 13 q=26.0 size=    2304KiB time=00:00:08.62 bitrate=2189.6kbits/s speed=0.253x    frame=  437 fps= 13 q=26.0 size=    2304KiB time=00:00:08.70 bitrate=2169.5kbits/s speed=0.252x    frame=  442 fps= 13 q=26.0 size=    2304KiB time=00:00:08.80 bitrate=2144.9kbits/s speed=0.251x    frame=  449 fps= 13 q=26.0 size=    2304KiB time=00:00:08.94 bitrate=2111.3kbits/s speed=0.252x    frame=  457 fps= 13 q=26.0 size=    2560KiB time=00:00:09.10 bitrate=2304.6kbits/s speed=0.253x    frame=  465 fps= 13 q=26.0 size=    2560KiB time=00:00:09.26 bitrate=2264.8kbits/s speed=0.254x    frame=  473 fps= 13 q=26.0 size=    2560KiB time=00:00:09.42 bitrate=2226.3kbits/s speed=0.255x    frame=  480 fps= 13 q=23.0 size=    2560KiB time=00:00:09.56 bitrate=2193.7kbits/s speed=0.255x    frame=  488 fps= 13 q=26.0 size=    2560KiB time=00:00:09.72 bitrate=2157.6kbits/s speed=0.256x    frame=  496 fps= 13 q=26.0 size=    2560KiB time=00:00:09.88 bitrate=2122.7kbits/s speed=0.257x    frame=  504 fps= 13 q=26.0 size=    2816KiB time=00:00:10.04 bitrate=2297.7kbits/s speed=0.257x    frame=  511 fps= 13 q=26.0 size=    2816KiB time=00:00:10.18 bitrate=2266.1kbits/s speed=0.258x    frame=  519 fps= 13 q=26.0 size=    3072KiB time=00:00:10.34 bitrate=2433.9kbits/s speed=0.258x    frame=  527 fps= 13 q=26.0 size=    3072KiB time=00:00:10.50 bitrate=2396.8kbits/s speed=0.259x    frame=  535 fps= 13 q=26.0 size=    3072KiB time=00:00:10.66 bitrate=2360.8kbits/s speed=0.26x    frame=  543 fps= 13 q=26.0 size=    3072KiB time=00:00:10.82 bitrate=2325.9kbits/s speed=0.261x    frame=  551 fps= 13 q=26.0 size=    3072KiB time=00:00:10.98 bitrate=2292.0kbits/s speed=0.261x    frame=  558 fps= 13 q=26.0 size=    3328KiB time=00:00:11.12 bitrate=2451.7kbits/s speed=0.262x    frame=  566 fps= 13 q=26.0 size=    3328KiB time=00:00:11.28 bitrate=2417.0kbits/s speed=0.262x    frame=  573 fps= 13 q=26.0 size=    3328KiB time=00:00:11.42 bitrate=2387.3kbits/s speed=0.262x    frame=  577 fps= 13 q=26.0 size=    3328KiB time=00:00:11.50 bitrate=2370.7kbits/s speed=0.261x    frame=  585 fps= 13 q=26.0 size=    3328KiB time=00:00:11.66 bitrate=2338.2kbits/s speed=0.262x    frame=  592 fps= 13 q=26.0 size=    3328KiB time=00:00:11.80 bitrate=2310.5kbits/s speed=0.262x    frame=  600 fps= 13 q=26.0 size=    3584KiB time=00:00:11.96 bitrate=2454.9kbits/s speed=0.263x    frame=  608 fps= 13 q=26.0 size=    3584KiB time=00:00:12.12 bitrate=2422.5kbits/s speed=0.263x    frame=  616 fps= 13 q=26.0 size=    3584KiB time=00:00:12.28 bitrate=2390.9kbits/s speed=0.264x    frame=  624 fps= 13 q=26.0 size=    3584KiB time=00:00:12.44 bitrate=2360.2kbits/s speed=0.265x    frame=  632 fps= 13 q=26.0 size=    3584KiB time=00:00:12.60 bitrate=2330.2kbits/s speed=0.265x    frame=  640 fps= 13 q=26.0 size=    3584KiB time=00:00:12.76 bitrate=2301.0kbits/s speed=0.266x    frame=  647 fps= 13 q=26.0 size=    3840KiB time=00:00:12.90 bitrate=2438.6kbits/s speed=0.266x    frame=  655 fps= 13 q=26.0 size=    3840KiB time=00:00:13.06 bitrate=2408.7kbits/s speed=0.266x    frame=  663 fps= 13 q=26.0 size=    3840KiB time=00:00:13.22 bitrate=2379.6kbits/s speed=0.267x    frame=  671 fps= 13 q=26.0 size=    3840KiB time=00:00:13.38 bitrate=2351.1kbits/s speed=0.268x    frame=  679 fps= 13 q=26.0 size=    3840KiB time=00:00:13.54 bitrate=2323.3kbits/s speed=0.268x    frame=  687 fps= 13 q=26.0 size=    3840KiB time=00:00:13.70 bitrate=2296.2kbits/s speed=0.269x    frame=  694 fps= 13 q=26.0 size=    4096KiB time=00:00:13.84 bitrate=2424.5kbits/s speed=0.269x    frame=  702 fps= 13 q=26.0 size=    4096KiB time=00:00:14.00 bitrate=2396.8kbits/s speed=0.269x    frame=  709 fps= 14 q=26.0 size=    4096KiB time=00:00:14.14 bitrate=2373.0kbits/s speed=0.269x    frame=  717 fps= 14 q=26.0 size=    4096KiB time=00:00:14.30 bitrate=2346.5kbits/s speed=0.27x    frame=  725 fps= 14 q=26.0 size=    4096KiB time=00:00:14.46 bitrate=2320.5kbits/s speed=0.27x    frame=  732 fps= 14 q=26.0 size=    4096KiB time=00:00:14.60 bitrate=2298.3kbits/s speed=0.27x    frame=  740 fps= 14 q=26.0 size=    4352KiB time=00:00:14.76 bitrate=2415.4kbits/s speed=0.271x    frame=  748 fps= 14 q=26.0 size=    4352KiB time=00:00:14.92 bitrate=2389.5kbits/s speed=0.271x    frame=  756 fps= 14 q=26.0 size=    4352KiB time=00:00:15.08 bitrate=2364.2kbits/s speed=0.272x    frame=  764 fps= 14 q=26.0 size=    4608KiB time=00:00:15.24 bitrate=2477.0kbits/s speed=0.272x    frame=  771 fps= 14 q=26.0 size=    4608KiB time=00:00:15.38 bitrate=2454.4kbits/s speed=0.272x    frame=  779 fps= 14 q=26.0 size=    4608KiB time=00:00:15.54 bitrate=2429.2kbits/s speed=0.273x    frame=  787 fps= 14 q=26.0 size=    4608KiB time=00:00:15.70 bitrate=2404.4kbits/s speed=0.273x    frame=  795 fps= 14 q=26.0 size=    4608KiB time=00:00:15.86 bitrate=2380.1kbits/s speed=0.273x    frame=  803 fps= 14 q=26.0 size=    4864KiB time=00:00:16.02 bitrate=2487.3kbits/s speed=0.274x    frame=  811 fps= 14 q=26.0 size=    4864KiB time=00:00:16.18 bitrate=2462.7kbits/s speed=0.274x    frame=  819 fps= 14 q=26.0 size=    4864KiB time=00:00:16.34 bitrate=2438.6kbits/s speed=0.275x    frame=  827 fps= 14 q=26.0 size=    4864KiB time=00:00:16.50 bitrate=2414.9kbits/s speed=0.275x    frame=  835 fps= 14 q=26.0 size=    4864KiB time=00:00:16.66 bitrate=2391.7kbits/s speed=0.275x    frame=  842 fps= 14 q=26.0 size=    4864KiB time=00:00:16.80 bitrate=2371.8kbits/s speed=0.275x    frame=  850 fps= 14 q=26.0 size=    5120KiB time=00:00:16.96 bitrate=2473.1kbits/s speed=0.276x    frame=  856 fps= 14 q=26.0 size=    5120KiB time=00:00:17.08 bitrate=2455.7kbits/s speed=0.275x    frame=  860 fps= 14 q=26.0 size=    5120KiB time=00:00:17.16 bitrate=2444.3kbits/s speed=0.275x    [RTX RENDER] Finished Rally 2/3 (429 frames, 9 shots) wall=62.9s
+frame=  864 fps= 14 q=26.0 size=    5120KiB time=00:00:17.24 bitrate=2432.9kbits/s speed=0.274x    frame=  869 fps= 14 q=26.0 size=    5120KiB time=00:00:17.34 bitrate=2418.9kbits/s speed=0.273x    frame=  876 fps= 14 q=26.0 size=    5120KiB time=00:00:17.48 bitrate=2399.5kbits/s speed=0.273x    frame=  884 fps= 14 q=26.0 size=    5120KiB time=00:00:17.64 bitrate=2377.7kbits/s speed=0.273x    frame=  892 fps= 14 q=26.0 size=    5376KiB time=00:00:17.80 bitrate=2474.2kbits/s speed=0.274x    frame=  899 fps= 14 q=26.0 size=    5376KiB time=00:00:17.94 bitrate=2454.9kbits/s speed=0.274x    frame=  907 fps= 14 q=26.0 size=    5376KiB time=00:00:18.10 bitrate=2433.2kbits/s speed=0.274x    frame=  916 fps= 14 q=26.0 size=    5376KiB time=00:00:18.28 bitrate=2409.2kbits/s speed=0.275x    frame=  924 fps= 14 q=26.0 size=    5376KiB time=00:00:18.44 bitrate=2388.3kbits/s speed=0.275x    frame=  931 fps= 14 q=26.0 size=    5376KiB time=00:00:18.58 bitrate=2370.3kbits/s speed=0.275x    frame=  939 fps= 14 q=26.0 size=    5632KiB time=00:00:18.74 bitrate=2462.0kbits/s speed=0.276x    frame=  947 fps= 14 q=26.0 size=    5632KiB time=00:00:18.90 bitrate=2441.1kbits/s speed=0.276x    frame=  955 fps= 14 q=26.0 size=    5888KiB time=00:00:19.06 bitrate=2530.7kbits/s speed=0.276x    frame=  964 fps= 14 q=26.0 size=    5888KiB time=00:00:19.24 bitrate=2507.0kbits/s speed=0.277x    frame=  971 fps= 14 q=26.0 size=    5888KiB time=00:00:19.38 bitrate=2488.9kbits/s speed=0.277x    frame=  979 fps= 14 q=26.0 size=    5888KiB time=00:00:19.54 bitrate=2468.5kbits/s speed=0.277x    frame=  983 fps= 14 q=26.0 size=    5888KiB time=00:00:19.62 bitrate=2458.5kbits/s speed=0.276x    frame=  991 fps= 14 q=26.0 size=    5888KiB time=00:00:19.78 bitrate=2438.6kbits/s speed=0.277x    frame=  999 fps= 14 q=26.0 size=    6144KiB time=00:00:19.94 bitrate=2524.2kbits/s speed=0.277x    frame= 1007 fps= 14 q=26.0 size=    6144KiB time=00:00:20.10 bitrate=2504.1kbits/s speed=0.277x    frame= 1014 fps= 14 q=26.0 size=    6144KiB time=00:00:20.24 bitrate=2486.8kbits/s speed=0.277x    frame= 1022 fps= 14 q=26.0 size=    6144KiB time=00:00:20.40 bitrate=2467.3kbits/s speed=0.278x    frame= 1030 fps= 14 q=26.0 size=    6144KiB time=00:00:20.56 bitrate=2448.1kbits/s speed=0.278x    frame= 1038 fps= 14 q=26.0 size=    6144KiB time=00:00:20.72 bitrate=2429.2kbits/s speed=0.278x    frame= 1046 fps= 14 q=26.0 size=    6400KiB time=00:00:20.88 bitrate=2511.0kbits/s speed=0.278x    frame= 1054 fps= 14 q=26.0 size=    6400KiB time=00:00:21.04 bitrate=2491.9kbits/s speed=0.279x    frame= 1062 fps= 14 q=26.0 size=    6400KiB time=00:00:21.20 bitrate=2473.1kbits/s speed=0.279x    frame= 1069 fps= 14 q=26.0 size=    6400KiB time=00:00:21.34 bitrate=2456.9kbits/s speed=0.279x    frame= 1077 fps= 14 q=26.0 size=    6400KiB time=00:00:21.50 bitrate=2438.6kbits/s speed=0.279x    frame= 1085 fps= 14 q=26.0 size=    6656KiB time=00:00:21.66 bitrate=2517.4kbits/s speed=0.279x    frame= 1093 fps= 14 q=26.0 size=    6656KiB time=00:00:21.82 bitrate=2498.9kbits/s speed=0.28x    frame= 1100 fps= 14 q=26.0 size=    6656KiB time=00:00:21.96 bitrate=2483.0kbits/s speed=0.28x    frame= 1108 fps= 14 q=26.0 size=    6656KiB time=00:00:22.12 bitrate=2465.0kbits/s speed=0.28x    frame= 1116 fps= 14 q=26.0 size=    6656KiB time=00:00:22.28 bitrate=2447.3kbits/s speed=0.28x    frame= 1124 fps= 14 q=26.0 size=    6912KiB time=00:00:22.44 bitrate=2523.3kbits/s speed=0.28x    frame= 1133 fps= 14 q=26.0 size=    6912KiB time=00:00:22.62 bitrate=2503.2kbits/s speed=0.281x    frame= 1141 fps= 14 q=26.0 size=    6912KiB time=00:00:22.78 bitrate=2485.7kbits/s speed=0.281x    frame= 1148 fps= 14 q=26.0 size=    6912KiB time=00:00:22.92 bitrate=2470.5kbits/s speed=0.281x    frame= 1156 fps= 14 q=26.0 size=    6912KiB time=00:00:23.08 bitrate=2453.4kbits/s speed=0.281x    frame= 1164 fps= 14 q=26.0 size=    7168KiB time=00:00:23.24 bitrate=2526.7kbits/s speed=0.282x    frame= 1173 fps= 14 q=26.0 size=    7168KiB time=00:00:23.42 bitrate=2507.3kbits/s speed=0.282x    frame= 1181 fps= 14 q=26.0 size=    7168KiB time=00:00:23.58 bitrate=2490.3kbits/s speed=0.282x    frame= 1189 fps= 14 q=26.0 size=    7168KiB time=00:00:23.74 bitrate=2473.5kbits/s speed=0.283x    frame= 1197 fps= 14 q=26.0 size=    7424KiB time=00:00:23.90 bitrate=2544.7kbits/s speed=0.283x    frame= 1204 fps= 14 q=26.0 size=    7424KiB time=00:00:24.04 bitrate=2529.9kbits/s speed=0.283x    frame= 1211 fps= 14 q=26.0 size=    7424KiB time=00:00:24.18 bitrate=2515.2kbits/s speed=0.283x    frame= 1215 fps= 14 q=26.0 size=    7680KiB time=00:00:24.26 bitrate=2593.4kbits/s speed=0.282x    [RTX RENDER] Finished Rally 3/3 (357 frames, 6 shots) wall=86.6s
+[mp4 @ 0x2e8e0840] Starting second pass: moving the moov atom to the beginning of the file
+[out#0/mp4 @ 0x2e8e0680] video:8144KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: 0.197770%
+frame= 1297 fps= 15 q=-1.0 Lsize=    8160KiB time=00:00:25.90 bitrate=2580.8kbits/s speed=0.299x    
+[libx264 @ 0x2e8e18c0] frame I:8     Avg QP:11.77  size: 82177
+[libx264 @ 0x2e8e18c0] frame P:329   Avg QP:17.92  size: 12811
+[libx264 @ 0x2e8e18c0] frame B:960   Avg QP:20.72  size:  3610
+[libx264 @ 0x2e8e18c0] consecutive B-frames:  1.0%  0.6%  0.9% 97.5%
+[libx264 @ 0x2e8e18c0] mb I  I16..4: 47.7% 32.6% 19.7%
+[libx264 @ 0x2e8e18c0] mb P  I16..4:  3.2%  5.2%  0.5%  P16..4: 17.5%  3.4%  3.2%  0.0%  0.0%    skip:66.9%
+[libx264 @ 0x2e8e18c0] mb B  I16..4:  0.7%  0.5%  0.0%  B16..8: 13.7%  1.0%  0.2%  direct: 1.9%  skip:82.0%  L0:43.5% L1:53.9% BI: 2.6%
+[libx264 @ 0x2e8e18c0] 8x8 transform intra:49.6% inter:80.0%
+[libx264 @ 0x2e8e18c0] coded y,uvDC,uvAC intra: 10.1% 18.8% 8.5% inter: 3.7% 3.5% 0.4%
+[libx264 @ 0x2e8e18c0] i16 v,h,dc,p: 58% 31%  4%  7%
+[libx264 @ 0x2e8e18c0] i8 v,h,dc,ddl,ddr,vr,hd,vl,hu: 12% 14% 68%  1%  1%  1%  2%  0%  1%
+[libx264 @ 0x2e8e18c0] i4 v,h,dc,ddl,ddr,vr,hd,vl,hu: 27% 24% 25%  3%  4%  3%  7%  3%  3%
+[libx264 @ 0x2e8e18c0] i8c dc,h,v,p: 71% 19%  8%  1%
+[libx264 @ 0x2e8e18c0] Weighted P-Frames: Y:6.4% UV:6.4%
+[libx264 @ 0x2e8e18c0] ref P L0: 58.9%  5.8% 24.1% 11.2%  0.0%
+[libx264 @ 0x2e8e18c0] ref B L0: 79.7% 15.6%  4.8%
+[libx264 @ 0x2e8e18c0] ref B L1: 92.9%  7.1%
+[libx264 @ 0x2e8e18c0] kb/s:2571.57
+[RTX RENDER DONE] /home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/videos/dual_dog_l4_rally_showcase.mp4 (1297 frames @ 50fps = 25.9s, 7.97 MB) wall=86.8s

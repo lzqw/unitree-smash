@@ -179,9 +179,17 @@ def run_ballistic_suite(
     shot_records: list[dict[str, Any]] = []
     m_phys_records: list[dict[str, Any]] = []
 
-    drag_k = float(cfg.targets.quadsmash_drag_k_per_m)
+    from eth_normal_hit.shuttle_perception import get_tactical_zones_table, resolve_shuttle_drag_k
+
+    mode = cfg.targets.shuttle_physics_mode
+    drag_k = resolve_shuttle_drag_k(cfg.targets)
     restitution = float(cfg.targets.shuttle_restitution)
     tangential_retention = float(getattr(cfg.targets, "shuttle_tangential_retention", 0.730))
+    stance_air_accum = 0.0
+    stance_tick_accum = 0.0
+    micro_step_accum = 0.0
+    shub_ok_accum = 0.0
+    shub_tot_accum = 0.0
 
     with torch.no_grad():
         for step in range(1, n_steps + 1):
@@ -206,6 +214,24 @@ def run_ballistic_suite(
             max_vxy_ep = torch.maximum(max_vxy_ep, diag["base_speed_mps"])
             air_sum_ep += diag["foot_air_frac"]
             leg_air_counts += (~env.observed_foot_contact).float()
+            if "in_stance_zone" in diag and "stance_foot_air_frac" in diag:
+                inz = diag["in_stance_zone"]
+                stance_air_accum += float(diag["stance_foot_air_frac"].sum().item())
+                stance_tick_accum += float(inz.sum().item())
+                # S_hub check inside stance/settled zones: >=3 feet grounded, v_xy <= 0.35 m/s, max(|qd_leg|) <= 0.70 rad/s, tilt <= 10 deg
+                if not hasattr(env, "base_pos"):
+                    d_r_s = env.robot.data
+                    qd_leg_max = d_r_s.joint_vel[:, env.joint_ids[:12]].abs().max(dim=-1).values
+                    gz_abs = (-d_r_s.projected_gravity_b[:, 2]).clamp(-1.0, 1.0)
+                    tilt_ok = gz_abs >= math.cos(math.radians(10.0))
+                    feet_ok = env.observed_foot_contact.float().sum(dim=-1) >= 3.0
+                    v_ok = diag["base_speed_mps"] <= 0.35
+                    qd_ok = qd_leg_max <= 0.70
+                    shub_mask = (inz > 0.5) & (~term)
+                    shub_tot_accum += float(shub_mask.float().sum().item())
+                    shub_ok_accum += float((shub_mask & tilt_ok & feet_ok & v_ok & qd_ok).float().sum().item())
+            if "micro_step_count" in diag:
+                micro_step_accum += float(diag["micro_step_count"].sum().item())
 
             hit_mask = diag["hit_mask"] & (~term)
             if bool(hit_mask.any()):
@@ -266,7 +292,7 @@ def run_ballistic_suite(
                     }
                     legal_ret = bool(contact_ok and fl["legal_flight"])
                     gid = int(goal_id[j])
-                    pred_zone = classify_landing_zone(fl["land_xy"][0], fl["land_xy"][1]) if legal_ret else -1
+                    pred_zone = classify_landing_zone(fl["land_xy"][0], fl["land_xy"][1], shuttle_physics_mode=mode) if legal_ret else -1
                     zone_hit = bool(legal_ret and (pred_zone == gid))
                     lx, ly = fl["land_xy"]
                     if legal_ret:
@@ -338,11 +364,12 @@ def run_ballistic_suite(
     high = [r for r in shot_records if r["high_band"]]
 
     # Per-zone tactical accuracy + y correlation among legal returns
+    zones_tbl = get_tactical_zones_table(mode)
     zone_stats: dict[str, Any] = {}
     for zid in range(4):
         zr = [r for r in shot_records if r["goal_id"] == zid]
         zleg = [r for r in zr if r["legal_return"]]
-        zname = str(TACTICAL_LANDING_ZONES[zid]["name"])
+        zname = str(zones_tbl[zid]["name"])
         zone_stats[zname] = {
             "n_shots": len(zr),
             "hit_12cm_pct": round(100.0 * np.mean([r["hit_12cm"] for r in zr]), 1) if zr else 0.0,
@@ -410,6 +437,10 @@ def run_ballistic_suite(
         "mean_vmax_mps": round(float(max_vxy_ep.mean().item()), 2),
         "p95_vmax_mps": round(float(torch.quantile(max_vxy_ep, 0.95).item()), 2),
         "foot_air_legs_pct": [round(float(x), 1) for x in leg_air_pct],
+        "overall_foot_air_pct": round(float(np.mean(leg_air_pct)), 2),
+        "stance_foot_air_pct": round(100.0 * stance_air_accum / max(1.0, stance_tick_accum), 2),
+        "micro_steps_per_shot": round(micro_step_accum / max(1, n_shots), 3),
+        "s_hub_residency_pct": round(100.0 * shub_ok_accum / max(1.0, shub_tot_accum), 2),
     }
     return summary, m_phys_records
 

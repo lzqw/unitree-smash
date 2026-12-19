@@ -1,0 +1,25 @@
+[INFO][AppLauncher]: Using device: cuda:0
+[INFO][AppLauncher]: Loading experience file: /home/autodrive/Isaac/IsaacLab/apps/isaaclab.python.headless.kit
+Setting seed: 20261216
+[INFO]: Base environment:
+	Environment device    : cuda:0
+	Environment seed      : 20261216
+	Physics step-size     : 0.001
+	Rendering step-size   : 0.01
+	Environment step-size : 0.01
+[INFO]: Time taken for scene creation : 0.657679 seconds
+[INFO]: Scene manager:  <class InteractiveScene>
+	Number of environments: 512
+	Environment spacing   : 0.0
+	Source prim name      : /World/envs/env_0
+	Global prim paths     : ['/World/Ground']
+	Replicate physics     : True
+[INFO]: Starting the simulation. This may take a few seconds. Please wait...
+[INFO]: Time taken for simulation start : 0.916454 seconds
+[INFO]: Completed setting up the environment...
+[P0-4 INIT] {"n_trials": 128, "order_ok_rate": 0.0, "mean_y_left_m": -0.149, "mean_y_center_m": -0.149, "mean_y_right_m": -0.149, "mean_sep_lr_m": 0.0, "mean_err_center_cm": 83.2, "mean_err_left_cm": 107.0, "mean_err_right_cm": 91.5, "legal_rate_per_branch": [0.7656, 0.7656, 0.7656], "s_hub_rate_per_branch": [0.9297, 0.9297, 0.9297], "falls_per_branch": [0, 0, 0], "max_arm_cons_a": 7.447, "max_leg_abs_a": 40.035, "arm_gt8p5_ms": 0.0, "leg_abs_gt42_ms": 0.0}
+[P0-4 it   1/80] (  6.1s) rew=-0.0037 dist=78.0cm shub= 7.7% term=0.008% std=0.180
+[P0-4 it  10/80] ( 60.7s) rew=+0.0023 dist=79.2cm shub= 7.5% term=0.002% std=0.182
+[P0-4 it  20/80] (121.9s) rew=+0.0042 dist=75.7cm shub= 8.8% term=0.002% std=0.183
+[P0-4 it  30/80] (182.5s) rew=+0.0075 dist=78.0cm shub= 6.9% term=0.000% std=0.182
+[P0-4 it  40/80] (243.3s) rew=+0.0037 dist=79.2cm shub=10.2% term=0.002% std=0.183

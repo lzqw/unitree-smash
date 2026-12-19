@@ -1,0 +1,157 @@
+{
+  "schema": "eth-normal-hit-t06-v3-offline-tests-v1",
+  "job_id": "ETH-20261215-T06-v3",
+  "run_dir": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/T06/ETH-20261215-T06-v3",
+  "total_count": 28,
+  "passed_count": 28,
+  "all_passed": true,
+  "source_sha256": {
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/constrained_train.py": "a96aeb18579c3de7da5a52d0da6c5a61b45049d170550b31b69390e05efd34e8",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/tests/next_l41/test_constrained_train.py": "e8a482c04f05c16846d27a4a753e7416232736812edd2cb07695cff70ff3261b",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/arm_guard.py": "6f74a268de2b4bd04b04607c2375e330ba4d76fc3f30de10db0bcc7a008d1210",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/power_audit.py": "ea1f0e4f8ec79090c66c57f4bdfaad689994cc5a6dd0d20572e6409601d1d5dd",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/termination_audit.py": "df541c5ea654200afdd879031399daf53621b94a185658fbb7461bfdde0998e6"
+  },
+  "cases": [
+    {
+      "name": "01_isolation_no_isaac_or_gpu",
+      "passed": true,
+      "detail": "no Isaac/GPU modules loaded; 6 synthetic forbidden/traversal paths lexically rejected"
+    },
+    {
+      "name": "02_strict_cli_rejections",
+      "passed": true,
+      "detail": "valid v3 velocity-box+paired-ray CLI accepted; 18 invalid/old-job/old-seed/train/duplicate/abbreviated cases rejected"
+    },
+    {
+      "name": "03_locked_input_and_digest_negative_mocks",
+      "passed": true,
+      "detail": "85 locked input entries registered; tampered hash, symlink, and nlink=2 hardlink mocks rejected"
+    },
+    {
+      "name": "04_six_axis_wrong_order_rejected",
+      "passed": true,
+      "detail": "both v1 and v2 arm guards reject all 3 wrong six-axis joint order/length inputs"
+    },
+    {
+      "name": "05_unconstrained_identity_and_float32_roundtrip",
+      "passed": true,
+      "detail": "v1 & v2 arm identity bit-exact; 256-row v2 max B_f32=7.999902 A"
+    },
+    {
+      "name": "06_torque_saturation_and_regen_braking",
+      "passed": true,
+      "detail": "saturated mixed-regen uncredited in v1 & v2; v1 extreme pure regen refusal preserved"
+    },
+    {
+      "name": "07_infeasible_refusal_no_fallback",
+      "passed": true,
+      "detail": "both v1 & v2 raise Infeasible on empty domain and infeasible anchor with zero fallback"
+    },
+    {
+      "name": "08_velocity_unclipped_and_6rads_reference",
+      "passed": true,
+      "detail": "real velocity unclipped in U, current, nominal SPEED, and 6.0 rad/s reference"
+    },
+    {
+      "name": "09_guard_never_modifies_legs_and_act18_feedback",
+      "passed": true,
+      "detail": "arm feedback keeps legs & unchanged arm axes bit-identical; changed arm axes fed back via (q_send-default)/2.65"
+    },
+    {
+      "name": "10_episode_reset_segmentation_and_no_cross_boundary",
+      "passed": true,
+      "detail": "sliding windows, longest run, and pre30 mask strictly cut at episode resets"
+    },
+    {
+      "name": "11_synthetic_cross_skill_history_continuity",
+      "passed": true,
+      "detail": "preserved v1 cross-skill history continuity clamps step to <= 0.05 rad without history reset"
+    },
+    {
+      "name": "12_first_and_last_tick_substep_and_clock_misalignment",
+      "passed": true,
+      "detail": "first/last tick action handoff and step alignment verified"
+    },
+    {
+      "name": "13_pair_initial_state_mismatch_rejection",
+      "passed": true,
+      "detail": "pair initial alignment passes exact match and rejects >1e-5 float, NaN, and discrete mismatch"
+    },
+    {
+      "name": "14_bms_strictly_gt_30ms_vs_exact_30ms",
+      "passed": true,
+      "detail": "BMS exact 30 ms passed, 31 ms flagged as violation, reset-split 20+20 ms unmerged"
+    },
+    {
+      "name": "15_same_tick_term_and_censoring_and_pairing",
+      "passed": true,
+      "detail": "same-tick hit+term excluded, overdue vs censored split, new/old analytical pairing fields verified without backfilling"
+    },
+    {
+      "name": "16_offline_evidence_and_source_hash_binding",
+      "passed": true,
+      "detail": "offline evidence binds T06-v3 job_id, run_dir, 28 cases, and source_sha256"
+    },
+    {
+      "name": "17_parity_vectors_exact_match_96_rows",
+      "passed": true,
+      "detail": "96/96 arm parity vectors (48+48) exact on sent/active/tau/U; max alpha diff=0.000e+00"
+    },
+    {
+      "name": "18_independent_bisection_and_64_sign_corners",
+      "passed": true,
+      "detail": "arm 50-step bisection diff=6.661e-16; 64 sign corners max=7.999900 A <= 8.0 A"
+    },
+    {
+      "name": "19_outside_envelope_counterexample_and_v2_history_refusal",
+      "passed": true,
+      "detail": "arm outside-envelope counterexample hits 15.05 A; 0.20±0.05 refused; feasible history passed"
+    },
+    {
+      "name": "20_failfast_hook_call_counts_zero_after_refusal",
+      "passed": true,
+      "detail": "dual-channel fail-fast verified: arm/leg substep0=(0,0,0,0), mid-tick=(4/5), post-write bad=(3/2 sim_steps)"
+    },
+    {
+      "name": "21_v1_precheck_refusal_isolation_no_chaining",
+      "passed": true,
+      "detail": "v1 pre-check aborts on refusal without chaining; normal output bit-identical to direct velocity-box"
+    },
+    {
+      "name": "22_dual_float32_float64_pd_recheck_and_bms_28v_separation",
+      "passed": true,
+      "detail": "post-write arm power bound enforced before sim.step; BMS and 28V/42A leg risks reported independently"
+    },
+    {
+      "name": "23_leg_vectors_exact_parity_96_rows",
+      "passed": true,
+      "detail": "96/96 leg vectors exact on sent/tau/active; max alpha diff=2.220e-16, max B diff=1.421e-14"
+    },
+    {
+      "name": "24_leg_bisection_saturation_regen_nonzero_anchor_infeasible",
+      "passed": true,
+      "detail": "leg 50-step bisection diff=2.776e-16; zero/partial/full sat, regen, nonzero anchor, bad order/OOD/infeasible rejected"
+    },
+    {
+      "name": "25_leg_post_step_velocity_change_counterexample",
+      "passed": true,
+      "detail": "leg pre-write B=39.9999 A <= 40 A, but post-step velocity jump gives abs=55.43 A > 42 A"
+    },
+    {
+      "name": "26_dual_arm_equivalence_and_cross_channel_isolation",
+      "passed": true,
+      "detail": "baseline & projected arm outputs bit-identical; arm_guard=False refused; cross-channel isolation & post-write guards enforced"
+    },
+    {
+      "name": "27_g_shots_recompute_44_common_slots_regression",
+      "passed": true,
+      "detail": "G/shots.jsonl 44 common ep0 slots exact: 29/6/5/4, 6 lost cats (4/1/1), pos_err 0.054109/0.055608 m, clearance n=40/40"
+    },
+    {
+      "name": "28_leg_reset_segmentation_and_bms_42a_separation",
+      "passed": true,
+      "detail": "leg reset-cut longest_gt42=20 ms (total 35 ms), pre30=3 samples (no ep0 bleed), 40 A sum12 bound=133.32 Nm"
+    }
+  ]
+}

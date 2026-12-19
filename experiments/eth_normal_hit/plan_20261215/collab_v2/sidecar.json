@@ -1,0 +1,10 @@
+{
+  "display_name": "ETH 协作状态",
+  "description": "BD3 · 仅允许 C 明确授权后定向通知 ETH，禁止自动派单。",
+  "command": "/usr/bin/python3",
+  "args": [
+    "-IB",
+    "bridge.py"
+  ],
+  "restart_policy": "on-failure"
+}

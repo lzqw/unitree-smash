@@ -1,0 +1,86 @@
+{
+  "schema": "phase2-16khz-dual-skill-handover-v2",
+  "normal_ckpt": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/R8/r8_leg_only_v7/best_s3.pt",
+  "step32b_ckpt": "/home/autodrive/LZQW/REAL_SHUTTLE/champions/step32b_real_shuttle_L41_champion.pt",
+  "batches": 1,
+  "lanes_per_batch": 32,
+  "total_pairs": 32,
+  "robot_reset_count_within_pair": 0,
+  "wall_s": 2178.3,
+  "total_shots": 64,
+  "hit_shots": 64,
+  "hit_rate": 1.0,
+  "legal_shots": 46,
+  "legal_rate": 0.7188,
+  "falls": 1,
+  "per_handover": {
+    "N->N": {
+      "shot0_n": 8,
+      "shot0_hit": 8,
+      "shot0_legal": 8,
+      "shot1_n": 8,
+      "shot1_hit": 8,
+      "shot1_legal": 8,
+      "shot1_legal_rate": 1.0,
+      "shot1_legal_ci95": [
+        0.6756,
+        1.0
+      ],
+      "shot1_landing_recovered": 8,
+      "shot1_falls": 0,
+      "total_falls": 0
+    },
+    "N->J": {
+      "shot0_n": 8,
+      "shot0_hit": 8,
+      "shot0_legal": 8,
+      "shot1_n": 8,
+      "shot1_hit": 8,
+      "shot1_legal": 4,
+      "shot1_legal_rate": 0.5,
+      "shot1_legal_ci95": [
+        0.2152,
+        0.7848
+      ],
+      "shot1_landing_recovered": 8,
+      "shot1_falls": 0,
+      "total_falls": 0
+    },
+    "J->N": {
+      "shot0_n": 8,
+      "shot0_hit": 8,
+      "shot0_legal": 4,
+      "shot1_n": 8,
+      "shot1_hit": 8,
+      "shot1_legal": 5,
+      "shot1_legal_rate": 0.625,
+      "shot1_legal_ci95": [
+        0.3057,
+        0.8632
+      ],
+      "shot1_landing_recovered": 7,
+      "shot1_falls": 1,
+      "total_falls": 1
+    },
+    "J->J": {
+      "shot0_n": 8,
+      "shot0_hit": 8,
+      "shot0_legal": 4,
+      "shot1_n": 8,
+      "shot1_hit": 8,
+      "shot1_legal": 5,
+      "shot1_legal_rate": 0.625,
+      "shot1_legal_ci95": [
+        0.3057,
+        0.8632
+      ],
+      "shot1_landing_recovered": 8,
+      "shot1_falls": 0,
+      "total_falls": 0
+    }
+  },
+  "max_sum12_nm": 169.77,
+  "max_bms_gt225_burst_ms": 0,
+  "max_post_arm_nh_a": 242.888,
+  "max_post_leg_nh_a": 41.925
+}

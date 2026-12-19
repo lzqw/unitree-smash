@@ -1,0 +1,188 @@
+"""Antigravity command Sidecar. Fixed target, one probe for phase A, no jobs."""
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import socket
+import stat
+import struct
+import subprocess
+import time
+
+ETH = "3beec21c-c111-4b32-842b-ae1ae22316a5"
+NAME = "eth-collab-v2"
+DATA = Path.home() / ".gemini/antigravity/sidecar_data" / NAME / "data"
+SOCKET = DATA / "bridge.sock"
+PROBE = ("[COLLAB_V2_PROBE] id={nonce} 仅做一次无任务通信测试。"
+         "只在本会话简短回复 PROBE_OK，不附加其他文字。"
+         "禁止调用工具、读写文件、扫描收件箱、接单、仿真或训练。"
+         "不要改变、取消或新增任何巡检、定时器或配置。")
+clock = time.monotonic_ns
+
+
+def encode(x):
+    return json.dumps(x, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+
+
+def private_record(path, payload, exclusive=False):
+    # Non-reusable intent is durable even when an RPC times out or the app reloads.
+    tmp = path if exclusive else path.with_name("." + path.name + "." + os.urandom(8).hex())
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(encode(payload) + b"\n")
+        f.flush()
+        os.fsync(f.fileno())
+    if tmp != path:
+        os.replace(tmp, path)
+    parent = os.open(path.parent, os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW)
+    try:
+        os.fsync(parent)
+    finally:
+        os.close(parent)
+
+
+def peer_ok(s):
+    _, uid, _ = struct.unpack("3i", s.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+    return uid == os.getuid()
+
+
+def invoke(command, *extra):
+    start = clock()
+    info = {"start_ns": start, "wall_ns": time.time_ns()}
+    try:
+        p = subprocess.run(["agentapi", command, ETH, *extra], stdin=subprocess.DEVNULL,
+                           capture_output=True, timeout=5, check=False, shell=False)
+        info["exit_code"] = p.returncode
+        output = p.stdout
+        if p.returncode:
+            err = (p.stderr + b" " + p.stdout).decode(errors="replace").lower()
+            known = ("address is not set", "permission denied", "not found", "sandbox",
+                     "unauthenticated", "context deadline", "not allowed", "unavailable",
+                     "failed to connect", "not authorized", "forbidden", "invalid argument")
+            info["error"] = next((x for x in known if x in err), "agentapi_failed")
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        info.update(exit_code=None, error=type(exc).__name__)
+        output = b""
+    info.update(end_ns=clock())
+    info["ms"] = round((info["end_ns"] - start) / 1e6, 3)
+    return info, output
+
+
+def identity(raw):
+    """Retain only the designated identity and a small status projection."""
+    obj = json.loads(raw)
+    if type(obj) is not dict:
+        raise ValueError("not metadata")
+    out = {"keys": sorted(obj)[:45]}
+    group = obj
+    # 2.34.0 returns response.metadata. Check the root identity, not a title heuristic.
+    for _ in range(5):
+        child = next((group[k] for k in ("response", "conversationMetadata",
+                         "conversation_metadata", "metadata") if k in group), None)
+        if isinstance(child, str) and child.lstrip().startswith("{"):
+            child = json.loads(child)
+        if not isinstance(child, dict):
+            break
+        group = child
+    out["metadata_keys"] = sorted(group)[:45]
+    for k in ("rootConversationId", "parentConversationId", "nestingDepth",
+              "workspaceUris", "isBattleModeFork", "isRunning", "status", "title"):
+        if k in group:
+            out[k] = group[k]
+    return out
+
+
+def metadata():
+    info, raw = invoke("get-conversation-metadata")
+    info["requested_id"] = ETH
+    if info["exit_code"] == 0:
+        try:
+            info["identity"] = identity(raw)
+        except (ValueError, TypeError):
+            info["error"] = "metadata_not_json"
+            info["line_labels"] = [s.split(":", 1)[0][:30] for s in raw.decode(errors="replace").splitlines()[:10]
+                                   if re.fullmatch("[a-zA-Z_ ]{1,30}", s.split(":", 1)[0])]
+    return info
+
+
+def eligible(m):
+    d = m.get("identity", {})
+    return (m.get("exit_code") == 0 and not m.get("error") and m.get("requested_id") == ETH
+            and d.get("rootConversationId") == ETH and d.get("parentConversationId", "") == ""
+            and type(d.get("nestingDepth", 0)) is int and d.get("nestingDepth", 0) == 0
+            and d.get("workspaceUris") == ["file:///home/autodrive/LZQW"]
+            and d.get("isBattleModeFork", False) is False
+            and not d.get("isRunning") and d.get("title", "ETH") == "ETH")
+
+
+def dispatch(data, meta, msg):
+    if msg == {"op": "status"}:
+        return {"phase": "A", "mode": "DISARMED", "meta": meta, "eligible": eligible(meta),
+                "used": (data / "probe.intent").exists(), "now_ns": clock()}
+    if type(msg) is not dict or set(msg) != {"op", "nonce", "metadata_end_ns"} or msg["op"] != "probe":
+        return {"error": "unsupported"}
+    nonce = msg["nonce"]
+    if not isinstance(nonce, str) or not re.fullmatch("[a-f0-9]{24}", nonce):
+        return {"error": "nonce"}
+    if not eligible(meta) or msg["metadata_end_ns"] != meta["end_ns"]:
+        return {"error": "identity"}
+    if clock() - meta["end_ns"] > 180 * 10**9:
+        return {"error": "metadata_expired"}
+    try:
+        private_record(data / "probe.intent", {"nonce": nonce, "time_ns": clock()}, True)
+    except FileExistsError:
+        return {"error": "already_reserved"}
+    result, raw = invoke("send-message", PROBE.format(nonce=nonce))
+    result.update(nonce=nonce, response_sha256=hashlib.sha256(raw).hexdigest(),
+                  outcome="SUBMITTED" if result["exit_code"] == 0 else "UNKNOWN")
+    private_record(data / "probe.result.json", result, True)
+    return result
+
+
+def main():
+    os.umask(0o077)
+    data = Path(os.environ["ANTIGRAVITY_EXECUTABLE_DATA_DIR"])
+    if not data.is_absolute() or data.resolve() != data or data != DATA or data.stat().st_uid != os.getuid():
+        raise RuntimeError("unexpected sidecar data path")
+    os.chmod(data, 0o700)
+    lock = os.open(data / "bridge.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    meta = metadata()
+    private_record(data / "metadata.json", meta)
+    print("METADATA", meta["exit_code"], meta.get("error", "ok"), flush=True)
+    with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as srv:
+        try:
+            old = SOCKET.lstat()
+            if not stat.S_ISSOCK(old.st_mode) or old.st_uid != os.getuid():
+                raise RuntimeError("unsafe socket path")
+            SOCKET.unlink()
+        except FileNotFoundError:
+            pass
+        srv.bind(str(SOCKET))
+        os.chmod(SOCKET, 0o600)
+        srv.listen(2)
+        print("READY A DISARMED", flush=True)
+        while True:
+            conn, _ = srv.accept()
+            with conn:
+                if not peer_ok(conn):
+                    continue
+                try:
+                    conn.settimeout(4)
+                    packet = conn.recv(1025)
+                    if len(packet) > 1024:
+                        continue
+                    msg = json.loads(packet)
+                    if msg == {"op": "refresh"} and not (data / "probe.intent").exists():
+                        meta = metadata()
+                        private_record(data / "metadata.json", meta)
+                        msg = {"op": "status"}
+                    conn.sendall(encode(dispatch(data, meta, msg)))
+                except (ValueError, TypeError, RecursionError, OSError) as e:
+                    print("CLIENT", type(e).__name__, flush=True)
+
+
+if __name__ == "__main__":
+    main()

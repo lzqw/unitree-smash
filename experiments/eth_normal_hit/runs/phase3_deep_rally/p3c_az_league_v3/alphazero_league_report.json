@@ -1,0 +1,337 @@
+{
+  "schema": "phase3-alphazero-pro-league-v1",
+  "total_selfplay_rallies": 12000,
+  "generations": [
+    {
+      "gen": 1,
+      "rallies_simulated": 2400,
+      "new_samples": 2227,
+      "replay_size": 2227,
+      "policy_loss": 0.0509,
+      "value_loss": 0.7146,
+      "elo": 1490.4,
+      "mean_wr_8opps": 0.425,
+      "worst_pro_style_wr": 0.3,
+      "mean_land_x_m": 6.38,
+      "mean_rally_shots": 1.07,
+      "backcourt_hits": 397,
+      "tactical_entropy_nats": 0.058,
+      "tactical_mix": {
+        "back_clear": 0.9896,
+        "fast_drive": 0.0104,
+        "drop_slice": 0.0,
+        "net_lift": 0.0,
+        "overhead_smash": 0.0,
+        "jump_smash": 0.0
+      },
+      "per_opponent": {
+        "Ground_Only": {
+          "wins": 56,
+          "total": 120,
+          "win_rate": 0.4667
+        },
+        "Height_FSM": {
+          "wins": 68,
+          "total": 120,
+          "win_rate": 0.5667
+        },
+        "D1_MCTS": {
+          "wins": 66,
+          "total": 120,
+          "win_rate": 0.55
+        },
+        "AZ_Gen0": {
+          "wins": 56,
+          "total": 120,
+          "win_rate": 0.4667
+        },
+        "Pro_ClearDrop": {
+          "wins": 43,
+          "total": 120,
+          "win_rate": 0.3583
+        },
+        "Pro_AggroSmash": {
+          "wins": 41,
+          "total": 120,
+          "win_rate": 0.3417
+        },
+        "Pro_FastDrive": {
+          "wins": 36,
+          "total": 120,
+          "win_rate": 0.3
+        },
+        "Pro_WallRetriever": {
+          "wins": 42,
+          "total": 120,
+          "win_rate": 0.35
+        }
+      },
+      "elapsed_s": 72.9
+    },
+    {
+      "gen": 2,
+      "rallies_simulated": 4800,
+      "new_samples": 2189,
+      "replay_size": 4416,
+      "policy_loss": 0.0315,
+      "value_loss": 0.7108,
+      "elo": 1480.8,
+      "mean_wr_8opps": 0.425,
+      "worst_pro_style_wr": 0.225,
+      "mean_land_x_m": 6.36,
+      "mean_rally_shots": 1.16,
+      "backcourt_hits": 434,
+      "tactical_entropy_nats": 0.05,
+      "tactical_mix": {
+        "back_clear": 0.9912,
+        "fast_drive": 0.0088,
+        "drop_slice": 0.0,
+        "net_lift": 0.0,
+        "overhead_smash": 0.0,
+        "jump_smash": 0.0
+      },
+      "per_opponent": {
+        "Ground_Only": {
+          "wins": 67,
+          "total": 120,
+          "win_rate": 0.5583
+        },
+        "Height_FSM": {
+          "wins": 62,
+          "total": 120,
+          "win_rate": 0.5167
+        },
+        "D1_MCTS": {
+          "wins": 66,
+          "total": 120,
+          "win_rate": 0.55
+        },
+        "AZ_Gen0": {
+          "wins": 58,
+          "total": 120,
+          "win_rate": 0.4833
+        },
+        "Pro_ClearDrop": {
+          "wins": 43,
+          "total": 120,
+          "win_rate": 0.3583
+        },
+        "Pro_AggroSmash": {
+          "wins": 38,
+          "total": 120,
+          "win_rate": 0.3167
+        },
+        "Pro_FastDrive": {
+          "wins": 47,
+          "total": 120,
+          "win_rate": 0.3917
+        },
+        "Pro_WallRetriever": {
+          "wins": 27,
+          "total": 120,
+          "win_rate": 0.225
+        }
+      },
+      "elapsed_s": 74.3
+    },
+    {
+      "gen": 3,
+      "rallies_simulated": 7200,
+      "new_samples": 2166,
+      "replay_size": 6582,
+      "policy_loss": 0.0432,
+      "value_loss": 0.7411,
+      "elo": 1467.2,
+      "mean_wr_8opps": 0.3938,
+      "worst_pro_style_wr": 0.2417,
+      "mean_land_x_m": 6.34,
+      "mean_rally_shots": 1.15,
+      "backcourt_hits": 457,
+      "tactical_entropy_nats": 0.039,
+      "tactical_mix": {
+        "back_clear": 0.9936,
+        "fast_drive": 0.0064,
+        "drop_slice": 0.0,
+        "net_lift": 0.0,
+        "overhead_smash": 0.0,
+        "jump_smash": 0.0
+      },
+      "per_opponent": {
+        "Ground_Only": {
+          "wins": 53,
+          "total": 120,
+          "win_rate": 0.4417
+        },
+        "Height_FSM": {
+          "wins": 60,
+          "total": 120,
+          "win_rate": 0.5
+        },
+        "D1_MCTS": {
+          "wins": 60,
+          "total": 120,
+          "win_rate": 0.5
+        },
+        "AZ_Gen0": {
+          "wins": 62,
+          "total": 120,
+          "win_rate": 0.5167
+        },
+        "Pro_ClearDrop": {
+          "wins": 29,
+          "total": 120,
+          "win_rate": 0.2417
+        },
+        "Pro_AggroSmash": {
+          "wins": 41,
+          "total": 120,
+          "win_rate": 0.3417
+        },
+        "Pro_FastDrive": {
+          "wins": 41,
+          "total": 120,
+          "win_rate": 0.3417
+        },
+        "Pro_WallRetriever": {
+          "wins": 32,
+          "total": 120,
+          "win_rate": 0.2667
+        }
+      },
+      "elapsed_s": 73.7
+    },
+    {
+      "gen": 4,
+      "rallies_simulated": 9600,
+      "new_samples": 2150,
+      "replay_size": 8732,
+      "policy_loss": 0.0936,
+      "value_loss": 0.651,
+      "elo": 1455.6,
+      "mean_wr_8opps": 0.4094,
+      "worst_pro_style_wr": 0.2667,
+      "mean_land_x_m": 6.38,
+      "mean_rally_shots": 1.22,
+      "backcourt_hits": 473,
+      "tactical_entropy_nats": 0.054,
+      "tactical_mix": {
+        "back_clear": 0.9905,
+        "fast_drive": 0.0095,
+        "drop_slice": 0.0,
+        "net_lift": 0.0,
+        "overhead_smash": 0.0,
+        "jump_smash": 0.0
+      },
+      "per_opponent": {
+        "Ground_Only": {
+          "wins": 63,
+          "total": 120,
+          "win_rate": 0.525
+        },
+        "Height_FSM": {
+          "wins": 67,
+          "total": 120,
+          "win_rate": 0.5583
+        },
+        "D1_MCTS": {
+          "wins": 59,
+          "total": 120,
+          "win_rate": 0.4917
+        },
+        "AZ_Gen0": {
+          "wins": 65,
+          "total": 120,
+          "win_rate": 0.5417
+        },
+        "Pro_ClearDrop": {
+          "wins": 35,
+          "total": 120,
+          "win_rate": 0.2917
+        },
+        "Pro_AggroSmash": {
+          "wins": 37,
+          "total": 120,
+          "win_rate": 0.3083
+        },
+        "Pro_FastDrive": {
+          "wins": 35,
+          "total": 120,
+          "win_rate": 0.2917
+        },
+        "Pro_WallRetriever": {
+          "wins": 32,
+          "total": 120,
+          "win_rate": 0.2667
+        }
+      },
+      "elapsed_s": 73.6
+    },
+    {
+      "gen": 5,
+      "rallies_simulated": 12000,
+      "new_samples": 2151,
+      "replay_size": 10883,
+      "policy_loss": -0.0,
+      "value_loss": 0.5969,
+      "elo": 1445.1,
+      "mean_wr_8opps": 0.4177,
+      "worst_pro_style_wr": 0.2833,
+      "mean_land_x_m": 6.4,
+      "mean_rally_shots": 1.16,
+      "backcourt_hits": 428,
+      "tactical_entropy_nats": 0.05,
+      "tactical_mix": {
+        "back_clear": 0.9922,
+        "fast_drive": 0.0055,
+        "drop_slice": 0.0022,
+        "net_lift": 0.0,
+        "overhead_smash": 0.0,
+        "jump_smash": 0.0
+      },
+      "per_opponent": {
+        "Ground_Only": {
+          "wins": 61,
+          "total": 120,
+          "win_rate": 0.5083
+        },
+        "Height_FSM": {
+          "wins": 60,
+          "total": 120,
+          "win_rate": 0.5
+        },
+        "D1_MCTS": {
+          "wins": 64,
+          "total": 120,
+          "win_rate": 0.5333
+        },
+        "AZ_Gen0": {
+          "wins": 57,
+          "total": 120,
+          "win_rate": 0.475
+        },
+        "Pro_ClearDrop": {
+          "wins": 34,
+          "total": 120,
+          "win_rate": 0.2833
+        },
+        "Pro_AggroSmash": {
+          "wins": 44,
+          "total": 120,
+          "win_rate": 0.3667
+        },
+        "Pro_FastDrive": {
+          "wins": 43,
+          "total": 120,
+          "win_rate": 0.3583
+        },
+        "Pro_WallRetriever": {
+          "wins": 38,
+          "total": 120,
+          "win_rate": 0.3167
+        }
+      },
+      "elapsed_s": 72.2
+    }
+  ],
+  "final_ckpt": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase3_deep_rally/p3c_az_league_v3/az_net_latest.pt"
+}

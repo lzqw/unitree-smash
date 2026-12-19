@@ -1,0 +1,74 @@
+{
+  "schema": "phase2-showcase-video-manifest-v1",
+  "simulation_only": true,
+  "disclaimer": "纯仿真回放，非实机",
+  "output_mp4": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/eth_phase2_success_showcase_20261218.mp4",
+  "encoding": {
+    "codec": "h264",
+    "pix_fmt": "yuv420p",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "crf": 21,
+    "movflags": "+faststart"
+  },
+  "total_frames": 779,
+  "duration_s": 25.97,
+  "file_size_mb": 2.21,
+  "render_wall_s": 35.0,
+  "clips": [
+    {
+      "clip_id": "clip_01",
+      "title": "16 kHz Continuous Zero-Reset N->J",
+      "evidence_json": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/clip_01_evidence.json"
+    },
+    {
+      "clip_id": "clip_02",
+      "title": "16 kHz Continuous Zero-Reset J->N",
+      "evidence_json": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/clip_02_evidence.json"
+    },
+    {
+      "clip_id": "clip_03",
+      "title": "Dual-Dog L4 Multi-Shot Rally (3 shots)",
+      "evidence_json": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/clip_03_evidence.json"
+    }
+  ],
+  "screenshots": [
+    {
+      "clip": 1,
+      "label": "jump_hit",
+      "sim_t_s": 4.17,
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/clip_01_keyframe_jump_hit.png"
+    },
+    {
+      "clip": 1,
+      "label": "landing_recovery",
+      "sim_t_s": 4.73,
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/clip_01_keyframe_landing_recovery.png"
+    },
+    {
+      "clip": 2,
+      "label": "jump_hit",
+      "sim_t_s": 1.84,
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/clip_02_keyframe_jump_hit.png"
+    },
+    {
+      "clip": 2,
+      "label": "landing_recovery",
+      "sim_t_s": 6.06,
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/clip_02_keyframe_landing_recovery.png"
+    },
+    {
+      "clip": 3,
+      "label": "rally_shot_a",
+      "sim_t_s": 1.23,
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/clip_03_keyframe_rally_a.png"
+    },
+    {
+      "clip": 3,
+      "label": "rally_shot_b",
+      "sim_t_s": 1.94,
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/clip_03_keyframe_rally_b.png"
+    }
+  ]
+}

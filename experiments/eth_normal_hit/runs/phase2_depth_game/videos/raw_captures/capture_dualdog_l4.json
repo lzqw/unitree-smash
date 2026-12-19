@@ -1,0 +1,261 @@
+{
+  "schema": "phase2-dualdog-l4-showcase-capture-v1",
+  "seed": 20261251,
+  "physics_dt": 0.001,
+  "control_hz": 100,
+  "normal_ckpt": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/next_l41/R8/r8_leg_only_v7/best_s3.pt",
+  "mphys_ckpt": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/m_phys_calibrated_v4/m_phys_calibrated_v4.pt",
+  "robot_usd": "/home/autodrive/LZQW/experiments/eth_normal_hit/assets/Go2_Piper_measured_calibrated.usda",
+  "body_names": [
+    "base",
+    "FL_hip",
+    "FR_hip",
+    "Head_upper",
+    "RL_hip",
+    "RR_hip",
+    "MountPlate",
+    "FL_thigh",
+    "FR_thigh",
+    "Head_lower",
+    "RL_thigh",
+    "RR_thigh",
+    "base_link",
+    "FL_calf",
+    "FR_calf",
+    "RL_calf",
+    "RR_calf",
+    "link1",
+    "FL_foot",
+    "FR_foot",
+    "RL_foot",
+    "RR_foot",
+    "link2",
+    "link3",
+    "link4",
+    "link5",
+    "link6",
+    "Racket"
+  ],
+  "electrical_safety": {
+    "max_nh_arm_a": 7.358,
+    "max_nh_leg_a": 35.831,
+    "max_sum12_nm": 100.708,
+    "nh_arm_gt8p5_ms": 0.0,
+    "nh_leg_gt42_ms": 0.0
+  },
+  "wall_s": 34.0,
+  "candidates": [
+    {
+      "lane": 2,
+      "shots": 3,
+      "winner": "A",
+      "end_reason": "winner_a_in_b",
+      "clean_inbounds_finish": true,
+      "fall": false,
+      "npz": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/raw_captures/dualdog_l4_lane02_3shots.npz",
+      "n_frames": 360,
+      "duration_s": 3.59,
+      "final_ball_xy": [
+        1.8,
+        -0.71
+      ],
+      "hit_events": [
+        {
+          "shot": 1,
+          "hitter": "A",
+          "t": 1.19,
+          "speed": 4.73,
+          "zone": "sharp_diag_left",
+          "xyz": [
+            0.472,
+            0.258,
+            1.118
+          ]
+        },
+        {
+          "shot": 2,
+          "hitter": "B",
+          "t": 1.9,
+          "speed": 4.27,
+          "zone": "deep_center",
+          "xyz": [
+            1.875,
+            0.819,
+            1.083
+          ]
+        },
+        {
+          "shot": 3,
+          "hitter": "A",
+          "t": 2.55,
+          "speed": 4.47,
+          "zone": "front_drop_right",
+          "xyz": [
+            1.01,
+            -0.028,
+            1.132
+          ]
+        }
+      ]
+    },
+    {
+      "lane": 0,
+      "shots": 3,
+      "winner": "B",
+      "end_reason": "net_fault",
+      "clean_inbounds_finish": false,
+      "fall": false,
+      "npz": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/raw_captures/dualdog_l4_lane00_3shots.npz",
+      "n_frames": 307,
+      "duration_s": 3.06,
+      "final_ball_xy": [
+        1.497,
+        -0.01
+      ],
+      "hit_events": [
+        {
+          "shot": 1,
+          "hitter": "A",
+          "t": 1.1,
+          "speed": 6.86,
+          "zone": "deep_center",
+          "xyz": [
+            0.262,
+            0.242,
+            1.087
+          ]
+        },
+        {
+          "shot": 2,
+          "hitter": "B",
+          "t": 2.03,
+          "speed": 5.79,
+          "zone": "deep_center",
+          "xyz": [
+            2.812,
+            0.154,
+            1.002
+          ]
+        },
+        {
+          "shot": 3,
+          "hitter": "A",
+          "t": 2.94,
+          "speed": 5.46,
+          "zone": "deep_center",
+          "xyz": [
+            1.209,
+            -0.081,
+            1.002
+          ]
+        }
+      ]
+    },
+    {
+      "lane": 1,
+      "shots": 3,
+      "winner": "B",
+      "end_reason": "net_fault",
+      "clean_inbounds_finish": false,
+      "fall": false,
+      "npz": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/raw_captures/dualdog_l4_lane01_3shots.npz",
+      "n_frames": 302,
+      "duration_s": 3.01,
+      "final_ball_xy": [
+        1.483,
+        -0.605
+      ],
+      "hit_events": [
+        {
+          "shot": 1,
+          "hitter": "A",
+          "t": 1.08,
+          "speed": 5.81,
+          "zone": "deep_center",
+          "xyz": [
+            0.305,
+            -0.572,
+            1.03
+          ]
+        },
+        {
+          "shot": 2,
+          "hitter": "B",
+          "t": 1.91,
+          "speed": 5.03,
+          "zone": "deep_center",
+          "xyz": [
+            2.146,
+            -0.976,
+            1.111
+          ]
+        },
+        {
+          "shot": 3,
+          "hitter": "A",
+          "t": 2.62,
+          "speed": 4.55,
+          "zone": "sharp_diag_right",
+          "xyz": [
+            0.488,
+            -0.461,
+            1.066
+          ]
+        }
+      ]
+    },
+    {
+      "lane": 7,
+      "shots": 3,
+      "winner": "B",
+      "end_reason": "net_fault",
+      "clean_inbounds_finish": false,
+      "fall": false,
+      "npz": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/raw_captures/dualdog_l4_lane07_3shots.npz",
+      "n_frames": 304,
+      "duration_s": 3.03,
+      "final_ball_xy": [
+        1.494,
+        -0.16
+      ],
+      "hit_events": [
+        {
+          "shot": 1,
+          "hitter": "A",
+          "t": 1.13,
+          "speed": 6.48,
+          "zone": "deep_center",
+          "xyz": [
+            0.174,
+            0.491,
+            1.053
+          ]
+        },
+        {
+          "shot": 2,
+          "hitter": "B",
+          "t": 1.97,
+          "speed": 6.18,
+          "zone": "deep_center",
+          "xyz": [
+            2.578,
+            0.503,
+            1.044
+          ]
+        },
+        {
+          "shot": 3,
+          "hitter": "A",
+          "t": 2.74,
+          "speed": 5.15,
+          "zone": "sharp_diag_left",
+          "xyz": [
+            0.5,
+            -0.515,
+            1.047
+          ]
+        }
+      ]
+    }
+  ]
+}

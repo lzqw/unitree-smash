@@ -1,0 +1,655 @@
+{
+  "schema": "eth-normal-hit-l41-config-diff-v1",
+  "reference": "r7_live_pt",
+  "sources": {
+    "r7_live_pt": "runs/champion_physx_real_L41/champion_physx_real_L41.pt['config'] (REFERENCE)",
+    "r7_resolved_config": "runs/champion_physx_real_L41/stage_r7/resolved_config.json",
+    "npz_artifact_fields": "runs/champion_physx_real_L41/policy_numpy_champion_physx_real_L41.npz",
+    "legacy_npz_runtime_preset": "deployment_adapter.py:598 -> build_preset_config('go2_mocap_ppo_wm')",
+    "az_esmsg_config": "runs/champion_physx_real_L41/embodied_alphazero/embodied_alphazero_champion.pt['esmsg_config']",
+    "router_az_effective": "embodied_alphazero/esmsg.py:128-160,481-492 & models_and_mcts.py:213-225",
+    "router_height_fsm": "deployment_adapter.py:189-191 (HeightFSMRouter defaults)",
+    "solver_effective_clamp": "shuttle_perception.py:498-522 (solve_ballistic_return_command)"
+  },
+  "pt_vs_resolved_config_full_diff_count": 0,
+  "pt_vs_resolved_config_full_diffs": [],
+  "total_items_audited": 21,
+  "diff_items_count": 13,
+  "diff_keys": [
+    "shuttle_physics_mode",
+    "aero_length_m",
+    "drag_k_per_m",
+    "physics_dt_s",
+    "swing_speed_range_mps",
+    "normal_elev_deg_range",
+    "workspace_target_x_range_m",
+    "workspace_target_y_abs_max_m",
+    "workspace_target_z_range_m",
+    "court_home_xy_m",
+    "tactical_zones_centers_xy_m",
+    "front_drop_zone_prob",
+    "arm_current_limit_a_and_use_np3o"
+  ],
+  "items": [
+    {
+      "key": "shuttle_physics_mode",
+      "category": "aerodynamics",
+      "reference_r7_live_pt": "eth_real",
+      "values_by_source": {
+        "r7_live_pt": "eth_real",
+        "r7_resolved_config": "eth_real",
+        "npz_artifact_fields": "MISSING_IN_LEGACY_NPZ",
+        "legacy_npz_runtime_preset": "quadsmash_v2",
+        "az_esmsg_config": "eth_real",
+        "router_az_effective": "eth_real"
+      },
+      "status": "DIFF_LEGACY_NPZ_PRESET",
+      "severity": "CRITICAL",
+      "note": "Legacy EthNormalHitDeploymentRuntime (deployment_adapter.py:598) silently falls back to 'quadsmash_v2' when loading .npz because legacy NPZ lacks shuttle_physics_mode."
+    },
+    {
+      "key": "aero_length_m",
+      "category": "aerodynamics",
+      "reference_r7_live_pt": 4.1,
+      "values_by_source": {
+        "r7_live_pt": [
+          4.1,
+          4.1
+        ],
+        "r7_resolved_config": [
+          4.1,
+          4.1
+        ],
+        "legacy_npz_runtime_preset": {
+          "eth_aero_length_range_m_unused_under_quadsmash_v2": [
+            3.7,
+            4.5
+          ],
+          "effective_aero_length_m": null
+        },
+        "az_esmsg_config": 4.1
+      },
+      "status": "DIFF_LEGACY_NPZ_PRESET",
+      "severity": "CRITICAL",
+      "note": "R7 LIVE & AZ both pin L=4.1 m; legacy preset uses quadsmash_v2 (L not used, range [3.7, 4.5])."
+    },
+    {
+      "key": "drag_k_per_m",
+      "category": "aerodynamics",
+      "reference_r7_live_pt": 0.24390243902439027,
+      "values_by_source": {
+        "r7_live_pt": 0.24390243902439027,
+        "r7_resolved_config": 0.24390243902439027,
+        "legacy_npz_runtime_preset": 0.025442307692307695,
+        "az_esmsg_config": 0.24390243902439027,
+        "solver_default_arg": 0.025442307692307695
+      },
+      "status": "DIFF_LEGACY_NPZ_PRESET",
+      "severity": "CRITICAL",
+      "note": "R7 & AZ use k=1/4.1=0.243902439/m (~9.59x drag); legacy preset & solver default use 0.0254423/m."
+    },
+    {
+      "key": "shuttle_restitution",
+      "category": "collision",
+      "reference_r7_live_pt": 0.584,
+      "values_by_source": {
+        "r7_live_pt": 0.584,
+        "r7_resolved_config": 0.584,
+        "legacy_npz_runtime_preset": 0.584,
+        "az_esmsg_config": 0.584
+      },
+      "status": "MATCH",
+      "severity": "INFO",
+      "note": "All sources agree on e=0.584."
+    },
+    {
+      "key": "shuttle_tangential_retention",
+      "category": "collision",
+      "reference_r7_live_pt": 0.73,
+      "values_by_source": {
+        "r7_live_pt": 0.73,
+        "r7_resolved_config": 0.73,
+        "legacy_npz_runtime_preset": 0.73,
+        "az_esmsg_config": 0.73
+      },
+      "status": "MATCH",
+      "severity": "INFO",
+      "note": "All sources agree on tangential retention alpha_t=0.730."
+    },
+    {
+      "key": "control_dt_s_and_hz",
+      "category": "control",
+      "reference_r7_live_pt": {
+        "control_dt_s": 0.01,
+        "control_hz": 100.0
+      },
+      "values_by_source": {
+        "r7_live_pt": {
+          "control_dt_s": 0.01,
+          "control_hz": 100.0
+        },
+        "r7_resolved_config": {
+          "control_dt_s": 0.01,
+          "control_hz": 100.0
+        },
+        "npz_artifact_fields": {
+          "control_dt_s": 0.01,
+          "control_hz": 100.0
+        },
+        "legacy_npz_runtime_preset": {
+          "control_dt_s": 0.01,
+          "control_hz": 100.0
+        },
+        "az_esmsg_config": "NOT_STORED_IN_ESMSG_CONFIG (100 Hz executor / 10 Hz MCTS by architecture)"
+      },
+      "status": "MATCH",
+      "severity": "INFO",
+      "note": "All sources agree on 100 Hz (control_dt_s=0.01 s) low-level execution."
+    },
+    {
+      "key": "physics_dt_s",
+      "category": "control",
+      "reference_r7_live_pt": 0.001,
+      "values_by_source": {
+        "r7_live_pt": 0.001,
+        "r7_resolved_config": 0.001,
+        "legacy_npz_runtime_preset": 0.002
+      },
+      "status": "DIFF_LEGACY_NPZ_PRESET",
+      "severity": "MEDIUM",
+      "note": "R7 LIVE trained at 1 kHz (0.001 s); legacy preset defaults to 500 Hz (0.002 s)."
+    },
+    {
+      "key": "action_scales_and_clip_rad",
+      "category": "action",
+      "reference_r7_live_pt": {
+        "leg_action_scale_rad": 0.75,
+        "arm_action_scale_rad": 2.65,
+        "action_clip": 1.0
+      },
+      "values_by_source": {
+        "r7_live_pt": {
+          "leg": 0.75,
+          "arm": 2.65,
+          "clip": 1.0
+        },
+        "r7_resolved_config": {
+          "leg": 0.75,
+          "arm": 2.65,
+          "clip": 1.0
+        },
+        "npz_artifact_fields": {
+          "leg": 0.75,
+          "arm": 2.65,
+          "clip": 1.0
+        },
+        "legacy_npz_runtime_preset": {
+          "leg": 0.75,
+          "arm": 2.65,
+          "clip": 1.0
+        }
+      },
+      "status": "MATCH",
+      "severity": "INFO",
+      "note": "All sources agree on leg=0.75 rad, arm=2.65 rad, action_clip=1.0."
+    },
+    {
+      "key": "swing_speed_range_mps",
+      "category": "command_bounds",
+      "reference_r7_live_pt": [
+        -1.2,
+        3.8
+      ],
+      "values_by_source": {
+        "r7_live_pt_config": [
+          -1.2,
+          3.8
+        ],
+        "r7_resolved_config": [
+          -1.2,
+          3.8
+        ],
+        "legacy_npz_runtime_preset": [
+          -1.2,
+          6.2
+        ],
+        "router_az_passed_arg": [
+          -0.8,
+          4.35
+        ],
+        "solver_effective_clamp_given_r7_config": {
+          "front_drop": [
+            -1.2,
+            3.8
+          ],
+          "deep": [
+            -1.2,
+            3.8
+          ]
+        },
+        "solver_effective_clamp_given_router_arg": {
+          "front_drop": [
+            -1.2,
+            4.35
+          ],
+          "deep": [
+            -0.8,
+            4.35
+          ]
+        },
+        "solver_effective_clamp_given_legacy_preset": {
+          "front_drop": [
+            -1.2,
+            6.2
+          ],
+          "deep": [
+            -1.2,
+            6.2
+          ]
+        }
+      },
+      "status": "DIFF_ROUTER_AND_LEGACY",
+      "severity": "HIGH",
+      "note": "Explicit 3-way distinction: (1) R7 config is [-1.2, 3.8] m/s -> solver effective clamp is [-1.2, 3.8] for both drop & deep; (2) AZ router (esmsg.py:481, models_and_mcts.py:213) passes (-0.8, 4.35), exceeding R7 upper bound by +0.55 m/s -> solver effective clamp widens drop lower bound to [-1.2, 4.35] and keeps deep at [-0.8, 4.35]; (3) legacy preset uses [-1.2, 6.2] m/s."
+    },
+    {
+      "key": "normal_elev_deg_range",
+      "category": "command_bounds",
+      "reference_r7_live_pt": [
+        10.0,
+        66.0
+      ],
+      "values_by_source": {
+        "r7_live_pt_config": [
+          10.0,
+          66.0
+        ],
+        "r7_resolved_config": [
+          10.0,
+          66.0
+        ],
+        "legacy_npz_runtime_preset": [
+          6.0,
+          62.0
+        ],
+        "router_az_passed_arg": "NOT_PASSED (uses solver default [6.0, 62.0])",
+        "solver_effective_clamp_given_r7_config": [
+          6.0,
+          66.0
+        ],
+        "solver_effective_clamp_given_router_arg": [
+          6.0,
+          62.0
+        ]
+      },
+      "status": "DIFF_ROUTER_SOLVER_AND_LEGACY",
+      "severity": "MEDIUM",
+      "note": "R7 config is [10.0, 66.0] deg, but solver (shuttle_perception.py:500) applies min(lo, 6.0) -> effective clamp [6.0, 66.0] deg under R7; router omits elev_deg_bounds so solver defaults to [6.0, 62.0] deg (truncating 62..66 deg high-loft clears)."
+    },
+    {
+      "key": "normal_yaw_deg_range",
+      "category": "command_bounds",
+      "reference_r7_live_pt": [
+        -42.0,
+        42.0
+      ],
+      "values_by_source": {
+        "r7_live_pt_config": [
+          -42.0,
+          42.0
+        ],
+        "r7_resolved_config": [
+          -42.0,
+          42.0
+        ],
+        "legacy_npz_runtime_preset": [
+          -42.0,
+          42.0
+        ],
+        "solver_effective_clamp_given_r7_config": [
+          -42.0,
+          42.0
+        ],
+        "solver_effective_clamp_given_router_arg": [
+          -42.0,
+          42.0
+        ]
+      },
+      "status": "MATCH",
+      "severity": "INFO",
+      "note": "All sources agree on [-42.0, 42.0] deg."
+    },
+    {
+      "key": "workspace_target_x_range_m",
+      "category": "workspace",
+      "reference_r7_live_pt": [
+        -0.18,
+        1.08
+      ],
+      "values_by_source": {
+        "r7_live_pt": [
+          -0.18,
+          1.08
+        ],
+        "r7_resolved_config": [
+          -0.18,
+          1.08
+        ],
+        "legacy_npz_runtime_preset": [
+          -2.1,
+          1.0
+        ],
+        "router_az_effective": [
+          -0.2,
+          1.08
+        ],
+        "router_height_fsm": [
+          -2.4,
+          1.15
+        ]
+      },
+      "status": "DIFF_ROUTER_AND_LEGACY",
+      "severity": "MEDIUM",
+      "note": "R7 LIVE is [-0.18, 1.08] m; AZ ActionCatalog is slightly wider at [-0.20, 1.08] m (+2 cm back); legacy preset [-2.10, 1.00] m & HeightFSMRouter [-2.40, 1.15] m are low-drag envelopes."
+    },
+    {
+      "key": "workspace_target_y_abs_max_m",
+      "category": "workspace",
+      "reference_r7_live_pt": 1.45,
+      "values_by_source": {
+        "r7_live_pt": [
+          -1.45,
+          1.45
+        ],
+        "r7_resolved_config": [
+          -1.45,
+          1.45
+        ],
+        "legacy_npz_runtime_preset": [
+          -1.85,
+          1.85
+        ],
+        "router_az_effective": 1.5,
+        "router_height_fsm": 2.15
+      },
+      "status": "DIFF_ROUTER_AND_LEGACY",
+      "severity": "MEDIUM",
+      "note": "R7 LIVE is |y|<=1.45 m; AZ ActionCatalog allows |y|<=1.50 m (+5 cm); legacy preset 1.85 m, HeightFSM 2.15 m."
+    },
+    {
+      "key": "workspace_target_z_range_m",
+      "category": "workspace",
+      "reference_r7_live_pt": [
+        0.78,
+        1.34
+      ],
+      "values_by_source": {
+        "r7_live_pt": [
+          0.78,
+          1.34
+        ],
+        "r7_resolved_config": [
+          0.78,
+          1.34
+        ],
+        "legacy_npz_runtime_preset": [
+          0.78,
+          1.48
+        ],
+        "router_az_effective": [
+          0.78,
+          1.35
+        ],
+        "router_height_fsm": [
+          0.7,
+          1.48
+        ]
+      },
+      "status": "DIFF_ROUTER_AND_LEGACY",
+      "severity": "MEDIUM",
+      "note": "R7 LIVE is [0.78, 1.34] m (core [0.78, 1.24], overlap [1.24, 1.34]); AZ ActionCatalog [0.78, 1.35] m (+1 cm); legacy [0.78, 1.48] m."
+    },
+    {
+      "key": "court_home_xy_m",
+      "category": "court",
+      "reference_r7_live_pt": [
+        0.42,
+        0.0
+      ],
+      "values_by_source": {
+        "r7_live_pt": [
+          0.42,
+          0.0
+        ],
+        "r7_resolved_config": [
+          0.42,
+          0.0
+        ],
+        "legacy_npz_runtime_preset": [
+          -0.5,
+          0.0
+        ],
+        "router_az_effective_center_ready": [
+          0.42,
+          0.0
+        ]
+      },
+      "status": "DIFF_LEGACY_NPZ_PRESET",
+      "severity": "HIGH",
+      "note": "R7 LIVE & AZ ActionCatalog match at [0.42, 0.0] m; legacy preset uses [-0.50, 0.0] m (92 cm too far back for L=4.1 m!)."
+    },
+    {
+      "key": "net_geometry_m",
+      "category": "court",
+      "reference_r7_live_pt": {
+        "net_plane_x_m": 1.5,
+        "net_center_top_m": 1.524
+      },
+      "values_by_source": {
+        "r7_live_pt": {
+          "x": 1.5,
+          "top_z": 1.524
+        },
+        "r7_resolved_config": {
+          "x": 1.5,
+          "top_z": 1.524
+        },
+        "legacy_npz_runtime_preset": {
+          "x": 1.5,
+          "top_z": 1.524
+        },
+        "az_esmsg_config": {
+          "x": 1.5,
+          "top_z": 1.524
+        }
+      },
+      "status": "MATCH",
+      "severity": "INFO",
+      "note": "All sources agree on net_x=1.50 m and net_top_z=1.524 m."
+    },
+    {
+      "key": "tactical_zones_centers_xy_m",
+      "category": "tactical",
+      "reference_r7_live_pt": {
+        "0": [
+          3.4,
+          1.18
+        ],
+        "1": [
+          3.5,
+          0.0
+        ],
+        "2": [
+          3.4,
+          -1.18
+        ],
+        "3": [
+          2.28,
+          0.0
+        ]
+      },
+      "values_by_source": {
+        "r7_live_pt_eth_real": {
+          "0": [
+            3.4,
+            1.18
+          ],
+          "1": [
+            3.5,
+            0.0
+          ],
+          "2": [
+            3.4,
+            -1.18
+          ],
+          "3": [
+            2.28,
+            0.0
+          ]
+        },
+        "legacy_npz_runtime_preset_quadsmash_v2": {
+          "0": [
+            5.2,
+            1.22
+          ],
+          "1": [
+            5.3,
+            0.0
+          ],
+          "2": [
+            5.2,
+            -1.22
+          ],
+          "3": [
+            2.88,
+            0.0
+          ]
+        },
+        "router_az_effective": {
+          "0": [
+            3.4,
+            1.18
+          ],
+          "1": [
+            3.5,
+            0.0
+          ],
+          "2": [
+            3.4,
+            -1.18
+          ],
+          "3": [
+            2.28,
+            0.0
+          ]
+        }
+      },
+      "status": "DIFF_LEGACY_NPZ_PRESET",
+      "severity": "HIGH",
+      "note": "R7 & AZ use ETH real tactical centers (x=2.28..3.50 m); legacy preset maps to low-drag centers (x=2.88..5.30 m)."
+    },
+    {
+      "key": "front_drop_zone_prob",
+      "category": "tactical",
+      "reference_r7_live_pt": 0.34,
+      "values_by_source": {
+        "r7_live_pt": 0.34,
+        "r7_resolved_config": 0.34,
+        "legacy_npz_runtime_preset": 0.12
+      },
+      "status": "DIFF_LEGACY_NPZ_PRESET",
+      "severity": "LOW",
+      "note": "R7 LIVE uses 0.34; legacy preset uses 0.12."
+    },
+    {
+      "key": "arm_current_limit_a_and_use_np3o",
+      "category": "hardware_constraints",
+      "reference_r7_live_pt": {
+        "arm_current_limit_a": 25.0,
+        "use_np3o": false
+      },
+      "values_by_source": {
+        "r7_live_pt": {
+          "arm_current_limit_a": 25.0,
+          "use_np3o": false
+        },
+        "r7_resolved_config": {
+          "arm_current_limit_a": 25.0,
+          "use_np3o": false
+        },
+        "legacy_npz_runtime_preset": {
+          "arm_current_limit_a": 25.0,
+          "use_np3o": true
+        }
+      },
+      "status": "REPRO_25A_UNCONSTRAINED_NOT_8_5A",
+      "severity": "HIGH",
+      "note": "R7 LIVE reproduction config has arm_current_limit_a=25.0 A and use_np3o=False (legacy preset has use_np3o=True, 25.0 A). Preserved verbatim; explicitly NOT claiming 8.5 A hardware current limit is satisfied."
+    },
+    {
+      "key": "bms_and_net_guardrails",
+      "category": "hardware_constraints",
+      "reference_r7_live_pt": {
+        "bms_sum12_tau_limit_nm": 225.0,
+        "bms_max_burst_s": 0.03,
+        "net_safety_margin_m": 0.42
+      },
+      "values_by_source": {
+        "r7_live_pt": {
+          "bms_sum12_tau_limit_nm": 225.0,
+          "bms_max_burst_s": 0.03,
+          "net_safety_margin_m": 0.42
+        },
+        "r7_resolved_config": {
+          "bms_sum12_tau_limit_nm": 225.0,
+          "bms_max_burst_s": 0.03,
+          "net_safety_margin_m": 0.42
+        },
+        "legacy_npz_runtime_preset": {
+          "bms_sum12_tau_limit_nm": 225.0,
+          "bms_max_burst_s": 0.03,
+          "net_safety_margin_m": 0.42
+        },
+        "router_az_effective": {
+          "x_safe_net_m": 1.08
+        }
+      },
+      "status": "MATCH",
+      "severity": "INFO",
+      "note": "BMS 225.0 Nm (<=30 ms burst) and net safety margin 0.42 m (x_safe=1.08 m) match across R7/resolved/legacy/AZ."
+    },
+    {
+      "key": "pd_gains_go2_and_piper",
+      "category": "actuator",
+      "reference_r7_live_pt": {
+        "go2_kp": 38.0,
+        "go2_kd": 1.25,
+        "piper_kp": 80.0,
+        "piper_kd": 4.0
+      },
+      "values_by_source": {
+        "r7_live_pt": {
+          "go2_kp": 38.0,
+          "go2_kd": 1.25,
+          "piper_kp": 80.0,
+          "piper_kd": 4.0
+        },
+        "r7_resolved_config": {
+          "go2_kp": 38.0,
+          "go2_kd": 1.25,
+          "piper_kp": 80.0,
+          "piper_kd": 4.0
+        },
+        "legacy_npz_runtime_preset": {
+          "go2_kp": 38.0,
+          "go2_kd": 1.25,
+          "piper_kp": 80.0,
+          "piper_kd": 4.0
+        }
+      },
+      "status": "MATCH",
+      "severity": "INFO",
+      "note": "PD gains match across R7 LIVE, resolved_config, and current config.py preset."
+    }
+  ]
+}

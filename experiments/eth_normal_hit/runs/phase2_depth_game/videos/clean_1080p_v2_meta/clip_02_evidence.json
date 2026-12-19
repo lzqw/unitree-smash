@@ -1,0 +1,97 @@
+{
+  "clip_id": "clip_02_ground_normal_hit",
+  "simulation_only": true,
+  "pure_visuals_no_text_no_hud": true,
+  "source_capture_json": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/raw_captures/capture_handover16khz.json",
+  "trajectory_npz": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/raw_captures/handover16khz_N_to_J_lane07.npz",
+  "time_window_s": [
+    0.0,
+    2.53
+  ],
+  "rendered_frames_50fps": 155,
+  "rendered_duration_s": 3.1,
+  "verified_shot0": {
+    "lane": 7,
+    "shot": 0,
+    "handover": "N->J",
+    "prev_skill": 0,
+    "skill": 1,
+    "hit": true,
+    "legal": true,
+    "fall": false,
+    "landing_recovered": true,
+    "land_xy": [
+      2.759,
+      0.356
+    ],
+    "tilt_deg": 1.71
+  },
+  "events": [
+    {
+      "type": "spawn",
+      "shot": 0,
+      "t": 0.0,
+      "skill": 1,
+      "p0": [
+        3.511,
+        0.194,
+        1.245
+      ],
+      "tgt": [
+        0.372,
+        0.469,
+        1.182
+      ]
+    },
+    {
+      "type": "hit",
+      "shot": 0,
+      "t": 1.17,
+      "skill": 1,
+      "ball_xyz": [
+        0.356,
+        0.471,
+        1.109
+      ],
+      "ball_speed": 5.5,
+      "base_z": 0.344
+    },
+    {
+      "type": "net_cross",
+      "shot": 0,
+      "t": 1.56,
+      "net_z_m": 1.79
+    },
+    {
+      "type": "landing",
+      "shot": 0,
+      "t": 2.18,
+      "land_xy": [
+        2.759,
+        0.356
+      ],
+      "legal": true
+    }
+  ],
+  "electrical_safety": {
+    "nh_1khz_max_post_arm_a": 7.434,
+    "nh_1khz_max_post_leg_a": 36.848,
+    "nh_1khz_arm_gt8p5_ms": 0.0,
+    "nh_1khz_leg_gt42_ms": 0.0,
+    "max_sum12_nm_all": 169.66
+  },
+  "screenshots": [
+    {
+      "clip": 2,
+      "label": "hit",
+      "sim_t_s": 1.18,
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/clean_1080p_v2_meta/clip_02_hit.png"
+    },
+    {
+      "clip": 2,
+      "label": "landing",
+      "sim_t_s": 2.19,
+      "path": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/phase2_depth_game/videos/clean_1080p_v2_meta/clip_02_landing.png"
+    }
+  ]
+}

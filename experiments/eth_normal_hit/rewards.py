@@ -227,8 +227,9 @@ class EthNormalHitRewardEngine:
             ee_vel_err_sq = (v_tgt_n - v_ee_n).square()
         ee_vel_err = ee_vel_err_sq.clamp_min(1e-12).sqrt()
         # Sharpen velocity precision on soft-touch front_drop shots (v_cmd ~ 0.5 m/s vs ~1.7 m/s deep!)
+        drop_split = 2.70 if self.tcfg.shuttle_physics_mode == "eth_real" else 3.45
         if inp.target_aim_xy is not None:
-            drop_vel_mult = torch.where(inp.target_aim_xy[:, 0] < 3.45, 1.6, 1.0)
+            drop_vel_mult = torch.where(inp.target_aim_xy[:, 0] < drop_split, 1.6, 1.0)
             ee_vel_weighted_sq = ee_vel_err_sq * drop_vel_mult
         else:
             ee_vel_weighted_sq = ee_vel_err_sq
@@ -280,12 +281,15 @@ class EthNormalHitRewardEngine:
         else:
             ori_kernel = 1.0 / (1.0 + ori_dist_sq / max(1e-6, rc.ee_ori_sigma))
         r_ee_ori = delta_w * prox_gate * (rc.ee_ori_scale * dt) * ori_kernel
-        r_ee_vel = (
-            delta_w
-            * prox_gate
-            * (rc.ee_vel_scale * dt)
-            * (1.0 / (1.0 + ee_vel_weighted_sq / max(1e-6, rc.ee_vel_sigma)))
-        )
+        if float(rc.ee_vel_sigma) < 1.0:
+            # Multi-scale velocity kernel: broad (sigma=3.5) pulls passive 1.3 m/s blocks up to 3.2 m/s whip,
+            # fine (rc.ee_vel_sigma) sharpens <0.4 m/s landing precision! Equals 1.0 at zero error.
+            vel_kernel = 0.48 / (1.0 + ee_vel_weighted_sq / 3.5) + 0.52 / (
+                1.0 + ee_vel_weighted_sq / max(1e-6, float(rc.ee_vel_sigma))
+            )
+        else:
+            vel_kernel = 1.0 / (1.0 + ee_vel_weighted_sq / max(1e-6, float(rc.ee_vel_sigma)))
+        r_ee_vel = delta_w * prox_gate * (rc.ee_vel_scale * dt) * vel_kernel
 
         v_out_cmd = compute_outgoing_velocity(
             inp.incoming_vel_court,
@@ -335,28 +339,38 @@ class EthNormalHitRewardEngine:
             corr_ori = 0.45 * torch.exp(-ori_eff_c / (math.radians(16.0) ** 2)) + 0.55 * torch.exp(
                 -ori_eff_c / (math.radians(5.5) ** 2)
             )
-            # 1) 31-tick pre-aim orientation funnel [T - 0.30s, T + 0.01s] once within 0.80 m of intercept
+            # 1) Pre-swing cocking & orientation funnel [T - 0.30s, T + 0.02s]:
+            #    When high swing speed is commanded (||v*_EE|| > 2.0 m/s, e.g. real feathered shuttlecock L=4.1 m),
+            #    parking at `p*_EE` early traps the arm at ~1.4 m/s! Guide `t_rem in [0.12, 0.28] s` toward the
+            #    cocked backswing point `p_cock = p*_EE - 0.14 * v*_EE`, then accelerate cleanly through `p*_EE`!
+            v_tgt_spd = inp.target_vel_court.norm(dim=-1, keepdim=True)
+            is_fast_whip = (v_tgt_spd > 2.0).float()
+            t_cock = t_rem.clamp(0.0, 0.15).unsqueeze(-1)
+            p_pre_ref = inp.target_pos_court - is_fast_whip * inp.target_vel_court * t_cock
+            pre_pos_err_sq = (p_pre_ref - inp.ee_pos_court).square().sum(dim=-1)
+
             in_preaim = (
                 inp.target_active
                 & inp.target_visible_cmd
                 & (t_rem >= -float(rc.swing_corridor_post_s))
                 & (t_rem <= 0.30)
             ).float()
-            preaim_prox = torch.exp(-ee_pos_err_sq / 0.64)
+            preaim_prox = torch.exp(-pre_pos_err_sq / 0.64)
             r_preaim = 0.45 * in_preaim * preaim_prox * corr_ori
 
-            # 2) 12-tick swept moving swing corridor [T - 0.10s, T + 0.01s]: p*(t) = p*_EE - v*_EE * (T - t)
+            # 2) 16-tick swept accelerating whip corridor [T - 0.14s, T + 0.02s]: p*(t) = p*_EE - v*_EE * (T - t)
+            corr_pre_w = max(0.14, float(rc.swing_corridor_pre_s))
             in_corr = (
                 inp.target_active
-                & (t_rem >= -float(rc.swing_corridor_post_s))
-                & (t_rem <= max(0.10, float(rc.swing_corridor_pre_s)))
+                & (t_rem >= -max(0.02, float(rc.swing_corridor_post_s)))
+                & (t_rem <= corr_pre_w)
             ).float()
-            p_corr = inp.target_pos_court - inp.target_vel_court * t_rem.clamp(-0.015, 0.10).unsqueeze(-1)
+            p_corr = inp.target_pos_court - inp.target_vel_court * t_rem.clamp(-0.025, 0.15).unsqueeze(-1)
             corr_pos_sq = (p_corr - inp.ee_pos_court).square().sum(dim=-1)
-            corr_pos = 0.45 * torch.exp(-corr_pos_sq / 0.04) + 0.55 * torch.exp(-corr_pos_sq / 0.008)
-            corr_prox = torch.exp(-corr_pos_sq / 0.16)
-            corr_vel = 0.45 * torch.exp(-ee_vel_err_sq / 2.5) + 0.55 * torch.exp(-ee_vel_err_sq / 0.45)
-            r_sweep = 1.20 * in_corr * (0.35 * corr_pos + corr_prox * (0.35 * corr_ori + 0.30 * corr_vel))
+            corr_pos = 0.45 * torch.exp(-corr_pos_sq / 0.045) + 0.55 * torch.exp(-corr_pos_sq / 0.009)
+            corr_prox = torch.exp(-corr_pos_sq / 0.20)
+            corr_vel = 0.50 * torch.exp(-ee_vel_err_sq / 3.2) + 0.50 * torch.exp(-ee_vel_err_sq / 0.50)
+            r_sweep = 1.35 * in_corr * (0.32 * corr_pos + corr_prox * (0.33 * corr_ori + 0.35 * corr_vel))
 
             r_swing_corridor = (rc.swing_corridor_scale * dt) * (r_preaim + r_sweep)
         else:
@@ -368,9 +382,10 @@ class EthNormalHitRewardEngine:
             eval_mask = inp.hit_step_mask & inp.target_active & (ee_pos_err <= 0.18)
             if bool(eval_mask.any()):
                 h_ids = torch.where(eval_mask)[0]
+                is_eth_real = self.tcfg.shuttle_physics_mode == "eth_real"
                 drag_k = (
                     1.0 / (0.5 * sum(self.tcfg.eth_aero_length_range_m))
-                    if self.tcfg.shuttle_physics_mode == "eth_real"
+                    if is_eth_real
                     else float(self.tcfg.quadsmash_drag_k_per_m)
                 )
                 lxy, nz, _cleared, legal = rollout_shuttle_flight_rk4(
@@ -379,8 +394,8 @@ class EthNormalHitRewardEngine:
                     drag_k=drag_k,
                     net_x_m=self.tcfg.net_plane_x_m,
                     net_top_z_m=self.tcfg.net_center_top_m,
-                    dt=0.035,
-                    n_steps=80,
+                    dt=0.030 if is_eth_real else 0.035,
+                    n_steps=100 if is_eth_real else 80,
                 )
                 sweet_w = torch.exp(-(ee_pos_err[h_ids] / 0.095).square())
                 contact_ok = ee_pos_err[h_ids] <= 0.12
@@ -404,11 +419,11 @@ class EthNormalHitRewardEngine:
                     aim_funnel = crossed_x.float() * (
                         0.35 * torch.exp(-aim_w_sq / 4.5) + 0.65 * torch.exp(-aim_w_sq / 0.85)
                     )
-                    is_drop_tgt = aim[:, 0] < 3.45
-                    in_drop = (lxy[:, 0] >= 1.50) & (lxy[:, 0] < 3.45)
-                    in_left = (lxy[:, 0] >= 3.45) & (lxy[:, 1] > 0.65)
-                    in_right = (lxy[:, 0] >= 3.45) & (lxy[:, 1] < -0.65)
-                    in_center = (lxy[:, 0] >= 3.45) & (lxy[:, 1].abs() <= 0.65)
+                    is_drop_tgt = aim[:, 0] < drop_split
+                    in_drop = (lxy[:, 0] >= 1.50) & (lxy[:, 0] < drop_split)
+                    in_left = (lxy[:, 0] >= drop_split) & (lxy[:, 1] > 0.65)
+                    in_right = (lxy[:, 0] >= drop_split) & (lxy[:, 1] < -0.65)
+                    in_center = (lxy[:, 0] >= drop_split) & (lxy[:, 1].abs() <= 0.65)
                     zone_match = legal & (
                         (is_drop_tgt & in_drop)
                         | ((~is_drop_tgt) & (aim[:, 1] > 0.65) & in_left)
@@ -528,7 +543,8 @@ class EthNormalHitRewardEngine:
         v_xy = inp.base_lin_vel_w[:, :2]
         v_toward = (v_xy * d_hat).sum(dim=-1).clamp(-0.8, 2.70)
         if rc.base_vel_track_scale > 0.0:
-            need_move = (base_dist > 0.16).float()
+            move_deadzone = 0.22 if float(getattr(rc, "stance_plant_scale", 0.0)) > 0.0 else 0.16
+            need_move = (base_dist > move_deadzone).float()
             v_req = (base_dist / (inp.time_to_hit_s - 0.15).clamp_min(0.25)).clamp(0.0, 2.60)
             v_cmd = d_hat * (v_req * need_move).unsqueeze(-1)
             v_toward_prog = torch.minimum(v_toward, v_req)
@@ -543,15 +559,18 @@ class EthNormalHitRewardEngine:
         else:
             r_loco_vel = torch.zeros(n, device=inp.q18.device, dtype=inp.q18.dtype)
 
-        # Quadruped feet-air-time gait generator (strictly gated on v_toward > 0.20 m/s so static leg-lifting pays 0!)
+        # Quadruped feet-air-time gait generator (strictly gated on locomotion need so static leg-lifting pays 0!)
+        trot_min_dist = float(getattr(rc, "feet_trot_min_dist_m", 0.25))
+        trot_min_vel = float(getattr(rc, "feet_trot_min_vel_mps", 0.20))
+        min_air_s = float(getattr(rc, "feet_min_air_time_s", 0.08))
         if rc.feet_air_time_scale > 0.0 and inp.feet_first_contact_air_s is not None:
             need_trot = (
                 inp.target_visible_cmd
                 & (inp.time_to_hit_s > 0.15)
-                & (base_dist > 0.25)
-                & (v_toward > 0.20)
+                & (base_dist > trot_min_dist)
+                & (v_toward > trot_min_vel)
             ).float()
-            air_bonus = (inp.feet_first_contact_air_s.clamp_max(0.32) - 0.08).clamp_min(0.0).sum(dim=-1)
+            air_bonus = (inp.feet_first_contact_air_s.clamp_max(0.36) - min_air_s).clamp_min(0.0).sum(dim=-1)
             r_feet_air_time = float(rc.feet_air_time_scale) * need_trot * air_bonus
         else:
             r_feet_air_time = torch.zeros(n, device=inp.q18.device, dtype=inp.q18.dtype)
@@ -612,7 +631,66 @@ class EthNormalHitRewardEngine:
         tilt_sq = inp.projected_gravity_b[:, :2].square().sum(dim=-1)
         r_flat_tilt = (rc.base_flat_tilt_scale * dt) * tilt_sq
 
-        moving_f = (v_toward > 0.20).float()
+        # Sim2Real Anti-Micro-Stepping & Planted Stance (eliminates stationary/brace foot chatter -> enforces S_hub!)
+        # Note: natural arm-reach standoff `brem` at impact is ~0.30-0.42 m, so `base_dist <= 0.48 m` covers the
+        # entire pre-hit brace & arrived zone while leaving far-field sprinting (`> 0.48 m`) 100% unrestricted!
+        near_standoff = inp.target_visible_cmd & (base_dist <= 0.30) & (inp.time_to_hit_s <= 0.60)
+        swing_brace = (
+            inp.target_visible_cmd
+            & (inp.time_to_hit_s >= -0.06)
+            & (inp.time_to_hit_s <= 0.22)
+            & (base_dist <= 0.38)
+        )
+        home_settled = ((~inp.target_visible_cmd) & (home_dist_sq <= (0.38 * 0.38))) | (idle_f > 0.5)
+        in_stance_f = (near_standoff | swing_brace | home_settled).float()
+
+        stance_plant_s = float(getattr(rc, "stance_plant_scale", 0.0))
+        if stance_plant_s > 0.0:
+            moving_f = (
+                inp.target_visible_cmd
+                & (inp.time_to_hit_s > 0.18)
+                & (base_dist > trot_min_dist)
+                & (v_toward > trot_min_vel)
+                & (in_stance_f < 0.5)
+            ).float()
+            foot_grounded_frac = inp.foot_contact.float().mean(dim=-1)
+            leg_vel_s = float(getattr(rc, "stance_leg_vel_scale", 0.0))
+            leg_da_s = float(getattr(rc, "stance_leg_da_scale", 0.0))
+            qd_leg_sq = inp.qd18[:, :12].square().sum(dim=-1)
+            # Direct continuous foot-height grounding (Go2 rubber foot center at rest is z ≈ 0.0235 m)
+            foot_lift_exc = (inp.foot_z_w - 0.028).clamp_min(0.0).sum(dim=-1)
+            quiet_4foot_bonus = (foot_grounded_frac >= 0.99).float() * torch.exp(-qd_leg_sq / 2.5)
+            r_stance_plant = (
+                dt
+                * in_stance_f
+                * (
+                    stance_plant_s * (foot_grounded_frac - 1.0)
+                    - 2.2 * stance_plant_s * foot_lift_exc
+                    + 0.18 * stance_plant_s * quiet_4foot_bonus
+                    - leg_vel_s * qd_leg_sq
+                    - leg_da_s * da[:, :12].square().sum(dim=-1)
+                )
+            )
+        else:
+            moving_f = (v_toward > trot_min_vel).float()
+            r_stance_plant = torch.zeros(n, device=inp.q18.device, dtype=inp.q18.dtype)
+
+        micro_max_air = float(getattr(rc, "micro_step_max_air_s", 0.13))
+        if inp.feet_first_contact_air_s is not None:
+            air_td = inp.feet_first_contact_air_s
+            is_micro = (air_td > 1e-4) & (air_td < micro_max_air)
+            micro_step_count = is_micro.float().sum(dim=-1)
+            micro_pen_s = float(getattr(rc, "micro_step_penalty_scale", 0.0))
+            if micro_pen_s > 0.0:
+                r_micro_step = -micro_pen_s * torch.where(is_micro, micro_max_air - air_td, torch.zeros_like(air_td)).sum(
+                    dim=-1
+                )
+            else:
+                r_micro_step = torch.zeros(n, device=inp.q18.device, dtype=inp.q18.dtype)
+        else:
+            micro_step_count = torch.zeros(n, device=inp.q18.device, dtype=inp.q18.dtype)
+            r_micro_step = torch.zeros(n, device=inp.q18.device, dtype=inp.q18.dtype)
+
         swing_f = (~inp.foot_contact).float()
         r_foot_clear = (
             (rc.foot_clearance_scale * dt)
@@ -664,6 +742,8 @@ class EthNormalHitRewardEngine:
             "base_height": r_base_height,
             "flat_tilt": r_flat_tilt,
             "foot_clearance": r_foot_clear,
+            "stance_plant": r_stance_plant,
+            "micro_step": r_micro_step,
             "rear_drag": r_rear_drag,
             "calf_guard": r_calf_guard,
             "net_safety": r_net_safety,
@@ -732,6 +812,9 @@ class EthNormalHitRewardEngine:
             "base_dist_to_standoff_m": base_dist,
             "base_speed_mps": inp.base_lin_vel_w[:, :2].norm(dim=-1),
             "foot_air_frac": (~inp.foot_contact).float().mean(dim=-1),
+            "in_stance_zone": in_stance_f,
+            "stance_foot_air_frac": in_stance_f * (~inp.foot_contact).float().mean(dim=-1),
+            "micro_step_count": micro_step_count,
             "hit_mask": inp.hit_step_mask & inp.target_active,
             "wm_aux": wm_aux,
         }

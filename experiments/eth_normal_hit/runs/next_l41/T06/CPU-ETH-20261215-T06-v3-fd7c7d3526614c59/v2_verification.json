@@ -1,0 +1,771 @@
+{
+  "alignment": {
+    "first_action": 5.960464477539063e-08,
+    "first_obs": 2.9802322387695312e-08,
+    "q18": 0.0,
+    "qd18": 0.0,
+    "root_state_w": 0.0,
+    "target_pos": 0.0,
+    "target_times_s": 0.0
+  },
+  "artifact_sha256": {
+    "causes.json": "2011aaf86cc0bb4663f7ec2ba5fda0b689a6ad1a3813d3bcd7af1e3713ab809d",
+    "event_prefixes.json": "5816878d0791c4b6a1c43e6fe347ec0bc46830413858aa8c629a1fb913e7f1bf",
+    "input_sha256.json": "393fef6ebdb51a0fc41404305e9fc30ca6a5275e9fdad7b9da461d9cc87df8df",
+    "offline.log": "0570b5f48aa00d450ab83184fe6dd10a9e2d8d844524b9abfbd790bef54a9def",
+    "offline_tests.json": "959d695ec07ddd1e7e1ce04443409bea3063c8505c551306a2c9e67df7047d6d",
+    "pairs.json": "6719636d6b879561e6436c437bc2f62daa90670325b688de2918de57a9f7eae4",
+    "result.json": "1da537eaad38f408bc3b5710c81f07b25bc258cf76a64eb1ec9e046968e5576c",
+    "run.log": "35b6a93983fc87a36367d417b5282bde0b6b14930bec4520a1877d4012b4fc0a",
+    "shots.jsonl": "a3e87f34d7bd19e6e0a702db41dfb5fbcb23d25ed5f36a536afbf1c568f9b4a1",
+    "source.sha256": "b18aabd46c41ae0294ce1552c208f4dbffdd9e626295b057e7e1553c2e2cd078",
+    "substeps.npz": "105461565f50b318b96032cab0bcadddc8853accd40e7d61befe74300a07238f",
+    "term_events.jsonl": "cf96cf60bf11d3250fafd489bc48d39570c2614a0872d4d95775d06790419567",
+    "ticks.jsonl": "377fedc2c5cf5eca4a48f98e77f022522782c9a7d12bf5d5b54588eefbba065a"
+  },
+  "audit": {
+    "baseline": {
+      "B32": 28.09128624443605,
+      "B64": 28.09128624443605,
+      "activations": 0,
+      "events": [],
+      "inclusive": 47,
+      "leg_abs": {
+        "by_substep": [
+          679,
+          550,
+          460,
+          416,
+          377,
+          344,
+          308,
+          285,
+          272,
+          258
+        ],
+        "longest_ms": 134,
+        "over_by_phase": {
+          "post_all_slots": 0,
+          "pre_hit": 1412,
+          "recovery": 398,
+          "reposition": 1917,
+          "swing": 222
+        },
+        "over_ms": 3949,
+        "peak_a": 89.89725494384766,
+        "peak_position": [
+          696,
+          0,
+          7
+        ]
+      },
+      "leg_cons": {
+        "by_substep": [
+          1120,
+          763,
+          634,
+          541,
+          508,
+          466,
+          433,
+          400,
+          369,
+          351
+        ],
+        "longest_ms": 136,
+        "over_by_phase": {
+          "post_all_slots": 0,
+          "pre_hit": 2218,
+          "recovery": 468,
+          "reposition": 2456,
+          "swing": 443
+        },
+        "over_ms": 5585,
+        "peak_a": 97.72724151611328,
+        "peak_position": [
+          696,
+          0,
+          7
+        ]
+      },
+      "leg_longest_gt225_ms": 0,
+      "leg_peak_nm": 176.087890625,
+      "legal": 37,
+      "no_reset_six": 7,
+      "post": {
+        "absolute": {
+          "gt8p5_ms": 48070,
+          "longest_gt8p5_ms": 360,
+          "peak_a": 24.437240414265734,
+          "rms_a": 9.919604789204314,
+          "window_ms": {
+            "1": 24.437240414265734,
+            "10": 24.42289498095124,
+            "100": 23.22202382917698,
+            "30": 24.39651498612693
+          }
+        },
+        "conservative": {
+          "gt8p5_ms": 55328,
+          "longest_gt8p5_ms": 410,
+          "peak_a": 24.437240414265734,
+          "rms_a": 10.548083128346574,
+          "window_ms": {
+            "1": 24.437240414265734,
+            "10": 24.42289498095124,
+            "100": 23.36425344037416,
+            "30": 24.39651498612693
+          }
+        },
+        "signed": {
+          "gt8p5_ms": 48070,
+          "longest_gt8p5_ms": 360,
+          "peak_a": 24.437240414265734,
+          "rms_a": 9.919604789204314,
+          "window_ms": {
+            "1": 24.437240414265734,
+            "10": 24.42289498095124,
+            "100": 23.22202382917698,
+            "30": 24.39651498612693
+          }
+        }
+      },
+      "pre": {
+        "absolute": {
+          "gt8p5_ms": 44572,
+          "longest_gt8p5_ms": 358,
+          "peak_a": 24.42721810186301,
+          "rms_a": 9.565809708745823,
+          "window_ms": {
+            "1": 24.42721810186301,
+            "10": 24.42289498095124,
+            "100": 23.14304248552198,
+            "30": 24.394192963415843
+          }
+        },
+        "conservative": {
+          "gt8p5_ms": 53226,
+          "longest_gt8p5_ms": 409,
+          "peak_a": 24.42721810186301,
+          "rms_a": 10.310445457813815,
+          "window_ms": {
+            "1": 24.42721810186301,
+            "10": 24.42289498095124,
+            "100": 23.32238990113361,
+            "30": 24.394192963415843
+          }
+        },
+        "signed": {
+          "gt8p5_ms": 44572,
+          "longest_gt8p5_ms": 358,
+          "peak_a": 24.42721810186301,
+          "rms_a": 9.565809708745823,
+          "window_ms": {
+            "1": 24.42721810186301,
+            "10": 24.42289498095124,
+            "100": 23.14304248552198,
+            "30": 24.394192963415843
+          }
+        }
+      },
+      "shots": {
+        "censored_window_end": 1,
+        "triggered_clean": 47
+      },
+      "trigger": 47,
+      "uncovered": 0,
+      "unique": 0
+    },
+    "projected": {
+      "B32": 7.999905102970075,
+      "B64": 7.999905255165949,
+      "activations": 77771,
+      "events": [
+        [
+          731,
+          2,
+          4
+        ]
+      ],
+      "inclusive": 50,
+      "leg_abs": {
+        "by_substep": [
+          575,
+          465,
+          401,
+          356,
+          326,
+          313,
+          289,
+          278,
+          266,
+          248
+        ],
+        "longest_ms": 119,
+        "over_by_phase": {
+          "post_all_slots": 0,
+          "pre_hit": 1115,
+          "recovery": 555,
+          "reposition": 1814,
+          "swing": 33
+        },
+        "over_ms": 3517,
+        "peak_a": 106.9898910522461,
+        "peak_position": [
+          696,
+          0,
+          7
+        ]
+      },
+      "leg_cons": {
+        "by_substep": [
+          799,
+          634,
+          552,
+          483,
+          419,
+          392,
+          367,
+          354,
+          331,
+          315
+        ],
+        "longest_ms": 120,
+        "over_by_phase": {
+          "post_all_slots": 0,
+          "pre_hit": 1681,
+          "recovery": 585,
+          "reposition": 2308,
+          "swing": 72
+        },
+        "over_ms": 4646,
+        "peak_a": 116.31731414794922,
+        "peak_position": [
+          696,
+          0,
+          7
+        ]
+      },
+      "leg_longest_gt225_ms": 0,
+      "leg_peak_nm": 187.36802673339844,
+      "legal": 37,
+      "no_reset_six": 6,
+      "post": {
+        "absolute": {
+          "gt8p5_ms": 0,
+          "longest_gt8p5_ms": 0,
+          "peak_a": 7.428065421585493,
+          "rms_a": 3.821625559227534,
+          "window_ms": {
+            "1": 7.428065421585493,
+            "10": 7.30492686506841,
+            "100": 6.8430464355756335,
+            "30": 7.214888292964558
+          }
+        },
+        "conservative": {
+          "gt8p5_ms": 0,
+          "longest_gt8p5_ms": 0,
+          "peak_a": 7.429637859016709,
+          "rms_a": 4.178145298516266,
+          "window_ms": {
+            "1": 7.429637859016709,
+            "10": 7.3190181458838195,
+            "100": 6.911930801665585,
+            "30": 7.242220585646282
+          }
+        },
+        "signed": {
+          "gt8p5_ms": 0,
+          "longest_gt8p5_ms": 0,
+          "peak_a": 7.428065421585493,
+          "rms_a": 3.821625559227534,
+          "window_ms": {
+            "1": 7.428065421585493,
+            "10": 7.30492686506841,
+            "100": 6.8430464355756335,
+            "30": 7.214888292964558
+          }
+        }
+      },
+      "pre": {
+        "absolute": {
+          "gt8p5_ms": 0,
+          "longest_gt8p5_ms": 0,
+          "peak_a": 7.426579779529401,
+          "rms_a": 3.7373665214174494,
+          "window_ms": {
+            "1": 7.426579779529401,
+            "10": 7.3024661683059096,
+            "100": 6.8117116441128385,
+            "30": 7.212979867983571
+          }
+        },
+        "conservative": {
+          "gt8p5_ms": 0,
+          "longest_gt8p5_ms": 0,
+          "peak_a": 7.428144784926608,
+          "rms_a": 4.1173562951080696,
+          "window_ms": {
+            "1": 7.428144784926608,
+            "10": 7.318667755044953,
+            "100": 6.889549468442328,
+            "30": 7.240197527705702
+          }
+        },
+        "signed": {
+          "gt8p5_ms": 0,
+          "longest_gt8p5_ms": 0,
+          "peak_a": 7.426579779529401,
+          "rms_a": 3.7373665214174494,
+          "window_ms": {
+            "1": 7.426579779529401,
+            "10": 7.3024661683059096,
+            "100": 6.8117116441128385,
+            "30": 7.212979867983571
+          }
+        }
+      },
+      "shots": {
+        "cancelled_by_term": 3,
+        "censored_window_end": 4,
+        "triggered_clean": 47
+      },
+      "trigger": 47,
+      "uncovered": 0,
+      "unique": 1
+    }
+  },
+  "checked": "All 2620 control ticks, 209600 physical env-substeps, one 51-frame terminal prefix and 102 scheduled shot records across the two variants. Prior inputs and artifacts verified.",
+  "initial_shots": {
+    "baseline": {
+      "legal": 37,
+      "scheduled": 48,
+      "status": {
+        "censored_window_end": 1,
+        "triggered_clean": 47
+      }
+    },
+    "projected": {
+      "legal": 34,
+      "scheduled": 48,
+      "status": {
+        "cancelled_by_term": 3,
+        "censored_window_end": 1,
+        "triggered_clean": 44
+      }
+    }
+  },
+  "issues": [
+    "Arm box and measured proxy gates passed. The projected arm-only variant failed the 28V leg-current, stability, six-shot and cancellation-inclusive legal gates.",
+    "The 37/47 headline includes 3/3 post-reset shots for projected. First-episode projected is 34/44 triggered and 34/47 inclusive. The common subset contains 44 matched shots.",
+    "v2 constrained_train.py:1070-1071 reads the wrong names. Canonical fields are analytical.fault_category and analytical.pos_err_m. Missing clearance values are censored separately.",
+    "Leg peaks at env 7 tick 696 substep 0 in both branches. Termination is in env 2 tick 731. Temporal and cross-env association does not establish causality.",
+    "Leg current recomputed from archived scalar series. Per-axis substep quantities were not available for independent electrical reconstruction."
+  ],
+  "locked_inputs": 63,
+  "paired_corrected": {
+    "baseline_only_reasons": {
+      "miss_gt_12cm": 1,
+      "net_fault": 4,
+      "never_reached_net": 1
+    },
+    "changes": [
+      [
+        [
+          0,
+          0
+        ],
+        "never_reached_net",
+        "legal"
+      ],
+      [
+        [
+          0,
+          5
+        ],
+        "legal",
+        "net_fault"
+      ],
+      [
+        [
+          2,
+          1
+        ],
+        "legal",
+        "net_fault"
+      ],
+      [
+        [
+          2,
+          3
+        ],
+        "legal",
+        "cancelled_by_term"
+      ],
+      [
+        [
+          2,
+          4
+        ],
+        "legal",
+        "cancelled_by_term"
+      ],
+      [
+        [
+          2,
+          5
+        ],
+        "net_fault",
+        "cancelled_by_term"
+      ],
+      [
+        [
+          3,
+          1
+        ],
+        "legal",
+        "miss_gt_12cm"
+      ],
+      [
+        [
+          4,
+          0
+        ],
+        "never_reached_net",
+        "legal"
+      ],
+      [
+        [
+          4,
+          3
+        ],
+        "net_fault",
+        "legal"
+      ],
+      [
+        [
+          4,
+          4
+        ],
+        "legal",
+        "never_reached_net"
+      ],
+      [
+        [
+          5,
+          1
+        ],
+        "net_fault",
+        "legal"
+      ],
+      [
+        [
+          6,
+          5
+        ],
+        "legal",
+        "net_fault"
+      ],
+      [
+        [
+          7,
+          3
+        ],
+        "net_fault",
+        "legal"
+      ],
+      [
+        [
+          7,
+          5
+        ],
+        "legal",
+        "net_fault"
+      ]
+    ],
+    "matrix": {
+      "base_only_legal": 6,
+      "base_only_triggered": 3,
+      "both_illegal": 4,
+      "both_legal": 29,
+      "neither_triggered": 1,
+      "proj_only_legal": 5
+    },
+    "mean_err_m_deg_net": {
+      "baseline": [
+        0.05410865630785173,
+        9.180039723375451,
+        0.23907571510083964
+      ],
+      "projected": [
+        0.05560774320143868,
+        9.371040926486769,
+        0.24434411928766525
+      ]
+    },
+    "net_nonnull_count": {
+      "baseline": 40,
+      "projected": 40
+    },
+    "projected_only_reasons": {
+      "net_fault": 3,
+      "never_reached_net": 2
+    }
+  },
+  "prefix": [
+    {
+      "base_lin_vel_w": [
+        -0.07318182289600372,
+        0.09085722267627716,
+        0.26311418414115906
+      ],
+      "bitmask": 0,
+      "body_force_last_n": 0.0,
+      "foot_contact": [
+        false,
+        true,
+        false,
+        true
+      ],
+      "local_tick": 681,
+      "roll_pitch_yaw_deg": [
+        12.94438362121582,
+        -5.4005351066589355,
+        15.57613754272461
+      ],
+      "sum12_tau_nm": 97.62403869628906
+    },
+    {
+      "base_lin_vel_w": [
+        -0.12800537049770355,
+        0.12421213090419769,
+        0.41610661149024963
+      ],
+      "bitmask": 0,
+      "body_force_last_n": 0.0,
+      "foot_contact": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "local_tick": 686,
+      "roll_pitch_yaw_deg": [
+        6.681250095367432,
+        -6.07561731338501,
+        21.14276885986328
+      ],
+      "sum12_tau_nm": 44.970916748046875
+    },
+    {
+      "base_lin_vel_w": [
+        -0.19084614515304565,
+        0.2395305633544922,
+        0.2621805965900421
+      ],
+      "bitmask": 0,
+      "body_force_last_n": 0.0,
+      "foot_contact": [
+        false,
+        false,
+        false,
+        true
+      ],
+      "local_tick": 691,
+      "roll_pitch_yaw_deg": [
+        0.001079169916920364,
+        -2.7947494983673096,
+        24.911298751831055
+      ],
+      "sum12_tau_nm": 34.8729362487793
+    },
+    {
+      "base_lin_vel_w": [
+        -0.17535340785980225,
+        0.2716698944568634,
+        -0.23719392716884613
+      ],
+      "bitmask": 0,
+      "body_force_last_n": 0.0,
+      "foot_contact": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "local_tick": 696,
+      "roll_pitch_yaw_deg": [
+        -4.48921012878418,
+        -0.9185785055160522,
+        26.780611038208008
+      ],
+      "sum12_tau_nm": 11.786540031433105
+    },
+    {
+      "base_lin_vel_w": [
+        -0.10328551381826401,
+        0.28079256415367126,
+        -0.5945150256156921
+      ],
+      "bitmask": 0,
+      "body_force_last_n": 0.0,
+      "foot_contact": [
+        true,
+        false,
+        true,
+        false
+      ],
+      "local_tick": 701,
+      "roll_pitch_yaw_deg": [
+        -9.097484588623047,
+        0.7984218001365662,
+        28.261520385742188
+      ],
+      "sum12_tau_nm": 47.31538391113281
+    },
+    {
+      "base_lin_vel_w": [
+        0.07291926443576813,
+        0.45056411623954773,
+        -0.46558550000190735
+      ],
+      "bitmask": 0,
+      "body_force_last_n": 0.0,
+      "foot_contact": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "local_tick": 706,
+      "roll_pitch_yaw_deg": [
+        -13.124126434326172,
+        1.3077763319015503,
+        29.061689376831055
+      ],
+      "sum12_tau_nm": 63.078121185302734
+    },
+    {
+      "base_lin_vel_w": [
+        0.252493292093277,
+        0.5925328135490417,
+        -0.24150626361370087
+      ],
+      "bitmask": 0,
+      "body_force_last_n": 0.0,
+      "foot_contact": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "local_tick": 711,
+      "roll_pitch_yaw_deg": [
+        -16.966571807861328,
+        0.500529944896698,
+        28.840269088745117
+      ],
+      "sum12_tau_nm": 66.89601135253906
+    },
+    {
+      "base_lin_vel_w": [
+        0.31172090768814087,
+        0.6452498435974121,
+        -0.0975113958120346
+      ],
+      "bitmask": 0,
+      "body_force_last_n": 0.0,
+      "foot_contact": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "local_tick": 716,
+      "roll_pitch_yaw_deg": [
+        -21.682052612304688,
+        0.05936800315976143,
+        27.77370834350586
+      ],
+      "sum12_tau_nm": 66.21148681640625
+    },
+    {
+      "base_lin_vel_w": [
+        0.26627135276794434,
+        0.6167274713516235,
+        0.0107394615188241
+      ],
+      "bitmask": 0,
+      "body_force_last_n": 0.0,
+      "foot_contact": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "local_tick": 721,
+      "roll_pitch_yaw_deg": [
+        -28.866838455200195,
+        1.0900708436965942,
+        26.89425277709961
+      ],
+      "sum12_tau_nm": 77.83786010742188
+    },
+    {
+      "base_lin_vel_w": [
+        0.2708311378955841,
+        0.8532788157463074,
+        0.07514898478984833
+      ],
+      "bitmask": 0,
+      "body_force_last_n": 0.0,
+      "foot_contact": [
+        true,
+        false,
+        true,
+        false
+      ],
+      "local_tick": 726,
+      "roll_pitch_yaw_deg": [
+        -39.129783630371094,
+        2.8000223636627197,
+        28.453529357910156
+      ],
+      "sum12_tau_nm": 51.841854095458984
+    },
+    {
+      "base_lin_vel_w": [
+        0.14977094531059265,
+        1.0192214250564575,
+        -0.2800684869289398
+      ],
+      "bitmask": 4,
+      "body_force_last_n": 0.0,
+      "foot_contact": [
+        true,
+        false,
+        false,
+        false
+      ],
+      "local_tick": 731,
+      "roll_pitch_yaw_deg": [
+        -49.52672576904297,
+        4.694744110107422,
+        29.620304107666016
+      ],
+      "sum12_tau_nm": 25.776447296142578
+    }
+  ],
+  "prior_job": "ETH-20261215-T06-v2",
+  "prior_receipt_sha256": "0dcfa25e759758bc47770ec9e4558fb704bd03a23f91a6b0241e708a0add7e42",
+  "source_sha256": {
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/arm_guard.py": "6f74a268de2b4bd04b04607c2375e330ba4d76fc3f30de10db0bcc7a008d1210",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/constrained_train.py": "90353508f6036d6fea612a54af43f707722662e60da9a2df23c6f38e362573a9",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/power_audit.py": "ea1f0e4f8ec79090c66c57f4bdfaad689994cc5a6dd0d20572e6409601d1d5dd",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/next_l41/termination_audit.py": "df541c5ea654200afdd879031399daf53621b94a185658fbb7461bfdde0998e6",
+    "/home/autodrive/LZQW/experiments/eth_normal_hit/tests/next_l41/test_constrained_train.py": "76a4f7de71c3d30ea1ebef2100095955a7f41f4ea47de71e98fa6ec555bac402"
+  },
+  "task_sha256": "3e9bda54d67b87acb211269a5f95b5e1b49e564828f8070bafd2e3e1a1ca8c28",
+  "v2_passed_tests": 22
+}

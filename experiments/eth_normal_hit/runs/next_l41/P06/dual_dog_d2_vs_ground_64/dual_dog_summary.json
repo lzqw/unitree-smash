@@ -1,0 +1,25 @@
+{
+  "schema": "eth-normal-hit-dual-dog-l4-match-v1",
+  "router_a": "d2_mcts",
+  "router_b": "ground_only",
+  "num_serves_paired": 32,
+  "total_side_swapped_rallies": 64,
+  "physics_dt": 0.001,
+  "wall_s": 358.7,
+  "mean_rally_shots": 3.39,
+  "paired_bootstrap_a_vs_b": {
+    "n_pairs": 64,
+    "rate_a": 0.4531,
+    "rate_b": 0.5469,
+    "diff_a_minus_b": -0.0938,
+    "ci95_lo": -0.3438,
+    "ci95_hi": 0.1562,
+    "statistically_significant_gt0": false,
+    "flip_table": {
+      "both_win": 0,
+      "a_only_win": 29,
+      "b_only_win": 35,
+      "both_lose": 0
+    }
+  }
+}

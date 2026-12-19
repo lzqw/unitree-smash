@@ -341,26 +341,37 @@ def _run_physx16khz_eval(args, actor, cfg: EthNormalHitConfig) -> dict:
     os.environ["QUADSMASH_G07_EXECUTION_ROOT"] = str(Path(cfg.g07_execution_root).expanduser().resolve())
 
     from quadsmash.tasks.stand.full_racket_env_v4 import FullRacketEnvV4, full_racket_cfg
-    from eth_normal_hit.shuttle_perception import shuttle_rk4_step
+    from eth_normal_hit.shuttle_perception import get_tactical_zones_table, resolve_shuttle_drag_k, shuttle_rk4_step
 
     num_serves = int(args.num_serves)
     rng = np.random.default_rng(int(args.seed))
-    drag_k = float(cfg.targets.quadsmash_drag_k_per_m)
+    mode = cfg.targets.shuttle_physics_mode
+    is_eth_real = mode == "eth_real"
+    drag_k = resolve_shuttle_drag_k(cfg.targets)
     net_x = float(cfg.targets.net_plane_x_m)
+    hx_lo = max(-1.85, float(cfg.targets.target_x_range_m[0]) + 0.08)
+    hx_hi = min(0.95, float(cfg.targets.target_x_range_m[1]) - 0.08)
+    hy_max = min(1.60, float(cfg.targets.target_y_range_m[1]) - 0.15)
     cases = []
     # Rejection-sample 100% legal, physically realistic opponent serves crossing net >= 1.65 m
-    # and descending cleanly into our service envelope (x in [-1.85, 0.85], y in [-1.60, 1.60], t in [1.05, 1.50] s)
+    # and descending cleanly into our service envelope (matching `ShuttleTrajectoryPool` aerodynamics!)
     attempts = 0
-    while len(cases) < num_serves and attempts < 20000:
+    while len(cases) < num_serves and attempts < 40000:
         attempts += 1
-        p0 = [float(rng.uniform(5.4, 7.6)), float(rng.uniform(-1.5, 1.5)), float(rng.uniform(1.0, 1.9))]
-        v0 = [float(rng.uniform(-9.2, -5.8)), float(rng.uniform(-1.8, 1.8)), float(rng.uniform(4.4, 6.8))]
+        if is_eth_real:
+            p0 = [float(rng.uniform(5.3, 7.5)), float(rng.uniform(-1.8, 1.8)), float(rng.uniform(0.8, 2.0))]
+            v0 = [float(rng.uniform(-22.5, -13.0)), float(rng.uniform(-2.6, 2.6)), float(rng.uniform(8.5, 14.8))]
+            ft_lo, ft_hi = 0.85, 1.75
+        else:
+            p0 = [float(rng.uniform(5.4, 7.6)), float(rng.uniform(-1.5, 1.5)), float(rng.uniform(1.0, 1.9))]
+            v0 = [float(rng.uniform(-9.2, -5.8)), float(rng.uniform(-1.8, 1.8)), float(rng.uniform(4.4, 6.8))]
+            ft_lo, ft_hi = 1.05, 1.55
         p_t = torch.tensor([p0], dtype=torch.float32)
         v_t = torch.tensor([v0], dtype=torch.float32)
         dt_s = 0.01
         net_ok = False
         hit_ok = False
-        for st in range(1, 180):
+        for st in range(1, 200):
             p_prev = p_t.clone()
             p_t, v_t = shuttle_rk4_step(p_t, v_t, dt_s, drag_k)
             if p_prev[0, 0].item() >= net_x > p_t[0, 0].item():
@@ -373,17 +384,18 @@ def _run_physx16khz_eval(args, actor, cfg: EthNormalHitConfig) -> dict:
             if net_ok and p_prev[0, 2].item() >= 1.12 > p_t[0, 2].item() and v_t[0, 2].item() < -1.0:
                 hx, hy = float(p_t[0, 0].item()), float(p_t[0, 1].item())
                 ft = st * dt_s
-                if -1.85 <= hx <= 0.85 and abs(hy) <= 1.60 and 1.05 <= ft <= 1.55:
+                if hx_lo <= hx <= hx_hi and abs(hy) <= hy_max and ft_lo <= ft <= ft_hi:
                     hit_ok = True
                 break
             if p_t[0, 2].item() <= 0.05:
                 break
         if hit_ok:
             cases.append({"case_id": f"mocap-normal-{len(cases):03d}", "launch": {"position_m": p0, "velocity_mps": v0}})
-    assert len(cases) == num_serves, f"Failed to sample {num_serves} legal serves (got {len(cases)})"
+    assert len(cases) == num_serves, f"Failed to sample {num_serves} legal serves (got {len(cases)}, mode={mode})"
 
     robot_usd = resolve_robot_usd_path(cfg)
     fr_cfg = full_racket_cfg(num_envs=num_serves, physics_dt=0.0000625)
+    fr_cfg.drag_k_per_m = float(drag_k)
     fr_cfg.robot.spawn.usd_path = str(robot_usd)
     if cfg.robot.use_badminton_ready_arm_default:
         for i, qv in enumerate(cfg.robot.badminton_ready_arm_rad):
@@ -618,7 +630,7 @@ def _run_physx16khz_eval(args, actor, cfg: EthNormalHitConfig) -> dict:
         if land_pos is not None and bool(torch.isfinite(land_pos[i, :2]).all().item()):
             lp = (float(land_pos[i, 0].item()), float(land_pos[i, 1].item()))
             if legal:
-                zh = classify_landing_zone(lp[0], lp[1]) == gid
+                zh = classify_landing_zone(lp[0], lp[1], shuttle_physics_mode=mode) == gid
         if legal:
             zone_stats[gid]["legal"] += 1
             fault_counts["legal_return"] += 1
@@ -666,9 +678,10 @@ def _run_physx16khz_eval(args, actor, cfg: EthNormalHitConfig) -> dict:
             )
         )
 
+    zones_tbl = get_tactical_zones_table(mode)
     per_zone_summary = {}
     for gid, st in zone_stats.items():
-        zname = str(TACTICAL_LANDING_ZONES[gid]["name"])
+        zname = str(zones_tbl[gid]["name"])
         n_z = max(1, st["n"])
         per_zone_summary[zname] = {
             "n_serves": st["n"],

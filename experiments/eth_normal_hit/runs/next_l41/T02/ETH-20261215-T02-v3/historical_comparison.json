@@ -1,0 +1,112 @@
+{
+  "schema": "eth-normal-hit-t02-historical-comparison-v1",
+  "disclaimer": "Summary-level reconciliation against historical eval_1khz_final/mjx_benchmark_report.json (results[0]). Historical report has no per-tick S3 evidence; matching counts indicate summary alignment only, not bit-exact trajectory reproduction.",
+  "suites": {
+    "S1": {
+      "reference_candidate": "champion_physx_real_L41/champion_physx_real_L41[primary]",
+      "reference_fall_rate_pct": 0.2,
+      "reference_fall_envs_inferred": "1/512",
+      "measured_unique_term_envs": "1/512",
+      "measured_unique_term_rate_pct": 0.1953,
+      "delta_envs_vs_ref": 0,
+      "delta_rate_pp_vs_ref": -0.0047,
+      "measured_wilson_95": {
+        "k": 1,
+        "n": 512,
+        "rate": 0.001953125,
+        "low": 0.00034485776154337486,
+        "high": 0.010979278212421853,
+        "pct": 0.1953,
+        "low_pct": 0.0345,
+        "high_pct": 1.0979
+      },
+      "reference_historical_shots": 367,
+      "reference_historical_legal_inferred": 249,
+      "reference_historical_legal_pct": 67.85,
+      "measured_historical_valid_shots": 367,
+      "measured_historical_legal_count": 249,
+      "measured_historical_legal_pct": 67.8474,
+      "delta_historical_legal_pp": -0.0026,
+      "measured_failure_inclusive_legal_count": 249,
+      "measured_failure_inclusive_denominator": 373,
+      "measured_failure_inclusive_legal_pct": 66.756,
+      "reference_max_arm_current_a": 24.44,
+      "reference_peak_sum12_tau_nm": 150.3
+    },
+    "S2": {
+      "reference_candidate": "champion_physx_real_L41/champion_physx_real_L41[primary]",
+      "reference_fall_rate_pct": 0.39,
+      "reference_fall_envs_inferred": "2/512",
+      "measured_unique_term_envs": "2/512",
+      "measured_unique_term_rate_pct": 0.3906,
+      "delta_envs_vs_ref": 0,
+      "delta_rate_pp_vs_ref": 0.0006,
+      "measured_wilson_95": {
+        "k": 2,
+        "n": 512,
+        "rate": 0.00390625,
+        "low": 0.0010718890803936704,
+        "high": 0.014129407144654047,
+        "pct": 0.3906,
+        "low_pct": 0.1072,
+        "high_pct": 1.4129
+      },
+      "reference_historical_shots": 358,
+      "reference_historical_legal_inferred": 235,
+      "reference_historical_legal_pct": 65.64,
+      "measured_historical_valid_shots": 358,
+      "measured_historical_legal_count": 235,
+      "measured_historical_legal_pct": 65.6425,
+      "delta_historical_legal_pp": 0.0025,
+      "measured_failure_inclusive_legal_count": 235,
+      "measured_failure_inclusive_denominator": 368,
+      "measured_failure_inclusive_legal_pct": 63.8587,
+      "reference_max_arm_current_a": 24.45,
+      "reference_peak_sum12_tau_nm": 151.0
+    },
+    "S3": {
+      "reference_candidate": "champion_physx_real_L41/champion_physx_real_L41[primary]",
+      "reference_fall_rate_pct": 14.84,
+      "reference_fall_envs_inferred": "76/512",
+      "measured_unique_term_envs": "76/512",
+      "measured_unique_term_rate_pct": 14.8438,
+      "delta_envs_vs_ref": 0,
+      "delta_rate_pp_vs_ref": 0.0038,
+      "measured_wilson_95": {
+        "k": 76,
+        "n": 512,
+        "rate": 0.1484375,
+        "low": 0.12026303896932153,
+        "high": 0.1818481158358304,
+        "pct": 14.8438,
+        "low_pct": 12.0263,
+        "high_pct": 18.1848
+      },
+      "reference_historical_shots": 2995,
+      "reference_historical_legal_inferred": 2045,
+      "reference_historical_legal_pct": 68.28,
+      "measured_historical_valid_shots": 2995,
+      "measured_historical_legal_count": 2045,
+      "measured_historical_legal_pct": 68.2805,
+      "delta_historical_legal_pp": 0.0005,
+      "measured_failure_inclusive_legal_count": 2045,
+      "measured_failure_inclusive_denominator": 3227,
+      "measured_failure_inclusive_legal_pct": 63.3716,
+      "reference_max_arm_current_a": 24.45,
+      "reference_peak_sum12_tau_nm": 163.2
+    }
+  },
+  "s3_stage_targets": {
+    "phase1_target_le_5pct": {
+      "threshold_pct": 5.0,
+      "measured_pct": 14.8438,
+      "met": false
+    },
+    "phase2_target_le_2pct": {
+      "threshold_pct": 2.0,
+      "measured_pct": 14.8438,
+      "met": false
+    },
+    "deployment_approved": false
+  }
+}
