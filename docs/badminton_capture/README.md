@@ -31,3 +31,12 @@
 | ![12 点标定](./homography_verify_v2.png) | ![跳杀重投影](./overlay_sample_smash_f142.png) |
 
 ![4 联图定量验收报告](./bwf_video_extraction_report.png)
+
+---
+
+## 4. 真实 BWF 比赛原片与纯像素 3D 提取可视化叠加视频
+
+| 产出 | 视频文件 | 说明 |
+| :--- | :--- | :--- |
+| **真实 BWF 原始比赛视频片段** | [bwf_fuzhou2019_rally3_h264.mp4](./bwf_fuzhou2019_rally3_h264.mp4) | 直接下载自 ShuttleSet 源视频（桃田贤斗 vs 周天成 Rally 3，30 s），直观展示标准转播机位 |
+| **纯像素 3D 提取可视化叠加视频** | [bwf_fuzhou2019_rally3_extracted_overlay.mp4](./bwf_fuzhou2019_rally3_extracted_overlay.mp4) | 实时叠加球场 3D 线框、双人场地坐标、追踪羽球黄点与 3D RK4 重投影轨迹及速度/球种标签 |
