@@ -1,0 +1,229 @@
+{
+  "policy_name": "QuadSmash Step 32B Real-Feathered-Shuttlecock Jump-Smash Champion",
+  "version": "step32b-real-shuttle-L41",
+  "created_utc": "2026-12-22T04:07:29Z",
+  "repository": "https://github.com/lzqw/unitree-smash",
+  "branch": "feat/jump-smash-2147kg-champion",
+  "release_tag": "jump-smash-step32b-real-shuttle-L41",
+  "robot_platform": {
+    "name": "Unitree Go2 + AgileX PiPER 6-DoF Arm + Badminton Racket",
+    "calibrated_mass_kg": 21.4696,
+    "physx_mass_kg": 21.485,
+    "usd_asset": "experiments/eth_normal_hit/assets/Go2_Piper_measured_calibrated.usda",
+    "physics_dt_s": 6.25e-05,
+    "physics_hz": 16000,
+    "bms_guard": "Go2 69% SoC BMS envelope (100% pass across all 7,328 Exp. 1 trials)"
+  },
+  "shuttlecock_physics": {
+    "model": "Real BWF Feathered Shuttlecock (ETH Science Robotics 2025)",
+    "mass_kg": 0.0052,
+    "aerodynamic_length_m": 4.1,
+    "drag_k_per_m": 0.243902439,
+    "terminal_velocity_ms": 6.342,
+    "serve_flight_time_s_range": [
+      1.6919,
+      1.9064
+    ]
+  },
+  "checkpoints": {
+    "jump_smash_actor": {
+      "repo_path": "REAL_SHUTTLE/champions/step32b_real_shuttle_L41_champion.pt",
+      "filename": "step32b_real_shuttle_L41_champion.pt",
+      "role": "Primary 4-regime jump-smash whole-body policy (actor + highz + lf + ext_highz specialists) trained for real feathered shuttlecock L=4.1 m",
+      "size_bytes": 9383405,
+      "size_mb": 8.949,
+      "sha256": "14fc173cf000aef9d3c5074ba844bb6e1f5d592dc7cfd77861117c942b1932d7"
+    },
+    "running_jump_bridge_v5": {
+      "repo_path": "experiments/E2_clean_move_highjump_c5/final_2147kg_calibrated_champion/step31_running_jump_bridge_v5_champion.pt",
+      "filename": "step31_running_jump_bridge_v5_champion.pt",
+      "role": "Momentum-aware running-jump crouch bridge (100 Hz, 58-dim obs, 12-dim leg targets, 32 Nm calf guard)",
+      "size_bytes": 586607,
+      "size_mb": 0.559,
+      "sha256": "de139baff6d0da99e97b1f5717f33cf97c15248db1cc54b9bb129bf20f429d9e"
+    },
+    "loco_v4_sprint": {
+      "repo_path": "experiments/E2_clean_move_highjump_c5/final_2147kg_calibrated_champion/loco_v4_sprint_champion.pt",
+      "filename": "loco_v4_sprint_champion.pt",
+      "role": "High-speed loaded 21.47 kg omnidirectional sprint locomotion policy (50 Hz, 50-dim obs, 12-dim leg targets)",
+      "size_bytes": 225367,
+      "size_mb": 0.215,
+      "sha256": "0a0199970c9d733d33d4fb9eda59d136633d6000a15cdd464444b66ce1b7c54a"
+    },
+    "loco_v4_sprint_npz": {
+      "repo_path": "experiments/E2_clean_move_highjump_c5/final_2147kg_calibrated_champion/go2_loaded21kg_sprint_v4_mlp.npz",
+      "filename": "go2_loaded21kg_sprint_v4_mlp.npz",
+      "role": "NumPy deployment export of loco_v4_sprint_champion MLP weights",
+      "size_bytes": 225352,
+      "size_mb": 0.215,
+      "sha256": "e0776ecf6353d89ca54d7478707aba5fc961f50bc4cd428a478e8425863d9b25"
+    },
+    "base_task_init_policy": {
+      "repo_path": "reports/G07_full_racket_v5/frozen_v2_smooth_approach16_env5120_01/policy.pt",
+      "filename": "policy.pt",
+      "role": "Base frozen G07 task-contract initialization checkpoint referenced by Step 32B metadata",
+      "size_bytes": 6394381,
+      "size_mb": 6.098,
+      "sha256": "8f510fe9f218beef791ac21675a19ed25d11f510a83fe247cddf2893bee08399"
+    },
+    "legacy_low_drag_reference": {
+      "repo_path": "experiments/E2_clean_move_highjump_c5/final_2147kg_calibrated_champion/step31v_downaim_4regime_champion.pt",
+      "filename": "step31v_downaim_4regime_champion.pt",
+      "role": "Archived legacy low-drag (k=0.0254423 m^-1) champion (83.33% Overall CSSR on legacy benchmark)",
+      "size_bytes": 9382563,
+      "size_mb": 8.948,
+      "sha256": "c962709cda6bfed656939c038a70ba273ace48eab1b4346038087e1269698874"
+    }
+  },
+  "runtime_hyperparameters": {
+    "aero_length_m": 4.1,
+    "dt_clear_s": 1.05,
+    "obs_delay_s": 0.04,
+    "t_handoff_nom_s": 0.788,
+    "t_handoff_min_s": 0.788,
+    "rc_event_residual_s": 0.024,
+    "contact_normal_pitch_rad": -0.008,
+    "near_gain_radius_m": 0.065,
+    "bridge_off_xy_m": [
+      0.144,
+      0.0
+    ],
+    "anchor_xy_m": [
+      0.786375,
+      0.009828
+    ],
+    "loco_sag_x_m": -0.003,
+    "deadband_pos_m": 0.005,
+    "early_quiet_r_m": 0.005,
+    "early_quiet_v_ms": 0.06,
+    "early_unlock_r_m": 0.014,
+    "kp_xy": 4.2,
+    "kd_xy": 0.5,
+    "ki_xy": 1.0,
+    "i_radius_m": 0.1,
+    "vx_fwd_ms": 1.65,
+    "vx_bwd_ms": 1.2,
+    "vy_max_ms": 1.15,
+    "wz_max_rads": 1.85,
+    "pre_plant_s": 0.14,
+    "pre_plant_r_m": 0.055,
+    "oblique_gain": 0.9,
+    "oblique_deadzone_m": 0.035,
+    "d_abort_m": 0.35,
+    "clamp_pos_err_m": 0.35,
+    "loco_calf_nm": 35.0,
+    "bridge_calf_nm": 32.0,
+    "zone_bounds_m": [
+      0.06,
+      0.34,
+      0.5,
+      1.2
+    ]
+  },
+  "verified_benchmark_exp1_16khz": {
+    "protocol": "Simultaneous t=0 Launch & Move, causal 40 ms tracking delay, held-out FIXED128 mirror-paired serves, exact 16 kHz PhysX",
+    "zone_a_micro_0_006": {
+      "n": 128,
+      "AHR": 100.0,
+      "TSR": 93.75,
+      "SRR": 94.53,
+      "CSSR_rel": 92.97,
+      "CSSR_str": 92.97,
+      "CI95": [
+        87.18,
+        96.26
+      ],
+      "BMS_safe": 100.0
+    },
+    "zone_b_approach_006_034": {
+      "n": 128,
+      "AHR": 99.22,
+      "TSR": 91.41,
+      "SRR": 90.62,
+      "CSSR_rel": 89.06,
+      "CSSR_str": 89.06,
+      "CI95": [
+        82.48,
+        93.37
+      ],
+      "BMS_safe": 100.0
+    },
+    "zone_c1_extend_034_050": {
+      "n": 128,
+      "AHR": 95.31,
+      "TSR": 87.5,
+      "SRR": 89.06,
+      "CSSR_rel": 85.94,
+      "CSSR_str": 85.94,
+      "CI95": [
+        78.86,
+        90.92
+      ],
+      "BMS_safe": 100.0
+    },
+    "zone_c2_outer_050_120": {
+      "n": 128,
+      "AHR": 43.75,
+      "TSR": 35.94,
+      "SRR": 33.59,
+      "CSSR_rel": 30.47,
+      "CSSR_str": 30.47,
+      "CI95": [
+        23.16,
+        38.92
+      ],
+      "BMS_safe": 100.0
+    },
+    "overall_abc1": {
+      "n": 384,
+      "AHR": 98.18,
+      "TSR": 90.89,
+      "SRR": 91.41,
+      "CSSR_rel": 89.32,
+      "CSSR_str": 89.32,
+      "CI95": [
+        85.84,
+        92.03
+      ],
+      "LRS": 89.32,
+      "BMS_safe": 100.0
+    },
+    "anchor_d0": {
+      "n": 128,
+      "AHR": 100.0,
+      "TSR": 89.84,
+      "SRR": 95.31,
+      "CSSR_rel": 89.06,
+      "CSSR_str": 89.06,
+      "CI95": [
+        82.48,
+        93.37
+      ],
+      "BMS_safe": 100.0
+    }
+  },
+  "verified_benchmark_exp2_16khz": {
+    "overall_abc1_n384": {
+      "HR_pct": 98.18,
+      "LRS_pct": 89.32,
+      "DSR_pct": 89.32,
+      "DSR_CI95": [
+        85.84,
+        92.03
+      ],
+      "z_hit_mean_m": 1.8249,
+      "t_int_mean_s": 1.7961,
+      "theta_out_mean_deg": -21.96,
+      "v_out_mean_ms": 7.462,
+      "d_land_mean_m": 1.94,
+      "T_opp_mean_s": 0.4184
+    },
+    "vs_ground_hit_optimal_aim": {
+      "ground_LRS_pct": 79.95,
+      "ground_DSR_pct": 0.0,
+      "ground_z_hit_mean_m": 1.2408,
+      "ground_theta_out_mean_deg": 41.88,
+      "ground_T_opp_mean_s": 0.9516
+    }
+  }
+}

@@ -1,0 +1,1103 @@
+#!/usr/bin/env python3
+"""Exp. 1 & Exp. 2 Unified Exact 16 kHz Real Feathered Shuttlecock Evaluator (L = 4.1 m, k = 0.243902 m^-1).
+
+Strict Physical Contract (Zero Waiting, Zero Shortcuts, Zero Data Leakage):
+  - Real feathered badminton shuttlecock aerodynamics:
+      m = 0.0052 kg (5.2 g), L = 4.1 m -> k = 1 / L = 0.24390243902439024 m^-1 (v_T = 6.342 m/s)
+      Applied identically in:
+        (1) 16 kHz PhysX BallEnv._apply_action (`cfg.drag_k_per_m = 1/4.1`)
+        (2) Jump-Smash internal causal reference controller (`rc.physics["quadratic_drag_k_per_m"] = 1/4.1`)
+        (3) Online causal RK4 flight-time & intercept predictor (`causal_predict_intercept_batch_real`)
+      Verified empirically at runtime on free-flight shuttle deceleration!
+  - Exact 16 kHz PhysX (dt = 6.25e-5 s), calibrated 21.4696 kg (21.485 kg PhysX) Go2 EDU + PiPER + AXFORCE80
+    64-string racket, 1.524 m suspended net at x = 1.50 m, 100.0% Go2 69% SoC BMS guard.
+  - Strictly t = 0.00 s simultaneous shuttle launch from opponent backcourt & robot start from rest.
+  - Records ALL Exp. 1 metrics (AHR, TSR, SRR, CSSR, LRS, BMS) AND ALL Exp. 2 tactical metrics
+    (HR, LRS, z_hit, t_int, theta_out, v_out, d_land, T_opp, DSR, DSR_steep10) in one unified pass!
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+from pathlib import Path
+import signal
+import sys
+import time
+import traceback
+from typing import Any
+
+import numpy as np
+import torch
+
+signal.signal(signal.SIGPIPE, signal.SIG_IGN)
+
+REAL_ROOT = Path("/home/autodrive/LZQW/REAL_SHUTTLE")
+EXP1_DIR = Path("/home/autodrive/LZQW/EXP.1")
+HERE = Path("/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5")
+REC_ROOT = Path("/home/autodrive/supermimic_e1_v2_recovery_scale")
+MOVE_ROOT = Path("/home/autodrive/LZQW/experiments/move_to_takeoff_jumpspike")
+for _p in (str(REAL_ROOT), str(REC_ROOT / "scripts"), str(REC_ROOT), str(MOVE_ROOT), str(HERE), str(EXP1_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+os.environ.setdefault("QUADSMASH_DISABLE_APP_SHUTDOWN", "1")
+os.environ.setdefault("QUADSMASH_SKIP_KIT_CLOSE", "1")
+
+LOCO_V3 = HERE / "final_2147kg_calibrated_champion/loco_ppo_v3_sim2real.pt"
+BRIDGE_V4 = HERE / "final_2147kg_calibrated_champion/run_in_bridge_v4_2147kg.pt"
+TEMPO_BRIDGE = HERE / "final_2147kg_calibrated_champion/step29_tempo_bridge_v4_champion.pt"
+STEP29D_CKPT = HERE / "final_2147kg_calibrated_champion/step29d_zerowait_actor_champion.pt"
+NET_SAFE_MAX_X_M = 1.195
+NET_X_M = 1.50
+
+
+def wilson_ci_pct(k: int, n: int, z: float = 1.959963984540054) -> list[float]:
+    if n <= 0:
+        return [0.0, 0.0]
+    p = k / n
+    den = 1.0 + z * z / n
+    ctr = (p + z * z / (2.0 * n)) / den
+    hw = z * math.sqrt((p * (1.0 - p) + z * z / (4.0 * n)) / n) / den
+    return [round(max(0.0, ctr - hw) * 100.0, 2), round(min(1.0, ctr + hw) * 100.0, 2)]
+
+
+def build_zone_main_trials(
+    hc128: list[dict[str, Any]],
+    anchor_xy: tuple[float, float],
+    include_c2: bool = True,
+    zone_bounds: tuple[float, float, float, float] = (0.06, 0.34, 0.50, 1.20),
+    seed: int = 20261209,
+) -> list[dict[str, Any]]:
+    """Build Zone A / B / C1 (/ C2) trials centered strictly on `anchor_xy`, net-safe in own half."""
+    ax, ay = anchor_xy
+    za, zb, zc1, zc2 = zone_bounds
+    max_dx_net = max(0.25, min(0.50, NET_SAFE_MAX_X_M - 0.040 - ax))
+    d_lo_a = 0.020 if za >= 0.20 else max(0.003, round(0.10 * za, 4))
+    zones = [
+        ("zone_a_micro", f"Zone A ([0, {za:.2f}) m)", d_lo_a, za - 0.005),
+        ("zone_b_approach", f"Zone B ([{za:.2f}, {zb:.2f}) m)", za + 0.005, zb - 0.005),
+        ("zone_c1_extend", f"Zone C1 ([{zb:.2f}, {zc1:.2f}] m)", zb + 0.005, zc1),
+    ]
+    if include_c2:
+        zones.append(("zone_c2_outer", f"Zone C2 (({zc1:.2f}, {zc2:.2f}] m)", zc1 + 0.010, zc2))
+
+    dirs = ("rear_court", "near_net", "left_court", "right_court")
+    pa_idx = [i for i, c in enumerate(hc128) if c["panel"] == "A"]
+    pb_idx = [i for i, c in enumerate(hc128) if c["panel"] == "B"]
+    rng = np.random.default_rng(seed)
+    pa_perm = rng.permutation(pa_idx).tolist()
+    pb_perm = rng.permutation(pb_idx).tolist()
+
+    trials: list[dict[str, Any]] = []
+    gid = 0
+    for z_idx, (zk, zl, d_lo, d_hi) in enumerate(zones):
+        dir_assign: dict[int, str] = {}
+        for k, ci in enumerate(pa_perm):
+            dir_assign[ci] = dirs[(k // 16 + z_idx) % 4]
+        for k, ci in enumerate(pb_perm):
+            dir_assign[ci] = dirs[(k // 16 + z_idx) % 4]
+
+        d_assign: dict[int, float] = {}
+        for dn in dirs:
+            for cell in (
+                [ci for ci in pa_perm if dir_assign[ci] == dn],
+                [ci for ci in pb_perm if dir_assign[ci] == dn],
+            ):
+                edges = np.linspace(d_lo, d_hi, len(cell) + 1)
+                vals = rng.uniform(edges[:-1], edges[1:])
+                rng.shuffle(vals)
+                for ci, dv in zip(cell, vals):
+                    d_assign[ci] = float(dv)
+
+        sign_flip = 1.0
+        for ci in range(len(hc128)):
+            dn = dir_assign[ci]
+            dv = d_assign[ci]
+            net_proj = False
+            if dn == "rear_court":
+                dx, dy, phi_deg = -dv, 0.0, 270.0
+            elif dn == "near_net":
+                if dv <= max_dx_net:
+                    dx, dy, phi_deg = +dv, 0.0, 90.0
+                else:
+                    dx = max_dx_net
+                    dy = sign_flip * math.sqrt(max(0.0, dv * dv - dx * dx))
+                    sign_flip *= -1.0
+                    phi_deg = math.degrees(math.atan2(dx, -dy)) % 360.0
+                    net_proj = True
+            elif dn == "left_court":
+                dx, dy, phi_deg = 0.0, +dv, 180.0
+            elif dn == "right_court":
+                dx, dy, phi_deg = 0.0, -dv, 0.0
+            else:
+                raise ValueError(dn)
+
+            sx, sy = ax + dx, ay + dy
+            assert sx <= NET_SAFE_MAX_X_M, f"Net-unsafe spawn x={sx}"
+            trials.append({
+                "trial_global_idx": gid,
+                "zone_key": zk,
+                "zone_label": zl,
+                "case_idx": ci,
+                "case_id": hc128[ci]["case_id"],
+                "panel": hc128[ci]["panel"],
+                "spawn_dir": dn,
+                "spawn_phi_deg": round(phi_deg, 2),
+                "d_xy_m": round(dv, 5),
+                "delta_xy_m": [round(dx, 5), round(dy, 5)],
+                "start_xy_m": [round(sx, 5), round(sy, 5)],
+                "anchor_xy_m": [round(ax, 5), round(ay, 5)],
+                "net_projected": net_proj,
+                "net_blocked": False,
+                "flight_time_s": round(float(hc128[ci]["prediction_only"]["flight_time_s"]), 4),
+            })
+            gid += 1
+    return trials
+
+
+def build_polar41_trials(
+    paired32: list[dict[str, Any]],
+    anchor_xy: tuple[float, float],
+    zone_bounds: tuple[float, float, float, float] = (0.06, 0.34, 0.50, 1.20),
+    polar_radii: list[float] | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    ax, ay = anchor_xy
+    za, zb, zc1, zc2 = zone_bounds
+    nodes: list[tuple[float, float]] = [(0.0, 0.0)]
+    rays = [0.0, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0]
+    if polar_radii is not None and len(polar_radii) > 0:
+        radii = [round(float(x), 2) for x in polar_radii]
+    else:
+        radii = [
+            round(0.70 * za, 2),
+            round(0.50 * (za + zb), 2),
+            round(0.50 * (zb + zc1), 2),
+            round(zc1, 2),
+            round(0.50 * (zc1 + zc2), 2),
+            round(zc2, 2),
+        ]
+    for r in radii:
+        for phi in rays:
+            nodes.append((r, phi))
+    r_near = round(max(0.25, min(0.45, NET_SAFE_MAX_X_M - 0.030 - ax)), 2)
+    if all(abs(r_near - r) >= 0.04 for r in radii):
+        for phi in (45.0, 90.0, 135.0):
+            nodes.append((r_near, phi))
+
+    sim_trials: list[dict[str, Any]] = []
+    blocked_trials: list[dict[str, Any]] = []
+    gid = 0
+    for ni, (r, phi) in enumerate(nodes):
+        rad = math.radians(phi)
+        dx = r * math.sin(rad)
+        dy = -r * math.cos(rad)
+        sx, sy = ax + dx, ay + dy
+        blocked = sx > NET_SAFE_MAX_X_M
+        zk = "center" if r == 0.0 else ("zone_a" if r < za else ("zone_b" if r < zb else ("zone_c1" if r <= zc1 else "zone_c2")))
+        for si, c in enumerate(paired32):
+            rec = {
+                "trial_global_idx": gid,
+                "node_idx": ni,
+                "zone_key": zk,
+                "case_idx": si,
+                "case_id": c["case_id"],
+                "panel": c["panel"],
+                "spawn_phi_deg": phi,
+                "d_xy_m": round(r, 4),
+                "delta_xy_m": [round(dx, 5), round(dy, 5)],
+                "start_xy_m": [round(sx, 5), round(sy, 5)],
+                "anchor_xy_m": [round(ax, 5), round(ay, 5)],
+                "net_projected": False,
+                "net_blocked": blocked,
+                "flight_time_s": round(float(c["prediction_only"]["flight_time_s"]), 4),
+            }
+            gid += 1
+            if blocked:
+                blocked_trials.append(rec)
+            else:
+                sim_trials.append(rec)
+    return sim_trials, blocked_trials
+
+
+def main() -> None:
+    from isaaclab.app import AppLauncher
+    from champion_registry import DEFAULT_G07_EXECUTION_ROOT
+    from real_shuttle_trajectories import (
+        REAL_SHUTTLE_AERO_LENGTH_M,
+        REAL_SHUTTLE_DRAG_K_PER_M,
+        build_mirror_paired_32_real,
+        causal_predict_intercept_batch_real,
+        convert_cases_to_real_highclear_batch,
+    )
+
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--mode", required=True, choices=["zone_main", "d0_anchor", "polar41"])
+    ap.add_argument(
+        "--method", required=True,
+        choices=["ours_sim", "static_jump", "vendor_walk", "no_bridge_direct", "m5_2s_bridge", "step29d_unadapted"],
+    )
+    ap.add_argument("--aero-length-m", type=float, default=REAL_SHUTTLE_AERO_LENGTH_M, help="Feathered shuttlecock aerodynamic length L (m); default 4.1 m -> k=0.243902 m^-1")
+    ap.add_argument("--intercept-x", type=float, default=1.10, help="Target smash intercept plane x (m)")
+    ap.add_argument("--actor-ckpt", type=Path, required=True)
+    ap.add_argument("--bridge-ckpt", type=Path, default=TEMPO_BRIDGE)
+    ap.add_argument("--loco-ckpt", type=Path, default=LOCO_V3)
+    ap.add_argument("--loco-calf-nm", type=float, default=35.0)
+    ap.add_argument("--bridge-calf-nm", type=float, default=32.0)
+    ap.add_argument("--vx-fwd", type=float, default=1.65)
+    ap.add_argument("--vx-bwd", type=float, default=1.20)
+    ap.add_argument("--vy-max", type=float, default=1.15)
+    ap.add_argument("--wz-max", type=float, default=1.85)
+    ap.add_argument("--kp-xy", type=float, default=4.20)
+    ap.add_argument("--kd-xy", type=float, default=0.50)
+    ap.add_argument("--ki-xy", type=float, default=1.00)
+    ap.add_argument("--i-radius-m", type=float, default=0.10)
+    ap.add_argument("--deadband-pos-m", type=float, default=0.005)
+    ap.add_argument("--settle-ticks", type=int, default=999999)
+    ap.add_argument("--pre-plant-s", type=float, default=0.14)
+    ap.add_argument("--pre-plant-r", type=float, default=0.055)
+    ap.add_argument("--near-gain-radius-m", type=float, default=0.065)
+    ap.add_argument("--calm-plant-s", type=float, default=0.0)
+    ap.add_argument("--calm-plant-r", type=float, default=0.008)
+    ap.add_argument("--net-side-guard-x", type=float, default=999.0)
+    ap.add_argument("--early-quiet-r", type=float, default=0.005)
+    ap.add_argument("--early-quiet-v", type=float, default=0.06)
+    ap.add_argument("--early-unlock-r", type=float, default=0.014)
+    ap.add_argument("--micro-hold-r", type=float, default=0.0)
+    ap.add_argument("--oblique-gain", type=float, default=0.90)
+    ap.add_argument("--oblique-deadzone-m", type=float, default=0.035)
+    ap.add_argument("--yaw-sprint", action="store_true")
+    ap.add_argument("--serve-set", choices=["fixed128", "val128"], default="fixed128")
+    ap.add_argument("--val-spec", type=Path, default=Path("/home/autodrive/LZQW/experiments/E1_v2_approach_scale/P27_push85/val256_strict.spec.json"))
+    ap.add_argument("--zone-bounds", type=str, default="0.06,0.34,0.50,1.20")
+    ap.add_argument("--polar-radii", type=str, default=None)
+    ap.add_argument("--dt-clear", type=float, default=1.05)
+    ap.add_argument("--flight-time-mode", choices=["add_dt", "fixed_t"], default="add_dt")
+    ap.add_argument("--causal-y-gain", type=float, default=0.0)
+    ap.add_argument("--causal-y-clamp", type=float, default=0.028)
+    ap.add_argument("--obs-delay-s", type=float, default=0.04)
+    ap.add_argument("--t-handoff-nom", type=float, default=0.794)
+    ap.add_argument("--t-handoff-min", type=float, default=0.794)
+    ap.add_argument("--causal-tho-hi", type=float, default=0.0)
+    ap.add_argument("--causal-k-xz", type=float, default=0.0)
+    ap.add_argument("--causal-dx-bias", type=float, default=0.0)
+    ap.add_argument("--quiet-box-x-lo", type=float, default=-999.0)
+    ap.add_argument("--quiet-box-x-hi", type=float, default=999.0)
+    ap.add_argument("--quiet-box-y-tol", type=float, default=999.0)
+    ap.add_argument("--d-abort-m", type=float, default=0.35)
+    ap.add_argument("--bridge-off-x", type=float, default=0.144)
+    ap.add_argument("--bridge-off-y", type=float, default=0.0)
+    ap.add_argument("--anchor-align-y", action="store_true")
+    ap.add_argument("--contact-normal-pitch-rad", type=float, default=0.0)
+    ap.add_argument("--rc-event-residual-s", type=float, default=0.0, help="Optional additive rc.parameters[:, 25] event timing bias (s)")
+    ap.add_argument("--loco-sag-x", type=float, default=-0.003)
+    ap.add_argument("--clamp-pos-err-m", type=float, default=0.35)
+    ap.add_argument("--include-c2", action="store_true")
+    ap.add_argument("--batch-size", type=int, default=256)
+    ap.add_argument("--physics-dt", type=float, default=6.25e-5)
+    ap.add_argument("--seed", type=int, default=882072)
+    ap.add_argument("--output", type=Path, required=True)
+    AppLauncher.add_app_launcher_args(ap)
+    args = ap.parse_args()
+
+    drag_k = 1.0 / float(args.aero_length_m)
+    args.output = args.output.resolve()
+    args.output.mkdir(parents=True, exist_ok=True)
+    _ = AppLauncher(args).app
+
+    from isaaclab_rl.rsl_rl import RslRlVecEnvWrapper
+    from quadsmash.rl.supermimic_independent_panel import fixed128_cases
+    from quadsmash.rl.supermimic_policy_execution_v1 import recovery_gate, resolve_contract
+    from quadsmash.rl.supermimic_task_contract import (
+        make_task_cfg, resolve_task_contract, validate_sweep_contract, zero_panel_reset_noise,
+    )
+    from quadsmash.rl.supermimic_terminal_scoring import relaxed_scoring_protocol, score_terminal_episode
+    from quadsmash.rl.supermimic_v1 import load_ppo_initialized_actor
+    from quadsmash.tasks.stand import jump_metrics
+    from quadsmash.tasks.stand.full_racket_eval_env_v4 import FrozenPanelEnv
+    from quadsmash.tasks.stand.supermimic_env_v1 import SuperMimicEnvV1
+    from basic_locomotion_policy import BasicLocomotionConfig, BasicLocomotionPolicy, yaw_from_quat_wxyz
+    from move_and_jumpspike_env import TwoStageMoveAndJumpSpikeController
+    from clean_highjump_controller import (
+        CausalHighZGatedDualActor, Go2BMS69SoCGuard, apply_2147_com_rebalance,
+        apply_causal_posthit_landing_settle_kd, apply_causal_shortfall_oblique_jump,
+        apply_robot_usd_override, compute_causal_height_adaptive_push,
+        configure_env_actuators, resolve_robot_usd_override, update_leg_pd_and_calf_effort,
+    )
+    from fast_crouch_bridge_runner import FastCrouchBridgeRunner
+
+    device = torch.device("cuda:0")
+    torch.manual_seed(args.seed)
+    np.random.seed(args.seed)
+    exec_root = DEFAULT_G07_EXECUTION_ROOT.resolve()
+
+    trained = torch.load(args.actor_ckpt, map_location="cpu", weights_only=False)
+    meta_c = trained.get("metadata", {}).get("causal_highz_dual") or {}
+    b_meta = torch.load(args.bridge_ckpt, map_location="cpu", weights_only=False)
+    anchor_dx = float(args.bridge_off_x)
+    anchor_dy = float(args.bridge_off_y)
+    base_ax = float(b_meta["anchor_xy_m"][0])
+    base_ay = float(b_meta["anchor_xy_m"][1])
+    ready_x = base_ax + anchor_dx
+    ready_y = (base_ay + anchor_dy) if (float(args.causal_y_gain) > 0.0 or bool(args.anchor_align_y)) else base_ay
+
+    source_path = Path(trained["metadata"]["init_policy_checkpoint"]["path"])
+    source = torch.load(source_path, map_location="cpu", weights_only=False)
+    contract, protocol, _, receipt = resolve_task_contract(source, source_path, execution_root=exec_root, root=exec_root)
+    relaxed_proto = relaxed_scoring_protocol()
+    run_contract = dict(contract, relaxed_scoring=relaxed_proto)
+    pe = resolve_contract(trained)[0]
+    rec_mode = pe["recovery_gate"]
+
+    zone_bounds = tuple(float(x.strip()) for x in args.zone_bounds.split(","))
+    assert len(zone_bounds) == 4 and zone_bounds[0] < zone_bounds[1] < zone_bounds[2] < zone_bounds[3]
+
+    if args.serve_set == "val128":
+        val256_all = json.loads(args.val_spec.read_text())["cases"]
+        f128 = [c for c in val256_all if c["panel"] == "A"][:64] + [c for c in val256_all if c["panel"] == "B"][:64]
+    else:
+        f128, _ = fixed128_cases(contract["protocol_sha256"], args.seed)
+    hc128 = convert_cases_to_real_highclear_batch(
+        f128, dt_clear_s=args.dt_clear, handoff_slice_rem_s=None,
+        drag_k=drag_k, flight_time_mode=args.flight_time_mode,
+        intercept_x_override=float(args.intercept_x),
+    )
+
+    blocked_trials: list[dict[str, Any]] = []
+    if args.mode == "d0_anchor":
+        serve_bank = hc128
+        sim_trials = [
+            {
+                "trial_global_idx": ci, "zone_key": "d0_anchor", "zone_label": "Anchor (d=0)",
+                "case_idx": ci, "case_id": hc128[ci]["case_id"], "panel": hc128[ci]["panel"],
+                "spawn_dir": "center", "spawn_phi_deg": 0.0, "d_xy_m": 0.0,
+                "delta_xy_m": [0.0, 0.0], "start_xy_m": [round(ready_x, 5), round(ready_y, 5)],
+                "anchor_xy_m": [round(ready_x, 5), round(ready_y, 5)],
+                "net_projected": False, "net_blocked": False,
+                "flight_time_s": round(float(hc128[ci]["prediction_only"]["flight_time_s"]), 4),
+            }
+            for ci in range(len(hc128))
+        ]
+    elif args.mode == "zone_main":
+        serve_bank = hc128
+        sim_trials = build_zone_main_trials(hc128, (ready_x, ready_y), include_c2=args.include_c2, zone_bounds=zone_bounds)
+    else:
+        serve_bank = build_mirror_paired_32_real(
+            f128, dt_clear_s=args.dt_clear, drag_k=drag_k,
+            flight_time_mode=args.flight_time_mode, intercept_x_override=float(args.intercept_x),
+        )
+        p_radii = [float(x.strip()) for x in args.polar_radii.split(",")] if args.polar_radii else None
+        sim_trials, blocked_trials = build_polar41_trials(serve_bank, (ready_x, ready_y), zone_bounds=zone_bounds, polar_radii=p_radii)
+
+    batch_size = min(int(args.batch_size), len(sim_trials))
+    n_batches = (len(sim_trials) + batch_size - 1) // batch_size
+    print(
+        f"[Real-Shuttle 16kHz L={args.aero_length_m:.2f}m k={drag_k:.6f}/m] mode={args.mode} method={args.method} "
+        f"serve={args.serve_set} trials={len(sim_trials)} blocked={len(blocked_trials)} "
+        f"anchor=({ready_x:.4f},{ready_y:.4f}) pitch={args.contact_normal_pitch_rad:+.4f}rad T_ho={args.t_handoff_nom:.3f}/{args.t_handoff_min:.3f}s",
+        flush=True,
+    )
+
+    cfg = make_task_cfg(batch_size, run_contract, protocol, receipt, execution_root=exec_root)
+    cfg.sim.dt = float(args.physics_dt)
+    cfg.decimation = cfg.sim.render_interval = int(round(0.01 / cfg.sim.dt))
+    cfg.episode_length_s = 5.60
+    cfg.seed = args.seed
+    cfg.sim.device = "cuda:0"
+    if abs(cfg.sim.dt - 6.25e-5) < 1e-9:
+        validate_sweep_contract(cfg, run_contract, None)
+    # CRITICAL: Switch PhysX shuttlecock aerodynamic drag to real feathered shuttlecock (L = 4.1 m, k = 0.2439 m^-1)
+    cfg.drag_k_per_m = float(drag_k)
+    apply_robot_usd_override(cfg, resolve_robot_usd_override("measured_calibrated"))
+
+    class TrueSimLaunchEnv(SuperMimicEnvV1, FrozenPanelEnv):
+        """Launches real feathered shuttlecock strictly at t = 0.00 s simultaneously with robot start."""
+
+        def _pre_physics_step(self, final_actions: torch.Tensor):
+            self._sm_final_action = final_actions.detach().clone()
+            self.action_delta.copy_((final_actions.clamp(-1.0, 1.0) - self.last_action).square().sum(1))
+            self._record_action(final_actions)
+            self.action_clip_count += (final_actions.abs() > 1.0).sum(1)
+            limits = self.robot.data.joint_pos_limits[:, self.joint_ids]
+            targets = limits[..., 0] + 0.5 * (self.last_action + 1.0) * (limits[..., 1] - limits[..., 0])
+            self.targets.copy_(self.robot.data.default_joint_pos)
+            self.targets[:, self.joint_ids] = targets
+            self._sm_joint_targets = self.targets[:, self.joint_ids].detach().clone()
+            self._contact_bonus.zero_()
+            if self._v4_ready and self.cases is not None:
+                ids = torch.where(~self.launch_done)[0]
+                if len(ids):
+                    self.initialize_rally_launch(ids)
+
+    init_cases = [serve_bank[sim_trials[i % len(sim_trials)]["case_idx"]] for i in range(batch_size)]
+    env = TrueSimLaunchEnv(
+        cfg, cases=init_cases, reset_noise=zero_panel_reset_noise(batch_size, args.seed),
+        residual_policy_checkpoint=source, g07_execution_root=exec_root,
+        contact_flight_recovery=run_contract["contact_flight_recovery"],
+        relaxed_protocol=run_contract["relaxed_scoring"], relaxed_survival_diagnostic=True,
+    )
+    # CRITICAL: Also update Jump-Smash internal reference controller's causal aerodynamic drag model!
+    rc_init = env._sm_residual_controller.reference_controller
+    rc_init.physics["quadratic_drag_k_per_m"] = float(drag_k)
+    assert abs(float(env.cfg.drag_k_per_m) - drag_k) < 1e-12
+    assert abs(float(rc_init.physics["quadratic_drag_k_per_m"]) - drag_k) < 1e-12
+
+    wrapper = RslRlVecEnvWrapper(env, clip_actions=None)
+    phys_mass_kg = float(env.robot.root_physx_view.get_masses()[0].sum().item())
+    assert abs(phys_mass_kg - 21.47) < 0.05
+
+    act_state = configure_env_actuators(
+        env, hw_unlocked=True, hip_thigh_nm=23.5, calf_nm=23.5,
+        hip_thigh_vel=30.0, calf_vel=30.0, leg_kp=25.0, leg_kd=0.50,
+    )
+    bms_guard = Go2BMS69SoCGuard(batch_size, act_state["leg_ids"], device, dt_s=0.01)
+    default_q = env._sm_residual_default
+    limits = env._sm_residual_limits
+    full_25 = torch.full((batch_size,), 25.0, device=device)
+    full_05 = torch.full((batch_size,), 0.50, device=device)
+    full_235 = torch.full((batch_size,), 23.5, device=device)
+    full_loco_cf = torch.full((batch_size,), float(args.loco_calf_nm), device=device)
+    full_br_cf = torch.full((batch_size,), float(args.bridge_calf_nm), device=device)
+
+    def load_act(key: str):
+        a, _ = load_ppo_initialized_actor(source_path, device)
+        a.load_state_dict(trained.get(key, trained["actor"]), strict=True)
+        a.configure_approach_gate(pe["arm_preparation_seconds"])
+        a.eval()
+        return a
+
+    exec_actor = CausalHighZGatedDualActor(
+        load_act("actor"), load_act("actor_highz_specialist"), env,
+        dz_gate_lo=float(meta_c.get("dz_gate_lo", 0.028)), dz_gate_span=float(meta_c.get("dz_gate_span", 0.012)),
+        actor_ext_hz=load_act("actor_ext_highz_specialist"), dz_ext_lo=float(meta_c.get("dz_ext_lo", 0.050)), dz_ext_span=float(meta_c.get("dz_ext_span", 0.010)),
+        actor_lf=load_act("actor_lf_specialist"), dy_lf_lo=float(meta_c.get("dy_lf_lo", 0.085)), dy_lf_span=float(meta_c.get("dy_lf_span", 0.030)),
+        fast_lf_hi=float(meta_c.get("fast_lf_hi", 2.715)), fast_lf_span=float(meta_c.get("fast_lf_span", 0.035)),
+    )
+
+    use_fast_bridge = args.method in ("ours_sim", "static_jump", "vendor_walk", "step29d_unadapted")
+    fast_bridge = FastCrouchBridgeRunner(args.bridge_ckpt, batch_size, device) if use_fast_bridge else None
+
+    use_vendor = (args.method == "vendor_walk")
+    use_m5_bridge = (args.method == "m5_2s_bridge")
+    loco_cfg = BasicLocomotionConfig(
+        kp_x=float(args.kp_xy), kd_x=float(args.kd_xy), vx_max_fwd=float(args.vx_fwd), vx_max_bwd=float(args.vx_bwd),
+        kp_y=float(args.kp_xy), kd_y=float(args.kd_xy), vy_max=float(args.vy_max),
+        ki_xy=(0.0 if use_vendor else float(args.ki_xy)), i_max_mps=0.16, i_radius_m=float(args.i_radius_m),
+        kp_yaw=2.80, kd_yaw=0.22, wz_max=float(args.wz_max),
+        deadband_pos_m=float(args.deadband_pos_m), deadband_yaw_rad=0.020,
+        ramp_delay_s=0.00, ramp_duration_s=0.06, walk_actor_gain=1.0,
+        thigh_offset_rad=(-0.05 if use_vendor else 0.0),
+        front_rear_thigh_bias_rad=0.0, calf_offset_rad=0.0, roll_hip_gain=0.0,
+        arm_prepose_mode="neutral",
+        tol_pos_m=0.020, tol_yaw_rad=0.045, tol_vel_mps=0.060, settle_ticks=int(args.settle_ticks),
+        settle_leg_blend_alpha=0.0, move_timeout_s=10.0,
+        use_crouch_run_in=use_m5_bridge,
+        run_in_stage_tol_pos_m=0.020, run_in_stage_tol_yaw_rad=0.045,
+        run_in_stage_tol_vel_mps=0.060, run_in_stage_ticks=10,
+    )
+    loco = BasicLocomotionPolicy(
+        batch_size, device, cfg=loco_cfg,
+        locomotion_checkpoint=(None if use_vendor else args.loco_ckpt),
+        run_in_bridge_checkpoint=(BRIDGE_V4 if use_m5_bridge else None),
+        manifest_path=exec_root / "configs/g07_go2_walk_transfer.json",
+        execution_root=exec_root,
+    )
+    use_near_sched = (float(args.near_gain_radius_m) > 0.0) and (args.method not in ("static_jump", "vendor_walk", "m5_2s_bridge"))
+    loco_near = None
+    if use_near_sched:
+        near_cfg = BasicLocomotionConfig(
+            kp_x=3.20, kd_x=0.22, vx_max_fwd=1.45, vx_max_bwd=1.05,
+            kp_y=3.20, kd_y=0.22, vy_max=0.90,
+            ki_xy=1.80, i_max_mps=0.16, i_radius_m=0.18,
+            kp_yaw=2.80, kd_yaw=0.22, wz_max=0.95,
+            deadband_pos_m=float(args.deadband_pos_m), deadband_yaw_rad=0.020,
+            ramp_delay_s=0.00, ramp_duration_s=0.06, walk_actor_gain=1.0,
+            thigh_offset_rad=0.0, front_rear_thigh_bias_rad=0.0, calf_offset_rad=0.0, roll_hip_gain=0.0,
+            arm_prepose_mode="neutral",
+            tol_pos_m=0.020, tol_yaw_rad=0.045, tol_vel_mps=0.060, settle_ticks=int(args.settle_ticks),
+            settle_leg_blend_alpha=0.0, move_timeout_s=10.0, use_crouch_run_in=False,
+        )
+        loco_near = BasicLocomotionPolicy(
+            batch_size, device, cfg=near_cfg,
+            locomotion_checkpoint=args.loco_ckpt,
+            manifest_path=exec_root / "configs/g07_go2_walk_transfer.json",
+            execution_root=exec_root,
+        )
+    shadow_ctrl = TwoStageMoveAndJumpSpikeController(
+        locomotion_policy=loco, frozen_actor=exec_actor, frozen_guard=None,
+        recovery_gate_mode=rec_mode, shadow_warmup_walk=True,
+    ) if use_m5_bridge else None
+
+    scoring_rel = dict(protocol, _root=str(exec_root), preparation_seconds=0.0, relaxed_scoring=relaxed_proto)
+    scoring_str = dict(protocol, _root=str(exec_root), preparation_seconds=0.0, relaxed_scoring=None)
+
+    t0_wall = time.perf_counter()
+    results_ep: list[dict[str, Any]] = []
+    use_causal_y = (float(args.causal_y_gain) > 0.0) and (args.method not in ("static_jump", "vendor_walk", "m5_2s_bridge"))
+    drag_verified = False
+
+    with torch.inference_mode():
+        for bi in range(n_batches):
+            b_start = bi * batch_size
+            batch = sim_trials[b_start : b_start + batch_size]
+            n_real = len(batch)
+            padded = batch + [batch[-1]] * (batch_size - n_real)
+
+            env.cases = [serve_bank[tr["case_idx"]] for tr in padded]
+            noise = zero_panel_reset_noise(batch_size, args.seed + bi)
+            tgt_xy = torch.zeros((batch_size, 2), device=device)
+            tgt_yaw = torch.zeros(batch_size, device=device)
+            ready_t = torch.tensor([[ready_x, ready_y]], device=device).expand(batch_size, 2).clone()
+            anchor_t = ready_t.clone()
+            bridge_off_t = torch.tensor([[anchor_dx, anchor_dy]], device=device).expand(batch_size, 2).clone()
+            for i, tr in enumerate(padded):
+                noise["root_xy_m"][i, 0] = tr["start_xy_m"][0]
+                noise["root_xy_m"][i, 1] = tr["start_xy_m"][1]
+                if args.method == "static_jump":
+                    tgt_xy[i, 0] = tr["start_xy_m"][0] + args.loco_sag_x
+                    tgt_xy[i, 1] = tr["start_xy_m"][1]
+                elif use_m5_bridge:
+                    tgt_xy[i, 0] = ready_x
+                    tgt_xy[i, 1] = ready_y
+                else:
+                    tgt_xy[i, 0] = ready_x + args.loco_sag_x
+                    tgt_xy[i, 1] = ready_y
+
+            env.reset_noise = noise
+            update_leg_pd_and_calf_effort(env, act_state, full_25, full_05, full_235, force=True)
+            bms_guard.reset(); loco.reset()
+            if loco_near is not None:
+                loco_near.reset()
+            if shadow_ctrl is not None:
+                shadow_ctrl.reset()
+            if fast_bridge is not None:
+                fast_bridge.reset()
+            env._episode_has_stepped.zero_()
+            env.episode_index.fill_(-1)
+            obs, _ = wrapper.reset()
+            p_obs = obs["policy"]
+            rc = env._sm_residual_controller.reference_controller
+            rc.physics["quadratic_drag_k_per_m"] = float(drag_k)
+
+            ep0_active = torch.ones(batch_size, dtype=torch.bool, device=device)
+            in_jump = torch.zeros(batch_size, dtype=torch.bool, device=device)
+            aborted = torch.zeros(batch_size, dtype=torch.bool, device=device)
+            pre_planted = torch.zeros(batch_size, dtype=torch.bool, device=device)
+            early_quiet = torch.zeros(batch_size, dtype=torch.bool, device=device)
+            init_rloc0 = env.robot.data.root_link_pos_w - env.scene.env_origins
+            is_near_mode = ((init_rloc0[:, :2] - anchor_t).norm(dim=-1) < float(args.near_gain_radius_m)) if use_near_sched else torch.zeros(batch_size, dtype=torch.bool, device=device)
+            walked_latch = torch.zeros(batch_size, dtype=torch.bool, device=device)
+            jump_start_s = torch.zeros(batch_size, device=device)
+            t_hit_pred = torch.full((batch_size,), float("nan"), device=device)
+            t_ho_nom_eff = torch.full((batch_size,), float(args.t_handoff_nom), device=device)
+            t_ho_min_eff = torch.full((batch_size,), float(args.t_handoff_min), device=device)
+            pred_locked = torch.zeros(batch_size, dtype=torch.bool, device=device)
+            use_causal_ballistics = args.method not in ("static_jump", "vendor_walk", "m5_2s_bridge")
+            use_quiet_box = (float(args.quiet_box_x_lo) > -100.0) and use_causal_ballistics
+
+            ho_pos_err = torch.full((batch_size,), float("nan"), device=device)
+            ho_vel_mps = torch.full((batch_size,), float("nan"), device=device)
+            ho_tau_rem = torch.full((batch_size,), float("nan"), device=device)
+            ho_mode_code = torch.zeros(batch_size, dtype=torch.long, device=device)
+
+            cursor = len(env.rally_records)
+            first_rec: dict[int, dict] = {}
+            max_ticks = 460
+            v_check_prev = None
+
+            for tick in range(max_ticks):
+                t_now = env.episode_length_buf.float() * env.step_dt
+                rloc = env.robot.data.root_link_pos_w - env.scene.env_origins
+                rvel = env.robot.data.root_com_lin_vel_w[:, :2]
+                pos_err = (rloc[:, :2] - anchor_t).norm(dim=-1)
+                spd_xy = rvel.norm(dim=-1)
+
+                # Empirical runtime verification that PhysX is applying exact real feathered shuttlecock drag!
+                if (not drag_verified) and bool(env.launch_done[0]):
+                    v0_now = env.shuttle.data.root_lin_vel_w[0].cpu().numpy()
+                    if v_check_prev is None:
+                        v_check_prev = v0_now.copy()
+                    else:
+                        a_meas = (v0_now - v_check_prev) / 0.01
+                        v_mid = 0.5 * (v0_now + v_check_prev)
+                        a_drag = a_meas - np.array([0.0, 0.0, -9.81])
+                        k_meas = float(-np.dot(a_drag, v_mid) / max(np.linalg.norm(v_mid) ** 3, 1e-6))
+                        print(f"  [PHYSICS AUDIT] Empirical PhysX free-flight drag k_meas={k_meas:.5f} m^-1 (target k={drag_k:.5f}, L={1.0/k_meas:.2f} m)", flush=True)
+                        assert abs(k_meas - drag_k) / drag_k < 0.06, f"PhysX drag mismatch: {k_meas} vs {drag_k}"
+                        drag_verified = True
+
+                need_pred = ep0_active & (~pred_locked) & env.launch_done & (t_now >= args.obs_delay_s - 1e-6)
+                if bool(need_pred.any()):
+                    pids = torch.where(need_pred)[0]
+                    bp_w = (env.shuttle.data.root_pos_w[pids] - env.scene.env_origins[pids]).cpu().numpy()
+                    bv_w = env.shuttle.data.root_lin_vel_w[pids].cpu().numpy()
+                    val, trem_np, hp_np = causal_predict_intercept_batch_real(
+                        bp_w, bv_w, intercept_x=float(args.intercept_x), drag_k=drag_k,
+                    )
+                    t_now_np = t_now[pids].cpu().numpy()
+                    for k_i, lane_i in enumerate(pids.cpu().tolist()):
+                        if val[k_i] and math.isfinite(trem_np[k_i]):
+                            t_hit_pred[lane_i] = float(t_now_np[k_i] + trem_np[k_i])
+                            pred_locked[lane_i] = True
+                            if use_near_sched:
+                                is_near_mode[lane_i] = bool(float(pos_err[lane_i].item()) < float(args.near_gain_radius_m))
+                            z_h = float(hp_np[k_i, 2]) if math.isfinite(hp_np[k_i, 2]) else 1.80
+                            y_h = float(hp_np[k_i, 1]) if math.isfinite(hp_np[k_i, 1]) else 0.0
+                            if use_causal_ballistics and float(args.causal_tho_hi) > float(args.t_handoff_nom):
+                                wz = max(0.0, min(1.0, (z_h - 1.822) / 0.016))
+                                wy = max(0.0, min(1.0, (y_h - 0.062) / 0.020))
+                                d_tho = (float(args.causal_tho_hi) - float(args.t_handoff_nom)) * max(wz, wy)
+                                t_ho_nom_eff[lane_i] = float(args.t_handoff_nom) + d_tho
+                                t_ho_min_eff[lane_i] = float(args.t_handoff_min) + d_tho
+                            if use_causal_ballistics and (float(args.causal_k_xz) != 0.0 or float(args.causal_dx_bias) != 0.0) and math.isfinite(hp_np[k_i, 2]):
+                                dx_b = max(0.08, min(0.24, anchor_dx + float(args.causal_dx_bias) - float(args.causal_k_xz) * (z_h - 1.80)))
+                                anchor_t[lane_i, 0] = base_ax + dx_b
+                                bridge_off_t[lane_i, 0] = dx_b
+                            if use_causal_y and math.isfinite(hp_np[k_i, 1]):
+                                yc = float(args.causal_y_clamp)
+                                tot_dy = max(-yc, min(yc, anchor_dy + float(args.causal_y_gain) * y_h))
+                                tgt_xy[lane_i, 1] = base_ay + tot_dy
+                                anchor_t[lane_i, 1] = base_ay + tot_dy
+                                bridge_off_t[lane_i, 1] = tot_dy
+
+                tau_rem = torch.where(pred_locked, t_hit_pred - t_now, torch.full_like(t_now, 9.9))
+
+                yaw_now = yaw_from_quat_wxyz(env.robot.data.root_link_quat_w)
+                can_trigger = ep0_active & (~in_jump) & (~aborted) & pred_locked
+                if args.method in ("static_jump", "m5_2s_bridge"):
+                    early_fire = can_trigger & (tau_rem <= t_ho_nom_eff + 1e-6)
+                    deadline_fire = torch.zeros_like(can_trigger)
+                else:
+                    settled_near = (pos_err < 0.05) & (spd_xy < 0.14) & (yaw_now.abs() < 0.10)
+                    early_fire = can_trigger & settled_near & (tau_rem <= t_ho_nom_eff + 1e-6)
+                    deadline_fire = can_trigger & (~early_fire) & (tau_rem <= t_ho_min_eff + 1e-6)
+
+                abort_now = deadline_fire & (pos_err > args.d_abort_m)
+                if bool(abort_now.any()):
+                    aids = torch.where(abort_now)[0]
+                    aborted[aids] = True
+                    ho_pos_err[aids] = pos_err[aids]
+                    ho_vel_mps[aids] = spd_xy[aids]
+                    ho_tau_rem[aids] = tau_rem[aids]
+                    ho_mode_code[aids] = 3
+
+                enter_now = early_fire | (deadline_fire & (~abort_now))
+                if bool(enter_now.any()):
+                    eids = torch.where(enter_now)[0]
+                    in_jump[eids] = True
+                    jump_start_s[eids] = t_now[eids]
+                    ho_pos_err[eids] = pos_err[eids]
+                    ho_vel_mps[eids] = spd_xy[eids]
+                    ho_tau_rem[eids] = tau_rem[eids]
+                    ho_mode_code[eids] = torch.where(early_fire[eids], torch.ones_like(eids), torch.full_like(eids, 2))
+                    if fast_bridge is not None:
+                        fast_bridge.reset(eids)
+                    env.observed_airborne[eids] = False
+                    env.observed_airborne_seen[eids] = False
+                    env._observed_air_time[eids] = 0.0
+                    had_bg = env.body_ground_seen[eids].clone()
+                    max_bg_f = env.maximum_body_ground_force[eids].clone()
+                    jump_metrics.reset(env, eids)
+                    env.body_ground_seen[eids] = had_bg
+                    env.maximum_body_ground_force[eids] = max_bg_f
+                    env._sm_reset_events(eids)
+                    env._sm_body[eids] = had_bg
+                    env._sm_residual_controller.reset(eids)
+                    if float(args.contact_normal_pitch_rad) != 0.0 and use_causal_ballistics:
+                        rc.parameters[eids, 37] = (rc.base[37] + float(args.contact_normal_pitch_rad)).clamp(-0.35, 0.35)
+                    if float(args.rc_event_residual_s) != 0.0 and use_causal_ballistics and rc.parameters.shape[1] >= 26:
+                        rc.parameters[eids, 25] = rc.base[25] + float(args.rc_event_residual_s)
+                    if shadow_ctrl is not None:
+                        env._sm_residual_controller.reference_controller.teacher.walk.last_raw[eids] = shadow_ctrl._shadow_walk_raw[eids]
+
+                in_move = ep0_active & (~in_jump)
+                act = torch.zeros((batch_size, 18), device=device, dtype=p_obs.dtype)
+                kp_all = full_25.clone()
+                kd_all = full_05.clone()
+                cf_all = torch.where(in_move, full_loco_cf, full_235)
+                if bool(in_move.any()):
+                    tgt_err = (rloc[:, :2] - tgt_xy).norm(dim=-1)
+                    dx_rel = rloc[:, 0] - ready_t[:, 0]
+                    dy_rel = (rloc[:, 1] - ready_t[:, 1]).abs()
+                    r_ready = (rloc[:, :2] - ready_t).norm(dim=-1)
+                    net_safe = (dx_rel <= float(args.net_side_guard_x))
+                    if shadow_ctrl is not None:
+                        shadow_ctrl._update_shadow_walk_observer(env, p_obs, in_move)
+                    if use_quiet_box:
+                        x_lo, x_hi, y_tol = float(args.quiet_box_x_lo), float(args.quiet_box_x_hi), float(args.quiet_box_y_tol)
+                        in_box = (dx_rel >= x_lo) & (dx_rel <= x_hi) & (dy_rel <= y_tol)
+                        enter_q = in_move & pred_locked & (~aborted) & in_box & (spd_xy <= args.early_quiet_v) & (yaw_now.abs() <= 0.06)
+                        early_quiet |= enter_q
+                        early_quiet &= (dx_rel >= x_lo - 0.010) & (dx_rel <= x_hi + 0.0025) & (dy_rel <= y_tol + 0.010)
+                        if bool(early_quiet.any()):
+                            loco.int_err_xy[early_quiet] = 0.0
+                        if args.pre_plant_s > 0.0:
+                            pre_planted |= in_move & pred_locked & (~aborted) & (dx_rel <= x_hi + 0.0005) & (tau_rem <= t_ho_nom_eff + args.pre_plant_s + 1e-6) & (r_ready <= args.pre_plant_r)
+                    else:
+                        if (args.early_quiet_r > 0.0 or args.micro_hold_r > 0.0) and use_causal_ballistics:
+                            enter_q = in_move & pred_locked & (~aborted) & net_safe & (tgt_err <= args.early_quiet_r) & (spd_xy <= args.early_quiet_v) & (yaw_now.abs() <= 0.06)
+                            if args.micro_hold_r > 0.0:
+                                enter_q |= in_move & pred_locked & (~aborted) & net_safe & (t_now <= args.obs_delay_s + 0.04) & (tgt_err <= args.micro_hold_r) & (spd_xy <= 0.04)
+                            early_quiet |= enter_q
+                            unlock_r = max(args.early_unlock_r, args.micro_hold_r + 0.015) if args.micro_hold_r > 0.0 else args.early_unlock_r
+                            if unlock_r > max(args.early_quiet_r, args.micro_hold_r):
+                                early_quiet &= (tgt_err <= unlock_r) & net_safe
+                            if bool(early_quiet.any()):
+                                loco.int_err_xy[early_quiet] = 0.0
+                                if loco_near is not None:
+                                    loco_near.int_err_xy[early_quiet] = 0.0
+                        if args.pre_plant_s > 0.0 and use_causal_ballistics:
+                            pre_planted |= in_move & pred_locked & (~aborted) & (~is_near_mode) & net_safe & (tau_rem <= t_ho_nom_eff + args.pre_plant_s + 1e-6) & (tgt_err <= args.pre_plant_r)
+                    calm_hold = torch.zeros_like(in_move)
+                    if args.calm_plant_s > 0.0 and use_causal_ballistics:
+                        walked_latch |= in_move & pred_locked & (~aborted) & (tgt_err > 0.004)
+                        calm_hold = in_move & pred_locked & (~aborted) & walked_latch & net_safe & (tau_rem <= t_ho_nom_eff + args.calm_plant_s + 1e-6) & (tgt_err <= args.calm_plant_r)
+                    hold_cur = (~pred_locked) | aborted | pre_planted | early_quiet | calm_hold
+                    eff_tgt_xy = torch.where(hold_cur[:, None], rloc[:, :2], tgt_xy)
+                    eff_tgt_yaw = tgt_yaw
+                    if args.yaw_sprint and (args.method not in ("static_jump", "vendor_walk", "m5_2s_bridge")):
+                        d_vec = eff_tgt_xy - rloc[:, :2]
+                        use_turn = (~hold_cur) & (pos_err > 0.35) & (tau_rem > args.t_handoff_min + 0.48) & (d_vec[:, 1].abs() > 0.45 * d_vec[:, 0].abs() + 0.10)
+                        phi_go = torch.atan2(d_vec[:, 1], d_vec[:, 0].clamp_min(0.15)).clamp(-math.radians(55.0), math.radians(55.0))
+                        eff_tgt_yaw = torch.where(use_turn, phi_go, tgt_yaw)
+                    prev_arm_cmd = torch.where(
+                        loco.arm_cmd_init[:, None], loco.last_arm_cmd,
+                        default_q[12:][None, :].expand(batch_size, -1),
+                    ).clone()
+                    if loco_near is not None:
+                        m_near = in_move & is_near_mode
+                        m_far = in_move & (~is_near_mode)
+                        m_act = torch.zeros_like(act)
+                        if bool(m_near.any()):
+                            a_n, _ = loco_near.act(
+                                public_obs=p_obs, root_xy=rloc[:, :2], root_yaw=yaw_now,
+                                target_xy=eff_tgt_xy, target_yaw=eff_tgt_yaw,
+                                default_joint_pos=default_q, joint_limits=limits, active_mask=m_near,
+                            )
+                            m_act = torch.where(m_near[:, None], a_n, m_act)
+                        if bool(m_far.any()):
+                            a_f, _ = loco.act(
+                                public_obs=p_obs, root_xy=rloc[:, :2], root_yaw=yaw_now,
+                                target_xy=eff_tgt_xy, target_yaw=eff_tgt_yaw,
+                                default_joint_pos=default_q, joint_limits=limits, active_mask=m_far,
+                            )
+                            m_act = torch.where(m_far[:, None], a_f, m_act)
+                    else:
+                        m_act, _ = loco.act(
+                            public_obs=p_obs, root_xy=rloc[:, :2], root_yaw=yaw_now,
+                            target_xy=eff_tgt_xy, target_yaw=eff_tgt_yaw,
+                            default_joint_pos=default_q, joint_limits=limits, active_mask=in_move,
+                        )
+                    if use_m5_bridge and loco.run_in_bridge is not None:
+                        in_br = in_move & (loco.subphase == 1)
+                        if bool(in_br.any()):
+                            b_idx_used = (loco.bridge_idx - 1).clamp(0, 200)
+                            idx_cmd = ((b_idx_used // 2) * 2 + 2).clamp(max=200)
+                            des_arm = loco.bridge_ref_arm_q[idx_cmd]
+                            mstep = loco.cfg.arm_rate_limit_rad_s * loco.dt_s
+                            b_arm = (prev_arm_cmd + (des_arm - prev_arm_cmd).clamp(-mstep, mstep)).clamp(limits[12:, 0], limits[12:, 1])
+                            loco.last_arm_cmd = torch.where(in_br[:, None], b_arm.detach(), loco.last_arm_cmd)
+                            b_n = (2.0 * (b_arm - limits[12:, 0]) / (limits[12:, 1] - limits[12:, 0]) - 1.0).clamp(-1.0, 1.0)
+                            m_act = m_act.clone()
+                            m_act[:, 12:] = torch.where(in_br[:, None], b_n, m_act[:, 12:])
+                    act = torch.where(in_move[:, None], m_act, act)
+
+                if bool(in_jump.any()):
+                    t_since = (t_now - jump_start_s).clamp_min(0.0)
+                    jc = t_since + 2.00
+                    jobs = p_obs.clone()
+                    jobs[:, 775] = jc
+                    jobs[:, 759] = (env.goal_time_s - jc).clamp(-5.0, 5.0)
+                    rg = recovery_gate(env.rally, jobs, mode=rec_mode).reshape(-1, 1)
+                    rg = torch.where(in_jump[:, None], rg, torch.zeros_like(rg))
+                    lrt = env.rally.release_time - jump_start_s + 2.00
+
+                    if fast_bridge is not None:
+                        done_br = fast_bridge.update_tempo_from_rc(rc, in_jump & ep0_active)
+                        in_fb = in_jump & ep0_active & (~done_br)
+                        in_act = in_jump & ep0_active & done_br
+                    else:
+                        in_fb = torch.zeros(batch_size, dtype=torch.bool, device=device)
+                        in_act = in_jump & ep0_active
+
+                    if bool(in_act.any()):
+                        res = exec_actor._gated_distribution(jobs, rg, release_time=lrt).loc.clamp(-1.0, 1.0)
+                        kp_l, kd_l, cf_l, _ = compute_causal_height_adaptive_push(
+                            rc, jc, active_mask=in_act,
+                            dz_thr_m=float(meta_c.get("dz_thr", 0.024)), dz_span_m=float(meta_c.get("dz_span", 0.085)),
+                            base_calf_nm=23.5, max_calf_nm=float(meta_c.get("calf_nm", 40.5)),
+                            base_kp=25.0, max_kp=float(meta_c.get("push_kp", 31.8)),
+                            base_kd=0.50, min_kd=float(meta_c.get("push_kd", 0.44)),
+                            push_lo=float(meta_c.get("push_local_lo", 1.04)), push_hi=float(meta_c.get("push_local_hi", 1.21)),
+                        )
+                        kd_l = apply_causal_posthit_landing_settle_kd(kd_l, jobs, jc, rg, lrt, meta_c, active_mask=in_act, rc=rc)
+                        res, kp_l, kd_l, cf_l = apply_2147_com_rebalance(rc, jc, res, kp_l, kd_l, cf_l, meta_c, active_mask=in_act)
+                        if float(args.oblique_gain) > 0.0 and (args.method not in ("static_jump", "vendor_walk", "m5_2s_bridge")):
+                            res, kp_l, kd_l, cf_l = apply_causal_shortfall_oblique_jump(
+                                rc, jc, res, kp_l, kd_l, cf_l,
+                                root_xy=rloc[:, :2], root_yaw=yaw_now, root_vel_xy_w=rvel, anchor_xy=anchor_t,
+                                active_mask=in_act, gain=float(args.oblique_gain), deadzone_m=float(args.oblique_deadzone_m),
+                            )
+                        if kp_l.ndim == 2 and kp_all.ndim == 1:
+                            kp_all = kp_all[:, None].expand(batch_size, 12).clone()
+                        if kd_l.ndim == 2 and kd_all.ndim == 1:
+                            kd_all = kd_all[:, None].expand(batch_size, 12).clone()
+                        if cf_l.ndim == 2 and cf_all.ndim == 1:
+                            cf_all = cf_all[:, None].expand(batch_size, 4).clone()
+                        kp_all = torch.where(in_act[:, None] if kp_all.ndim == 2 else in_act, kp_l if kp_l.ndim == kp_all.ndim else kp_l[:, None], kp_all)
+                        kd_all = torch.where(in_act[:, None] if kd_all.ndim == 2 else in_act, kd_l if kd_l.ndim == kd_all.ndim else kd_l[:, None], kd_all)
+                        cf_all = torch.where(in_act[:, None] if cf_all.ndim == 2 else in_act, cf_l if cf_l.ndim == cf_all.ndim else cf_l[:, None], cf_all)
+                        j_act = env._sm_residual_controller.apply_residual({"policy": jobs}, res, default_q, limits).detach()
+                    else:
+                        _ = env._sm_residual_controller.base.action({"policy": jobs}, default_q, limits)
+                        j_act = act.clone()
+
+                    if bool(in_fb.any()):
+                        if cf_all.ndim == 2:
+                            cf_all = torch.where(in_fb[:, None], full_br_cf[:, None], cf_all)
+                        else:
+                            cf_all = torch.where(in_fb, full_br_cf, cf_all)
+                        br_act = fast_bridge.step_action(env, default_q, limits, active_mask=in_fb, anchor_offset_xy=bridge_off_t, clamp_pos_err_m=args.clamp_pos_err_m)
+                        env._sm_residual_controller.mixer.reset(torch.where(in_fb)[0])
+                        j_act = torch.where(in_fb[:, None], br_act, j_act)
+                    act = torch.where(in_jump[:, None], j_act, act)
+
+                cf_all = bms_guard.clamp_calf_for_bms(cf_all, base_calf_nm=23.5)
+                update_leg_pd_and_calf_effort(env, act_state, kp_all, kd_all, cf_all)
+
+                obs_n, _, _, _ = wrapper.step(act)
+                p_obs = obs_n["policy"]
+                bms_guard.update(env.robot.data.applied_torque, active_mask=ep0_active)
+
+                for rec in env.rally_records[cursor:]:
+                    ln = int(rec["env_id"])
+                    if rec.get("episode_index", 0) == 0 and ln not in first_rec:
+                        first_rec[ln] = rec
+                        ep0_active[ln] = False
+                cursor = len(env.rally_records)
+                if len(first_rec) == batch_size:
+                    break
+
+            rem = [i for i in range(batch_size) if i not in first_rec]
+            if rem:
+                rids = torch.tensor(rem, dtype=torch.long, device=device)
+                env._inside_step = True
+                try:
+                    env.reset_time_outs[rids] = True
+                    env._reset_idx(rids)
+                finally:
+                    env._inside_step = False
+                for rec in env.rally_records[cursor:]:
+                    ln = int(rec["env_id"])
+                    if rec.get("episode_index", 0) == 0 and ln not in first_rec:
+                        first_rec[ln] = rec
+
+            mode_names = {0: "none", 1: "early_settled", 2: "forced_deadline", 3: "aborted_unreachable"}
+            for i in range(n_real):
+                tr = batch[i]
+                raw = first_rec[i]
+                sr = score_terminal_episode(raw, scoring_rel)
+                ss = score_terminal_episode(raw, scoring_str)
+                pk = float(bms_guard.peak_sum12_nm[i].item())
+                gt = float(bms_guard.max_gt230_s[i].item()) * 1000.0
+                bok = (gt <= 40.0 + 1e-4) and (pk <= 288.1)
+                ahr = bool(ss["qualified_airborne_string_contact"])
+                tsr_s = bool(ss["ball_side_complete_except_recovery"])
+                tsr_r = bool(sr["ball_side_complete_except_recovery"])
+                rec_ok_s = bool(ss["recovery_success"] and bok)
+                rec_ok_r = bool(sr["recovery_success"] and bok)
+                land = raw.get("first_landing_m") or [float("nan"), float("nan")]
+                v_out = raw.get("outgoing_velocity_mps") or [float("nan"), float("nan"), float("nan")]
+                c_pos = raw.get("contact_point_m") or [float("nan"), float("nan"), float("nan")]
+                ct = float(raw.get("contact_time_s", float("nan")))
+                xt = float(raw.get("crossing_time_s", float("nan")))
+                lt = float(raw.get("first_landing_time_s", float("nan")))
+                cp_ok = all(math.isfinite(float(x)) for x in c_pos)
+                vel_ok = all(math.isfinite(float(x)) for x in v_out) and bool(raw.get("released", False))
+                land_ok = all(math.isfinite(float(x)) for x in land)
+                bg = bool(raw["jump"].get("body_landing", False))
+                rnet = bool(raw.get("robot_net_fault", False))
+                bnet = bool(raw.get("shuttle_net_contact", False))
+                fault_any = bool(ss.get("rally_fault", False))
+                valid_hit = bool(raw.get("legal_initial_contact", False) and raw.get("string_hit", False) and cp_ok and float(c_pos[0]) < NET_X_M)
+                v_mag = math.sqrt(sum(float(x) * float(x) for x in v_out)) if (valid_hit and vel_ok) else float("nan")
+                theta_deg = math.degrees(math.atan2(float(v_out[2]), math.hypot(float(v_out[0]), float(v_out[1])))) if (valid_hit and vel_ok) else float("nan")
+                lx = float(land[0]) if land_ok else float("nan")
+                ly = float(land[1]) if land_ok else float("nan")
+                lrs = bool(
+                    valid_hit and raw.get("crossed_net", False) and (not bnet) and (not rnet)
+                    and (not bg) and (not fault_any) and land_ok
+                    and (NET_X_M <= lx <= 8.20) and (abs(ly) <= 2.59)
+                )
+                dsr = bool(lrs and math.isfinite(theta_deg) and theta_deg < 0.0)
+                dsr10 = bool(lrs and math.isfinite(theta_deg) and theta_deg <= -10.0)
+                t_opp = (lt - xt) if (lrs and math.isfinite(lt) and math.isfinite(xt) and lt >= xt) else None
+                t_post = (lt - ct) if (lrs and math.isfinite(lt) and math.isfinite(ct) and lt >= ct) else None
+                d_land = (lx - NET_X_M) if lrs else None
+                results_ep.append({
+                    **tr,
+                    "AHR": ahr,
+                    "HR": valid_hit,
+                    "TSR_str": tsr_s,
+                    "TSR_rel": tsr_r,
+                    "SRR_str": rec_ok_s,
+                    "SRR_rel": rec_ok_r,
+                    "CSSR_str": bool(ss["complete5"] and bok),
+                    "CSSR_rel": bool(sr["complete5"] and bok),
+                    "LRS": lrs,
+                    "DSR": dsr,
+                    "DSR_steep10": dsr10,
+                    "bms_safe": bok,
+                    "peak_sum12_tau_nm": round(pk, 1),
+                    "max_cont_gt230nm_ms": round(gt, 1),
+                    "body_landing": bg,
+                    "robot_net_fault": rnet,
+                    "shuttle_net_contact": bnet,
+                    "contact_point_m": [round(float(x), 4) for x in c_pos] if cp_ok else None,
+                    "first_landing_m": [round(lx, 3) if math.isfinite(lx) else None, round(ly, 3) if math.isfinite(ly) else None],
+                    "z_hit_m": round(float(c_pos[2]), 4) if valid_hit else None,
+                    "t_int_s": round(ct, 4) if (valid_hit and math.isfinite(ct)) else None,
+                    "crossing_time_s": round(xt, 4) if math.isfinite(xt) else None,
+                    "first_landing_time_s": round(lt, 4) if math.isfinite(lt) else None,
+                    "v_out_mps": round(v_mag, 3) if math.isfinite(v_mag) else None,
+                    "theta_out_deg": round(theta_deg, 2) if math.isfinite(theta_deg) else None,
+                    "d_land_m": round(d_land, 3) if d_land is not None else None,
+                    "T_opp_s": round(t_opp, 4) if t_opp is not None else None,
+                    "t_post_hit_s": round(t_post, 4) if t_post is not None else None,
+                    "handoff_pos_err_m": round(float(ho_pos_err[i].item()), 4) if math.isfinite(float(ho_pos_err[i].item())) else None,
+                    "handoff_vel_mps": round(float(ho_vel_mps[i].item()), 3) if math.isfinite(float(ho_vel_mps[i].item())) else None,
+                    "handoff_tau_rem_s": round(float(ho_tau_rem[i].item()), 4) if math.isfinite(float(ho_tau_rem[i].item())) else None,
+                    "handoff_mode": mode_names[int(ho_mode_code[i].item())],
+                })
+
+            dt_w = time.perf_counter() - t0_wall
+            b_rel = sum(r["CSSR_rel"] for r in results_ep[-n_real:])
+            b_ahr = sum(r["AHR"] for r in results_ep[-n_real:])
+            b_lrs = sum(r["LRS"] for r in results_ep[-n_real:])
+            b_dsr = sum(r["DSR"] for r in results_ep[-n_real:])
+            print(f"  [batch {bi+1}/{n_batches}] n={n_real} AHR={b_ahr}/{n_real} ({100*b_ahr/n_real:.1f}%) LRS={b_lrs}/{n_real} ({100*b_lrs/n_real:.1f}%) DSR={b_dsr}/{n_real} ({100*b_dsr/n_real:.1f}%) CSSR_rel={b_rel}/{n_real} ({100*b_rel/n_real:.1f}%) wall={dt_w:.1f}s", flush=True)
+
+    for tr in blocked_trials:
+        results_ep.append({
+            **tr,
+            "AHR": False, "HR": False, "TSR_str": False, "TSR_rel": False, "SRR_str": False, "SRR_rel": False,
+            "CSSR_str": False, "CSSR_rel": False, "LRS": False, "DSR": False, "DSR_steep10": False, "bms_safe": True,
+            "peak_sum12_tau_nm": 0.0, "max_cont_gt230nm_ms": 0.0,
+            "body_landing": False, "robot_net_fault": False, "shuttle_net_contact": False,
+            "contact_point_m": None, "first_landing_m": [None, None],
+            "z_hit_m": None, "t_int_s": None, "crossing_time_s": None, "first_landing_time_s": None,
+            "v_out_mps": None, "theta_out_deg": None, "d_land_m": None, "T_opp_s": None, "t_post_hit_s": None,
+            "handoff_pos_err_m": None, "handoff_vel_mps": None, "handoff_tau_rem_s": None,
+            "handoff_mode": "net_blocked",
+        })
+
+    def agg(sub: list[dict[str, Any]]) -> dict[str, Any]:
+        n = len(sub)
+        if n == 0:
+            return {"n": 0}
+        def m(key: str):
+            k = sum(1 for r in sub if r[key])
+            return {"k": k, "n": n, "pct": round(100.0 * k / n, 2), "ci95": wilson_ci_pct(k, n)}
+        def stat(vals: list[float], nd: int = 3):
+            arr = [float(x) for x in vals if x is not None and math.isfinite(float(x))]
+            if not arr:
+                return {"n": 0, "mean": None, "std": None, "median": None}
+            a = np.asarray(arr, dtype=np.float64)
+            return {"n": int(len(a)), "mean": round(float(a.mean()), nd), "std": round(float(a.std(ddof=0)), nd), "median": round(float(np.median(a)), nd)}
+        hit_sub = [r for r in sub if r["HR"]]
+        lrs_sub = [r for r in sub if r["LRS"]]
+        perrs = [r["handoff_pos_err_m"] for r in sub if r["handoff_pos_err_m"] is not None]
+        pvels = [r["handoff_vel_mps"] for r in sub if r["handoff_vel_mps"] is not None]
+        lx_all = [r["first_landing_m"][0] for r in hit_sub if r["first_landing_m"] and r["first_landing_m"][0] is not None]
+        return {
+            "n": n,
+            "AHR": m("AHR"), "HR": m("HR"),
+            "TSR_str": m("TSR_str"), "TSR_rel": m("TSR_rel"),
+            "SRR_str": m("SRR_str"), "SRR_rel": m("SRR_rel"),
+            "CSSR_str": m("CSSR_str"), "CSSR_rel": m("CSSR_rel"),
+            "LRS": m("LRS"), "DSR": m("DSR"), "DSR_steep10": m("DSR_steep10"),
+            "bms_safe": m("bms_safe"),
+            "body_falls": sum(1 for r in sub if r["body_landing"]),
+            "robot_net_faults": sum(1 for r in sub if r["robot_net_fault"]),
+            "shuttle_net_hits": sum(1 for r in sub if r["shuttle_net_contact"]),
+            "aborted_unreachable": sum(1 for r in sub if r["handoff_mode"] == "aborted_unreachable"),
+            "mean_ho_pos_err_m": round(float(np.mean(perrs)), 4) if perrs else None,
+            "mean_ho_vel_mps": round(float(np.mean(pvels)), 3) if pvels else None,
+            "z_hit_m": stat([r["z_hit_m"] for r in hit_sub], 4),
+            "t_int_s": stat([r["t_int_s"] for r in hit_sub], 4),
+            "theta_out_deg": stat([r["theta_out_deg"] for r in hit_sub], 2),
+            "v_out_mps": stat([r["v_out_mps"] for r in hit_sub], 3),
+            "d_land_m": stat([r["d_land_m"] for r in lrs_sub], 3),
+            "T_opp_s": stat([r["T_opp_s"] for r in lrs_sub], 4),
+            "t_post_hit_s": stat([r["t_post_hit_s"] for r in lrs_sub], 4),
+            "hit_x_land_m": stat(lx_all, 3),
+            "peak_sum12_tau_nm_max": round(max((float(r["peak_sum12_tau_nm"]) for r in sub), default=0.0), 1),
+        }
+
+    zones_present = list(dict.fromkeys(r["zone_key"] for r in results_ep))
+    by_zone = {zk: agg([r for r in results_ep if r["zone_key"] == zk]) for zk in zones_present}
+    abc_eps = [r for r in results_ep if r["zone_key"] in ("zone_a_micro", "zone_b_approach", "zone_c1_extend")]
+    ab_eps = [r for r in results_ep if r["zone_key"] in ("zone_a_micro", "zone_b_approach")]
+    summary = {
+        "schema": "exp1-real-feathered-shuttle-v1",
+        "shuttle_physics": {
+            "mode": "eth_real_feathered",
+            "mass_kg": 0.0052,
+            "aero_length_m": float(args.aero_length_m),
+            "drag_k_per_m": float(drag_k),
+            "terminal_vel_mps": round(math.sqrt(9.81 * float(args.aero_length_m)), 4),
+            "intercept_x_m": float(args.intercept_x),
+        },
+        "mode": args.mode,
+        "method": args.method,
+        "actor_ckpt": str(args.actor_ckpt.resolve()),
+        "bridge_ckpt": str(args.bridge_ckpt.resolve()),
+        "loco_ckpt": str(args.loco_ckpt.resolve()),
+        "serve_set": args.serve_set,
+        "zone_bounds_m": list(zone_bounds),
+        "dt_clear_s": float(args.dt_clear),
+        "flight_time_mode": args.flight_time_mode,
+        "t_handoff_nom_s": float(args.t_handoff_nom),
+        "t_handoff_min_s": float(args.t_handoff_min),
+        "bridge_off_xy_m": [round(anchor_dx, 5), round(anchor_dy, 5)],
+        "contact_normal_pitch_rad": round(float(args.contact_normal_pitch_rad), 5),
+        "rc_event_residual_s": round(float(args.rc_event_residual_s), 5),
+        "anchor_xy_m": [round(ready_x, 5), round(ready_y, 5)],
+        "physics_dt_s": cfg.sim.dt,
+        "physx_mass_kg": round(phys_mass_kg, 4),
+        "wall_s": round(time.perf_counter() - t0_wall, 1),
+        "overall_all": agg(results_ep),
+        "overall_ab_256": agg(ab_eps) if ab_eps else None,
+        "overall_abc1_384": agg(abc_eps) if abc_eps else None,
+        "by_zone": by_zone,
+    }
+    (args.output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    (args.output / "episodes.json").write_text(json.dumps({"method": args.method, "mode": args.mode, "summary": summary, "episodes": results_ep}, indent=2) + "\n")
+
+    print(f"\n=== [DONE REAL-SHUTTLE L={args.aero_length_m}m {args.mode} / {args.method}] wall={summary['wall_s']}s ===")
+    for zk in zones_present:
+        z = by_zone[zk]
+        print(
+            f"  {zk:16s} (N={z['n']:3d}): AHR={z['AHR']['pct']:5.2f}% | CSSR_rel={z['CSSR_rel']['pct']:5.2f}% ({z['CSSR_rel']['k']:3d}) | "
+            f"LRS={z['LRS']['pct']:5.2f}% | DSR={z['DSR']['pct']:5.2f}% | z={z['z_hit_m']['mean']}m th={z['theta_out_deg']['mean']}deg "
+            f"v={z['v_out_mps']['mean']}m/s xland={z['hit_x_land_m']['mean']}m Topp={z['T_opp_s']['mean']}s | "
+            f"bg={z['body_falls']} sn={z['shuttle_net_hits']} rn={z['robot_net_faults']} ab={z['aborted_unreachable']}"
+        )
+    if summary["overall_abc1_384"]:
+        ov = summary["overall_abc1_384"]
+        print(
+            f"  OVERALL A+B+C1   (N={ov['n']:3d}): AHR={ov['AHR']['pct']:5.2f}% | CSSR_rel={ov['CSSR_rel']['pct']:5.2f}% {ov['CSSR_rel']['ci95']} | "
+            f"LRS={ov['LRS']['pct']:5.2f}% | DSR={ov['DSR']['pct']:5.2f}% | BMS={ov['bms_safe']['pct']:.1f}%"
+        )
+    os._exit(0)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except BaseException:
+        traceback.print_exc()
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(1)
