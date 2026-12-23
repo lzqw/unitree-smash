@@ -1,0 +1,959 @@
+{
+  "schema": "exp1-real-feathered-shuttle-pareto-v2",
+  "tag": "M_ours_sim",
+  "mode": "zone_main",
+  "method": "ours_sim",
+  "serve_set": "fixed128",
+  "zone_bounds_m": [
+    0.06,
+    0.42,
+    0.62,
+    1.2
+  ],
+  "anchor_xy_m": [
+    0.78637,
+    0.00983
+  ],
+  "physics_dt": 6.25e-05,
+  "physics_dt_s": 6.25e-05,
+  "physics_khz": 16.0,
+  "physx_mass_kg": 21.485,
+  "d_abort_m": 0.16,
+  "obs_delay_s": 0.04,
+  "oblique_gain": 0.9,
+  "contact_normal_pitch_rad": -0.008,
+  "near_gain_radius_m": 0.065,
+  "actor_ckpt": "/home/autodrive/LZQW/REAL_SHUTTLE/champions/step32b_real_shuttle_L41_champion.pt",
+  "bridge_ckpt": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/final_2147kg_calibrated_champion/step31_running_jump_bridge_v5_champion.pt",
+  "loco_ckpt": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/final_2147kg_calibrated_champion/loco_v4_sprint_champion.pt",
+  "action_corrector_ckpt": "/home/autodrive/LZQW/REAL_SHUTTLE/champions/step33_pareto_breakthrough/checkpoints/unitree_action_corrector_v2_best.pt",
+  "corrector_alpha": 1.0,
+  "loco_near_ckpt": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/final_2147kg_calibrated_champion/loco_v4_sprint_champion.pt",
+  "posthit_loco_standup": true,
+  "posthit_loco_ckpt": "/home/autodrive/LZQW/REAL_SHUTTLE/champions/step33_pareto_breakthrough/checkpoints/loco_v5c_velcond_trot_best.pt",
+  "posthit_loco_delay_s": 0.38,
+  "posthit_loco_blend_s": 0.18,
+  "posthit_loco_kp": 31.5,
+  "lb_blend_ticks": 0,
+  "quiet_stance_blend": 0.0,
+  "wall_s": 1273.8,
+  "overall_abc1": {
+    "n": 384,
+    "AHR": {
+      "k": 373,
+      "n": 384,
+      "pct": 97.14,
+      "ci95": [
+        94.94,
+        98.39
+      ]
+    },
+    "TSR_str": {
+      "k": 343,
+      "n": 384,
+      "pct": 89.32,
+      "ci95": [
+        85.84,
+        92.03
+      ]
+    },
+    "TSR_rel": {
+      "k": 343,
+      "n": 384,
+      "pct": 89.32,
+      "ci95": [
+        85.84,
+        92.03
+      ]
+    },
+    "SRR_str": {
+      "k": 330,
+      "n": 384,
+      "pct": 85.94,
+      "ci95": [
+        82.1,
+        89.06
+      ]
+    },
+    "SRR_rel": {
+      "k": 349,
+      "n": 384,
+      "pct": 90.89,
+      "ci95": [
+        87.59,
+        93.37
+      ]
+    },
+    "CSSR_rel": {
+      "k": 335,
+      "n": 384,
+      "pct": 87.24,
+      "ci95": [
+        83.53,
+        90.21
+      ]
+    },
+    "CSSR_str": {
+      "k": 316,
+      "n": 384,
+      "pct": 82.29,
+      "ci95": [
+        78.16,
+        85.78
+      ]
+    },
+    "LRS": {
+      "k": 0,
+      "n": 384,
+      "pct": 0.0,
+      "ci95": [
+        0.0,
+        0.99
+      ]
+    },
+    "bms_safe": {
+      "k": 384,
+      "n": 384,
+      "pct": 100.0,
+      "ci95": [
+        99.01,
+        100.0
+      ]
+    },
+    "body_falls": 12,
+    "robot_net_faults": 0,
+    "shuttle_net_hits": 29,
+    "aborted_unreachable": 0,
+    "peak_sum12_tau_nm_max": 169.4,
+    "gait": {
+      "loco_trot_fidelity_pct": 53.23,
+      "loco_duty_factor": 0.659,
+      "loco_swing_clearance_cm": 1.99,
+      "loco_stance_slip_mps": 0.0716,
+      "loco_hip_splay_deg": 6.96,
+      "loco_hip_peak_p95_deg": 32.03,
+      "loco_tilt_rms_deg": 2.68,
+      "loco_vz_rms_mps": 0.0717,
+      "loco_act_rate_rad": 0.0358,
+      "loco_act_jerk_rad": 0.0712,
+      "loco_torque_rate_nms": 345.4,
+      "loco_tau_rms_nm": 6.27,
+      "loco_cot": 0.693,
+      "loco_lr_asym_rad": 0.0927,
+      "settle_4foot_pct": 80.78,
+      "settle_foot_jitter_mps": 0.0633,
+      "settle_hip_splay_deg": 4.82,
+      "settle_z_m": 0.3155,
+      "bridge_hip_splay_deg": 7.66,
+      "bridge_act_jerk_rad": 0.0969,
+      "handoff_lb_dq_rad": 0.7095,
+      "handoff_lb_dtau_nm": 16.9,
+      "jump_act_rate_rad": 0.0264,
+      "jump_act_jerk_rad": 0.0396,
+      "jump_torque_rate_nms": 237.5,
+      "jump_energy_j": 333.3,
+      "post_z_end_m": 0.2946,
+      "post_hip_splay_deg": 16.03,
+      "post_q_err_rad": 0.1471,
+      "post_tilt_deg": 3.89,
+      "post_4foot_pct": 94.36,
+      "post_qd_rms_rads": 0.084,
+      "post_tau_sum12_nm": 60.8
+    },
+    "GNI": {
+      "GNI_total": 72.08,
+      "sub_loco_gait": 67.37,
+      "sub_smoothness": 74.6,
+      "sub_ready_settle": 57.59,
+      "sub_landing_recovery": 80.3
+    }
+  },
+  "overall_abc1_384": {
+    "n": 384,
+    "AHR": {
+      "k": 373,
+      "n": 384,
+      "pct": 97.14,
+      "ci95": [
+        94.94,
+        98.39
+      ]
+    },
+    "TSR_str": {
+      "k": 343,
+      "n": 384,
+      "pct": 89.32,
+      "ci95": [
+        85.84,
+        92.03
+      ]
+    },
+    "TSR_rel": {
+      "k": 343,
+      "n": 384,
+      "pct": 89.32,
+      "ci95": [
+        85.84,
+        92.03
+      ]
+    },
+    "SRR_str": {
+      "k": 330,
+      "n": 384,
+      "pct": 85.94,
+      "ci95": [
+        82.1,
+        89.06
+      ]
+    },
+    "SRR_rel": {
+      "k": 349,
+      "n": 384,
+      "pct": 90.89,
+      "ci95": [
+        87.59,
+        93.37
+      ]
+    },
+    "CSSR_rel": {
+      "k": 335,
+      "n": 384,
+      "pct": 87.24,
+      "ci95": [
+        83.53,
+        90.21
+      ]
+    },
+    "CSSR_str": {
+      "k": 316,
+      "n": 384,
+      "pct": 82.29,
+      "ci95": [
+        78.16,
+        85.78
+      ]
+    },
+    "LRS": {
+      "k": 0,
+      "n": 384,
+      "pct": 0.0,
+      "ci95": [
+        0.0,
+        0.99
+      ]
+    },
+    "bms_safe": {
+      "k": 384,
+      "n": 384,
+      "pct": 100.0,
+      "ci95": [
+        99.01,
+        100.0
+      ]
+    },
+    "body_falls": 12,
+    "robot_net_faults": 0,
+    "shuttle_net_hits": 29,
+    "aborted_unreachable": 0,
+    "peak_sum12_tau_nm_max": 169.4,
+    "gait": {
+      "loco_trot_fidelity_pct": 53.23,
+      "loco_duty_factor": 0.659,
+      "loco_swing_clearance_cm": 1.99,
+      "loco_stance_slip_mps": 0.0716,
+      "loco_hip_splay_deg": 6.96,
+      "loco_hip_peak_p95_deg": 32.03,
+      "loco_tilt_rms_deg": 2.68,
+      "loco_vz_rms_mps": 0.0717,
+      "loco_act_rate_rad": 0.0358,
+      "loco_act_jerk_rad": 0.0712,
+      "loco_torque_rate_nms": 345.4,
+      "loco_tau_rms_nm": 6.27,
+      "loco_cot": 0.693,
+      "loco_lr_asym_rad": 0.0927,
+      "settle_4foot_pct": 80.78,
+      "settle_foot_jitter_mps": 0.0633,
+      "settle_hip_splay_deg": 4.82,
+      "settle_z_m": 0.3155,
+      "bridge_hip_splay_deg": 7.66,
+      "bridge_act_jerk_rad": 0.0969,
+      "handoff_lb_dq_rad": 0.7095,
+      "handoff_lb_dtau_nm": 16.9,
+      "jump_act_rate_rad": 0.0264,
+      "jump_act_jerk_rad": 0.0396,
+      "jump_torque_rate_nms": 237.5,
+      "jump_energy_j": 333.3,
+      "post_z_end_m": 0.2946,
+      "post_hip_splay_deg": 16.03,
+      "post_q_err_rad": 0.1471,
+      "post_tilt_deg": 3.89,
+      "post_4foot_pct": 94.36,
+      "post_qd_rms_rads": 0.084,
+      "post_tau_sum12_nm": 60.8
+    },
+    "GNI": {
+      "GNI_total": 72.08,
+      "sub_loco_gait": 67.37,
+      "sub_smoothness": 74.6,
+      "sub_ready_settle": 57.59,
+      "sub_landing_recovery": 80.3
+    }
+  },
+  "overall_all": {
+    "n": 512,
+    "AHR": {
+      "k": 396,
+      "n": 512,
+      "pct": 77.34,
+      "ci95": [
+        73.52,
+        80.76
+      ]
+    },
+    "TSR_str": {
+      "k": 360,
+      "n": 512,
+      "pct": 70.31,
+      "ci95": [
+        66.22,
+        74.11
+      ]
+    },
+    "TSR_rel": {
+      "k": 360,
+      "n": 512,
+      "pct": 70.31,
+      "ci95": [
+        66.22,
+        74.11
+      ]
+    },
+    "SRR_str": {
+      "k": 340,
+      "n": 512,
+      "pct": 66.41,
+      "ci95": [
+        62.21,
+        70.36
+      ]
+    },
+    "SRR_rel": {
+      "k": 363,
+      "n": 512,
+      "pct": 70.9,
+      "ci95": [
+        66.82,
+        74.67
+      ]
+    },
+    "CSSR_rel": {
+      "k": 349,
+      "n": 512,
+      "pct": 68.16,
+      "ci95": [
+        64.01,
+        72.05
+      ]
+    },
+    "CSSR_str": {
+      "k": 326,
+      "n": 512,
+      "pct": 63.67,
+      "ci95": [
+        59.42,
+        67.72
+      ]
+    },
+    "LRS": {
+      "k": 0,
+      "n": 512,
+      "pct": 0.0,
+      "ci95": [
+        0.0,
+        0.74
+      ]
+    },
+    "bms_safe": {
+      "k": 512,
+      "n": 512,
+      "pct": 100.0,
+      "ci95": [
+        99.26,
+        100.0
+      ]
+    },
+    "body_falls": 20,
+    "robot_net_faults": 0,
+    "shuttle_net_hits": 36,
+    "aborted_unreachable": 94,
+    "peak_sum12_tau_nm_max": 169.4,
+    "gait": {
+      "loco_trot_fidelity_pct": 50.95,
+      "loco_duty_factor": 0.658,
+      "loco_swing_clearance_cm": 2.19,
+      "loco_stance_slip_mps": 0.1136,
+      "loco_hip_splay_deg": 8.12,
+      "loco_hip_peak_p95_deg": 34.04,
+      "loco_tilt_rms_deg": 3.14,
+      "loco_vz_rms_mps": 0.0817,
+      "loco_act_rate_rad": 0.0377,
+      "loco_act_jerk_rad": 0.0751,
+      "loco_torque_rate_nms": 373.1,
+      "loco_tau_rms_nm": 6.42,
+      "loco_cot": 0.7,
+      "loco_lr_asym_rad": 0.108,
+      "settle_4foot_pct": 80.72,
+      "settle_foot_jitter_mps": 0.064,
+      "settle_hip_splay_deg": 4.84,
+      "settle_z_m": 0.3154,
+      "bridge_hip_splay_deg": 7.73,
+      "bridge_act_jerk_rad": 0.0971,
+      "handoff_lb_dq_rad": 0.7123,
+      "handoff_lb_dtau_nm": 16.9,
+      "jump_act_rate_rad": 0.0267,
+      "jump_act_jerk_rad": 0.0402,
+      "jump_torque_rate_nms": 240.1,
+      "jump_energy_j": 334.6,
+      "post_z_end_m": 0.2927,
+      "post_hip_splay_deg": 16.24,
+      "post_q_err_rad": 0.1532,
+      "post_tilt_deg": 5.35,
+      "post_4foot_pct": 92.58,
+      "post_qd_rms_rads": 0.108,
+      "post_tau_sum12_nm": 60.0
+    },
+    "GNI": {
+      "GNI_total": 69.25,
+      "sub_loco_gait": 62.6,
+      "sub_smoothness": 73.67,
+      "sub_ready_settle": 57.23,
+      "sub_landing_recovery": 77.32
+    }
+  },
+  "by_zone": {
+    "zone_a_micro": {
+      "n": 128,
+      "AHR": {
+        "k": 128,
+        "n": 128,
+        "pct": 100.0,
+        "ci95": [
+          97.09,
+          100.0
+        ]
+      },
+      "TSR_str": {
+        "k": 120,
+        "n": 128,
+        "pct": 93.75,
+        "ci95": [
+          88.15,
+          96.8
+        ]
+      },
+      "TSR_rel": {
+        "k": 120,
+        "n": 128,
+        "pct": 93.75,
+        "ci95": [
+          88.15,
+          96.8
+        ]
+      },
+      "SRR_str": {
+        "k": 115,
+        "n": 128,
+        "pct": 89.84,
+        "ci95": [
+          83.4,
+          93.97
+        ]
+      },
+      "SRR_rel": {
+        "k": 121,
+        "n": 128,
+        "pct": 94.53,
+        "ci95": [
+          89.14,
+          97.33
+        ]
+      },
+      "CSSR_rel": {
+        "k": 119,
+        "n": 128,
+        "pct": 92.97,
+        "ci95": [
+          87.18,
+          96.26
+        ]
+      },
+      "CSSR_str": {
+        "k": 113,
+        "n": 128,
+        "pct": 88.28,
+        "ci95": [
+          81.56,
+          92.77
+        ]
+      },
+      "LRS": {
+        "k": 0,
+        "n": 128,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          2.91
+        ]
+      },
+      "bms_safe": {
+        "k": 128,
+        "n": 128,
+        "pct": 100.0,
+        "ci95": [
+          97.09,
+          100.0
+        ]
+      },
+      "body_falls": 1,
+      "robot_net_faults": 0,
+      "shuttle_net_hits": 7,
+      "aborted_unreachable": 0,
+      "peak_sum12_tau_nm_max": 169.3,
+      "gait": {
+        "loco_trot_fidelity_pct": 43.95,
+        "loco_duty_factor": 0.703,
+        "loco_swing_clearance_cm": 1.24,
+        "loco_stance_slip_mps": 0.0121,
+        "loco_hip_splay_deg": 4.7,
+        "loco_hip_peak_p95_deg": 9.63,
+        "loco_tilt_rms_deg": 1.63,
+        "loco_vz_rms_mps": 0.0487,
+        "loco_act_rate_rad": 0.0316,
+        "loco_act_jerk_rad": 0.0629,
+        "loco_torque_rate_nms": 289.1,
+        "loco_tau_rms_nm": 5.74,
+        "loco_cot": 0.903,
+        "loco_lr_asym_rad": 0.0442,
+        "settle_4foot_pct": 88.94,
+        "settle_foot_jitter_mps": 0.0154,
+        "settle_hip_splay_deg": 4.0,
+        "settle_z_m": 0.3187,
+        "bridge_hip_splay_deg": 7.39,
+        "bridge_act_jerk_rad": 0.0959,
+        "handoff_lb_dq_rad": 0.6845,
+        "handoff_lb_dtau_nm": 16.8,
+        "jump_act_rate_rad": 0.026,
+        "jump_act_jerk_rad": 0.0392,
+        "jump_torque_rate_nms": 234.5,
+        "jump_energy_j": 331.2,
+        "post_z_end_m": 0.2954,
+        "post_hip_splay_deg": 16.17,
+        "post_q_err_rad": 0.1445,
+        "post_tilt_deg": 1.76,
+        "post_4foot_pct": 96.37,
+        "post_qd_rms_rads": 0.054,
+        "post_tau_sum12_nm": 62.7
+      },
+      "GNI": {
+        "GNI_total": 75.19,
+        "sub_loco_gait": 64.66,
+        "sub_smoothness": 76.54,
+        "sub_ready_settle": 86.92,
+        "sub_landing_recovery": 82.46
+      }
+    },
+    "zone_b_approach": {
+      "n": 128,
+      "AHR": {
+        "k": 128,
+        "n": 128,
+        "pct": 100.0,
+        "ci95": [
+          97.09,
+          100.0
+        ]
+      },
+      "TSR_str": {
+        "k": 115,
+        "n": 128,
+        "pct": 89.84,
+        "ci95": [
+          83.4,
+          93.97
+        ]
+      },
+      "TSR_rel": {
+        "k": 115,
+        "n": 128,
+        "pct": 89.84,
+        "ci95": [
+          83.4,
+          93.97
+        ]
+      },
+      "SRR_str": {
+        "k": 119,
+        "n": 128,
+        "pct": 92.97,
+        "ci95": [
+          87.18,
+          96.26
+        ]
+      },
+      "SRR_rel": {
+        "k": 121,
+        "n": 128,
+        "pct": 94.53,
+        "ci95": [
+          89.14,
+          97.33
+        ]
+      },
+      "CSSR_rel": {
+        "k": 113,
+        "n": 128,
+        "pct": 88.28,
+        "ci95": [
+          81.56,
+          92.77
+        ]
+      },
+      "CSSR_str": {
+        "k": 111,
+        "n": 128,
+        "pct": 86.72,
+        "ci95": [
+          79.76,
+          91.54
+        ]
+      },
+      "LRS": {
+        "k": 0,
+        "n": 128,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          2.91
+        ]
+      },
+      "bms_safe": {
+        "k": 128,
+        "n": 128,
+        "pct": 100.0,
+        "ci95": [
+          97.09,
+          100.0
+        ]
+      },
+      "body_falls": 3,
+      "robot_net_faults": 0,
+      "shuttle_net_hits": 11,
+      "aborted_unreachable": 0,
+      "peak_sum12_tau_nm_max": 169.4,
+      "gait": {
+        "loco_trot_fidelity_pct": 63.18,
+        "loco_duty_factor": 0.631,
+        "loco_swing_clearance_cm": 2.28,
+        "loco_stance_slip_mps": 0.0512,
+        "loco_hip_splay_deg": 6.58,
+        "loco_hip_peak_p95_deg": 26.35,
+        "loco_tilt_rms_deg": 2.77,
+        "loco_vz_rms_mps": 0.0655,
+        "loco_act_rate_rad": 0.0363,
+        "loco_act_jerk_rad": 0.072,
+        "loco_torque_rate_nms": 343.0,
+        "loco_tau_rms_nm": 6.34,
+        "loco_cot": 0.676,
+        "loco_lr_asym_rad": 0.0975,
+        "settle_4foot_pct": 82.05,
+        "settle_foot_jitter_mps": 0.0642,
+        "settle_hip_splay_deg": 5.3,
+        "settle_z_m": 0.3139,
+        "bridge_hip_splay_deg": 7.73,
+        "bridge_act_jerk_rad": 0.1011,
+        "handoff_lb_dq_rad": 0.6822,
+        "handoff_lb_dtau_nm": 13.1,
+        "jump_act_rate_rad": 0.0261,
+        "jump_act_jerk_rad": 0.039,
+        "jump_torque_rate_nms": 235.5,
+        "jump_energy_j": 331.4,
+        "post_z_end_m": 0.2959,
+        "post_hip_splay_deg": 15.86,
+        "post_q_err_rad": 0.1423,
+        "post_tilt_deg": 3.04,
+        "post_4foot_pct": 94.55,
+        "post_qd_rms_rads": 0.062,
+        "post_tau_sum12_nm": 61.6
+      },
+      "GNI": {
+        "GNI_total": 74.55,
+        "sub_loco_gait": 72.99,
+        "sub_smoothness": 74.58,
+        "sub_ready_settle": 58.11,
+        "sub_landing_recovery": 81.82
+      }
+    },
+    "zone_c1_extend": {
+      "n": 128,
+      "AHR": {
+        "k": 117,
+        "n": 128,
+        "pct": 91.41,
+        "ci95": [
+          85.27,
+          95.13
+        ]
+      },
+      "TSR_str": {
+        "k": 108,
+        "n": 128,
+        "pct": 84.38,
+        "ci95": [
+          77.1,
+          89.65
+        ]
+      },
+      "TSR_rel": {
+        "k": 108,
+        "n": 128,
+        "pct": 84.38,
+        "ci95": [
+          77.1,
+          89.65
+        ]
+      },
+      "SRR_str": {
+        "k": 96,
+        "n": 128,
+        "pct": 75.0,
+        "ci95": [
+          66.84,
+          81.7
+        ]
+      },
+      "SRR_rel": {
+        "k": 107,
+        "n": 128,
+        "pct": 83.59,
+        "ci95": [
+          76.22,
+          89.01
+        ]
+      },
+      "CSSR_rel": {
+        "k": 103,
+        "n": 128,
+        "pct": 80.47,
+        "ci95": [
+          72.76,
+          86.41
+        ]
+      },
+      "CSSR_str": {
+        "k": 92,
+        "n": 128,
+        "pct": 71.88,
+        "ci95": [
+          63.54,
+          78.94
+        ]
+      },
+      "LRS": {
+        "k": 0,
+        "n": 128,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          2.91
+        ]
+      },
+      "bms_safe": {
+        "k": 128,
+        "n": 128,
+        "pct": 100.0,
+        "ci95": [
+          97.09,
+          100.0
+        ]
+      },
+      "body_falls": 8,
+      "robot_net_faults": 0,
+      "shuttle_net_hits": 11,
+      "aborted_unreachable": 0,
+      "peak_sum12_tau_nm_max": 169.3,
+      "gait": {
+        "loco_trot_fidelity_pct": 52.07,
+        "loco_duty_factor": 0.646,
+        "loco_swing_clearance_cm": 2.39,
+        "loco_stance_slip_mps": 0.1484,
+        "loco_hip_splay_deg": 9.47,
+        "loco_hip_peak_p95_deg": 33.07,
+        "loco_tilt_rms_deg": 3.58,
+        "loco_vz_rms_mps": 0.0997,
+        "loco_act_rate_rad": 0.0392,
+        "loco_act_jerk_rad": 0.0781,
+        "loco_torque_rate_nms": 400.9,
+        "loco_tau_rms_nm": 6.69,
+        "loco_cot": 0.693,
+        "loco_lr_asym_rad": 0.1337,
+        "settle_4foot_pct": 59.27,
+        "settle_foot_jitter_mps": 0.1705,
+        "settle_hip_splay_deg": 5.63,
+        "settle_z_m": 0.3116,
+        "bridge_hip_splay_deg": 7.85,
+        "bridge_act_jerk_rad": 0.0938,
+        "handoff_lb_dq_rad": 0.7617,
+        "handoff_lb_dtau_nm": 20.8,
+        "jump_act_rate_rad": 0.027,
+        "jump_act_jerk_rad": 0.0406,
+        "jump_torque_rate_nms": 242.6,
+        "jump_energy_j": 337.4,
+        "post_z_end_m": 0.2925,
+        "post_hip_splay_deg": 16.07,
+        "post_q_err_rad": 0.1544,
+        "post_tilt_deg": 6.88,
+        "post_4foot_pct": 92.17,
+        "post_qd_rms_rads": 0.137,
+        "post_tau_sum12_nm": 58.2
+      },
+      "GNI": {
+        "GNI_total": 63.7,
+        "sub_loco_gait": 58.76,
+        "sub_smoothness": 72.81,
+        "sub_ready_settle": 21.6,
+        "sub_landing_recovery": 75.89
+      }
+    },
+    "zone_c2_outer": {
+      "n": 128,
+      "AHR": {
+        "k": 23,
+        "n": 128,
+        "pct": 17.97,
+        "ci95": [
+          12.28,
+          25.52
+        ]
+      },
+      "TSR_str": {
+        "k": 17,
+        "n": 128,
+        "pct": 13.28,
+        "ci95": [
+          8.46,
+          20.24
+        ]
+      },
+      "TSR_rel": {
+        "k": 17,
+        "n": 128,
+        "pct": 13.28,
+        "ci95": [
+          8.46,
+          20.24
+        ]
+      },
+      "SRR_str": {
+        "k": 10,
+        "n": 128,
+        "pct": 7.81,
+        "ci95": [
+          4.3,
+          13.78
+        ]
+      },
+      "SRR_rel": {
+        "k": 14,
+        "n": 128,
+        "pct": 10.94,
+        "ci95": [
+          6.63,
+          17.52
+        ]
+      },
+      "CSSR_rel": {
+        "k": 14,
+        "n": 128,
+        "pct": 10.94,
+        "ci95": [
+          6.63,
+          17.52
+        ]
+      },
+      "CSSR_str": {
+        "k": 10,
+        "n": 128,
+        "pct": 7.81,
+        "ci95": [
+          4.3,
+          13.78
+        ]
+      },
+      "LRS": {
+        "k": 0,
+        "n": 128,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          2.91
+        ]
+      },
+      "bms_safe": {
+        "k": 128,
+        "n": 128,
+        "pct": 100.0,
+        "ci95": [
+          97.09,
+          100.0
+        ]
+      },
+      "body_falls": 8,
+      "robot_net_faults": 0,
+      "shuttle_net_hits": 7,
+      "aborted_unreachable": 94,
+      "peak_sum12_tau_nm_max": 169.4,
+      "gait": {
+        "loco_trot_fidelity_pct": 44.21,
+        "loco_duty_factor": 0.656,
+        "loco_swing_clearance_cm": 2.8,
+        "loco_stance_slip_mps": 0.237,
+        "loco_hip_splay_deg": 11.54,
+        "loco_hip_peak_p95_deg": 34.43,
+        "loco_tilt_rms_deg": 4.49,
+        "loco_vz_rms_mps": 0.1112,
+        "loco_act_rate_rad": 0.0436,
+        "loco_act_jerk_rad": 0.0866,
+        "loco_torque_rate_nms": 454.8,
+        "loco_tau_rms_nm": 6.88,
+        "loco_cot": 0.714,
+        "loco_lr_asym_rad": 0.1532,
+        "settle_4foot_pct": 75.0,
+        "settle_foot_jitter_mps": 0.1386,
+        "settle_hip_splay_deg": 6.16,
+        "settle_z_m": 0.31,
+        "bridge_hip_splay_deg": 8.5,
+        "bridge_act_jerk_rad": 0.0985,
+        "handoff_lb_dq_rad": 0.7445,
+        "handoff_lb_dtau_nm": 16.9,
+        "jump_act_rate_rad": 0.0305,
+        "jump_act_jerk_rad": 0.0465,
+        "jump_torque_rate_nms": 269.3,
+        "jump_energy_j": 348.8,
+        "post_z_end_m": 0.2705,
+        "post_hip_splay_deg": 18.54,
+        "post_q_err_rad": 0.2224,
+        "post_tilt_deg": 21.85,
+        "post_4foot_pct": 72.5,
+        "post_qd_rms_rads": 0.379,
+        "post_tau_sum12_nm": 51.0
+      },
+      "GNI": {
+        "GNI_total": 51.93,
+        "sub_loco_gait": 47.15,
+        "sub_smoothness": 70.47,
+        "sub_ready_settle": 27.64,
+        "sub_landing_recovery": 50.14
+      }
+    }
+  }
+}

@@ -1,0 +1,1204 @@
+{
+  "schema": "exp1-real-feathered-shuttle-v1",
+  "shuttle_physics": {
+    "mode": "eth_real_feathered",
+    "mass_kg": 0.0052,
+    "aero_length_m": 4.1,
+    "drag_k_per_m": 0.24390243902439027,
+    "terminal_vel_mps": 6.342,
+    "intercept_x_m": 1.1
+  },
+  "mode": "zone_main",
+  "method": "static_jump",
+  "actor_ckpt": "/home/autodrive/LZQW/REAL_SHUTTLE/champions/step32b_real_shuttle_L41_champion.pt",
+  "bridge_ckpt": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/final_2147kg_calibrated_champion/step31_running_jump_bridge_v5_champion.pt",
+  "loco_ckpt": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/final_2147kg_calibrated_champion/loco_v4_sprint_champion.pt",
+  "serve_set": "fixed128",
+  "zone_bounds_m": [
+    0.06,
+    0.42,
+    0.62,
+    1.2
+  ],
+  "dt_clear_s": 1.05,
+  "flight_time_mode": "add_dt",
+  "t_handoff_nom_s": 0.788,
+  "t_handoff_min_s": 0.788,
+  "bridge_off_xy_m": [
+    0.144,
+    0.0
+  ],
+  "contact_normal_pitch_rad": -0.008,
+  "rc_event_residual_s": 0.024,
+  "anchor_xy_m": [
+    0.78637,
+    0.00983
+  ],
+  "physics_dt_s": 6.25e-05,
+  "physx_mass_kg": 21.485,
+  "wall_s": 1048.9,
+  "overall_all": {
+    "n": 512,
+    "AHR": {
+      "k": 123,
+      "n": 512,
+      "pct": 24.02,
+      "ci95": [
+        20.53,
+        27.91
+      ]
+    },
+    "HR": {
+      "k": 123,
+      "n": 512,
+      "pct": 24.02,
+      "ci95": [
+        20.53,
+        27.91
+      ]
+    },
+    "TSR_str": {
+      "k": 84,
+      "n": 512,
+      "pct": 16.41,
+      "ci95": [
+        13.45,
+        19.86
+      ]
+    },
+    "TSR_rel": {
+      "k": 84,
+      "n": 512,
+      "pct": 16.41,
+      "ci95": [
+        13.45,
+        19.86
+      ]
+    },
+    "SRR_str": {
+      "k": 83,
+      "n": 512,
+      "pct": 16.21,
+      "ci95": [
+        13.27,
+        19.65
+      ]
+    },
+    "SRR_rel": {
+      "k": 83,
+      "n": 512,
+      "pct": 16.21,
+      "ci95": [
+        13.27,
+        19.65
+      ]
+    },
+    "CSSR_str": {
+      "k": 82,
+      "n": 512,
+      "pct": 16.02,
+      "ci95": [
+        13.09,
+        19.44
+      ]
+    },
+    "CSSR_rel": {
+      "k": 82,
+      "n": 512,
+      "pct": 16.02,
+      "ci95": [
+        13.09,
+        19.44
+      ]
+    },
+    "LRS": {
+      "k": 80,
+      "n": 512,
+      "pct": 15.62,
+      "ci95": [
+        12.74,
+        19.02
+      ]
+    },
+    "DSR": {
+      "k": 80,
+      "n": 512,
+      "pct": 15.62,
+      "ci95": [
+        12.74,
+        19.02
+      ]
+    },
+    "DSR_steep10": {
+      "k": 80,
+      "n": 512,
+      "pct": 15.62,
+      "ci95": [
+        12.74,
+        19.02
+      ]
+    },
+    "bms_safe": {
+      "k": 512,
+      "n": 512,
+      "pct": 100.0,
+      "ci95": [
+        99.26,
+        100.0
+      ]
+    },
+    "body_falls": 316,
+    "robot_net_faults": 1,
+    "shuttle_net_hits": 44,
+    "aborted_unreachable": 0,
+    "mean_ho_pos_err_m": 0.4271,
+    "mean_ho_vel_mps": 0.005,
+    "z_hit_m": {
+      "n": 123,
+      "mean": 1.863,
+      "std": 0.065,
+      "median": 1.8785
+    },
+    "t_int_s": {
+      "n": 123,
+      "mean": 1.7832,
+      "std": 0.0605,
+      "median": 1.7786
+    },
+    "theta_out_deg": {
+      "n": 123,
+      "mean": -32.69,
+      "std": 15.16,
+      "median": -28.99
+    },
+    "v_out_mps": {
+      "n": 123,
+      "mean": 6.588,
+      "std": 1.009,
+      "median": 6.408
+    },
+    "d_land_m": {
+      "n": 80,
+      "mean": 1.777,
+      "std": 0.377,
+      "median": 1.769
+    },
+    "T_opp_s": {
+      "n": 80,
+      "mean": 0.4111,
+      "std": 0.0438,
+      "median": 0.4118
+    },
+    "t_post_hit_s": {
+      "n": 80,
+      "mean": 0.4812,
+      "std": 0.0338,
+      "median": 0.4787
+    },
+    "hit_x_land_m": {
+      "n": 91,
+      "mean": 3.155,
+      "std": 0.587,
+      "median": 3.235
+    },
+    "peak_sum12_tau_nm_max": 171.2
+  },
+  "overall_ab_256": {
+    "n": 256,
+    "AHR": {
+      "k": 117,
+      "n": 256,
+      "pct": 45.7,
+      "ci95": [
+        39.71,
+        51.82
+      ]
+    },
+    "HR": {
+      "k": 117,
+      "n": 256,
+      "pct": 45.7,
+      "ci95": [
+        39.71,
+        51.82
+      ]
+    },
+    "TSR_str": {
+      "k": 84,
+      "n": 256,
+      "pct": 32.81,
+      "ci95": [
+        27.35,
+        38.78
+      ]
+    },
+    "TSR_rel": {
+      "k": 84,
+      "n": 256,
+      "pct": 32.81,
+      "ci95": [
+        27.35,
+        38.78
+      ]
+    },
+    "SRR_str": {
+      "k": 83,
+      "n": 256,
+      "pct": 32.42,
+      "ci95": [
+        26.98,
+        38.38
+      ]
+    },
+    "SRR_rel": {
+      "k": 83,
+      "n": 256,
+      "pct": 32.42,
+      "ci95": [
+        26.98,
+        38.38
+      ]
+    },
+    "CSSR_str": {
+      "k": 82,
+      "n": 256,
+      "pct": 32.03,
+      "ci95": [
+        26.62,
+        37.98
+      ]
+    },
+    "CSSR_rel": {
+      "k": 82,
+      "n": 256,
+      "pct": 32.03,
+      "ci95": [
+        26.62,
+        37.98
+      ]
+    },
+    "LRS": {
+      "k": 80,
+      "n": 256,
+      "pct": 31.25,
+      "ci95": [
+        25.88,
+        37.17
+      ]
+    },
+    "DSR": {
+      "k": 80,
+      "n": 256,
+      "pct": 31.25,
+      "ci95": [
+        25.88,
+        37.17
+      ]
+    },
+    "DSR_steep10": {
+      "k": 80,
+      "n": 256,
+      "pct": 31.25,
+      "ci95": [
+        25.88,
+        37.17
+      ]
+    },
+    "bms_safe": {
+      "k": 256,
+      "n": 256,
+      "pct": 100.0,
+      "ci95": [
+        98.52,
+        100.0
+      ]
+    },
+    "body_falls": 70,
+    "robot_net_faults": 1,
+    "shuttle_net_hits": 40,
+    "aborted_unreachable": 0,
+    "mean_ho_pos_err_m": 0.1352,
+    "mean_ho_vel_mps": 0.005,
+    "z_hit_m": {
+      "n": 117,
+      "mean": 1.8691,
+      "std": 0.0582,
+      "median": 1.8858
+    },
+    "t_int_s": {
+      "n": 117,
+      "mean": 1.7799,
+      "std": 0.0583,
+      "median": 1.7726
+    },
+    "theta_out_deg": {
+      "n": 117,
+      "mean": -31.03,
+      "std": 13.26,
+      "median": -27.61
+    },
+    "v_out_mps": {
+      "n": 117,
+      "mean": 6.651,
+      "std": 0.993,
+      "median": 6.463
+    },
+    "d_land_m": {
+      "n": 80,
+      "mean": 1.777,
+      "std": 0.377,
+      "median": 1.769
+    },
+    "T_opp_s": {
+      "n": 80,
+      "mean": 0.4111,
+      "std": 0.0438,
+      "median": 0.4118
+    },
+    "t_post_hit_s": {
+      "n": 80,
+      "mean": 0.4812,
+      "std": 0.0338,
+      "median": 0.4787
+    },
+    "hit_x_land_m": {
+      "n": 88,
+      "mean": 3.216,
+      "std": 0.491,
+      "median": 3.249
+    },
+    "peak_sum12_tau_nm_max": 170.1
+  },
+  "overall_abc1_384": {
+    "n": 384,
+    "AHR": {
+      "k": 123,
+      "n": 384,
+      "pct": 32.03,
+      "ci95": [
+        27.56,
+        36.86
+      ]
+    },
+    "HR": {
+      "k": 123,
+      "n": 384,
+      "pct": 32.03,
+      "ci95": [
+        27.56,
+        36.86
+      ]
+    },
+    "TSR_str": {
+      "k": 84,
+      "n": 384,
+      "pct": 21.88,
+      "ci95": [
+        18.03,
+        26.28
+      ]
+    },
+    "TSR_rel": {
+      "k": 84,
+      "n": 384,
+      "pct": 21.88,
+      "ci95": [
+        18.03,
+        26.28
+      ]
+    },
+    "SRR_str": {
+      "k": 83,
+      "n": 384,
+      "pct": 21.61,
+      "ci95": [
+        17.79,
+        26.0
+      ]
+    },
+    "SRR_rel": {
+      "k": 83,
+      "n": 384,
+      "pct": 21.61,
+      "ci95": [
+        17.79,
+        26.0
+      ]
+    },
+    "CSSR_str": {
+      "k": 82,
+      "n": 384,
+      "pct": 21.35,
+      "ci95": [
+        17.55,
+        25.73
+      ]
+    },
+    "CSSR_rel": {
+      "k": 82,
+      "n": 384,
+      "pct": 21.35,
+      "ci95": [
+        17.55,
+        25.73
+      ]
+    },
+    "LRS": {
+      "k": 80,
+      "n": 384,
+      "pct": 20.83,
+      "ci95": [
+        17.07,
+        25.17
+      ]
+    },
+    "DSR": {
+      "k": 80,
+      "n": 384,
+      "pct": 20.83,
+      "ci95": [
+        17.07,
+        25.17
+      ]
+    },
+    "DSR_steep10": {
+      "k": 80,
+      "n": 384,
+      "pct": 20.83,
+      "ci95": [
+        17.07,
+        25.17
+      ]
+    },
+    "bms_safe": {
+      "k": 384,
+      "n": 384,
+      "pct": 100.0,
+      "ci95": [
+        99.01,
+        100.0
+      ]
+    },
+    "body_falls": 188,
+    "robot_net_faults": 1,
+    "shuttle_net_hits": 44,
+    "aborted_unreachable": 0,
+    "mean_ho_pos_err_m": 0.2643,
+    "mean_ho_vel_mps": 0.005,
+    "z_hit_m": {
+      "n": 123,
+      "mean": 1.863,
+      "std": 0.065,
+      "median": 1.8785
+    },
+    "t_int_s": {
+      "n": 123,
+      "mean": 1.7832,
+      "std": 0.0605,
+      "median": 1.7786
+    },
+    "theta_out_deg": {
+      "n": 123,
+      "mean": -32.69,
+      "std": 15.16,
+      "median": -28.99
+    },
+    "v_out_mps": {
+      "n": 123,
+      "mean": 6.588,
+      "std": 1.009,
+      "median": 6.408
+    },
+    "d_land_m": {
+      "n": 80,
+      "mean": 1.777,
+      "std": 0.377,
+      "median": 1.769
+    },
+    "T_opp_s": {
+      "n": 80,
+      "mean": 0.4111,
+      "std": 0.0438,
+      "median": 0.4118
+    },
+    "t_post_hit_s": {
+      "n": 80,
+      "mean": 0.4812,
+      "std": 0.0338,
+      "median": 0.4787
+    },
+    "hit_x_land_m": {
+      "n": 91,
+      "mean": 3.155,
+      "std": 0.587,
+      "median": 3.235
+    },
+    "peak_sum12_tau_nm_max": 171.2
+  },
+  "by_zone": {
+    "zone_a_micro": {
+      "n": 128,
+      "AHR": {
+        "k": 69,
+        "n": 128,
+        "pct": 53.91,
+        "ci95": [
+          45.28,
+          62.3
+        ]
+      },
+      "HR": {
+        "k": 69,
+        "n": 128,
+        "pct": 53.91,
+        "ci95": [
+          45.28,
+          62.3
+        ]
+      },
+      "TSR_str": {
+        "k": 62,
+        "n": 128,
+        "pct": 48.44,
+        "ci95": [
+          39.95,
+          57.01
+        ]
+      },
+      "TSR_rel": {
+        "k": 62,
+        "n": 128,
+        "pct": 48.44,
+        "ci95": [
+          39.95,
+          57.01
+        ]
+      },
+      "SRR_str": {
+        "k": 61,
+        "n": 128,
+        "pct": 47.66,
+        "ci95": [
+          39.2,
+          56.25
+        ]
+      },
+      "SRR_rel": {
+        "k": 61,
+        "n": 128,
+        "pct": 47.66,
+        "ci95": [
+          39.2,
+          56.25
+        ]
+      },
+      "CSSR_str": {
+        "k": 61,
+        "n": 128,
+        "pct": 47.66,
+        "ci95": [
+          39.2,
+          56.25
+        ]
+      },
+      "CSSR_rel": {
+        "k": 61,
+        "n": 128,
+        "pct": 47.66,
+        "ci95": [
+          39.2,
+          56.25
+        ]
+      },
+      "LRS": {
+        "k": 61,
+        "n": 128,
+        "pct": 47.66,
+        "ci95": [
+          39.2,
+          56.25
+        ]
+      },
+      "DSR": {
+        "k": 61,
+        "n": 128,
+        "pct": 47.66,
+        "ci95": [
+          39.2,
+          56.25
+        ]
+      },
+      "DSR_steep10": {
+        "k": 61,
+        "n": 128,
+        "pct": 47.66,
+        "ci95": [
+          39.2,
+          56.25
+        ]
+      },
+      "bms_safe": {
+        "k": 128,
+        "n": 128,
+        "pct": 100.0,
+        "ci95": [
+          97.09,
+          100.0
+        ]
+      },
+      "body_falls": 5,
+      "robot_net_faults": 0,
+      "shuttle_net_hits": 12,
+      "aborted_unreachable": 0,
+      "mean_ho_pos_err_m": 0.0307,
+      "mean_ho_vel_mps": 0.005,
+      "z_hit_m": {
+        "n": 69,
+        "mean": 1.8915,
+        "std": 0.0349,
+        "median": 1.9037
+      },
+      "t_int_s": {
+        "n": 69,
+        "mean": 1.7769,
+        "std": 0.0561,
+        "median": 1.7726
+      },
+      "theta_out_deg": {
+        "n": 69,
+        "mean": -25.99,
+        "std": 7.56,
+        "median": -25.57
+      },
+      "v_out_mps": {
+        "n": 69,
+        "mean": 6.976,
+        "std": 0.975,
+        "median": 7.162
+      },
+      "d_land_m": {
+        "n": 61,
+        "mean": 1.809,
+        "std": 0.397,
+        "median": 1.778
+      },
+      "T_opp_s": {
+        "n": 61,
+        "mean": 0.4132,
+        "std": 0.0465,
+        "median": 0.4122
+      },
+      "t_post_hit_s": {
+        "n": 61,
+        "mean": 0.4822,
+        "std": 0.0361,
+        "median": 0.4784
+      },
+      "hit_x_land_m": {
+        "n": 62,
+        "mean": 3.304,
+        "std": 0.396,
+        "median": 3.276
+      },
+      "peak_sum12_tau_nm_max": 169.4
+    },
+    "zone_b_approach": {
+      "n": 128,
+      "AHR": {
+        "k": 48,
+        "n": 128,
+        "pct": 37.5,
+        "ci95": [
+          29.59,
+          46.14
+        ]
+      },
+      "HR": {
+        "k": 48,
+        "n": 128,
+        "pct": 37.5,
+        "ci95": [
+          29.59,
+          46.14
+        ]
+      },
+      "TSR_str": {
+        "k": 22,
+        "n": 128,
+        "pct": 17.19,
+        "ci95": [
+          11.63,
+          24.65
+        ]
+      },
+      "TSR_rel": {
+        "k": 22,
+        "n": 128,
+        "pct": 17.19,
+        "ci95": [
+          11.63,
+          24.65
+        ]
+      },
+      "SRR_str": {
+        "k": 22,
+        "n": 128,
+        "pct": 17.19,
+        "ci95": [
+          11.63,
+          24.65
+        ]
+      },
+      "SRR_rel": {
+        "k": 22,
+        "n": 128,
+        "pct": 17.19,
+        "ci95": [
+          11.63,
+          24.65
+        ]
+      },
+      "CSSR_str": {
+        "k": 21,
+        "n": 128,
+        "pct": 16.41,
+        "ci95": [
+          10.99,
+          23.78
+        ]
+      },
+      "CSSR_rel": {
+        "k": 21,
+        "n": 128,
+        "pct": 16.41,
+        "ci95": [
+          10.99,
+          23.78
+        ]
+      },
+      "LRS": {
+        "k": 19,
+        "n": 128,
+        "pct": 14.84,
+        "ci95": [
+          9.71,
+          22.02
+        ]
+      },
+      "DSR": {
+        "k": 19,
+        "n": 128,
+        "pct": 14.84,
+        "ci95": [
+          9.71,
+          22.02
+        ]
+      },
+      "DSR_steep10": {
+        "k": 19,
+        "n": 128,
+        "pct": 14.84,
+        "ci95": [
+          9.71,
+          22.02
+        ]
+      },
+      "bms_safe": {
+        "k": 128,
+        "n": 128,
+        "pct": 100.0,
+        "ci95": [
+          97.09,
+          100.0
+        ]
+      },
+      "body_falls": 65,
+      "robot_net_faults": 1,
+      "shuttle_net_hits": 28,
+      "aborted_unreachable": 0,
+      "mean_ho_pos_err_m": 0.2397,
+      "mean_ho_vel_mps": 0.005,
+      "z_hit_m": {
+        "n": 48,
+        "mean": 1.8369,
+        "std": 0.0688,
+        "median": 1.8494
+      },
+      "t_int_s": {
+        "n": 48,
+        "mean": 1.7842,
+        "std": 0.061,
+        "median": 1.7756
+      },
+      "theta_out_deg": {
+        "n": 48,
+        "mean": -38.27,
+        "std": 16.05,
+        "median": -34.66
+      },
+      "v_out_mps": {
+        "n": 48,
+        "mean": 6.183,
+        "std": 0.816,
+        "median": 6.195
+      },
+      "d_land_m": {
+        "n": 19,
+        "mean": 1.674,
+        "std": 0.283,
+        "median": 1.65
+      },
+      "T_opp_s": {
+        "n": 19,
+        "mean": 0.4044,
+        "std": 0.0329,
+        "median": 0.4114
+      },
+      "t_post_hit_s": {
+        "n": 19,
+        "mean": 0.4779,
+        "std": 0.0248,
+        "median": 0.4789
+      },
+      "hit_x_land_m": {
+        "n": 26,
+        "mean": 3.008,
+        "std": 0.616,
+        "median": 3.135
+      },
+      "peak_sum12_tau_nm_max": 170.1
+    },
+    "zone_c1_extend": {
+      "n": 128,
+      "AHR": {
+        "k": 6,
+        "n": 128,
+        "pct": 4.69,
+        "ci95": [
+          2.17,
+          9.85
+        ]
+      },
+      "HR": {
+        "k": 6,
+        "n": 128,
+        "pct": 4.69,
+        "ci95": [
+          2.17,
+          9.85
+        ]
+      },
+      "TSR_str": {
+        "k": 0,
+        "n": 128,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          2.91
+        ]
+      },
+      "TSR_rel": {
+        "k": 0,
+        "n": 128,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          2.91
+        ]
+      },
+      "SRR_str": {
+        "k": 0,
+        "n": 128,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          2.91
+        ]
+      },
+      "SRR_rel": {
+        "k": 0,
+        "n": 128,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          2.91
+        ]
+      },
+      "CSSR_str": {
+        "k": 0,
+        "n": 128,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          2.91
+        ]
+      },
+      "CSSR_rel": {
+        "k": 0,
+        "n": 128,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          2.91
+        ]
+      },
+      "LRS": {
+        "k": 0,
+        "n": 128,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          2.91
+        ]
+      },
+      "DSR": {
+        "k": 0,
+        "n": 128,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          2.91
+        ]
+      },
+      "DSR_steep10": {
+        "k": 0,
+        "n": 128,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          2.91
+        ]
+      },
+      "bms_safe": {
+        "k": 128,
+        "n": 128,
+        "pct": 100.0,
+        "ci95": [
+          97.09,
+          100.0
+        ]
+      },
+      "body_falls": 118,
+      "robot_net_faults": 0,
+      "shuttle_net_hits": 4,
+      "aborted_unreachable": 0,
+      "mean_ho_pos_err_m": 0.5226,
+      "mean_ho_vel_mps": 0.005,
+      "z_hit_m": {
+        "n": 6,
+        "mean": 1.7436,
+        "std": 0.0747,
+        "median": 1.7654
+      },
+      "t_int_s": {
+        "n": 6,
+        "mean": 1.8479,
+        "std": 0.0668,
+        "median": 1.855
+      },
+      "theta_out_deg": {
+        "n": 6,
+        "mean": -65.07,
+        "std": 13.5,
+        "median": -63.09
+      },
+      "v_out_mps": {
+        "n": 6,
+        "mean": 5.354,
+        "std": 0.163,
+        "median": 5.333
+      },
+      "d_land_m": {
+        "n": 0,
+        "mean": null,
+        "std": null,
+        "median": null
+      },
+      "T_opp_s": {
+        "n": 0,
+        "mean": null,
+        "std": null,
+        "median": null
+      },
+      "t_post_hit_s": {
+        "n": 0,
+        "mean": null,
+        "std": null,
+        "median": null
+      },
+      "hit_x_land_m": {
+        "n": 3,
+        "mean": 1.348,
+        "std": 0.17,
+        "median": 1.247
+      },
+      "peak_sum12_tau_nm_max": 171.2
+    },
+    "zone_c2_outer": {
+      "n": 128,
+      "AHR": {
+        "k": 0,
+        "n": 128,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          2.91
+        ]
+      },
+      "HR": {
+        "k": 0,
+        "n": 128,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          2.91
+        ]
+      },
+      "TSR_str": {
+        "k": 0,
+        "n": 128,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          2.91
+        ]
+      },
+      "TSR_rel": {
+        "k": 0,
+        "n": 128,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          2.91
+        ]
+      },
+      "SRR_str": {
+        "k": 0,
+        "n": 128,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          2.91
+        ]
+      },
+      "SRR_rel": {
+        "k": 0,
+        "n": 128,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          2.91
+        ]
+      },
+      "CSSR_str": {
+        "k": 0,
+        "n": 128,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          2.91
+        ]
+      },
+      "CSSR_rel": {
+        "k": 0,
+        "n": 128,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          2.91
+        ]
+      },
+      "LRS": {
+        "k": 0,
+        "n": 128,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          2.91
+        ]
+      },
+      "DSR": {
+        "k": 0,
+        "n": 128,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          2.91
+        ]
+      },
+      "DSR_steep10": {
+        "k": 0,
+        "n": 128,
+        "pct": 0.0,
+        "ci95": [
+          0.0,
+          2.91
+        ]
+      },
+      "bms_safe": {
+        "k": 128,
+        "n": 128,
+        "pct": 100.0,
+        "ci95": [
+          97.09,
+          100.0
+        ]
+      },
+      "body_falls": 128,
+      "robot_net_faults": 0,
+      "shuttle_net_hits": 0,
+      "aborted_unreachable": 0,
+      "mean_ho_pos_err_m": 0.9152,
+      "mean_ho_vel_mps": 0.005,
+      "z_hit_m": {
+        "n": 0,
+        "mean": null,
+        "std": null,
+        "median": null
+      },
+      "t_int_s": {
+        "n": 0,
+        "mean": null,
+        "std": null,
+        "median": null
+      },
+      "theta_out_deg": {
+        "n": 0,
+        "mean": null,
+        "std": null,
+        "median": null
+      },
+      "v_out_mps": {
+        "n": 0,
+        "mean": null,
+        "std": null,
+        "median": null
+      },
+      "d_land_m": {
+        "n": 0,
+        "mean": null,
+        "std": null,
+        "median": null
+      },
+      "T_opp_s": {
+        "n": 0,
+        "mean": null,
+        "std": null,
+        "median": null
+      },
+      "t_post_hit_s": {
+        "n": 0,
+        "mean": null,
+        "std": null,
+        "median": null
+      },
+      "hit_x_land_m": {
+        "n": 0,
+        "mean": null,
+        "std": null,
+        "median": null
+      },
+      "peak_sum12_tau_nm_max": 171.1
+    }
+  }
+}

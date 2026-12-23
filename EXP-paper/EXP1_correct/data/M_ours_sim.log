@@ -1,0 +1,60 @@
+[INFO][AppLauncher]: Using device: cuda:0
+[INFO][AppLauncher]: Loading experience file: /home/autodrive/Isaac/IsaacLab/apps/isaaclab.python.headless.kit
+Loading user config located at: '/home/autodrive/Isaac/env_isaaclab/lib/python3.11/site-packages/isaacsim/kit/data/Kit/Isaac-Sim/5.1/user.config.json'
+[Info] [carb] Logging to file: /home/autodrive/Isaac/env_isaaclab/lib/python3.11/site-packages/isaacsim/kit/logs/Kit/Isaac-Sim/5.1/kit_20261223_051231.log
+2026-12-22T21:12:31Z [0ms] [Warning] [carb.crashreporter-breakpad.plugin] [previous crash] preventing upload of minidump due to user opt-out: '/home/autodrive/Isaac/env_isaaclab/lib/python3.11/site-packages/isaacsim/kit/data/Kit/Isaac-Sim/5.1/3192629f-641d-44c4-748900b0-8d7e236e.dmp'
+2026-12-22T21:12:31Z [64ms] [Warning] [omni.usd_config.extension] Enable omni.materialx.libs extension to use MaterialX
+2026-12-22T21:12:31Z [319ms] [Warning] [carb] Acquiring non optional plugin interface which is not listed as dependency: [omni::physx::IPhysxBenchmarks v1.0] (plugin: <default plugin>), by client: omni.physics.physx.plugin. Add it to CARB_PLUGIN_IMPL_DEPS() macro of a client.
+2026-12-22T21:12:31Z [436ms] [Warning] [omni.isaac.dynamic_control] omni.isaac.dynamic_control is deprecated as of Isaac Sim 4.5. No action is needed from end-users.
+
+|---------------------------------------------------------------------------------------------|
+| Driver Version: 595.99.02     | Graphics API: Vulkan
+|=============================================================================================|
+| GPU | Name                             | Active | LDA | GPU Memory | Vendor-ID | LUID       |
+|     |                                  |        |     |            | Device-ID | UUID       |
+|     |                                  |        |     |            | Bus-ID    |            |
+|---------------------------------------------------------------------------------------------|
+| 0   | NVIDIA GeForce RTX 5080          | Yes: 0 |     | 16303   MB | 10de      | 0          |
+|     |                                  |        |     |            | 2c02      | ac315b09.. |
+|     |                                  |        |     |            | 1         |            |
+|=============================================================================================|
+| OS: 24.04.4 LTS (Noble Numbat) ubuntu, Version: 24.04.4, Kernel: 7.0.0-43-generic
+| XServer Vendor: The X.Org Foundation, XServer Version: 12302006 (1.23.2.6)
+| Processor: Intel(R) Core(TM) i9-14900KF
+| Bare Metal Cores: 24 | Bare Metal Logical Cores: 48
+| Available Cores:  32 
+|---------------------------------------------------------------------------------------------|
+| Total Memory (MB): 64065 | Free Memory: 39337
+| Total Page/Swap (MB): 8191 | Free Page/Swap: 0
+|---------------------------------------------------------------------------------------------|
+2026-12-22T21:12:33Z [2,249ms] [Warning] [gpu.foundation.plugin] CPU performance profile is set to powersave. This profile sets the CPU to the lowest frequency reducing performance.
+2026-12-22T21:12:33Z [2,259ms] [Warning] [gpu.foundation.plugin] IOMMU is enabled.
+2026-12-22T21:12:33Z [2,283ms] [Warning] [omni.kvdb.plugin] Disabling key-value database because another kit process is locking it
+Setting seed: 882072
+[INFO]: Base environment:
+	Environment device    : cuda:0
+	Environment seed      : 882072
+	Physics step-size     : 6.25e-05
+	Rendering step-size   : 0.01
+	Environment step-size : 0.01
+[INFO]: Time taken for scene creation : 6.379479 seconds
+[INFO]: Scene manager:  <class InteractiveScene>
+	Number of environments: 512
+	Environment spacing   : 0.0
+	Source prim name      : /World/envs/env_0
+	Global prim paths     : ['/World/Ground']
+	Replicate physics     : True
+[INFO]: Starting the simulation. This may take a few seconds. Please wait...
+[INFO]: Time taken for simulation start : 1.335547 seconds
+[INFO]: Completed setting up the environment...
+2026-12-22T21:12:43Z [12,244ms] [Warning] [isaaclab.assets.rigid_object.rigid_object] The external wrench frame has been changed from False to True. This may lead to unexpected behavior.
+  [batch 1/1] n=512 wall=1273.8s
+
+================ [M_ours_sim | zone_main | fixed128 | 16 kHz | wall=1273.8s] ================
+  zone_a_micro    : AHR=100.00% TSR=93.75% SRR=94.53% CSSR=92.97% (str=88.28%) BMS=100.0% | GNI=75.19 | L:97% R:81% N:97% R:97%
+  zone_b_approach : AHR=100.00% TSR=89.84% SRR=94.53% CSSR=88.28% (str=86.72%) BMS=100.0% | GNI=74.55 | L:91% R:84% N:88% R:91%
+  zone_c1_extend  : AHR=91.41% TSR=84.38% SRR=83.59% CSSR=80.47% (str=71.88%) BMS=100.0% | GNI=63.70 | L:69% R:84% N:75% R:94%
+  zone_c2_outer   : AHR=17.97% TSR=13.28% SRR=10.94% CSSR=10.94% (str= 7.81%) BMS=100.0% | GNI=51.93 | L:3% R:19% N:9% R:12%
+  Fall stages: {'landing': 20}
+  OVERALL         : CSSR=87.24% [83.53, 90.21] | SRR=90.89% | BMS=100.0%
+  GNI TOTAL       : 72.08 / 100  (Loco=67.37 | Smooth=74.6 | Settle=57.59 | LandRec=80.3)
