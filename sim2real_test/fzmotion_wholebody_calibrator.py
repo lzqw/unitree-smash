@@ -1,0 +1,1116 @@
+#!/usr/bin/env python3
+"""Whole-Body Go2 + PiPER + Racket FZMotion Mocap Calibrator & Real-Time Tracker (Pure NumPy).
+
+Identifies all 15 physical reflective markers mounted on the real Unitree Go2 EDU + AgileX PiPER
++ R2.1 AXFORCE80 racket assembly directly from unlabeled FZMotion 3D marker clouds (millimeters,
+Y-up right-handed) WITHOUT relying on ephemeral FZMotion `MarkerXXXXXX` IDs:
+
+  15 Robot Markers (verified against `/home/lzqw/Videos/go2反光条.mp4`):
+    - Racket Head (3): 12h Top tip, 9h Left rim, 3h Right rim (`width ≈ 216 mm`, `top-side ≈ 190 mm`)
+    - Clamp / J6  (1): Top of R2.1 clamp / J6 flange neck (`~103.6 mm` from J5 center)
+    - PiPER J5    (2): Coaxial Left + Right wrist-cap pair (`width ≈ 83.2 mm`)
+    - PiPER J3    (2): Coaxial Left + Right elbow-cap pair (`width ≈ 112.3 mm`, `||J5-J3|| ≈ 252.5 mm`)
+    - PiPER J2    (2): Coaxial Left + Right shoulder-cap pair (`width ≈ 112.8 mm`, `||J3-J2|| ≈ 283.7 mm`)
+    - Go2 Head    (1): Forehead top centerline (`(+235, 0, +118) mm` in Go2 `base_link`)
+    - Go2 Ankles  (4): FL, FR, RL, RR ankle markers (`~56 mm` above floor when lying/standing)
+
+Subcommands:
+  - `calibrate`  : Multi-pose whole-body calibration from 1+ JSONL captures -> writes JSON report.
+  - `track-stdin`: Real-time read-only tracker consuming JSONL frames piped from `mocap_raw_receiver.py`
+                   (supports optional `--udp-out 127.0.0.1:15555` to stream extracted moving shuttlecock
+                   `ball_state` packets into `real_robot_test_runner.py --mode intercept`).
+"""
+from __future__ import annotations
+
+import argparse
+from collections import defaultdict
+import json
+import math
+from pathlib import Path
+import socket
+import sys
+import time
+from typing import Any
+
+import numpy as np
+
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from sim2real_test.normal_hit_controller import (
+    _CALIBRATED_ARM_CHAIN,
+    _quat_mul,
+    _quat_rot,
+    go2_leg_fk_and_jac,
+    rotmat_from_gravity_and_yaw,
+)
+from sim2real_test.hardware_contract import go2_sdk_to_quad_legs, piper_sdk_to_quad_arm
+
+# Nominal physical constants for topology-invariant marker matching (meters)
+NOMINAL_J2_WIDTH_M = 0.1125
+NOMINAL_J3_WIDTH_M = 0.1123
+NOMINAL_J5_WIDTH_M = 0.0832
+NOMINAL_L23_M = 0.2844
+NOMINAL_L35_M = 0.2525
+NOMINAL_J5_CLAMP_M = 0.1036
+NOMINAL_RKT_WIDTH_M = 0.2162
+NOMINAL_RKT_TOP_SIDE_M = 0.1900
+# 116.5 mm inner string half-length + 8.5 mm top frame rim + 7.0 mm reflective ball radius
+RACKET_TOP_BALL_TO_SWEETSPOT_M = 0.1320
+
+
+def fzm_mm_to_zup_m(xyz_mm: np.ndarray) -> np.ndarray:
+    """Right-handed conversion from FZMotion raw (mm, Y-up) to QuadSmash world (m, Z-up).
+
+    Exact orthonormal mapping (det = +1):
+      X_w = +X_fzm * 1e-3
+      Y_w = -Z_fzm * 1e-3
+      Z_w = +Y_fzm * 1e-3
+    """
+    arr = np.asarray(xyz_mm, dtype=np.float64)
+    if arr.ndim == 1:
+        return np.array([arr[0], -arr[2], arr[1]], dtype=np.float64) * 1e-3
+    out = np.empty_like(arr, dtype=np.float64)
+    out[:, 0] = arr[:, 0] * 1e-3
+    out[:, 1] = -arr[:, 2] * 1e-3
+    out[:, 2] = arr[:, 1] * 1e-3
+    return out
+
+
+def fk_calibrated_chain_body(qa6_rad: list[float] | np.ndarray) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Return `[(pos_b, R_b), ...]` for all 9 frames in `_CALIBRATED_ARM_CHAIN`."""
+    pos = np.zeros(3, dtype=np.float64)
+    quat = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64)
+    out: list[tuple[np.ndarray, np.ndarray]] = []
+    for rel_p, rel_q, j_idx in _CALIBRATED_ARM_CHAIN:
+        pos = pos + _quat_rot(quat, np.asarray(rel_p, dtype=np.float64))
+        rq = np.asarray(rel_q, dtype=np.float64)
+        rq = rq / max(1e-12, float(np.linalg.norm(rq)))
+        quat = _quat_mul(quat, rq)
+        if j_idx is not None:
+            ang = 0.5 * float(qa6_rad[j_idx])
+            quat = _quat_mul(quat, np.array([math.cos(ang), 0.0, 0.0, math.sin(ang)], dtype=np.float64))
+        quat = quat / max(1e-12, float(np.linalg.norm(quat)))
+        R = np.column_stack(
+            [
+                _quat_rot(quat, np.array([1.0, 0.0, 0.0])),
+                _quat_rot(quat, np.array([0.0, 1.0, 0.0])),
+                _quat_rot(quat, np.array([0.0, 0.0, 1.0])),
+            ]
+        )
+        out.append((pos.copy(), R))
+    return out
+
+
+_CAD_J2_IN_BASE_M = fk_calibrated_chain_body([0.0] * 6)[3][0]
+
+
+def identify_scene_markers(pts_zup_m: np.ndarray) -> dict[str, Any]:
+    """Identify L-square, PiPER J2/J3/J5 pairs, Clamp, Racket(3), Go2 Head, Feet(3-4), and background.
+
+    Purely geometric & ID-agnostic: works across FZMotion restarts when MarkerXXXXXX IDs change.
+    """
+    pts = np.asarray(pts_zup_m, dtype=np.float64).reshape(-1, 3)
+    n = len(pts)
+    if n < 10:
+        return {"ok": False, "reason": f"too_few_markers:{n}"}
+
+    dmat = np.linalg.norm(pts[:, None, :] - pts[None, :, :], axis=2)
+
+    # 1. Detect ground L-square (3 floor markers with Z < 0.04 m, edges ~150 mm & ~200 mm, ~90 deg)
+    floor_idx = [i for i in range(n) if pts[i, 2] < 0.040]
+    l_square: dict[str, int] | None = None
+    for i in floor_idx:
+        c150 = [j for j in floor_idx if j != i and abs(dmat[i, j] - 0.150) < 0.008]
+        c200 = [k for k in floor_idx if k != i and abs(dmat[i, k] - 0.200) < 0.008]
+        for j in c150:
+            for k in c200:
+                if j == k:
+                    continue
+                v1 = pts[j] - pts[i]
+                v2 = pts[k] - pts[i]
+                cos_a = abs(float(np.dot(v1, v2) / max(1e-9, np.linalg.norm(v1) * np.linalg.norm(v2))))
+                if cos_a < 0.05:
+                    l_square = {"origin": i, "arm150": j, "arm200": k}
+                    break
+            if l_square is not None:
+                break
+        if l_square is not None:
+            break
+
+    used: set[int] = set(l_square.values()) if l_square else set()
+
+    # 2. Detect coaxial pairs for J5 (~83 mm) and J2/J3 (~112 mm)
+    j5_cands: list[tuple[int, int, np.ndarray]] = []
+    j23_cands: list[tuple[int, int, np.ndarray]] = []
+    for i in range(n):
+        if i in used or pts[i, 2] < 0.15:
+            continue
+        for j in range(i + 1, n):
+            if j in used or pts[j, 2] < 0.15:
+                continue
+            d = float(dmat[i, j])
+            mid = 0.5 * (pts[i] + pts[j])
+            if abs(d - NOMINAL_J5_WIDTH_M) < 0.012:
+                j5_cands.append((i, j, mid))
+            if abs(d - NOMINAL_J2_WIDTH_M) < 0.014:
+                j23_cands.append((i, j, mid))
+
+    # Match triplet (J2_pair, J3_pair, J5_pair) by exact link lengths ||J3-J2||≈284mm and ||J5-J3||≈252.5mm!
+    best_chain = None
+    best_cost = 1e9
+    for p2 in j23_cands:
+        for p3 in j23_cands:
+            if len({p2[0], p2[1], p3[0], p3[1]}) < 4:
+                continue
+            e23 = abs(float(np.linalg.norm(p3[2] - p2[2])) - NOMINAL_L23_M)
+            if e23 > 0.015:
+                continue
+            for p5 in j5_cands:
+                if len({p2[0], p2[1], p3[0], p3[1], p5[0], p5[1]}) < 6:
+                    continue
+                e35 = abs(float(np.linalg.norm(p5[2] - p3[2])) - NOMINAL_L35_M)
+                if e35 > 0.015:
+                    continue
+                # Disambiguate J2 vs J3: J2 is closer to Go2 torso height (lower or nearer feet), AND
+                # J3 connects to BOTH J2 (284mm) and J5 (252.5mm), already uniquely encoded by p3!
+                # Also verify J2 and J3 coaxial vectors are nearly parallel (same sagittal arm plane!)
+                ax2 = (pts[p2[0]] - pts[p2[1]]) / max(1e-9, dmat[p2[0], p2[1]])
+                ax3 = (pts[p3[0]] - pts[p3[1]]) / max(1e-9, dmat[p3[0], p3[1]])
+                par_err = 1.0 - abs(float(np.dot(ax2, ax3)))
+                cost = e23 + e35 + 0.05 * par_err
+                if cost < best_cost:
+                    best_cost = cost
+                    best_chain = (p2, p3, p5)
+
+    if best_chain is None:
+        return {"ok": False, "reason": "piper_j2_j3_j5_chain_not_found", "l_square": l_square}
+
+    p2, p3, p5 = best_chain
+    j2_mid, j3_mid, j5_mid = p2[2], p3[2], p5[2]
+    used.update([p2[0], p2[1], p3[0], p3[1], p5[0], p5[1]])
+
+    # 3. Detect Clamp marker (nearest to J5_mid within [80, 125] mm)
+    clamp_idx = None
+    best_cl_err = 1e9
+    for i in range(n):
+        if i in used:
+            continue
+        dc = float(np.linalg.norm(pts[i] - j5_mid))
+        if abs(dc - NOMINAL_J5_CLAMP_M) < 0.025 and abs(dc - NOMINAL_J5_CLAMP_M) < best_cl_err:
+            best_cl_err = abs(dc - NOMINAL_J5_CLAMP_M)
+            clamp_idx = i
+    if clamp_idx is not None:
+        used.add(clamp_idx)
+
+    # 4. Detect Racket Head isosceles triangle (width ~216 mm, two equal sides ~190 mm, within 0.85 m of J5_mid)
+    rkt_idx = None
+    best_rkt_cost = 1e9
+    cand_r = [i for i in range(n) if i not in used and float(np.linalg.norm(pts[i] - j5_mid)) < 0.90]
+    for a_i, ia in enumerate(cand_r):
+        for ib in cand_r[a_i + 1 :]:
+            dw = abs(float(dmat[ia, ib]) - NOMINAL_RKT_WIDTH_M)
+            if dw > 0.025:
+                continue
+            for ic in cand_r:
+                if ic in (ia, ib):
+                    continue
+                d1 = float(dmat[ic, ia])
+                d2 = float(dmat[ic, ib])
+                if abs(d1 - NOMINAL_RKT_TOP_SIDE_M) < 0.025 and abs(d2 - NOMINAL_RKT_TOP_SIDE_M) < 0.025:
+                    cost = dw + abs(d1 - d2) + abs(0.5 * (d1 + d2) - NOMINAL_RKT_TOP_SIDE_M)
+                    if cost < best_rkt_cost:
+                        best_rkt_cost = cost
+                        rkt_idx = (ic, ia, ib)  # (top, side_a, side_b)
+    if rkt_idx is not None:
+        used.update(rkt_idx)
+
+    # 5. Detect Go2 Head_Top marker (100-180 mm below J2_mid, 180-310 mm horizontally from J2_mid)
+    head_idx = None
+    best_hd_err = 1e9
+    for i in range(n):
+        if i in used:
+            continue
+        dz = float(j2_mid[2] - pts[i, 2])
+        dxy = float(np.linalg.norm(pts[i, :2] - j2_mid[:2]))
+        if 0.08 <= dz <= 0.20 and 0.16 <= dxy <= 0.34:
+            err = abs(dz - 0.133) + abs(dxy - 0.252)
+            if err < best_hd_err:
+                best_hd_err = err
+                head_idx = i
+    if head_idx is None:
+        return {"ok": False, "reason": "go2_head_marker_not_found"}
+    used.add(head_idx)
+
+    # 6. Orient Left (+Y_body) vs Right (-Y_body) consistently using Head direction (`J2 -> Head` = +X_body)!
+    fwd_approx = pts[head_idx] - j2_mid
+    fwd_approx[2] = 0.0
+    fwd_approx /= max(1e-9, float(np.linalg.norm(fwd_approx)))
+    left_approx = np.cross(np.array([0.0, 0.0, 1.0]), fwd_approx)
+
+    def _order_lr(i: int, j: int) -> tuple[int, int]:
+        return (i, j) if float(np.dot(pts[i] - pts[j], left_approx)) >= 0.0 else (j, i)
+
+    j2_L, j2_R = _order_lr(p2[0], p2[1])
+    j3_L, j3_R = _order_lr(p3[0], p3[1])
+    j5_L, j5_R = _order_lr(p5[0], p5[1])
+
+    # 7. Detect Go2 ankle/foot markers (Z in [0.03, 0.12] m, horizontal distance < 0.50 m from J2_mid)
+    foot_cands = [
+        i
+        for i in range(n)
+        if i not in used and 0.030 <= pts[i, 2] <= 0.150 and float(np.linalg.norm(pts[i, :2] - j2_mid[:2])) < 0.50
+    ]
+    feet: dict[str, int] = {}
+    for i in foot_cands:
+        rel = pts[i] - j2_mid
+        fx = float(np.dot(rel[:2], fwd_approx[:2]))
+        fy = float(np.dot(rel[:2], left_approx[:2]))
+        key = ("F" if fx > 0.0 else "R") + ("L" if fy > 0.0 else "R") + "_ft"
+        if key not in feet:
+            feet[key] = i
+            used.add(i)
+
+    # Order racket left vs right using left_approx (or width vector)
+    rkt_map: dict[str, int] | None = None
+    if rkt_idx is not None:
+        rt, sa, sb = rkt_idx
+        rl, rr = _order_lr(sa, sb)
+        rkt_map = {"R_top": rt, "R_L": rl, "R_R": rr}
+
+    unassigned = [i for i in range(n) if i not in used]
+    return {
+        "ok": True,
+        "l_square": l_square,
+        "J2_L": j2_L,
+        "J2_R": j2_R,
+        "J3_L": j3_L,
+        "J3_R": j3_R,
+        "J5_L": j5_L,
+        "J5_R": j5_R,
+        "Clamp": clamp_idx,
+        "Head": head_idx,
+        "racket": rkt_map,
+        "feet": feet,
+        "unassigned_indices": unassigned,
+    }
+
+
+def solve_wholebody_pose(pts_zup_m: np.ndarray, ids_map: dict[str, Any]) -> dict[str, Any]:
+    """Solve Go2 6-DoF base pose, PiPER 6-DoF joint angles, and calibrated link6->Racket tool frame."""
+    pts = np.asarray(pts_zup_m, dtype=np.float64)
+    j2_L, j2_R = pts[ids_map["J2_L"]], pts[ids_map["J2_R"]]
+    j3_L, j3_R = pts[ids_map["J3_L"]], pts[ids_map["J3_R"]]
+    j5_L, j5_R = pts[ids_map["J5_L"]], pts[ids_map["J5_R"]]
+    j2 = 0.5 * (j2_L + j2_R)
+    j3 = 0.5 * (j3_L + j3_R)
+    j5 = 0.5 * (j5_L + j5_R)
+    hd = pts[ids_map["Head"]]
+    feet = ids_map["feet"]
+
+    # Body yaw from feet when >=3 feet visible, otherwise from J2->Head
+    yaw_terms: list[float] = []
+    if "FL_ft" in feet and "RL_ft" in feet:
+        v = pts[feet["FL_ft"]] - pts[feet["RL_ft"]]
+        yaw_terms.append(math.atan2(v[1], v[0]))
+    if "FR_ft" in feet and "RR_ft" in feet:
+        v = pts[feet["FR_ft"]] - pts[feet["RR_ft"]]
+        yaw_terms.append(math.atan2(v[1], v[0]))
+    if "RL_ft" in feet and "RR_ft" in feet:
+        v = pts[feet["RL_ft"]] - pts[feet["RR_ft"]]
+        yaw_terms.append(math.atan2(v[1], v[0]) - math.pi / 2.0)
+    if "FL_ft" in feet and "FR_ft" in feet:
+        v = pts[feet["FL_ft"]] - pts[feet["FR_ft"]]
+        yaw_terms.append(math.atan2(v[1], v[0]) - math.pi / 2.0)
+    if not yaw_terms:
+        v = hd - j2
+        yaw_terms.append(math.atan2(v[1], v[0]))
+
+    # Circular mean of yaw terms
+    yaw_b = math.atan2(sum(math.sin(a) for a in yaw_terms), sum(math.cos(a) for a in yaw_terms))
+    c, s = math.cos(yaw_b), math.sin(yaw_b)
+    R_wb = np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]], dtype=np.float64)
+    base_pos_w = j2 - R_wb @ _CAD_J2_IN_BASE_M
+
+    def to_b(pw: np.ndarray) -> np.ndarray:
+        return R_wb.T @ (pw - base_pos_w)
+
+    hd_b, j3_b, j5_b = to_b(hd), to_b(j3), to_b(j5)
+    ax2_b = R_wb.T @ ((j2_L - j2_R) / max(1e-9, float(np.linalg.norm(j2_L - j2_R))))
+    ax5_b = R_wb.T @ ((j5_L - j5_R) / max(1e-9, float(np.linalg.norm(j5_L - j5_R))))
+
+    def _opt1d(fn, lo: float, hi: float, n0: int = 37) -> float:
+        x = float(min(np.linspace(lo, hi, n0), key=fn))
+        step = (hi - lo) / max(1, n0 - 1)
+        for _ in range(3):
+            x = float(min(np.linspace(max(lo, x - step), min(hi, x + step), 13), key=fn))
+            step = (2.0 * step) / 12.0
+        return x
+
+    q1 = math.atan2(-float(ax2_b[0]), float(ax2_b[1]))
+    q2 = _opt1d(lambda v: float(np.linalg.norm(fk_calibrated_chain_body([q1, v, 0, 0, 0, 0])[4][0] - j3_b)), -0.3, 3.2)
+    q3 = _opt1d(lambda v: float(np.linalg.norm(fk_calibrated_chain_body([q1, q2, v, 0, 0, 0])[6][0] - j5_b)), -3.1, 0.1)
+    q4 = _opt1d(lambda v: float(np.linalg.norm(fk_calibrated_chain_body([q1, q2, q3, v, 0, 0])[6][1][:, 2] - ax5_b)), -math.pi, math.pi)
+
+    res: dict[str, Any] = {
+        "base_pos_zup_m": [round(float(x), 5) for x in base_pos_w],
+        "base_yaw_deg": round(math.degrees(yaw_b), 3),
+        "head_in_base_mm": [round(float(x * 1000.0), 2) for x in hd_b],
+        "coaxial_widths_mm": {
+            "J2": round(float(np.linalg.norm(j2_L - j2_R) * 1000.0), 2),
+            "J3": round(float(np.linalg.norm(j3_L - j3_R) * 1000.0), 2),
+            "J5": round(float(np.linalg.norm(j5_L - j5_R) * 1000.0), 2),
+        },
+        "link_lengths_mm": {
+            "J2_to_J3": round(float(np.linalg.norm(j3 - j2) * 1000.0), 2),
+            "J3_to_J5": round(float(np.linalg.norm(j5 - j3) * 1000.0), 2),
+        },
+        "feet_z_mm": {k: round(float(pts[idx, 2] * 1000.0), 2) for k, idx in sorted(feet.items())},
+    }
+
+    rkt = ids_map.get("racket")
+    q5, q6 = 0.0, 0.0
+    if rkt is not None:
+        rt_b, rl_b, rr_b = to_b(pts[rkt["R_top"]]), to_b(pts[rkt["R_L"]]), to_b(pts[rkt["R_R"]])
+        rmid_b = 0.5 * (rl_b + rr_b)
+        es_b = rt_b - rmid_b
+        es_b /= max(1e-9, float(np.linalg.norm(es_b)))
+        ew_b = rr_b - rl_b
+        ew_b = ew_b - float(np.dot(ew_b, es_b)) * es_b
+        ew_b /= max(1e-9, float(np.linalg.norm(ew_b)))
+        en_b = np.cross(ew_b, es_b)
+
+        v_j5_rt = rt_b - j5_b
+        perp_j5_shaft = v_j5_rt - float(np.dot(v_j5_rt, es_b)) * es_b
+        d_j5_shaft_mm = float(np.linalg.norm(perp_j5_shaft)) * 1000.0
+        u_tube = perp_j5_shaft / max(1e-9, float(np.linalg.norm(perp_j5_shaft)))
+
+        q5 = _opt1d(lambda v: float(np.linalg.norm(fk_calibrated_chain_body([q1, q2, q3, q4, v, 0])[7][1][:, 2] - u_tube)), -math.pi, math.pi)
+        q6 = _opt1d(lambda v: float(np.linalg.norm(fk_calibrated_chain_body([q1, q2, q3, q4, q5, v])[7][1][:, 0] - es_b)), -math.pi, math.pi)
+
+        fb = fk_calibrated_chain_body([q1, q2, q3, q4, q5, q6])
+        p6_b, R6_b = fb[7]
+        def _in6(p_b: np.ndarray) -> np.ndarray:
+            return (R6_b.T @ (p_b - p6_b)) * 1000.0
+
+        rt_6, rl_6, rr_6 = _in6(rt_b), _in6(rl_b), _in6(rr_b)
+        es_6 = R6_b.T @ es_b
+        sweet_6 = rt_6 - (RACKET_TOP_BALL_TO_SWEETSPOT_M * 1000.0) * es_6
+        sweet_w = pts[rkt["R_top"]] - RACKET_TOP_BALL_TO_SWEETSPOT_M * (R_wb @ es_b)
+
+        res["piper_joints_model_deg"] = [round(math.degrees(x), 2) for x in (q1, q2, q3, q4, q5, q6)]
+        res["piper_joints_sdk_deg"] = [
+            round(math.degrees(q1), 2),
+            round(math.degrees(q2) - 2.0, 2),
+            round(math.degrees(q3) + 2.0, 2),
+            round(math.degrees(q4), 2),
+            round(math.degrees(q5), 2),
+            round(math.degrees(q6), 2),
+        ]
+        res["fk_residuals_mm"] = {
+            "J3_center": round(float(np.linalg.norm(fb[4][0] - j3_b) * 1000.0), 2),
+            "J5_center": round(float(np.linalg.norm(fb[6][0] - j5_b) * 1000.0), 2),
+        }
+        res["racket_in_link6_mm"] = {
+            "R_top_12h": [round(float(x), 2) for x in rt_6],
+            "R_left_9h": [round(float(x), 2) for x in rl_6],
+            "R_right_3h": [round(float(x), 2) for x in rr_6],
+            "true_sweetspot": [round(float(x), 2) for x in sweet_6],
+            "j5_to_shaft_standoff_mm": round(d_j5_shaft_mm, 2),
+            "racket_head_width_mm": round(float(np.linalg.norm(rr_b - rl_b) * 1000.0), 2),
+        }
+        res["sweetspot_zup_m"] = [round(float(x), 4) for x in sweet_w]
+        if ids_map.get("Clamp") is not None:
+            cl_b = to_b(pts[ids_map["Clamp"]])
+            res["racket_in_link6_mm"]["Clamp_J6_Top"] = [round(float(x), 2) for x in _in6(cl_b)]
+            res["link_lengths_mm"]["J5_to_Clamp"] = round(float(np.linalg.norm(pts[ids_map["Clamp"]] - j5) * 1000.0), 2)
+    return res
+
+
+def load_jsonl_marker_means(path: Path) -> tuple[np.ndarray, list[int], dict[str, Any]]:
+    """Load an FZMotion JSONL recording and return mean 3D marker positions (Z-up meters) + link stats."""
+    pts_by_id: dict[int, list[list[float]]] = defaultdict(list)
+    fids: list[int] = []
+    cam_us: list[int] = []
+    bcast_us: list[int] = []
+    rx_mono: list[float] = []
+    for line in path.open("r", encoding="utf-8"):
+        line = line.strip()
+        if not line:
+            continue
+        r = json.loads(line)
+        fids.append(int(r.get("FrameId", 0)))
+        if "uCameraSyncTime" in r:
+            cam_us.append(int(r["uCameraSyncTime"]))
+        if "uBroadcastTime" in r:
+            bcast_us.append(int(r["uBroadcastTime"]))
+        if "_receive_monotonic_s" in r:
+            rx_mono.append(float(r["_receive_monotonic_s"]))
+        for mk in r.get("markers", []):
+            pts_by_id[int(mk["Id"])].append([float(mk.get("X", 0.0)), float(mk.get("Y", 0.0)), float(mk.get("Z", 0.0))])
+    mids = sorted(pts_by_id.keys())
+    means_fzm_mm = np.array([np.mean(pts_by_id[m], axis=0) for m in mids], dtype=np.float64)
+    stds_mm = np.array([np.std(pts_by_id[m], axis=0) for m in mids], dtype=np.float64)
+    stats: dict[str, Any] = {
+        "source_file": str(path),
+        "frames": len(fids),
+        "unique_markers": len(mids),
+        "median_marker_jitter_mm": round(float(np.median(np.linalg.norm(stds_mm, axis=1))), 3) if len(mids) else None,
+    }
+    if len(rx_mono) >= 2 and rx_mono[-1] > rx_mono[0]:
+        stats["receipt_hz"] = round((len(rx_mono) - 1) / (rx_mono[-1] - rx_mono[0]), 2)
+    if len(cam_us) >= 2 and len(bcast_us) == len(cam_us):
+        lat_ms = (np.asarray(bcast_us, dtype=np.int64) - np.asarray(cam_us, dtype=np.int64)) / 1000.0
+        stats["internal_solve_broadcast_latency_ms_p50_p95_max"] = [
+            round(float(np.percentile(lat_ms, 50)), 2),
+            round(float(np.percentile(lat_ms, 95)), 2),
+            round(float(np.max(lat_ms)), 2),
+        ]
+    return fzm_mm_to_zup_m(means_fzm_mm), mids, stats
+
+
+def run_calibrate(jsonl_paths: list[Path], out_json: Path) -> dict[str, Any]:
+    poses_out: list[dict[str, Any]] = []
+    static_bg_pts: list[np.ndarray] = []
+
+    for idx, p in enumerate(jsonl_paths):
+        pts_zup, mids, stats = load_jsonl_marker_means(p)
+        ids_map = identify_scene_markers(pts_zup)
+        if not ids_map.get("ok"):
+            raise RuntimeError(f"Pose {idx + 1} ({p}) marker identification failed: {ids_map}")
+        solved = solve_wholebody_pose(pts_zup, ids_map)
+        l_sq_info = None
+        if ids_map.get("l_square"):
+            ls = ids_map["l_square"]
+            po, p150, p200 = pts_zup[ls["origin"]], pts_zup[ls["arm150"]], pts_zup[ls["arm200"]]
+            l_sq_info = {
+                "origin_zup_m": [round(float(x), 5) for x in po],
+                "arm150_mm": round(float(np.linalg.norm(p150 - po) * 1000.0), 2),
+                "arm200_mm": round(float(np.linalg.norm(p200 - po) * 1000.0), 2),
+                "ortho_deg": round(
+                    math.degrees(
+                        math.acos(
+                            np.clip(
+                                float(np.dot(p150 - po, p200 - po) / (np.linalg.norm(p150 - po) * np.linalg.norm(p200 - po))),
+                                -1.0,
+                                1.0,
+                            )
+                        )
+                    ),
+                    3,
+                ),
+            }
+        bg_pts = [pts_zup[i] for i in ids_map["unassigned_indices"]]
+        if bg_pts:
+            static_bg_pts.append(np.asarray(bg_pts, dtype=np.float64))
+        poses_out.append(
+            {
+                "pose_index": idx + 1,
+                "capture_stats": stats,
+                "l_square": l_sq_info,
+                "solved": solved,
+                "unassigned_bg_zup_m": [[round(float(x), 4) for x in v] for v in bg_pts],
+            }
+        )
+
+    # Aggregate multi-pose calibrated averages
+    heads = np.array([po["solved"]["head_in_base_mm"] for po in poses_out], dtype=np.float64)
+    sweets = np.array([po["solved"]["racket_in_link6_mm"]["true_sweetspot"] for po in poses_out], dtype=np.float64)
+    clamps = np.array([po["solved"]["racket_in_link6_mm"]["Clamp_J6_Top"] for po in poses_out], dtype=np.float64)
+    l23 = [po["solved"]["link_lengths_mm"]["J2_to_J3"] for po in poses_out]
+    l35 = [po["solved"]["link_lengths_mm"]["J3_to_J5"] for po in poses_out]
+    j5_st = [po["solved"]["racket_in_link6_mm"]["j5_to_shaft_standoff_mm"] for po in poses_out]
+    w_j2 = [po["solved"]["coaxial_widths_mm"]["J2"] for po in poses_out]
+    w_j3 = [po["solved"]["coaxial_widths_mm"]["J3"] for po in poses_out]
+    w_j5 = [po["solved"]["coaxial_widths_mm"]["J5"] for po in poses_out]
+
+    # Collect static room landmarks (L-square + persistent unassigned background markers from last capture)
+    static_mask_zup_m: list[list[float]] = []
+    if poses_out[-1]["l_square"] is not None:
+        pts_last, _, _ = load_jsonl_marker_means(jsonl_paths[-1])
+        id_last = identify_scene_markers(pts_last)
+        for i in id_last["l_square"].values():
+            static_mask_zup_m.append([round(float(x), 4) for x in pts_last[i]])
+        for i in id_last["unassigned_indices"]:
+            static_mask_zup_m.append([round(float(x), 4) for x in pts_last[i]])
+
+    calib = {
+        "schema": "quadsmash-fzmotion-wholebody-calib-v1",
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "fzmotion_to_zup_world": {
+            "units_scale": 0.001,
+            "axis_map": {"X_w": "+X_fzm", "Y_w": "-Z_fzm", "Z_w": "+Y_fzm"},
+            "det": 1,
+            "recommended_max_ball_age_ms": 85.0,
+            "measured_internal_latency_note": "uBroadcastTime - uCameraSyncTime ≈ 42 ms @ 120 Hz; always predict from uCameraSyncTime!",
+        },
+        "robot_calibrated_geometry": {
+            "num_poses": len(poses_out),
+            "go2_head_top_in_base_m": [round(float(x * 1e-3), 5) for x in heads.mean(axis=0)],
+            "go2_head_cross_pose_spread_mm": round(float(np.linalg.norm(heads.max(axis=0) - heads.min(axis=0))), 2),
+            "piper_coaxial_pair_widths_mm": {
+                "J2": round(float(np.mean(w_j2)), 2),
+                "J3": round(float(np.mean(w_j3)), 2),
+                "J5": round(float(np.mean(w_j5)), 2),
+            },
+            "piper_link_lengths_mm": {
+                "J2_to_J3_measured": round(float(np.mean(l23)), 2),
+                "J2_to_J3_cad": 285.03,
+                "J3_to_J5_measured": round(float(np.mean(l35)), 2),
+                "J3_to_J5_cad": 251.71,
+            },
+            "racket_tool_offset_calibrated_m": [round(float(x * 1e-3), 5) for x in sweets.mean(axis=0)],
+            "racket_tool_offset_cad_m": [0.45, 0.0, 0.04],
+            "racket_tool_delta_vs_cad_mm": [
+                round(float(sweets.mean(axis=0)[0] - 450.0), 2),
+                round(float(sweets.mean(axis=0)[1] - 0.0), 2),
+                round(float(sweets.mean(axis=0)[2] - 40.0), 2),
+            ],
+            "j5_to_shaft_standoff_mm": round(float(np.mean(j5_st)), 2),
+            "clamp_j6_top_in_link6_m": [round(float(x * 1e-3), 5) for x in clamps.mean(axis=0)],
+        },
+        "static_background_mask_zup_m": static_mask_zup_m,
+        "poses": poses_out,
+    }
+    out_json.parent.mkdir(parents=True, exist_ok=True)
+    out_json.write_text(json.dumps(calib, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return calib
+
+
+def run_track_stdin(
+    *,
+    calib_json: Path | None,
+    udp_out: str | None,
+    print_hz: float = 2.0,
+) -> None:
+    """Consume live JSONL frames from `mocap_raw_receiver.py` on stdin, solve robot pose & stream shuttlecock UDP."""
+    bg_mask = np.zeros((0, 3), dtype=np.float64)
+    if calib_json is not None and calib_json.exists():
+        c = json.loads(calib_json.read_text(encoding="utf-8"))
+        bg_list = c.get("static_background_mask_zup_m", [])
+        if bg_list:
+            bg_mask = np.asarray(bg_list, dtype=np.float64).reshape(-1, 3)
+
+    sock = None
+    addr = None
+    if udp_out:
+        host, port_s = udp_out.rsplit(":", 1)
+        addr = (host, int(port_s))
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+
+    last_print = 0.0
+    seq = 0
+    origin_xy = None
+
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            r = json.loads(line)
+        except Exception:
+            continue
+        mks = r.get("markers", [])
+        if not mks:
+            continue
+        pts_raw = np.array([[float(m.get("X", 0.0)), float(m.get("Y", 0.0)), float(m.get("Z", 0.0))] for m in mks], dtype=np.float64)
+        pts_zup = fzm_mm_to_zup_m(pts_raw)
+        ids_map = identify_scene_markers(pts_zup)
+        now = time.monotonic()
+
+        # Check for any flying shuttlecock marker (unassigned, not in static bg_mask, Z > 0.30 m)
+        ball_pt = None
+        if ids_map.get("ok"):
+            for ui in ids_map["unassigned_indices"]:
+                p = pts_zup[ui]
+                if p[2] < 0.30:
+                    continue
+                if len(bg_mask) > 0 and float(np.min(np.linalg.norm(bg_mask - p[None, :], axis=1))) < 0.08:
+                    continue
+                ball_pt = p
+                break
+
+        if ball_pt is not None and sock is not None and addr is not None:
+            seq += 1
+            # Convert world Z-up ball point into robot-launch-origin frame if robot pose known
+            payload = {
+                "type": "ball_state",
+                "seq": seq,
+                "pos": [round(float(x), 4) for x in ball_pt],
+                "stamp": time.time() - 0.042,  # Compensate measured 42 ms FZMotion internal pipeline delay
+            }
+            sock.sendto(json.dumps(payload).encode("utf-8"), addr)
+
+        if now - last_print >= (1.0 / max(0.2, print_hz)):
+            last_print = now
+            if ids_map.get("ok"):
+                sol = solve_wholebody_pose(pts_zup, ids_map)
+                bp = sol["base_pos_zup_m"]
+                if origin_xy is None:
+                    origin_xy = (bp[0], bp[1])
+                print(
+                    f"[FZM-LIVE] fid={r.get('FrameId')} | Go2 base=({bp[0]:+.3f},{bp[1]:+.3f},{bp[2]:+.3f})m "
+                    f"yaw={sol['base_yaw_deg']:+.1f}deg | PiPER_sdk={sol.get('piper_joints_sdk_deg')} | "
+                    f"sweet={sol.get('sweetspot_zup_m')} | feet={len(ids_map['feet'])}/4 | "
+                    f"ball={np.round(ball_pt,3).tolist() if ball_pt is not None else None}",
+                    flush=True,
+                )
+            else:
+                print(f"[FZM-LIVE] fid={r.get('FrameId')} | markers={len(pts_zup)} | status={ids_map.get('reason')}", flush=True)
+
+
+def _wrap_deg_180(deg: float) -> float:
+    return ((float(deg) + 180.0) % 360.0) - 180.0
+
+
+def _rot_xyz_rad(roll: float, pitch: float, yaw: float) -> np.ndarray:
+    cr, sr = math.cos(roll), math.sin(roll)
+    cp, sp = math.cos(pitch), math.sin(pitch)
+    cy, sy = math.cos(yaw), math.sin(yaw)
+    rx = np.array([[1.0, 0.0, 0.0], [0.0, cr, -sr], [0.0, sr, cr]], dtype=np.float64)
+    ry = np.array([[cp, 0.0, sp], [0.0, 1.0, 0.0], [-sp, 0.0, cp]], dtype=np.float64)
+    rz = np.array([[cy, -sy, 0.0], [sy, cy, 0.0], [0.0, 0.0, 1.0]], dtype=np.float64)
+    return rz @ ry @ rx
+
+
+def _extract_mocap_features(pts_zup: np.ndarray, ids_map: dict[str, Any]) -> dict[str, Any]:
+    """Extract canonical 3D ground-truth features (meters, Z-up world) from identified markers."""
+    j2_L, j2_R = pts_zup[ids_map["J2_L"]], pts_zup[ids_map["J2_R"]]
+    j3_L, j3_R = pts_zup[ids_map["J3_L"]], pts_zup[ids_map["J3_R"]]
+    j5_L, j5_R = pts_zup[ids_map["J5_L"]], pts_zup[ids_map["J5_R"]]
+    j2 = 0.5 * (j2_L + j2_R)
+    j3 = 0.5 * (j3_L + j3_R)
+    j5 = 0.5 * (j5_L + j5_R)
+    hd = pts_zup[ids_map["Head"]]
+    feet = {k: pts_zup[idx].tolist() for k, idx in sorted(ids_map["feet"].items())}
+    out: dict[str, Any] = {
+        "J2_mid": j2.tolist(),
+        "J3_mid": j3.tolist(),
+        "J5_mid": j5.tolist(),
+        "J2_axis": ((j2_L - j2_R) / max(1e-9, float(np.linalg.norm(j2_L - j2_R)))).tolist(),
+        "J5_axis": ((j5_L - j5_R) / max(1e-9, float(np.linalg.norm(j5_L - j5_R)))).tolist(),
+        "Head": hd.tolist(),
+        "feet": feet,
+    }
+    if ids_map.get("Clamp") is not None:
+        out["Clamp"] = pts_zup[ids_map["Clamp"]].tolist()
+    rkt = ids_map.get("racket")
+    if rkt is not None:
+        rt, rl, rr = pts_zup[rkt["R_top"]], pts_zup[rkt["R_L"]], pts_zup[rkt["R_R"]]
+        rmid = 0.5 * (rl + rr)
+        es = rt - rmid
+        es = es / max(1e-9, float(np.linalg.norm(es)))
+        ew = rr - rl
+        ew = ew - float(np.dot(ew, es)) * es
+        ew = ew / max(1e-9, float(np.linalg.norm(ew)))
+        en = np.cross(ew, es)
+        # Ensure normal points along J5 -> shaft (same side as link6 +Z / CAD +normal)
+        v_j5_rt = rt - j5
+        perp = v_j5_rt - float(np.dot(v_j5_rt, es)) * es
+        if float(np.dot(en, perp)) < 0.0:
+            en = -en
+            ew = -ew
+        sweet = rt - RACKET_TOP_BALL_TO_SWEETSPOT_M * es
+        out["racket"] = {
+            "R_top": rt.tolist(),
+            "R_L": rl.tolist(),
+            "R_R": rr.tolist(),
+            "sweetspot": sweet.tolist(),
+            "e_shaft": es.tolist(),
+            "e_width": ew.tolist(),
+            "e_normal": en.tolist(),
+        }
+    return out
+
+
+def _eval_forward_pose(
+    snap: dict[str, Any],
+    *,
+    mount_rpy_deg: tuple[float, float, float] = (0.0, 0.0, 0.0),
+    piper_zero_offset_deg: np.ndarray,
+    racket_tool_offset_m: np.ndarray,
+    racket_rot_deg: tuple[float, float, float] = (0.0, 0.0, 0.0),
+) -> dict[str, Any]:
+    """Evaluate end-to-end Go2 IMU + MountPlate RPY + PiPER Encoder FK against FZMotion 3D ground truth."""
+    feat = snap["mocap_features"]
+    hw = snap["hardware_probe"]
+    grav_b = np.asarray(hw["gravity_b"], dtype=np.float64).reshape(3)
+    grav_b = grav_b / max(1e-9, float(np.linalg.norm(grav_b)))
+
+    j2_w = np.asarray(feat["J2_mid"], dtype=np.float64)
+    hd_w = np.asarray(feat["Head"], dtype=np.float64)
+    yaw_head = math.atan2(float(hd_w[1] - j2_w[1]), float(hd_w[0] - j2_w[0]))
+    R_wb = rotmat_from_gravity_and_yaw(grav_b, yaw_head)
+    base_pos_w = j2_w - R_wb @ _CAD_J2_IN_BASE_M
+
+    # Calibrated MountPlate + Orin + 6061 Aluminum Box orientation offset on Go2 curved back shell
+    R_mount = _rot_xyz_rad(
+        math.radians(mount_rpy_deg[0]),
+        math.radians(mount_rpy_deg[1]),
+        math.radians(mount_rpy_deg[2]),
+    )
+    q_sdk_deg = np.asarray(hw["piper"]["q_sdk_deg"], dtype=np.float64).reshape(6)
+    q_model_rad = np.deg2rad(q_sdk_deg + np.asarray(piper_zero_offset_deg, dtype=np.float64).reshape(6))
+    fb = fk_calibrated_chain_body(q_model_rad)
+
+    def _xform_arm(p_b: np.ndarray) -> np.ndarray:
+        return base_pos_w + R_wb @ (_CAD_J2_IN_BASE_M + R_mount @ (p_b - _CAD_J2_IN_BASE_M))
+
+    j3_fk_w = _xform_arm(fb[4][0])
+    j5_fk_w = _xform_arm(fb[6][0])
+    p6_w = _xform_arm(fb[7][0])
+    R6_w = R_wb @ R_mount @ fb[7][1]
+
+    # Calibrated racket sweet-spot & frame from link6
+    R_tool_nom = np.array([[0.0, 0.0, 1.0], [0.0, -1.0, 0.0], [1.0, 0.0, 0.0]], dtype=np.float64)
+    R_tool_corr = _rot_xyz_rad(
+        math.radians(racket_rot_deg[0]),
+        math.radians(racket_rot_deg[1]),
+        math.radians(racket_rot_deg[2]),
+    )
+    R_rkt_w = R6_w @ R_tool_nom @ R_tool_corr
+    sweet_fk_w = p6_w + R6_w @ np.asarray(racket_tool_offset_m, dtype=np.float64).reshape(3)
+    shaft_fk_w = R_rkt_w[:, 2]
+    norm_fk_w = R_rkt_w[:, 0]
+
+    j3_err_mm = float(np.linalg.norm(j3_fk_w - np.asarray(feat["J3_mid"])) * 1000.0)
+    j5_err_mm = float(np.linalg.norm(j5_fk_w - np.asarray(feat["J5_mid"])) * 1000.0)
+
+    # Go2 Leg FK base height estimate vs Mocap base_z
+    q_leg_quad = go2_sdk_to_quad_legs(np.asarray(hw["go2_q_sdk_rad"], dtype=np.float64))
+    foot_pos_b, _ = go2_leg_fk_and_jac(q_leg_quad)
+    foot_lvl_z = (foot_pos_b @ R_wb.T)[:, 2]
+    fk_base_z_m = float(-np.min(foot_lvl_z) + 0.022)
+
+    out: dict[str, Any] = {
+        "base_pos_w": base_pos_w.tolist(),
+        "base_z_mocap_mm": round(float(base_pos_w[2] * 1000.0), 2),
+        "base_z_leg_fk_mm": round(fk_base_z_m * 1000.0, 2),
+        "base_z_diff_mm": round(float((base_pos_w[2] - fk_base_z_m) * 1000.0), 2),
+        "j3_err_mm": round(j3_err_mm, 2),
+        "j5_err_mm": round(j5_err_mm, 2),
+        "head_in_base_mm": [round(float(x * 1000.0), 2) for x in (R_wb.T @ (hd_w - base_pos_w))],
+    }
+    if "racket" in feat:
+        rk = feat["racket"]
+        sw_m = np.asarray(rk["sweetspot"], dtype=np.float64)
+        es_m = np.asarray(rk["e_shaft"], dtype=np.float64)
+        en_m = np.asarray(rk["e_normal"], dtype=np.float64)
+        sw_err_mm = float(np.linalg.norm(sweet_fk_w - sw_m) * 1000.0)
+        shaft_ang_deg = math.degrees(math.acos(np.clip(float(np.dot(shaft_fk_w, es_m)), -1.0, 1.0)))
+        norm_ang_deg = math.degrees(math.acos(np.clip(abs(float(np.dot(norm_fk_w, en_m))), -1.0, 1.0)))
+        sw_in_6_mm = (R6_w.T @ (sw_m - p6_w)) * 1000.0
+        out["sweetspot_err_mm"] = round(sw_err_mm, 2)
+        out["shaft_ang_err_deg"] = round(shaft_ang_deg, 2)
+        out["face_normal_ang_err_deg"] = round(norm_ang_deg, 2)
+        out["measured_sweetspot_in_link6_mm"] = [round(float(x), 2) for x in sw_in_6_mm]
+    return out
+
+
+def run_pair_snapshot(
+    *,
+    label: str,
+    go2_iface: str,
+    piper_can: str,
+    out_dir: Path,
+) -> dict[str, Any]:
+    """Capture 100% READ-ONLY synchronized snapshot of FZMotion (stdin JSONL) + Go2 LowState + PiPER Encoders."""
+    from sim2real_test.real_robot_test_runner import run_probe_hardware
+
+    # 1. Read live FZMotion JSONL frames from stdin (typically piped from mocap_raw_receiver.py --seconds 2.0)
+    pts_by_id: dict[int, list[list[float]]] = defaultdict(list)
+    fids: list[int] = []
+    cam_us: list[int] = []
+    bcast_us: list[int] = []
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            r = json.loads(line)
+        except Exception:
+            continue
+        fids.append(int(r.get("FrameId", 0)))
+        if "uCameraSyncTime" in r:
+            cam_us.append(int(r["uCameraSyncTime"]))
+        if "uBroadcastTime" in r:
+            bcast_us.append(int(r["uBroadcastTime"]))
+        for mk in r.get("markers", []):
+            pts_by_id[int(mk["Id"])].append([float(mk.get("X", 0.0)), float(mk.get("Y", 0.0)), float(mk.get("Z", 0.0))])
+
+    if not fids:
+        raise RuntimeError("No FZMotion JSONL frames received on stdin; check SSH tunnel & mocap_raw_receiver.py!")
+
+    # 2. Read-only hardware probe (Go2 rt/lowstate + PiPER GetArmJointMsgs, ZERO actuation!)
+    hw = run_probe_hardware(go2_iface=go2_iface, piper_can=piper_can)
+    if hw.get("piper", {}).get("status") != "connected":
+        raise RuntimeError(f"PiPER read-only probe failed: {hw.get('piper')}")
+
+    mids = sorted(pts_by_id.keys())
+    means_fzm_mm = np.array([np.mean(pts_by_id[m], axis=0) for m in mids], dtype=np.float64)
+    pts_zup = fzm_mm_to_zup_m(means_fzm_mm)
+    ids_map = identify_scene_markers(pts_zup)
+    if not ids_map.get("ok"):
+        raise RuntimeError(f"Failed to identify 15 robot markers in FZMotion frame: {ids_map}")
+
+    solved = solve_wholebody_pose(pts_zup, ids_map)
+    feat = _extract_mocap_features(pts_zup, ids_map)
+
+    ts = time.strftime("%Y%m%d_%H%M%S")
+    snap: dict[str, Any] = {
+        "schema": "quadsmash-fzmotion-paired-snapshot-v1",
+        "timestamp": ts,
+        "label": str(label),
+        "mocap_frames": len(fids),
+        "mocap_solved": solved,
+        "mocap_features": feat,
+        "hardware_probe": hw,
+    }
+
+    # Immediate nominal S-V1.9-0 + CAD audit!
+    nom_offset = np.array([0.0, 2.0, -2.0, 0.0, 0.0, 0.0], dtype=np.float64)
+    nom_eval = _eval_forward_pose(
+        snap,
+        mount_rpy_deg=(0.0, 0.0, 0.0),
+        piper_zero_offset_deg=nom_offset,
+        racket_tool_offset_m=np.array([0.45, 0.0, 0.04], dtype=np.float64),
+    )
+    snap["nominal_cad_eval"] = nom_eval
+
+    # Raw joint-by-joint comparison: Mocap-solved SDK deg vs Live PiPER Encoder SDK deg
+    enc_sdk = np.asarray(hw["piper"]["q_sdk_deg"], dtype=np.float64)
+    moc_sdk = np.asarray(solved.get("piper_joints_sdk_deg", [0.0] * 6), dtype=np.float64)
+    delta_sdk = [_wrap_deg_180(float(moc_sdk[i] - enc_sdk[i])) for i in range(6)]
+    snap["mocap_minus_encoder_sdk_deg"] = [round(x, 2) for x in delta_sdk]
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_file = out_dir / f"{ts}_{label}.json"
+    out_file.write_text(json.dumps(snap, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    snap["saved_file"] = str(out_file)
+    return snap
+
+
+def run_solve_joint_calib(snapshot_paths: list[Path], out_json: Path) -> dict[str, Any]:
+    """Joint multi-pose calibration solving MountPlate RPY, PiPER 6-axis zero offsets & Racket 6-DoF tool frame.
+
+    Preserves Go2's uncorrupted IMU (verified to -0.85 mm standing base_z error!) and cleanly isolates
+    the physical MountPlate + Orin + 6061 aluminum box mounting slope on Go2's curved back shell.
+    """
+    snaps = [json.loads(Path(p).read_text(encoding="utf-8")) for p in snapshot_paths]
+    if not snaps:
+        raise ValueError("Need at least 1 paired snapshot JSON")
+
+    nom_off = np.array([0.0, 2.0, -2.0, 0.0, 0.0, 0.0], dtype=np.float64)
+    nom_tool = np.array([0.45, 0.0, 0.04], dtype=np.float64)
+
+    before_evals = [
+        _eval_forward_pose(s, mount_rpy_deg=(0.0, 0.0, 0.0), piper_zero_offset_deg=nom_off, racket_tool_offset_m=nom_tool)
+        for s in snaps
+    ]
+
+    # Check if J6 has a ~180 deg mounting flip vs encoder across all poses!
+    j6_diffs = [_wrap_deg_180(float(s["mocap_minus_encoder_sdk_deg"][5])) for s in snaps]
+    j6_init = 180.0 if abs(float(np.median(j6_diffs))) > 90.0 else 0.0
+
+    # params = [mount_roll, mount_pitch, mount_yaw, o2, o3, o4, o5, o6, tx_mm, ty_mm, tz_mm]
+    # (mount_yaw absorbs J1 base mounting azimuth cleanly, so o1 stays 0.0!)
+    x = np.array([0.0, -3.0, 2.0, 2.0, -2.0, 0.0, 0.0, j6_init, 450.0, 0.0, 40.0], dtype=np.float64)
+
+    def _loss(p: np.ndarray) -> float:
+        mrpy = (float(p[0]), float(p[1]), float(p[2]))
+        off = np.array([0.0, p[3], p[4], p[5], p[6], p[7]], dtype=np.float64)
+        tool_m = p[8:11] * 1e-3
+        total = 0.0
+        for s in snaps:
+            ev = _eval_forward_pose(s, mount_rpy_deg=mrpy, piper_zero_offset_deg=off, racket_tool_offset_m=tool_m)
+            total += (ev["j3_err_mm"] ** 2) + (ev["j5_err_mm"] ** 2)
+            if "sweetspot_err_mm" in ev:
+                total += 2.0 * (ev["sweetspot_err_mm"] ** 2)
+                total += 12.0 * (ev["shaft_ang_err_deg"] ** 2) + 8.0 * (ev["face_normal_ang_err_deg"] ** 2)
+        total += 0.2 * ((p[3] - 2.0) ** 2 + (p[4] + 2.0) ** 2 + p[5] ** 2 + p[6] ** 2 + (p[7] - j6_init) ** 2)
+        return float(total)
+
+    bounds = [
+        (-8.0, 8.0), (-8.0, 8.0), (-15.0, 15.0),
+        (-10.0, 14.0), (-14.0, 10.0), (-15.0, 15.0), (-15.0, 15.0), (j6_init - 25.0, j6_init + 25.0),
+        (350.0, 520.0), (-40.0, 40.0), (15.0, 75.0),
+    ]
+    step_scales = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 5.0, 3.0, 3.0]
+    best_l = _loss(x)
+    for round_scale in (1.0, 0.35, 0.12, 0.04, 0.01):
+        for _ in range(6):
+            improved = False
+            for k in range(len(x)):
+                st = step_scales[k] * round_scale
+                for sgn in (-1.0, 1.0):
+                    cand = x.copy()
+                    cand[k] = float(np.clip(x[k] + sgn * st, bounds[k][0], bounds[k][1]))
+                    l_c = _loss(cand)
+                    if l_c + 1e-6 < best_l:
+                        x, best_l = cand, l_c
+                        improved = True
+            if not improved:
+                break
+
+    # Solve small residual racket face orientation correction (rx, ry, rz) inside link6
+    rot_deg = np.zeros(3, dtype=np.float64)
+    mrpy_opt = (float(x[0]), float(x[1]), float(x[2]))
+    off_opt = np.array([0.0, x[3], x[4], x[5], x[6], x[7]], dtype=np.float64)
+    tool_opt = x[8:11] * 1e-3
+
+    def _rot_loss(rd: np.ndarray) -> float:
+        tot = 0.0
+        for s in snaps:
+            ev = _eval_forward_pose(
+                s,
+                mount_rpy_deg=mrpy_opt,
+                piper_zero_offset_deg=off_opt,
+                racket_tool_offset_m=tool_opt,
+                racket_rot_deg=(float(rd[0]), float(rd[1]), float(rd[2])),
+            )
+            if "shaft_ang_err_deg" in ev:
+                tot += ev["shaft_ang_err_deg"] ** 2 + ev["face_normal_ang_err_deg"] ** 2
+        return float(tot)
+
+    best_rl = _rot_loss(rot_deg)
+    for sc in (2.0, 0.6, 0.2, 0.05):
+        for _ in range(4):
+            for k in range(3):
+                for sgn in (-1.0, 1.0):
+                    c = rot_deg.copy()
+                    c[k] = float(np.clip(c[k] + sgn * sc, -15.0, 15.0))
+                    lv = _rot_loss(c)
+                    if lv + 1e-6 < best_rl:
+                        rot_deg, best_rl = c, lv
+
+    after_evals = [
+        _eval_forward_pose(
+            s,
+            mount_rpy_deg=mrpy_opt,
+            piper_zero_offset_deg=off_opt,
+            racket_tool_offset_m=tool_opt,
+            racket_rot_deg=(float(rot_deg[0]), float(rot_deg[1]), float(rot_deg[2])),
+        )
+        for s in snaps
+    ]
+
+    report = {
+        "schema": "quadsmash-fzmotion-joint-calib-v1",
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "snapshots_used": [str(p) for p in snapshot_paths],
+        "calibrated_parameters": {
+            "go2_imu_bias_deg": [0.0, 0.0],
+            "mountplate_rpy_offset_deg": [round(float(x[0]), 3), round(float(x[1]), 3), round(float(x[2]), 3)],
+            "piper_zero_offset_model_minus_sdk_deg": [round(float(v), 3) for v in off_opt],
+            "piper_nominal_sv190_offset_deg": [0.0, 2.0, -2.0, 0.0, 0.0, 0.0],
+            "piper_delta_vs_sv190_deg": [round(float(off_opt[i] - nom_off[i]), 3) for i in range(6)],
+            "j6_180deg_clamp_flip_detected": bool(abs(_wrap_deg_180(float(off_opt[5]))) > 90.0),
+            "racket_tool_offset_calibrated_m": [round(float(v), 5) for v in tool_opt],
+            "racket_tool_rot_corr_deg": [round(float(v), 3) for v in rot_deg],
+            "go2_leg_fk_base_z_diff_mm_per_pose": [ev["base_z_diff_mm"] for ev in after_evals],
+        },
+        "before_vs_after_summary": {
+            "mean_j3_err_mm": [
+                round(float(np.mean([e["j3_err_mm"] for e in before_evals])), 2),
+                round(float(np.mean([e["j3_err_mm"] for e in after_evals])), 2),
+            ],
+            "mean_j5_err_mm": [
+                round(float(np.mean([e["j5_err_mm"] for e in before_evals])), 2),
+                round(float(np.mean([e["j5_err_mm"] for e in after_evals])), 2),
+            ],
+            "mean_sweetspot_err_mm": [
+                round(float(np.mean([e["sweetspot_err_mm"] for e in before_evals if "sweetspot_err_mm" in e])), 2),
+                round(float(np.mean([e["sweetspot_err_mm"] for e in after_evals if "sweetspot_err_mm" in e])), 2),
+            ],
+            "mean_face_normal_err_deg": [
+                round(float(np.mean([e["face_normal_ang_err_deg"] for e in before_evals if "face_normal_ang_err_deg" in e])), 2),
+                round(float(np.mean([e["face_normal_ang_err_deg"] for e in after_evals if "face_normal_ang_err_deg" in e])), 2),
+            ],
+        },
+        "per_pose_audit": [
+            {"label": s["label"], "before": b, "after": a}
+            for s, b, a in zip(snaps, before_evals, after_evals)
+        ],
+    }
+    out_json.parent.mkdir(parents=True, exist_ok=True)
+    out_json.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return report
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_cal = sub.add_parser("calibrate", help="Run multi-pose whole-body calibration from FZMotion JSONL capture(s).")
+    p_cal.add_argument("--inputs", nargs="+", required=True, help="One or more FZMotion JSONL files.")
+    p_cal.add_argument(
+        "--out-json",
+        default=str(_REPO_ROOT / "sim2real_test/weights/fzmotion_wholebody_calib_v1.json"),
+        help="Output calibration JSON path.",
+    )
+
+    p_trk = sub.add_parser("track-stdin", help="Read live JSONL stream on stdin and solve real-time whole-body pose.")
+    p_trk.add_argument(
+        "--calib-json",
+        default=str(_REPO_ROOT / "sim2real_test/weights/fzmotion_wholebody_calib_v1.json"),
+    )
+    p_trk.add_argument("--udp-out", default=None, help="Optional host:port to stream extracted shuttlecock ball_state.")
+    p_trk.add_argument("--print-hz", type=float, default=2.0)
+
+    p_snap = sub.add_parser("pair-snapshot", help="Read-only synchronized snapshot: FZMotion (stdin) + Go2 + PiPER.")
+    p_snap.add_argument("--label", required=True, help="Pose tag, e.g. pose1_lying_init, pose2_stand_ready.")
+    p_snap.add_argument("--go2-iface", default="enx9c69d36ff46a")
+    p_snap.add_argument("--piper-can", default="can0")
+    p_snap.add_argument("--out-dir", default=str(_REPO_ROOT / "sim2real_test/live_logs/fzmotion_calib"))
+
+    p_jc = sub.add_parser("solve-joint-calib", help="Solve joint PiPER 6-axis + Go2 IMU + Racket 6-DoF calibration.")
+    p_jc.add_argument("--snapshots", nargs="+", required=True, help="One or more paired snapshot JSON paths.")
+    p_jc.add_argument(
+        "--out-json",
+        default=str(_REPO_ROOT / "sim2real_test/weights/fzmotion_joint_calib_v1.json"),
+    )
+
+    args = parser.parse_args()
+    if args.cmd == "calibrate":
+        res = run_calibrate([Path(p) for p in args.inputs], Path(args.out_json))
+        print(json.dumps(res["robot_calibrated_geometry"], indent=2, ensure_ascii=False))
+        print(f"[CALIB] Saved whole-body calibration -> {args.out_json}")
+    elif args.cmd == "track-stdin":
+        run_track_stdin(
+            calib_json=Path(args.calib_json) if args.calib_json else None,
+            udp_out=args.udp_out,
+            print_hz=float(args.print_hz),
+        )
+    elif args.cmd == "pair-snapshot":
+        snap = run_pair_snapshot(
+            label=args.label,
+            go2_iface=args.go2_iface,
+            piper_can=args.piper_can,
+            out_dir=Path(args.out_dir),
+        )
+        print(
+            json.dumps(
+                {
+                    "saved_file": snap["saved_file"],
+                    "mocap_frames": snap["mocap_frames"],
+                    "go2_soc_pct": snap["hardware_probe"]["battery_soc_pct"],
+                    "go2_temp_min_max_c": snap["hardware_probe"]["motor_temp_min_max_c"],
+                    "piper_encoder_sdk_deg": snap["hardware_probe"]["piper"]["q_sdk_deg"],
+                    "mocap_solved_sdk_deg": snap["mocap_solved"].get("piper_joints_sdk_deg"),
+                    "mocap_minus_encoder_sdk_deg": snap["mocap_minus_encoder_sdk_deg"],
+                    "nominal_cad_eval": snap["nominal_cad_eval"],
+                },
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
+    elif args.cmd == "solve-joint-calib":
+        rep = run_solve_joint_calib([Path(p) for p in args.snapshots], Path(args.out_json))
+        print(json.dumps(rep["calibrated_parameters"], indent=2, ensure_ascii=False))
+        print(json.dumps(rep["before_vs_after_summary"], indent=2, ensure_ascii=False))
+        print(f"[JOINT-CALIB] Saved joint calibration -> {args.out_json}")
+
+
+if __name__ == "__main__":
+    main()

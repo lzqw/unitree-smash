@@ -1,0 +1,239 @@
+{
+  "schema": "quadsmash-fzmotion-joint-calib-v1",
+  "generated_at": "2026-12-23T16:45:01+0800",
+  "snapshots_used": [
+    "sim2real_test/live_logs/fzmotion_calib/20261223_163840_pose1_lying_current.json",
+    "sim2real_test/live_logs/fzmotion_calib/20261223_164016_pose2_lying_ready.json",
+    "sim2real_test/live_logs/fzmotion_calib/20261223_164147_pose3_standing_ready.json"
+  ],
+  "calibrated_parameters": {
+    "go2_imu_bias_deg": [
+      0.0,
+      0.0
+    ],
+    "mountplate_rpy_offset_deg": [
+      0.56,
+      -3.56,
+      2.51
+    ],
+    "piper_zero_offset_model_minus_sdk_deg": [
+      0.0,
+      3.0,
+      -0.56,
+      -1.37,
+      0.53,
+      0.27
+    ],
+    "piper_nominal_sv190_offset_deg": [
+      0.0,
+      2.0,
+      -2.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "piper_delta_vs_sv190_deg": [
+      0.0,
+      1.0,
+      1.44,
+      -1.37,
+      0.53,
+      0.27
+    ],
+    "j6_180deg_clamp_flip_detected": false,
+    "racket_tool_offset_calibrated_m": [
+      0.4474,
+      0.00897,
+      0.03955
+    ],
+    "racket_tool_rot_corr_deg": [
+      -0.15,
+      -1.05,
+      0.2
+    ],
+    "go2_leg_fk_base_z_diff_mm_per_pose": [
+      13.67,
+      14.06,
+      -0.85
+    ]
+  },
+  "before_vs_after_summary": {
+    "mean_j3_err_mm": [
+      16.78,
+      3.45
+    ],
+    "mean_j5_err_mm": [
+      21.45,
+      4.97
+    ],
+    "mean_sweetspot_err_mm": [
+      24.54,
+      2.08
+    ],
+    "mean_face_normal_err_deg": [
+      1.64,
+      0.44
+    ]
+  },
+  "per_pose_audit": [
+    {
+      "label": "pose1_lying_current",
+      "before": {
+        "base_pos_w": [
+          -1.8805779548454438,
+          -0.22325019626468418,
+          0.08806829572596325
+        ],
+        "base_z_mocap_mm": 88.07,
+        "base_z_leg_fk_mm": 74.39,
+        "base_z_diff_mm": 13.67,
+        "j3_err_mm": 12.96,
+        "j5_err_mm": 14.25,
+        "head_in_base_mm": [
+          220.9,
+          2.63,
+          95.92
+        ],
+        "sweetspot_err_mm": 27.29,
+        "shaft_ang_err_deg": 1.68,
+        "face_normal_ang_err_deg": 2.15,
+        "measured_sweetspot_in_link6_mm": [
+          461.75,
+          18.7,
+          23.97
+        ]
+      },
+      "after": {
+        "base_pos_w": [
+          -1.8805779548454438,
+          -0.22325019626468418,
+          0.08806829572596325
+        ],
+        "base_z_mocap_mm": 88.07,
+        "base_z_leg_fk_mm": 74.39,
+        "base_z_diff_mm": 13.67,
+        "j3_err_mm": 2.54,
+        "j5_err_mm": 6.64,
+        "head_in_base_mm": [
+          220.9,
+          2.63,
+          95.92
+        ],
+        "sweetspot_err_mm": 1.45,
+        "shaft_ang_err_deg": 1.24,
+        "face_normal_ang_err_deg": 0.5,
+        "measured_sweetspot_in_link6_mm": [
+          447.09,
+          7.84,
+          38.69
+        ]
+      }
+    },
+    {
+      "label": "pose2_lying_ready",
+      "before": {
+        "base_pos_w": [
+          -1.8823159283092092,
+          -0.2211212522496776,
+          0.08843075756994442
+        ],
+        "base_z_mocap_mm": 88.43,
+        "base_z_leg_fk_mm": 74.37,
+        "base_z_diff_mm": 14.06,
+        "j3_err_mm": 19.41,
+        "j5_err_mm": 26.28,
+        "head_in_base_mm": [
+          221.79,
+          5.64,
+          95.77
+        ],
+        "sweetspot_err_mm": 22.65,
+        "shaft_ang_err_deg": 1.26,
+        "face_normal_ang_err_deg": 1.8,
+        "measured_sweetspot_in_link6_mm": [
+          431.74,
+          -6.79,
+          51.55
+        ]
+      },
+      "after": {
+        "base_pos_w": [
+          -1.8823159283092092,
+          -0.2211212522496776,
+          0.08843075756994442
+        ],
+        "base_z_mocap_mm": 88.43,
+        "base_z_leg_fk_mm": 74.37,
+        "base_z_diff_mm": 14.06,
+        "j3_err_mm": 3.97,
+        "j5_err_mm": 5.43,
+        "head_in_base_mm": [
+          221.79,
+          5.64,
+          95.77
+        ],
+        "sweetspot_err_mm": 1.66,
+        "shaft_ang_err_deg": 0.92,
+        "face_normal_ang_err_deg": 0.16,
+        "measured_sweetspot_in_link6_mm": [
+          448.25,
+          7.6,
+          39.15
+        ]
+      }
+    },
+    {
+      "label": "pose3_standing_ready",
+      "before": {
+        "base_pos_w": [
+          -1.9572240146278723,
+          -0.21482714606185643,
+          0.3350689254952356
+        ],
+        "base_z_mocap_mm": 335.07,
+        "base_z_leg_fk_mm": 335.92,
+        "base_z_diff_mm": -0.85,
+        "j3_err_mm": 17.96,
+        "j5_err_mm": 23.83,
+        "head_in_base_mm": [
+          221.67,
+          1.73,
+          94.97
+        ],
+        "sweetspot_err_mm": 23.67,
+        "shaft_ang_err_deg": 0.76,
+        "face_normal_ang_err_deg": 0.97,
+        "measured_sweetspot_in_link6_mm": [
+          430.46,
+          -2.52,
+          53.12
+        ]
+      },
+      "after": {
+        "base_pos_w": [
+          -1.9572240146278723,
+          -0.21482714606185643,
+          0.3350689254952356
+        ],
+        "base_z_mocap_mm": 335.07,
+        "base_z_leg_fk_mm": 335.92,
+        "base_z_diff_mm": -0.85,
+        "j3_err_mm": 3.84,
+        "j5_err_mm": 2.83,
+        "head_in_base_mm": [
+          221.67,
+          1.73,
+          94.97
+        ],
+        "sweetspot_err_mm": 3.12,
+        "shaft_ang_err_deg": 0.48,
+        "face_normal_ang_err_deg": 0.67,
+        "measured_sweetspot_in_link6_mm": [
+          447.01,
+          11.88,
+          40.62
+        ]
+      }
+    }
+  ]
+}

@@ -391,7 +391,10 @@ def run_dry_run(
         dyn_win = float(getattr(stage_cfg, "dynamic_jump_window_s", 0.55))
         airborne = stage_cfg.enable_jump and (ctrl.t_takeoff_s <= sim_t <= ctrl.t_takeoff_s + air_win)
         in_dynamic_jump = stage_cfg.enable_jump and (ctrl.t_crouch0_s <= sim_t <= ctrl.t_takeoff_s + dyn_win)
-        in_dynamic_walk = (
+        is_rl_normal_hit_dynamic = isinstance(ctrl, NormalHitPolicyController) and (
+            not bool(getattr(stage_cfg, "stand_hold_only", False))
+        )
+        in_dynamic_walk = is_rl_normal_hit_dynamic or (
             getattr(stage_cfg, "walk_leg_kp", None) is not None
             and pkt.phase_name
             not in (
@@ -1277,6 +1280,8 @@ def run_live_hardware(
     if latest_state["msg"] is None:
         raise TimeoutError(f"No Go2 rt/lowstate received on interface {go2_iface!r} within 3.0s")
 
+    is_rl_normal_hit = isinstance(ctrl, NormalHitPolicyController)
+    is_rl_normal_hit_dynamic = is_rl_normal_hit and (not bool(getattr(stage_cfg, "stand_hold_only", False)))
     arm_vel_filter_live = CausalJointVelocityFilter(
         num_joints=6,
         cfg=VelocityFilterConfig(method="butter2_diff", cutoff_hz=22.0, sample_hz=1.0 / CONTROL_DT_S),
@@ -1287,6 +1292,11 @@ def run_live_hardware(
         "piper_effort": np.full(6, np.nan, dtype=np.float64),
         "bms": {"v_bus": float("nan"), "i_batt": float("nan"), "soc_pct": float("nan"), "power_proxy_w": 0.0},
         "t_prev_ctrl": time.monotonic(),
+        "virtual_q_arm": (
+            np.deg2rad(stage_cfg.arm_ready_deg).astype(np.float64).copy()
+            if is_rl_normal_hit
+            else DEFAULT_QUAD_Q18_RAD[12:].copy()
+        ),
     }
 
     def _read_robot_state():
@@ -1317,7 +1327,7 @@ def run_live_hardware(
             dq_arm = arm_vel_filter_live.update(q_arm, dt_s=CONTROL_DT_S)
             p_temp, p_eff = _extract_piper_diag(piper)
         else:
-            q_arm = DEFAULT_QUAD_Q18_RAD[12:].copy()
+            q_arm = last_state_meta_live["virtual_q_arm"].copy()
             dq_arm = arm_vel_filter_live.update(q_arm, dt_s=CONTROL_DT_S)
             p_temp = np.full(6, np.nan, dtype=np.float64)
             p_eff = np.full(6, np.nan, dtype=np.float64)
@@ -1601,7 +1611,7 @@ def run_live_hardware(
                 dyn_win = float(getattr(stage_cfg, "dynamic_jump_window_s", 0.55))
                 airborne = stage_cfg.enable_jump and (ctrl.t_takeoff_s <= sim_t <= ctrl.t_takeoff_s + air_win)
                 in_dynamic_jump = stage_cfg.enable_jump and (ctrl.t_crouch0_s <= sim_t <= ctrl.t_takeoff_s + dyn_win)
-                in_dynamic_walk = (
+                in_dynamic_walk = is_rl_normal_hit_dynamic or (
                     getattr(stage_cfg, "walk_leg_kp", None) is not None
                     and pkt.phase_name
                     not in (
@@ -1668,6 +1678,10 @@ def run_live_hardware(
                     mit_flag = 0xAD if use_hf else 0x00
                     piper.MotionCtrl_2(0x01, 0x01, swing_speed_pct, mit_flag)
                     piper.JointCtrl(*pkt.piper_q_sdk_mdeg)
+                elif piper is None and is_rl_normal_hit:
+                    vq = last_state_meta_live["virtual_q_arm"]
+                    alpha_arm = CONTROL_DT_S / (0.08 + CONTROL_DT_S)
+                    last_state_meta_live["virtual_q_arm"] = vq + alpha_arm * (q_cmd[12:] - vq)
 
                 next_deadline = t_start + (tick + 1) * CONTROL_DT_S
                 rem = next_deadline - time.monotonic()
@@ -1683,6 +1697,7 @@ def run_live_hardware(
                 )
                 hold_tick = 0
                 t_hold0 = time.monotonic()
+                q_hold_entry = last_q_cmd.copy()
                 while True:
                     hold_t = duration_s + hold_tick * CONTROL_DT_S
                     age, grav, gyro, q_meas, dq_meas, temps, tau_est, foot_force = _read_robot_state()
@@ -1696,12 +1711,29 @@ def run_live_hardware(
                         if signal_estop_reasons
                         else (kbd_estop or _poll_manual_estop(kbd=None, lowstate_msg=latest_state["msg"]))
                     )
-                    obs = build_onboard_obs_1x794(
-                        gyro_b=gyro, gravity_b=grav, q_quad_18=q_meas, dq_quad_18=dq_meas, sim_t=duration_s
-                    )
-                    pkt, q_cmd = ctrl.step_hardware_packet(n_ticks + hold_tick, duration_s, obs, prev_target_q_18=prev_q)
-                    if not stage_cfg.enable_swing:
-                        q_cmd[12:] = q_target_init[12:]
+                    if is_rl_normal_hit_dynamic:
+                        u_hold = min(1.0, (hold_tick + 1) / 80.0)
+                        u_hold = u_hold * u_hold * (3.0 - 2.0 * u_hold)
+                        q_cmd = q_hold_entry + u_hold * (q_target_init - q_hold_entry)
+                        pkt = build_hardware_packet(
+                            n_ticks + hold_tick,
+                            hold_t,
+                            q_cmd,
+                            joint_limits_18x2=DEFAULT_QUAD_LIMITS_18X2,
+                            prev_target_q_18=prev_q,
+                            phase_name="POST_HOLD",
+                        )
+                        pkt.go2_kp = [target_kp] * 12
+                        pkt.go2_kd = [target_kd] * 12
+                        pkt.go2_tau_ff_nm = [0.0] * 12
+                    else:
+                        obs = build_onboard_obs_1x794(
+                            gyro_b=gyro, gravity_b=grav, q_quad_18=q_meas, dq_quad_18=dq_meas, sim_t=duration_s
+                        )
+                        pkt, q_cmd = ctrl.step_hardware_packet(n_ticks + hold_tick, duration_s, obs, prev_target_q_18=prev_q)
+                        if not stage_cfg.enable_swing:
+                            q_cmd[12:] = q_target_init[12:]
+                    hold_track_override = 75.0 if (is_rl_normal_hit_dynamic and hold_tick < 100) else None
                     v = guard.check(
                         gravity_b=grav,
                         q_meas_18=q_meas,
@@ -1709,6 +1741,7 @@ def run_live_hardware(
                         motor_temps_12=temps,
                         state_age_s=age,
                         airborne=False,
+                        max_tracking_err_deg_override=hold_track_override,
                         external_estop_reason=manual_estop,
                     )
                     _record_tick("POST_HOLD", hold_t, grav, gyro, q_meas, q_cmd, temps, v, tau_est, foot_force)
@@ -1725,6 +1758,13 @@ def run_live_hardware(
                         kd_12=pkt.go2_kd,
                     )
                     pub.Write(cmd)
+                    if is_rl_normal_hit_dynamic:
+                        if piper is not None and stage_cfg.enable_swing and hold_tick <= 80:
+                            last_piper_mdeg = list(pkt.piper_q_sdk_mdeg)
+                            piper.MotionCtrl_2(0x01, 0x01, 35, 0x00)
+                            piper.JointCtrl(*pkt.piper_q_sdk_mdeg)
+                        elif piper is None:
+                            last_state_meta_live["virtual_q_arm"] = q_cmd[12:].copy()
                     hold_tick += 1
                     rem = (t_hold0 + hold_tick * CONTROL_DT_S) - time.monotonic()
                     if rem > 0:

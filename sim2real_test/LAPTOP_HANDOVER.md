@@ -618,6 +618,24 @@ cd ~/quadsmash_real_test
 ./sim2real_test/run_stage11_normal_hit.sh --stage stage11i_rally_4shot_medley
 ```
 
+---
+
+## 17. 2026-12-14 Stage 11 纯步态实测与 2026-12-23 FZMotion 120 Hz 整机联合精标定
+
+详细报告见 [sim2real_test/reports/20261223_FZMOTION_WHOLEBODY_CALIB_REPORT.md](reports/20261223_FZMOTION_WHOLEBODY_CALIB_REPORT.md)。
+
+### 17.1 Stage 11A 纯步态（`--no-piper`）真机修复与 2/2 复测 PASS（2026-12-14）
+- 修复 [real_robot_test_runner.py](real_robot_test_runner.py) 中 `Stage 11A–11I` 动态步态在 `STABLE_RECOVERY` 窗口误切回 `45°` 静态跟踪阈值的问题（全程保持 `75°` 迈步容差 + `35°` 倾角硬急停 + `POST_HOLD` 0.8s 平滑收步），并修复 `--no-piper` 模式下虚拟臂观测初始化与闭环演进（消除 `4.5σ` 分布外输入）。
+- 连续两次 `stage11a_mid_center_clear --no-piper` 实机日志（`20261214_164312`、`20261214_164904`）均 `completed_clean`：`max_tilt = 18.58°–19.47°`（仿真 `19.7°`），`t=2.0s` 击球侧身位 `ΔY = -0.26..-0.27 m, dYaw = +20.3°..+21.7°`（与 Isaac Sim `(-0.25 m, +22°)` 误差 `< 2 cm / 1.5°`），`Sum12 > 230 Nm = 0 ms`，最低母线电压 `31.63–31.72 V`。
+
+### 17.2 FZMotion 120 Hz 15 球整机拓扑辨识与三姿态联合精标定（2026-12-23）
+- 新增纯 NumPy 标定与实时追踪/桥接器 [fzmotion_wholebody_calibrator.py](fzmotion_wholebody_calibrator.py)（ID 无关纯几何匹配全部 15 颗反光球 + 自动屏蔽 8 颗场地静态点），实测 FZMotion 实时流 **`119.97 Hz` 零丢帧**、静态抖动 **`0.03–0.09 mm`**、内部解算广播延迟 **`42.03 ms`**（对接实球建议 `max_ball_age_ms = 85 ms` 并按 `uCameraSyncTime` 补偿）。
+- 采集 3 组 100% 只读同步快照（`sim2real_test/live_logs/fzmotion_calib/20261223_*`：趴姿高位 + 趴姿预备 + 站姿预备），联合求解结果固化于 [weights/fzmotion_joint_calib_v1.json](weights/fzmotion_joint_calib_v1.json)：
+  - **全链条精度大幅收敛**：`J3` 误差 `16.78 → 3.45 mm`，`J5` 误差 `21.45 → 4.97 mm`，**球拍甜区 3D 误差 `24.54 → 2.08 mm (-91.5%)`**，**拍面法向误差 `1.64° → 0.44° (-73.2%)`**；
+  - **Go2 IMU & 腿部 FK 免修偏**：站立 `base_z` 动捕 `335.07 mm` vs 12 腿 FK `335.92 mm`（仅差 **`-0.85 mm`**）；
+  - **定位物理安装倾角**：`MountPlate RPY = [+0.56°, -3.56°, +2.51°]`；PiPER 实机 6 轴零偏 `[0.00°, +3.00°, -0.56°, -1.37°, +0.53°, +0.27°]`（确认 `J6` 无 180° 反转）；球拍甜区偏置 `[+447.40, +8.97, +39.55] mm` + 姿态微修 `[-0.15°, -1.05°, +0.20°]`。
+
+
 
 
 

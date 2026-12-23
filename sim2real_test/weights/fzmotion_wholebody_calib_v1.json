@@ -1,0 +1,368 @@
+{
+  "schema": "quadsmash-fzmotion-wholebody-calib-v1",
+  "generated_at": "2026-12-23T16:30:21+0800",
+  "fzmotion_to_zup_world": {
+    "units_scale": 0.001,
+    "axis_map": {
+      "X_w": "+X_fzm",
+      "Y_w": "-Z_fzm",
+      "Z_w": "+Y_fzm"
+    },
+    "det": 1,
+    "recommended_max_ball_age_ms": 85.0,
+    "measured_internal_latency_note": "uBroadcastTime - uCameraSyncTime ≈ 42 ms @ 120 Hz; always predict from uCameraSyncTime!"
+  },
+  "robot_calibrated_geometry": {
+    "num_poses": 2,
+    "go2_head_top_in_base_m": [
+      0.23516,
+      0.0001,
+      0.11814
+    ],
+    "go2_head_cross_pose_spread_mm": 7.74,
+    "piper_coaxial_pair_widths_mm": {
+      "J2": 112.81,
+      "J3": 112.3,
+      "J5": 83.22
+    },
+    "piper_link_lengths_mm": {
+      "J2_to_J3_measured": 283.67,
+      "J2_to_J3_cad": 285.03,
+      "J3_to_J5_measured": 253.06,
+      "J3_to_J5_cad": 251.71
+    },
+    "racket_tool_offset_calibrated_m": [
+      0.45013,
+      0.00688,
+      0.04694
+    ],
+    "racket_tool_offset_cad_m": [
+      0.45,
+      0.0,
+      0.04
+    ],
+    "racket_tool_delta_vs_cad_mm": [
+      0.13,
+      6.88,
+      6.94
+    ],
+    "j5_to_shaft_standoff_mm": 135.22,
+    "clamp_j6_top_in_link6_m": [
+      0.03519,
+      -0.00047,
+      0.00761
+    ]
+  },
+  "static_background_mask_zup_m": [
+    [
+      -0.4068,
+      0.1043,
+      0.0179
+    ],
+    [
+      -0.557,
+      0.0984,
+      0.0182
+    ],
+    [
+      -0.4151,
+      0.3042,
+      0.0182
+    ],
+    [
+      3.1169,
+      1.219,
+      0.8301
+    ],
+    [
+      3.0026,
+      1.0859,
+      0.8264
+    ],
+    [
+      0.8455,
+      -2.9338,
+      0.5962
+    ],
+    [
+      -0.1198,
+      0.205,
+      0.0121
+    ],
+    [
+      3.3304,
+      1.4635,
+      0.8382
+    ]
+  ],
+  "poses": [
+    {
+      "pose_index": 1,
+      "capture_stats": {
+        "source_file": "/home/lzqw/.gemini/antigravity/brain/a072ae70-f9c5-4cb9-92a6-db0f07fa1700/scratch/go2_markers/captured_244010_244014.jsonl",
+        "frames": 5,
+        "unique_markers": 22,
+        "median_marker_jitter_mm": 0.057,
+        "internal_solve_broadcast_latency_ms_p50_p95_max": [
+          35.39,
+          35.8,
+          35.8
+        ]
+      },
+      "l_square": {
+        "origin_zup_m": [
+          -0.40654,
+          0.10431,
+          0.01802
+        ],
+        "arm150_mm": 150.37,
+        "arm200_mm": 200.21,
+        "ortho_deg": 89.957
+      },
+      "solved": {
+        "base_pos_zup_m": [
+          -1.75036,
+          0.2735,
+          0.08278
+        ],
+        "base_yaw_deg": 11.507,
+        "head_in_base_mm": [
+          237.19,
+          2.78,
+          120.06
+        ],
+        "coaxial_widths_mm": {
+          "J2": 111.04,
+          "J3": 111.93,
+          "J5": 83.25
+        },
+        "link_lengths_mm": {
+          "J2_to_J3": 283.77,
+          "J3_to_J5": 252.42,
+          "J5_to_Clamp": 103.79
+        },
+        "feet_z_mm": {
+          "FL_ft": 54.84,
+          "RL_ft": 53.71,
+          "RR_ft": 56.11
+        },
+        "piper_joints_model_deg": [
+          -1.72,
+          -9.71,
+          2.17,
+          -4.63,
+          23.47,
+          172.78
+        ],
+        "piper_joints_sdk_deg": [
+          -1.72,
+          -11.71,
+          4.17,
+          -4.63,
+          23.47,
+          172.78
+        ],
+        "fk_residuals_mm": {
+          "J3_center": 4.87,
+          "J5_center": 2.03
+        },
+        "racket_in_link6_mm": {
+          "R_top_12h": [
+            585.76,
+            -0.18,
+            45.22
+          ],
+          "R_left_9h": [
+            429.73,
+            -108.1,
+            39.7
+          ],
+          "R_right_3h": [
+            428.95,
+            107.77,
+            50.71
+          ],
+          "true_sweetspot": [
+            453.76,
+            -0.17,
+            45.21
+          ],
+          "j5_to_shaft_standoff_mm": 134.5,
+          "racket_head_width_mm": 216.15,
+          "Clamp_J6_Top": [
+            37.77,
+            -1.86,
+            7.77
+          ]
+        },
+        "sweetspot_zup_m": [
+          -1.6087,
+          0.3844,
+          0.8112
+        ]
+      },
+      "unassigned_bg_zup_m": [
+        [
+          -0.12,
+          0.2063,
+          0.0127
+        ],
+        [
+          3.003,
+          1.0865,
+          0.8263
+        ],
+        [
+          3.3306,
+          1.4643,
+          0.8379
+        ],
+        [
+          3.1176,
+          1.2184,
+          0.8304
+        ],
+        [
+          0.8431,
+          -2.9339,
+          0.5968
+        ]
+      ]
+    },
+    {
+      "pose_index": 2,
+      "capture_stats": {
+        "source_file": "/home/lzqw/.gemini/antigravity/brain/a072ae70-f9c5-4cb9-92a6-db0f07fa1700/scratch/go2_markers/fzmotion_live_check.jsonl",
+        "frames": 223,
+        "unique_markers": 23,
+        "median_marker_jitter_mm": 0.315,
+        "receipt_hz": 119.97,
+        "internal_solve_broadcast_latency_ms_p50_p95_max": [
+          42.03,
+          42.63,
+          43.05
+        ]
+      },
+      "l_square": {
+        "origin_zup_m": [
+          -0.4068,
+          0.10429,
+          0.01794
+        ],
+        "arm150_mm": 150.29,
+        "arm200_mm": 200.11,
+        "ortho_deg": 89.865
+      },
+      "solved": {
+        "base_pos_zup_m": [
+          -1.90099,
+          -0.21616,
+          0.08616
+        ],
+        "base_yaw_deg": -6.639,
+        "head_in_base_mm": [
+          233.13,
+          -2.58,
+          116.22
+        ],
+        "coaxial_widths_mm": {
+          "J2": 114.57,
+          "J3": 112.66,
+          "J5": 83.19
+        },
+        "link_lengths_mm": {
+          "J2_to_J3": 283.58,
+          "J3_to_J5": 253.7,
+          "J5_to_Clamp": 103.37
+        },
+        "feet_z_mm": {
+          "FL_ft": 56.1,
+          "FR_ft": 55.76,
+          "RL_ft": 55.55,
+          "RR_ft": 58.63
+        },
+        "piper_joints_model_deg": [
+          -4.3,
+          93.45,
+          -169.29,
+          7.04,
+          35.28,
+          173.61
+        ],
+        "piper_joints_sdk_deg": [
+          -4.3,
+          91.45,
+          -167.29,
+          7.04,
+          35.28,
+          173.61
+        ],
+        "fk_residuals_mm": {
+          "J3_center": 1.59,
+          "J5_center": 2.67
+        },
+        "racket_in_link6_mm": {
+          "R_top_12h": [
+            578.49,
+            13.96,
+            49.83
+          ],
+          "R_left_9h": [
+            424.39,
+            -94.7,
+            45.1
+          ],
+          "R_right_3h": [
+            419.56,
+            122.56,
+            51.78
+          ],
+          "true_sweetspot": [
+            446.5,
+            13.93,
+            48.66
+          ],
+          "j5_to_shaft_standoff_mm": 135.93,
+          "racket_head_width_mm": 217.42,
+          "Clamp_J6_Top": [
+            32.61,
+            0.92,
+            7.44
+          ]
+        },
+        "sweetspot_zup_m": [
+          -2.0637,
+          -0.1853,
+          1.2802
+        ]
+      },
+      "unassigned_bg_zup_m": [
+        [
+          3.1169,
+          1.219,
+          0.8301
+        ],
+        [
+          3.0026,
+          1.0859,
+          0.8264
+        ],
+        [
+          0.8455,
+          -2.9338,
+          0.5962
+        ],
+        [
+          -0.1198,
+          0.205,
+          0.0121
+        ],
+        [
+          3.3304,
+          1.4635,
+          0.8382
+        ]
+      ]
+    }
+  ]
+}
