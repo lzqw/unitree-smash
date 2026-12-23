@@ -1,0 +1,851 @@
+{
+  "schema": "exp2-new-audit-v1",
+  "PanelA": {
+    "panel": "PanelA",
+    "target_box": {
+      "name": "Panel A (Mid-Front Target)",
+      "x_min": 3.0,
+      "x_max": 3.8,
+      "y_min": -0.6,
+      "y_max": 0.6,
+      "d_land_min": 1.5,
+      "d_land_max": 2.3,
+      "size_m": [
+        0.8,
+        1.2
+      ],
+      "center_court_xy_m": [
+        3.4,
+        0.0
+      ],
+      "center_d_land_m": 1.9,
+      "val128_audit": {
+        "grounded_in_target": "63/64 (98.4%), x=3.441\u00b10.221 m (d=1.941 m), y=+0.013\u00b10.180 m, T_flight=1110.4 ms",
+        "jumpsmash_in_target": "48/64 (75.0%), x=3.460\u00b10.202 m (d=1.960 m), y=+0.312\u00b10.168 m, T_flight=489.7 ms",
+        "mean_d_land_gap_m": 0.019
+      }
+    },
+    "N": 384,
+    "n_paired": 228,
+    "paired_rate_pct": 59.38,
+    "outcomes": {
+      "Grounded": {
+        "N": 384,
+        "in_target": 287,
+        "legal_outside_target": 70,
+        "no_hit": 26,
+        "net_or_short_fault": 1,
+        "out_of_court": 0,
+        "robot_safety_fault": 0,
+        "bms_safe": 384,
+        "body_falls": 0,
+        "robot_net_faults": 5
+      },
+      "Ours": {
+        "N": 384,
+        "in_target": 300,
+        "legal_outside_target": 35,
+        "no_hit": 3,
+        "net_or_short_fault": 39,
+        "out_of_court": 0,
+        "robot_safety_fault": 7,
+        "bms_safe": 384,
+        "body_falls": 6,
+        "robot_net_faults": 1
+      }
+    },
+    "support_audit": {
+      "grounded_hits": 358,
+      "grounded_airborne_at_hit": 0,
+      "ours_hits": 381,
+      "ours_airborne_qualified_hits": 381
+    },
+    "paired_metrics": {
+      "Grounded": {
+        "n": 228,
+        "theta_out_deg": {
+          "n": 228,
+          "mean": 54.57,
+          "std": 4.32,
+          "median": 54.93,
+          "q25": 51.4,
+          "q75": 57.52
+        },
+        "v_out_mps": {
+          "n": 228,
+          "mean": 5.92,
+          "std": 0.447,
+          "median": 5.908,
+          "q25": 5.662,
+          "q75": 6.209
+        },
+        "T_flight_ms": {
+          "n": 228,
+          "mean": 1119.0,
+          "std": 62.5,
+          "median": 1123.5,
+          "q25": 1072.2,
+          "q75": 1169.2
+        },
+        "T_net_ms": {
+          "n": 228,
+          "mean": 952.3,
+          "std": 61.3,
+          "median": 953.3,
+          "q25": 914.8,
+          "q75": 999.4
+        },
+        "z_hit_m": {
+          "n": 228,
+          "mean": 1.228,
+          "std": 0.013,
+          "median": 1.228,
+          "q25": 1.22,
+          "q75": 1.237
+        },
+        "d_land_m": {
+          "n": 228,
+          "mean": 1.944,
+          "std": 0.206,
+          "median": 1.956,
+          "q25": 1.794,
+          "q75": 2.107
+        },
+        "x_land_m": {
+          "n": 228,
+          "mean": 3.444,
+          "std": 0.206,
+          "median": 3.456,
+          "q25": 3.293,
+          "q75": 3.607
+        },
+        "y_land_m": {
+          "n": 228,
+          "mean": -0.003,
+          "std": 0.184,
+          "median": -0.013,
+          "q25": -0.119,
+          "q75": 0.123
+        }
+      },
+      "Ours": {
+        "n": 228,
+        "theta_out_deg": {
+          "n": 228,
+          "mean": -21.54,
+          "std": 3.19,
+          "median": -21.52,
+          "q25": -23.95,
+          "q75": -19.04
+        },
+        "v_out_mps": {
+          "n": 228,
+          "mean": 7.429,
+          "std": 0.539,
+          "median": 7.502,
+          "q25": 7.144,
+          "q75": 7.812
+        },
+        "T_flight_ms": {
+          "n": 228,
+          "mean": 478.8,
+          "std": 27.6,
+          "median": 480.1,
+          "q25": 458.8,
+          "q75": 499.4
+        },
+        "T_net_ms": {
+          "n": 228,
+          "mean": 414.0,
+          "std": 29.3,
+          "median": 413.3,
+          "q25": 392.1,
+          "q75": 435.3
+        },
+        "z_hit_m": {
+          "n": 228,
+          "mean": 1.827,
+          "std": 0.025,
+          "median": 1.829,
+          "q25": 1.812,
+          "q75": 1.846
+        },
+        "d_land_m": {
+          "n": 228,
+          "mean": 1.892,
+          "std": 0.197,
+          "median": 1.889,
+          "q25": 1.737,
+          "q75": 2.071
+        },
+        "x_land_m": {
+          "n": 228,
+          "mean": 3.392,
+          "std": 0.197,
+          "median": 3.389,
+          "q25": 3.237,
+          "q75": 3.571
+        },
+        "y_land_m": {
+          "n": 228,
+          "mean": 0.288,
+          "std": 0.184,
+          "median": 0.36,
+          "q25": 0.142,
+          "q75": 0.428
+        }
+      }
+    },
+    "all_in_target_metrics": {
+      "Grounded": {
+        "n": 287,
+        "theta_out_deg": {
+          "n": 287,
+          "mean": 54.5,
+          "std": 4.23,
+          "median": 54.84,
+          "q25": 51.61,
+          "q75": 57.29
+        },
+        "v_out_mps": {
+          "n": 287,
+          "mean": 5.911,
+          "std": 0.447,
+          "median": 5.917,
+          "q25": 5.662,
+          "q75": 6.206
+        },
+        "T_flight_ms": {
+          "n": 287,
+          "mean": 1117.7,
+          "std": 62.6,
+          "median": 1123.3,
+          "q25": 1074.2,
+          "q75": 1168.8
+        },
+        "T_net_ms": {
+          "n": 287,
+          "mean": 951.7,
+          "std": 61.5,
+          "median": 954.8,
+          "q25": 915.3,
+          "q75": 996.6
+        },
+        "z_hit_m": {
+          "n": 287,
+          "mean": 1.228,
+          "std": 0.014,
+          "median": 1.229,
+          "q25": 1.22,
+          "q75": 1.238
+        },
+        "d_land_m": {
+          "n": 287,
+          "mean": 1.945,
+          "std": 0.201,
+          "median": 1.957,
+          "q25": 1.804,
+          "q75": 2.105
+        },
+        "x_land_m": {
+          "n": 287,
+          "mean": 3.445,
+          "std": 0.201,
+          "median": 3.457,
+          "q25": 3.304,
+          "q75": 3.605
+        },
+        "y_land_m": {
+          "n": 287,
+          "mean": -0.004,
+          "std": 0.185,
+          "median": -0.009,
+          "q25": -0.12,
+          "q75": 0.121
+        }
+      },
+      "Ours": {
+        "n": 300,
+        "theta_out_deg": {
+          "n": 300,
+          "mean": -21.65,
+          "std": 3.31,
+          "median": -21.86,
+          "q25": -24.1,
+          "q75": -19.16
+        },
+        "v_out_mps": {
+          "n": 300,
+          "mean": 7.433,
+          "std": 0.532,
+          "median": 7.513,
+          "q25": 7.178,
+          "q75": 7.807
+        },
+        "T_flight_ms": {
+          "n": 300,
+          "mean": 477.9,
+          "std": 28.6,
+          "median": 478.1,
+          "q25": 458.3,
+          "q75": 499.5
+        },
+        "T_net_ms": {
+          "n": 300,
+          "mean": 413.0,
+          "std": 30.4,
+          "median": 410.2,
+          "q25": 391.8,
+          "q75": 435.3
+        },
+        "z_hit_m": {
+          "n": 300,
+          "mean": 1.827,
+          "std": 0.026,
+          "median": 1.829,
+          "q25": 1.812,
+          "q75": 1.845
+        },
+        "d_land_m": {
+          "n": 300,
+          "mean": 1.888,
+          "std": 0.2,
+          "median": 1.882,
+          "q25": 1.736,
+          "q75": 2.066
+        },
+        "x_land_m": {
+          "n": 300,
+          "mean": 3.388,
+          "std": 0.2,
+          "median": 3.382,
+          "q25": 3.236,
+          "q75": 3.566
+        },
+        "y_land_m": {
+          "n": 300,
+          "mean": 0.283,
+          "std": 0.182,
+          "median": 0.346,
+          "q25": 0.142,
+          "q75": 0.425
+        }
+      }
+    },
+    "wilcoxon_paired": {
+      "theta_out_deg": {
+        "n_pairs": 228,
+        "mean_diff_ours_minus_gh": -76.11,
+        "std_diff": 5.33,
+        "median_diff": -76.53,
+        "p": 3.706858011555858e-39
+      },
+      "v_out_mps": {
+        "n_pairs": 228,
+        "mean_diff_ours_minus_gh": 1.509,
+        "std_diff": 0.696,
+        "median_diff": 1.54,
+        "p": 6.280972961417807e-39
+      },
+      "T_flight_ms": {
+        "n_pairs": 228,
+        "mean_diff_ours_minus_gh": -640.24,
+        "std_diff": 69.94,
+        "median_diff": -644.68,
+        "p": 3.707018677658271e-39
+      },
+      "T_net_ms": {
+        "n_pairs": 228,
+        "mean_diff_ours_minus_gh": -538.3,
+        "std_diff": 70.83,
+        "median_diff": -542.3,
+        "p": 3.707099013260442e-39
+      },
+      "z_hit_m": {
+        "n_pairs": 228,
+        "mean_diff_ours_minus_gh": 0.5992,
+        "std_diff": 0.0303,
+        "median_diff": 0.5994,
+        "p": 3.706255574252324e-39
+      },
+      "d_land_m": {
+        "n_pairs": 228,
+        "mean_diff_ours_minus_gh": -0.0524,
+        "std_diff": 0.299,
+        "median_diff": -0.065,
+        "p": 0.006172916516578425
+      },
+      "y_land_m_abs": {
+        "n_pairs": 228,
+        "mean_diff_ours_minus_gh": 0.1535,
+        "std_diff": 0.204,
+        "median_diff": 0.1915,
+        "p": 1.834983044603745e-19
+      }
+    },
+    "landing_distance_audit": {
+      "paired_d_land_ours_m": {
+        "n": 228,
+        "mean": 1.892,
+        "std": 0.197,
+        "median": 1.889,
+        "q25": 1.737,
+        "q75": 2.071
+      },
+      "paired_d_land_gh_m": {
+        "n": 228,
+        "mean": 1.944,
+        "std": 0.206,
+        "median": 1.956,
+        "q25": 1.794,
+        "q75": 2.107
+      },
+      "paired_delta_d_land_m": -0.0524,
+      "ks_stat_d_land": 0.1447,
+      "tight_matched_abs_dd_le_15cm": {
+        "n": 79,
+        "mean_d_ours": 1.94,
+        "mean_d_gh": 1.966,
+        "mean_dd_m": -0.026,
+        "mean_T_ours_ms": 483.3,
+        "mean_T_gh_ms": 1117.0,
+        "mean_dT_ms": -633.7,
+        "pct_ours_faster": 100.0
+      },
+      "ours_deeper_or_equal_d_land": {
+        "n": 88,
+        "mean_d_ours": 2.035,
+        "mean_d_gh": 1.782,
+        "mean_dd_m": 0.2532,
+        "mean_T_ours_ms": 493.4,
+        "mean_T_gh_ms": 1114.5,
+        "mean_dT_ms": -621.1,
+        "pct_ours_faster": 100.0
+      }
+    }
+  },
+  "PanelB": {
+    "panel": "PanelB",
+    "target_box": {
+      "name": "Panel B (Mid-Court Target)",
+      "x_min": 3.8,
+      "x_max": 4.6,
+      "y_min": -0.6,
+      "y_max": 0.6,
+      "d_land_min": 2.3,
+      "d_land_max": 3.1,
+      "size_m": [
+        0.8,
+        1.2
+      ],
+      "center_court_xy_m": [
+        4.2,
+        0.0
+      ],
+      "center_d_land_m": 2.7,
+      "val128_audit": {
+        "grounded_in_target": "49/64 (76.6%), x=4.169\u00b10.249 m (d=2.669 m), y=+0.135\u00b10.292 m, T_flight=1056.0 ms",
+        "jumpsmash_in_target": "43/64 (67.2%), x=4.165\u00b10.176 m (d=2.665 m), y=-0.023\u00b10.157 m, T_flight=545.3 ms",
+        "mean_d_land_gap_m": -0.004
+      }
+    },
+    "N": 384,
+    "n_paired": 136,
+    "paired_rate_pct": 35.42,
+    "outcomes": {
+      "Grounded": {
+        "N": 384,
+        "in_target": 242,
+        "legal_outside_target": 69,
+        "no_hit": 29,
+        "net_or_short_fault": 44,
+        "out_of_court": 0,
+        "robot_safety_fault": 0,
+        "bms_safe": 384,
+        "body_falls": 0,
+        "robot_net_faults": 0
+      },
+      "Ours": {
+        "N": 384,
+        "in_target": 214,
+        "legal_outside_target": 108,
+        "no_hit": 47,
+        "net_or_short_fault": 11,
+        "out_of_court": 0,
+        "robot_safety_fault": 4,
+        "bms_safe": 384,
+        "body_falls": 11,
+        "robot_net_faults": 3
+      }
+    },
+    "support_audit": {
+      "grounded_hits": 355,
+      "grounded_airborne_at_hit": 0,
+      "ours_hits": 337,
+      "ours_airborne_qualified_hits": 337
+    },
+    "paired_metrics": {
+      "Grounded": {
+        "n": 136,
+        "theta_out_deg": {
+          "n": 136,
+          "mean": 42.18,
+          "std": 4.01,
+          "median": 42.11,
+          "q25": 39.2,
+          "q75": 44.84
+        },
+        "v_out_mps": {
+          "n": 136,
+          "mean": 6.645,
+          "std": 0.419,
+          "median": 6.617,
+          "q25": 6.347,
+          "q75": 6.909
+        },
+        "T_flight_ms": {
+          "n": 136,
+          "mean": 1063.1,
+          "std": 53.9,
+          "median": 1061.3,
+          "q25": 1021.4,
+          "q75": 1102.0
+        },
+        "T_net_ms": {
+          "n": 136,
+          "mean": 951.5,
+          "std": 52.4,
+          "median": 953.7,
+          "q25": 916.9,
+          "q75": 988.6
+        },
+        "z_hit_m": {
+          "n": 136,
+          "mean": 1.241,
+          "std": 0.014,
+          "median": 1.242,
+          "q25": 1.23,
+          "q75": 1.251
+        },
+        "d_land_m": {
+          "n": 136,
+          "mean": 2.66,
+          "std": 0.203,
+          "median": 2.637,
+          "q25": 2.482,
+          "q75": 2.797
+        },
+        "x_land_m": {
+          "n": 136,
+          "mean": 4.16,
+          "std": 0.203,
+          "median": 4.137,
+          "q25": 3.982,
+          "q75": 4.297
+        },
+        "y_land_m": {
+          "n": 136,
+          "mean": 0.034,
+          "std": 0.261,
+          "median": 0.036,
+          "q25": -0.139,
+          "q75": 0.232
+        }
+      },
+      "Ours": {
+        "n": 136,
+        "theta_out_deg": {
+          "n": 136,
+          "mean": -12.64,
+          "std": 4.92,
+          "median": -12.98,
+          "q25": -14.79,
+          "q75": -11.16
+        },
+        "v_out_mps": {
+          "n": 136,
+          "mean": 8.955,
+          "std": 0.658,
+          "median": 9.043,
+          "q25": 8.562,
+          "q75": 9.398
+        },
+        "T_flight_ms": {
+          "n": 136,
+          "mean": 546.2,
+          "std": 54.0,
+          "median": 542.4,
+          "q25": 524.4,
+          "q75": 563.6
+        },
+        "T_net_ms": {
+          "n": 136,
+          "mean": 496.0,
+          "std": 51.2,
+          "median": 493.7,
+          "q25": 472.9,
+          "q75": 510.2
+        },
+        "z_hit_m": {
+          "n": 136,
+          "mean": 1.825,
+          "std": 0.031,
+          "median": 1.829,
+          "q25": 1.806,
+          "q75": 1.849
+        },
+        "d_land_m": {
+          "n": 136,
+          "mean": 2.652,
+          "std": 0.202,
+          "median": 2.639,
+          "q25": 2.496,
+          "q75": 2.815
+        },
+        "x_land_m": {
+          "n": 136,
+          "mean": 4.152,
+          "std": 0.202,
+          "median": 4.139,
+          "q25": 3.996,
+          "q75": 4.315
+        },
+        "y_land_m": {
+          "n": 136,
+          "mean": -0.038,
+          "std": 0.142,
+          "median": -0.046,
+          "q25": -0.146,
+          "q75": 0.051
+        }
+      }
+    },
+    "all_in_target_metrics": {
+      "Grounded": {
+        "n": 242,
+        "theta_out_deg": {
+          "n": 242,
+          "mean": 41.92,
+          "std": 4.06,
+          "median": 41.72,
+          "q25": 38.5,
+          "q75": 44.85
+        },
+        "v_out_mps": {
+          "n": 242,
+          "mean": 6.62,
+          "std": 0.406,
+          "median": 6.594,
+          "q25": 6.345,
+          "q75": 6.889
+        },
+        "T_flight_ms": {
+          "n": 242,
+          "mean": 1058.8,
+          "std": 52.6,
+          "median": 1055.8,
+          "q25": 1022.2,
+          "q75": 1094.2
+        },
+        "T_net_ms": {
+          "n": 242,
+          "mean": 946.4,
+          "std": 50.6,
+          "median": 944.7,
+          "q25": 915.7,
+          "q75": 981.1
+        },
+        "z_hit_m": {
+          "n": 242,
+          "mean": 1.242,
+          "std": 0.014,
+          "median": 1.243,
+          "q25": 1.231,
+          "q75": 1.252
+        },
+        "d_land_m": {
+          "n": 242,
+          "mean": 2.651,
+          "std": 0.2,
+          "median": 2.632,
+          "q25": 2.479,
+          "q75": 2.795
+        },
+        "x_land_m": {
+          "n": 242,
+          "mean": 4.151,
+          "std": 0.2,
+          "median": 4.132,
+          "q25": 3.979,
+          "q75": 4.296
+        },
+        "y_land_m": {
+          "n": 242,
+          "mean": 0.035,
+          "std": 0.258,
+          "median": 0.036,
+          "q25": -0.132,
+          "q75": 0.23
+        }
+      },
+      "Ours": {
+        "n": 214,
+        "theta_out_deg": {
+          "n": 214,
+          "mean": -12.97,
+          "std": 4.32,
+          "median": -13.29,
+          "q25": -15.25,
+          "q75": -11.34
+        },
+        "v_out_mps": {
+          "n": 214,
+          "mean": 8.939,
+          "std": 0.632,
+          "median": 8.995,
+          "q25": 8.53,
+          "q75": 9.338
+        },
+        "T_flight_ms": {
+          "n": 214,
+          "mean": 542.8,
+          "std": 47.7,
+          "median": 541.4,
+          "q25": 518.3,
+          "q75": 561.7
+        },
+        "T_net_ms": {
+          "n": 214,
+          "mean": 492.5,
+          "std": 45.6,
+          "median": 490.5,
+          "q25": 468.5,
+          "q75": 510.3
+        },
+        "z_hit_m": {
+          "n": 214,
+          "mean": 1.826,
+          "std": 0.031,
+          "median": 1.831,
+          "q25": 1.809,
+          "q75": 1.848
+        },
+        "d_land_m": {
+          "n": 214,
+          "mean": 2.635,
+          "std": 0.201,
+          "median": 2.62,
+          "q25": 2.46,
+          "q75": 2.787
+        },
+        "x_land_m": {
+          "n": 214,
+          "mean": 4.135,
+          "std": 0.201,
+          "median": 4.12,
+          "q25": 3.96,
+          "q75": 4.287
+        },
+        "y_land_m": {
+          "n": 214,
+          "mean": -0.037,
+          "std": 0.146,
+          "median": -0.045,
+          "q25": -0.149,
+          "q75": 0.044
+        }
+      }
+    },
+    "wilcoxon_paired": {
+      "theta_out_deg": {
+        "n_pairs": 136,
+        "mean_diff_ours_minus_gh": -54.82,
+        "std_diff": 6.13,
+        "median_diff": -55.16,
+        "p": 4.597542012074665e-24
+      },
+      "v_out_mps": {
+        "n_pairs": 136,
+        "mean_diff_ours_minus_gh": 2.31,
+        "std_diff": 0.742,
+        "median_diff": 2.327,
+        "p": 4.700828048123708e-24
+      },
+      "T_flight_ms": {
+        "n_pairs": 136,
+        "mean_diff_ours_minus_gh": -516.91,
+        "std_diff": 73.66,
+        "median_diff": -517.5,
+        "p": 4.597822277805021e-24
+      },
+      "T_net_ms": {
+        "n_pairs": 136,
+        "mean_diff_ours_minus_gh": -455.5,
+        "std_diff": 71.0,
+        "median_diff": -457.12,
+        "p": 4.597822277805021e-24
+      },
+      "z_hit_m": {
+        "n_pairs": 136,
+        "mean_diff_ours_minus_gh": 0.5848,
+        "std_diff": 0.0339,
+        "median_diff": 0.5861,
+        "p": 4.596561211366592e-24
+      },
+      "d_land_m": {
+        "n_pairs": 136,
+        "mean_diff_ours_minus_gh": -0.0086,
+        "std_diff": 0.264,
+        "median_diff": -0.0195,
+        "p": 0.7314447232151828
+      },
+      "y_land_m_abs": {
+        "n_pairs": 136,
+        "mean_diff_ours_minus_gh": -0.0947,
+        "std_diff": 0.1809,
+        "median_diff": -0.0675,
+        "p": 1.407385198147976e-07
+      }
+    },
+    "landing_distance_audit": {
+      "paired_d_land_ours_m": {
+        "n": 136,
+        "mean": 2.652,
+        "std": 0.202,
+        "median": 2.639,
+        "q25": 2.496,
+        "q75": 2.815
+      },
+      "paired_d_land_gh_m": {
+        "n": 136,
+        "mean": 2.66,
+        "std": 0.203,
+        "median": 2.637,
+        "q25": 2.482,
+        "q75": 2.797
+      },
+      "paired_delta_d_land_m": -0.0086,
+      "ks_stat_d_land": 0.0809,
+      "tight_matched_abs_dd_le_15cm": {
+        "n": 61,
+        "mean_d_ours": 2.638,
+        "mean_d_gh": 2.639,
+        "mean_dd_m": -0.001,
+        "mean_T_ours_ms": 540.6,
+        "mean_T_gh_ms": 1056.9,
+        "mean_dT_ms": -516.2,
+        "pct_ours_faster": 100.0
+      },
+      "ours_deeper_or_equal_d_land": {
+        "n": 64,
+        "mean_d_ours": 2.755,
+        "mean_d_gh": 2.539,
+        "mean_dd_m": 0.2161,
+        "mean_T_ours_ms": 562.1,
+        "mean_T_gh_ms": 1060.2,
+        "mean_dT_ms": -498.1,
+        "pct_ours_faster": 100.0
+      }
+    }
+  }
+}

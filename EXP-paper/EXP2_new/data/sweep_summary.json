@@ -1,0 +1,232 @@
+[
+  {
+    "n": 384,
+    "HR_n": 381,
+    "HR_pct": 99.22,
+    "AHR_n": 381,
+    "AHR_pct": 99.22,
+    "LRS_n": 335,
+    "LRS_pct": 87.24,
+    "in_target_n": 300,
+    "in_target_pct": 78.12,
+    "bms_safe_n": 384,
+    "outcome_counts": {
+      "in_target": 300,
+      "net_or_short_fault": 39,
+      "legal_outside_target": 35,
+      "robot_safety_fault": 7,
+      "no_hit": 3
+    },
+    "eval_subset_label": "in_target",
+    "z_hit_m": {
+      "n": 300,
+      "mean": 1.827,
+      "std": 0.0255,
+      "median": 1.8285
+    },
+    "theta_out_deg": {
+      "n": 300,
+      "mean": -21.65,
+      "std": 3.31,
+      "median": -21.86
+    },
+    "v_out_mps": {
+      "n": 300,
+      "mean": 7.433,
+      "std": 0.532,
+      "median": 7.513
+    },
+    "T_flight_ms": {
+      "n": 300,
+      "mean": 477.85,
+      "std": 28.6,
+      "median": 478.14
+    },
+    "T_net_ms": {
+      "n": 300,
+      "mean": 413.04,
+      "std": 30.41,
+      "median": 410.2
+    },
+    "x_land_m": {
+      "n": 300,
+      "mean": 3.388,
+      "std": 0.2,
+      "median": 3.382
+    },
+    "y_land_m": {
+      "n": 300,
+      "mean": 0.283,
+      "std": 0.182,
+      "median": 0.346
+    },
+    "d_land_m": {
+      "n": 300,
+      "mean": 1.888,
+      "std": 0.2,
+      "median": 1.882
+    },
+    "LRS_x_land_m": {
+      "n": 335,
+      "mean": 3.424,
+      "std": 0.256,
+      "median": 3.397
+    },
+    "LRS_y_land_m": {
+      "n": 335,
+      "mean": 0.276,
+      "std": 0.212,
+      "median": 0.346
+    },
+    "LRS_d_land_m": {
+      "n": 335,
+      "mean": 1.924,
+      "std": 0.256,
+      "median": 1.897
+    },
+    "LRS_T_flight_ms": {
+      "n": 335,
+      "mean": 483.25,
+      "std": 37.9,
+      "median": 481.67
+    },
+    "config": {
+      "tag": "jumpsmash_PanelA",
+      "actor_ckpt": "/home/autodrive/LZQW/REAL_SHUTTLE/champions/step32b_real_shuttle_L41_champion.pt",
+      "serve_set": "fixed128",
+      "mode": "zone_abc1",
+      "contact_normal_pitch_rad": 0.04,
+      "rc_event_residual_s": 0.024,
+      "bridge_off_x": 0.144,
+      "bridge_off_y": 0.0,
+      "t_handoff_nom": 0.788,
+      "t_handoff_min": 0.788,
+      "obs_delay_s": 0.04,
+      "mocap_latency_steps": 1,
+      "aero_length_m": 4.1,
+      "physx_mass_kg": 21.485,
+      "target_box": {
+        "x_min": 3.0,
+        "x_max": 3.8,
+        "y_min": -0.6,
+        "y_max": 0.6
+      },
+      "wall_s": 1409.7
+    }
+  },
+  {
+    "n": 384,
+    "HR_n": 337,
+    "HR_pct": 87.76,
+    "AHR_n": 337,
+    "AHR_pct": 87.76,
+    "LRS_n": 322,
+    "LRS_pct": 83.85,
+    "in_target_n": 214,
+    "in_target_pct": 55.73,
+    "bms_safe_n": 384,
+    "outcome_counts": {
+      "in_target": 214,
+      "legal_outside_target": 108,
+      "no_hit": 47,
+      "net_or_short_fault": 11,
+      "robot_safety_fault": 4
+    },
+    "eval_subset_label": "in_target",
+    "z_hit_m": {
+      "n": 214,
+      "mean": 1.826,
+      "std": 0.0313,
+      "median": 1.8306
+    },
+    "theta_out_deg": {
+      "n": 214,
+      "mean": -12.97,
+      "std": 4.32,
+      "median": -13.29
+    },
+    "v_out_mps": {
+      "n": 214,
+      "mean": 8.939,
+      "std": 0.632,
+      "median": 8.995
+    },
+    "T_flight_ms": {
+      "n": 214,
+      "mean": 542.82,
+      "std": 47.65,
+      "median": 541.42
+    },
+    "T_net_ms": {
+      "n": 214,
+      "mean": 492.5,
+      "std": 45.63,
+      "median": 490.48
+    },
+    "x_land_m": {
+      "n": 214,
+      "mean": 4.135,
+      "std": 0.201,
+      "median": 4.12
+    },
+    "y_land_m": {
+      "n": 214,
+      "mean": -0.037,
+      "std": 0.146,
+      "median": -0.045
+    },
+    "d_land_m": {
+      "n": 214,
+      "mean": 2.635,
+      "std": 0.201,
+      "median": 2.62
+    },
+    "LRS_x_land_m": {
+      "n": 322,
+      "mean": 3.984,
+      "std": 0.349,
+      "median": 3.99
+    },
+    "LRS_y_land_m": {
+      "n": 322,
+      "mean": -0.062,
+      "std": 0.175,
+      "median": -0.081
+    },
+    "LRS_d_land_m": {
+      "n": 322,
+      "mean": 2.484,
+      "std": 0.349,
+      "median": 2.49
+    },
+    "LRS_T_flight_ms": {
+      "n": 322,
+      "mean": 531.42,
+      "std": 50.03,
+      "median": 529.96
+    },
+    "config": {
+      "tag": "jumpsmash_PanelB",
+      "actor_ckpt": "/home/autodrive/LZQW/REAL_SHUTTLE/champions/step32b_real_shuttle_L41_champion.pt",
+      "serve_set": "fixed128",
+      "mode": "zone_abc1",
+      "contact_normal_pitch_rad": -0.3,
+      "rc_event_residual_s": 0.024,
+      "bridge_off_x": 0.144,
+      "bridge_off_y": 0.0,
+      "t_handoff_nom": 0.788,
+      "t_handoff_min": 0.788,
+      "obs_delay_s": 0.04,
+      "mocap_latency_steps": 1,
+      "aero_length_m": 4.1,
+      "physx_mass_kg": 21.485,
+      "target_box": {
+        "x_min": 3.8,
+        "x_max": 4.6,
+        "y_min": -0.6,
+        "y_max": 0.6
+      },
+      "wall_s": 1707.2
+    }
+  }
+]

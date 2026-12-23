@@ -1,0 +1,61 @@
+[INFO][AppLauncher]: Using device: cuda:0
+[INFO][AppLauncher]: Loading experience file: /home/autodrive/Isaac/IsaacLab/apps/isaaclab.python.headless.kit
+Loading user config located at: '/home/autodrive/Isaac/env_isaaclab/lib/python3.11/site-packages/isaacsim/kit/data/Kit/Isaac-Sim/5.1/user.config.json'
+[Info] [carb] Logging to file: /home/autodrive/Isaac/env_isaaclab/lib/python3.11/site-packages/isaacsim/kit/logs/Kit/Isaac-Sim/5.1/kit_20261223_202429.log
+2026-12-23T12:24:30Z [70ms] [Warning] [omni.usd_config.extension] Enable omni.materialx.libs extension to use MaterialX
+2026-12-23T12:24:30Z [352ms] [Warning] [carb] Acquiring non optional plugin interface which is not listed as dependency: [omni::physx::IPhysxBenchmarks v1.0] (plugin: <default plugin>), by client: omni.physics.physx.plugin. Add it to CARB_PLUGIN_IMPL_DEPS() macro of a client.
+2026-12-23T12:24:30Z [471ms] [Warning] [omni.isaac.dynamic_control] omni.isaac.dynamic_control is deprecated as of Isaac Sim 4.5. No action is needed from end-users.
+
+|---------------------------------------------------------------------------------------------|
+| Driver Version: 595.99.02     | Graphics API: Vulkan
+|=============================================================================================|
+| GPU | Name                             | Active | LDA | GPU Memory | Vendor-ID | LUID       |
+|     |                                  |        |     |            | Device-ID | UUID       |
+|     |                                  |        |     |            | Bus-ID    |            |
+|---------------------------------------------------------------------------------------------|
+| 0   | NVIDIA GeForce RTX 5080          | Yes: 0 |     | 16303   MB | 10de      | 0          |
+|     |                                  |        |     |            | 2c02      | ac315b09.. |
+|     |                                  |        |     |            | 1         |            |
+|=============================================================================================|
+| OS: 24.04.4 LTS (Noble Numbat) ubuntu, Version: 24.04.4, Kernel: 7.0.0-43-generic
+| XServer Vendor: The X.Org Foundation, XServer Version: 12302006 (1.23.2.6)
+| Processor: Intel(R) Core(TM) i9-14900KF
+| Bare Metal Cores: 24 | Bare Metal Logical Cores: 48
+| Available Cores:  32 
+|---------------------------------------------------------------------------------------------|
+| Total Memory (MB): 64065 | Free Memory: 39436
+| Total Page/Swap (MB): 8191 | Free Page/Swap: 0
+|---------------------------------------------------------------------------------------------|
+2026-12-23T12:24:32Z [2,949ms] [Warning] [gpu.foundation.plugin] CPU performance profile is set to powersave. This profile sets the CPU to the lowest frequency reducing performance.
+2026-12-23T12:24:32Z [2,958ms] [Warning] [gpu.foundation.plugin] IOMMU is enabled.
+[Parallel Grounded Sweep 16kHz L=4.1m] ckpt=eth_normal_hit_real_L41_champion.pt K=8 x 64 = 512 envs, pairs=[(2.5, 0.1), (2.9, 0.1), (3.3, 0.1), (3.7, 0.1), (4.0, 0.05), (4.25, 0.05), (4.5, 0.05), (4.8, 0.05)]
+Setting seed: 882072
+[INFO]: Base environment:
+	Environment device    : cuda:0
+	Environment seed      : 882072
+	Physics step-size     : 6.25e-05
+	Rendering step-size   : 0.01
+	Environment step-size : 0.01
+[INFO]: Time taken for scene creation : 6.378053 seconds
+[INFO]: Scene manager:  <class InteractiveScene>
+	Number of environments: 512
+	Environment spacing   : 16.0
+	Source prim name      : /World/envs/env_0
+	Global prim paths     : ['/World/Ground']
+	Replicate physics     : True
+[INFO]: Starting the simulation. This may take a few seconds. Please wait...
+[INFO]: Time taken for simulation start : 1.317464 seconds
+[INFO]: Completed setting up the environment...
+2026-12-23T12:24:41Z [12,007ms] [Warning] [isaaclab.assets.rigid_object.rigid_object] The external wrench frame has been changed from False to True. This may lead to unexpected behavior.
+  [PHYSICS AUDIT] k_meas=0.24381 m^-1 (L=4.10 m)
+  [x=2.50,y=+0.10] LRS= 85.9% inA=21/64 inB=30/64 x=3.937±0.312 y=0.294±0.193 th=39.44 v=6.053 T_fl=997.46ms
+  [x=2.90,y=+0.10] LRS= 79.7% inA=5/64 inB=39/64 x=4.191±0.318 y=0.282±0.227 th=39.01 v=6.592 T_fl=1026.7ms
+  [x=3.30,y=+0.10] LRS= 78.1% inA=3/64 inB=33/64 x=4.229±0.303 y=0.308±0.292 th=38.6 v=6.688 T_fl=1028.91ms
+  [x=3.70,y=+0.10] LRS= 84.4% inA=4/64 inB=37/64 x=4.211±0.311 y=0.294±0.246 th=39.15 v=6.654 T_fl=1032.24ms
+  [x=4.00,y=+0.05] LRS= 79.7% inA=4/64 inB=38/64 x=4.175±0.271 y=0.324±0.256 th=40.01 v=6.636 T_fl=1039.78ms
+  [x=4.25,y=+0.05] LRS= 79.7% inA=4/64 inB=37/64 x=4.178±0.281 y=0.243±0.351 th=40.46 v=6.661 T_fl=1045.24ms
+  [x=4.50,y=+0.05] LRS= 87.5% inA=2/64 inB=49/64 x=4.169±0.249 y=0.135±0.292 th=41.39 v=6.65 T_fl=1055.99ms
+  [x=4.80,y=+0.05] LRS= 81.2% inA=2/64 inB=44/64 x=4.146±0.246 y=-0.074±0.329 th=41.87 v=6.617 T_fl=1058.21ms
+[DONE Parallel Grounded Sweep] wall=923.8s saved to /home/autodrive/LZQW/EXP-paper/EXP2_new/val128_calibration/grounded_exp2_fine
+2026-12-23T12:40:05Z [935,702ms] [Warning] [omni.physx.plugin] USD stage detach not called, holding a loose ptr to a stage!
+2026-12-23T12:40:05Z [936,010ms] [Warning] [carb] Recursive unloadAllPlugins() detected!
