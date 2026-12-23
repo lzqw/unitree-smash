@@ -1,0 +1,56 @@
+[INFO][AppLauncher]: Using device: cuda:0
+[INFO][AppLauncher]: Loading experience file: /home/autodrive/Isaac/IsaacLab/apps/isaaclab.python.headless.kit
+Loading user config located at: '/home/autodrive/Isaac/env_isaaclab/lib/python3.11/site-packages/isaacsim/kit/data/Kit/Isaac-Sim/5.1/user.config.json'
+[Info] [carb] Logging to file: /home/autodrive/Isaac/env_isaaclab/lib/python3.11/site-packages/isaacsim/kit/logs/Kit/Isaac-Sim/5.1/kit_20261212_183040.log
+2026-12-12T10:30:40Z [64ms] [Warning] [omni.usd_config.extension] Enable omni.materialx.libs extension to use MaterialX
+2026-12-12T10:30:40Z [308ms] [Warning] [carb] Acquiring non optional plugin interface which is not listed as dependency: [omni::physx::IPhysxBenchmarks v1.0] (plugin: <default plugin>), by client: omni.physics.physx.plugin. Add it to CARB_PLUGIN_IMPL_DEPS() macro of a client.
+2026-12-12T10:30:41Z [429ms] [Warning] [omni.isaac.dynamic_control] omni.isaac.dynamic_control is deprecated as of Isaac Sim 4.5. No action is needed from end-users.
+
+|---------------------------------------------------------------------------------------------|
+| Driver Version: 595.99.02     | Graphics API: Vulkan
+|=============================================================================================|
+| GPU | Name                             | Active | LDA | GPU Memory | Vendor-ID | LUID       |
+|     |                                  |        |     |            | Device-ID | UUID       |
+|     |                                  |        |     |            | Bus-ID    |            |
+|---------------------------------------------------------------------------------------------|
+| 0   | NVIDIA GeForce RTX 5080          | Yes: 0 |     | 16303   MB | 10de      | 0          |
+|     |                                  |        |     |            | 2c02      | ac315b09.. |
+|     |                                  |        |     |            | 1         |            |
+|=============================================================================================|
+| OS: 24.04.4 LTS (Noble Numbat) ubuntu, Version: 24.04.4, Kernel: 7.0.0-43-generic
+| XServer Vendor: The X.Org Foundation, XServer Version: 12302006 (1.23.2.6)
+| Processor: Intel(R) Core(TM) i9-14900KF
+| Bare Metal Cores: 24 | Bare Metal Logical Cores: 48
+| Available Cores:  32 
+|---------------------------------------------------------------------------------------------|
+| Total Memory (MB): 64065 | Free Memory: 43698
+| Total Page/Swap (MB): 8191 | Free Page/Swap: 633
+|---------------------------------------------------------------------------------------------|
+2026-12-12T10:30:43Z [2,902ms] [Warning] [gpu.foundation.plugin] CPU performance profile is set to powersave. This profile sets the CPU to the lowest frequency reducing performance.
+2026-12-12T10:30:43Z [2,910ms] [Warning] [gpu.foundation.plugin] IOMMU is enabled.
+Setting seed: 882072
+[INFO]: Base environment:
+	Environment device    : cuda:0
+	Environment seed      : 882072
+	Physics step-size     : 6.25e-05
+	Rendering step-size   : 0.01
+	Environment step-size : 0.01
+[INFO]: Time taken for scene creation : 2.603129 seconds
+[INFO]: Scene manager:  <class InteractiveScene>
+	Number of environments: 256
+	Environment spacing   : 0.0
+	Source prim name      : /World/envs/env_0
+	Global prim paths     : ['/World/Ground']
+	Replicate physics     : True
+[INFO]: Starting the simulation. This may take a few seconds. Please wait...
+[INFO]: Time taken for simulation start : 0.886413 seconds
+[INFO]: Completed setting up the environment...
+2026-12-12T10:30:49Z [8,592ms] [Warning] [isaaclab.assets.rigid_object.rigid_object] The external wrench frame has been changed from False to True. This may lead to unexpected behavior.
+  [JS sweep 1/7 dt_clear=0.00s] CSSR=11/256 (4.3%) wall=987.3s
+  [JS sweep 2/7 dt_clear=0.25s] CSSR=19/256 (7.4%) wall=1052.2s
+  [JS sweep 3/7 dt_clear=0.50s] CSSR=37/256 (14.5%) wall=1111.5s
+  [JS sweep 4/7 dt_clear=0.75s] CSSR=87/256 (34.0%) wall=1182.8s
+  [JS sweep 5/7 dt_clear=1.05s] CSSR=94/256 (36.7%) wall=1266.9s
+  [JS sweep 6/7 dt_clear=1.35s] CSSR=112/256 (43.8%) wall=669.7s
+  [JS sweep 7/7 dt_clear=1.65s] CSSR=105/256 (41.0%) wall=705.7s
+[DONE sweep jump_smash] n=1792 bms=1792/1792 wall=6985.1s -> /home/autodrive/LZQW/EXP-paper/EXP.2/data/spatiotemporal_sweep_jump_smash.json
