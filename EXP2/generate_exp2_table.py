@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Generate publication-grade Exp. 2 Tactical Advantage Table (LaTeX + 300-DPI PNG + vector PDF + CSV + JSON)
-matching the exact visual style of Exp. 1 Table 1:
-  - Steel-blue (#0F5C91) and warm-amber (#C46A00) sans-serif super-headers
-  - Clean inset cmidrule breaks, STIX serif tabular numerals, bold best-in-column
-  - Italic d = 0 reference anchor rows separated by midrule
-  - Exact 10 requested columns:
-      HR↑ (%) | LRS↑ (%) | z_hit↑ (m) | t_int↓ (s) | θ_out↓ (°) | v_out↑ (m/s) | d_land↓ (m) | T_opp↓ (s) | DSR↑ (%) | 95% CI
+in classic minimalist black-and-white academic booktabs three-line style:
+  - Pure Times / STIX serif typography, single-row bold header, clean black toprule / midrule / bottomrule
+  - No colored super-headers, no row shading, pure white background
+  - Compact 2-row Overall A+B+C1 (N = 384) comparison: Ground Hit (Front-Drop) vs. Ours (Jump-Smash)
+  - Exact 8 requested columns:
+      LRS (%) ↑ | z_hit (m) ↑ | t_int (s) ↓ | θ_out (°) ↓ | v_out (m/s) ↑ | d_land (m) | T_flight (s) ↓ | T_net (s) ↓
+      (d_land has no better/worse direction and is never bolded; T_flight is the primary tactical time metric.)
 
 Fully data-driven from /home/autodrive/LZQW/EXP-paper/EXP.2/data/{ours_jump_smash, ground_hit_frontdrop, ground_hit_nominal}/.
 """
@@ -27,9 +28,6 @@ DATA_DIR = Path("/home/autodrive/LZQW/EXP-paper/EXP.2/data")
 OUT_DIR = Path("/home/autodrive/LZQW/EXP-paper/EXP.2")
 FONT_DIR = Path("/home/autodrive/anaconda3/envs/jax/lib/python3.11/site-packages/matplotlib/mpl-data/fonts/ttf")
 
-BLUE_HEX = "#0F5C91"
-AMBER_HEX = "#C46A00"
-
 
 def fmt_p_html(p: float | None) -> str:
     if p is None:
@@ -44,9 +42,9 @@ def fmt_p_tex(p: float | None) -> str:
     if p is None:
         return "---"
     if p >= 0.001:
-        return f"{p:.3f}" + (" (ns)" if p >= 0.05 else "")
+        return f"$p{{=}}{p:.3f}$" + (" (ns)" if p >= 0.05 else "")
     e = int(math.floor(math.log10(max(p, 1e-300))))
-    return f"${p / (10.0 ** e):.2f}\\times 10^{{{e}}}$"
+    return f"$p{{=}}{p / (10.0 ** e):.2f}\\times 10^{{{e}}}$"
 
 
 def fmt_stat_html(st: dict[str, Any], nd: int = 2, signed: bool = False) -> str:
@@ -69,10 +67,6 @@ def fmt_stat_tex(st: dict[str, Any], nd: int = 2, signed: bool = False) -> str:
     return f"${m:.{nd}f}\\!\\pm\\!{s:.{nd}f}$"
 
 
-def fmt_ci(ci: list[float]) -> str:
-    return f"[{ci[0]:.2f}, {ci[1]:.2f}]"
-
-
 def paired_tests(ours_eps: list[dict[str, Any]], gh_eps: list[dict[str, Any]], zones: tuple[str, ...]) -> dict[str, Any]:
     o_map = {(e["zone_key"], e["trial_global_idx"]): e for e in ours_eps if e["zone_key"] in zones}
     g_map = {(e["zone_key"], e["trial_global_idx"]): e for e in gh_eps if e["zone_key"] in zones}
@@ -83,7 +77,15 @@ def paired_tests(ours_eps: list[dict[str, Any]], gh_eps: list[dict[str, Any]], z
         c = sum(1 for k in keys if not o_map[k][mk] and g_map[k][mk])
         p = float(binomtest(min(b, c), b + c, 0.5).pvalue) if (b + c) > 0 else 1.0
         out[f"mcnemar_{mk}"] = {"b_ours_only": b, "c_gh_only": c, "delta_pp": round(100.0 * (b - c) / max(1, len(keys)), 2), "p": p}
-    for ck, req in (("z_hit_m", "HR"), ("t_int_s", "HR"), ("theta_out_deg", "HR"), ("v_out_mps", "HR"), ("d_land_m", "LRS"), ("T_opp_s", "LRS")):
+    for ck, req in (
+        ("z_hit_m", "HR"),
+        ("t_int_s", "HR"),
+        ("theta_out_deg", "HR"),
+        ("v_out_mps", "HR"),
+        ("d_land_m", "LRS"),
+        ("t_post_hit_s", "LRS"),
+        ("T_opp_s", "LRS"),
+    ):
         diffs = []
         for k in keys:
             if o_map[k][req] and g_map[k][req]:
@@ -109,45 +111,33 @@ def base_html_css() -> str:
     @font-face {{ font-family: 'STIXSerif'; src: url('file://{FONT_DIR}/STIXGeneralItalic.ttf') format('truetype'); font-weight: 400; font-style: italic; }}
     @font-face {{ font-family: 'STIXSerif'; src: url('file://{FONT_DIR}/STIXGeneralBolIta.ttf') format('truetype'); font-weight: 700; font-style: italic; }}
     * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-    html, body {{ background: #ffffff; color: #111111; font-family: 'STIXSerif', 'Liberation Serif', serif;
+    html, body {{ background: #ffffff; color: #000000; font-family: 'STIXSerif', 'Times New Roman', serif;
       -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }}
     .wrap {{ display: inline-block; padding: 20px 24px 18px 24px; background: #ffffff; }}
     .tbl-container {{ display: inline-flex; flex-direction: column; align-items: stretch; }}
-    .caption {{ text-align: center; font-size: 13.0px; line-height: 1.42; margin-bottom: 8px; color: #111111; width: 0; min-width: 100%; }}
-    .cap-bold {{ font-family: 'Liberation Sans', 'DejaVu Sans', sans-serif; font-weight: 700; font-size: 12.1px; letter-spacing: -0.01em; }}
-    .cap-roman {{ font-family: 'STIXSerif', serif; font-weight: 400; font-size: 13.0px; }}
-    table {{ border-collapse: separate; border-spacing: 0; font-size: 12.4px; line-height: 1.32; color: #111111;
+    .caption {{ text-align: center; font-size: 13.0px; line-height: 1.42; margin-bottom: 9px; color: #000000; width: 0; min-width: 100%; }}
+    table {{ border-collapse: collapse; border-spacing: 0; font-size: 13.0px; line-height: 1.38; color: #000000;
       font-variant-numeric: tabular-nums; width: 100%; }}
-    thead tr.super th {{ border-top: 1.2px solid #222222; padding: 6px 6px 4px 6px;
-      font-family: 'Liberation Sans', 'DejaVu Sans', sans-serif; font-weight: 700; font-size: 11.4px;
-      text-align: center; white-space: nowrap; position: relative; }}
-    thead tr.super th.method-th {{ font-family: 'STIXSerif', serif; font-weight: 400; font-size: 12.5px; text-align: left;
-      vertical-align: middle; padding: 6px 12px 5px 4px; border-bottom: 0.7px solid #333333; }}
-    thead tr.super th.grp-blue {{ color: {BLUE_HEX}; }}
-    thead tr.super th.grp-amber {{ color: {AMBER_HEX}; }}
-    thead tr.super th.has-cmid::after {{ content: ""; position: absolute; left: 5px; right: 5px; bottom: 0; height: 0.65px; background: #444444; }}
-    thead tr.sub th {{ padding: 4px 6px 5px 6px; font-family: 'STIXSerif', serif; font-weight: 400; font-size: 11.7px;
-      text-align: center; white-space: nowrap; border-bottom: 0.7px solid #333333; }}
-    thead tr.sub th.grp-start, tbody td.grp-start {{ padding-left: 10px; }}
-    thead tr.sub th.grp-end, tbody td.grp-end {{ padding-right: 10px; }}
-    .arr {{ font-size: 10.4px; margin-left: 0.5px; }}
-    tbody td {{ padding: 3.8px 6px; text-align: center; white-space: nowrap; font-family: 'STIXSerif', serif; font-size: 12.2px; }}
-    tbody td.method-td {{ text-align: left; padding-left: 4px; padding-right: 14px; }}
-    tbody tr.first-body td {{ padding-top: 6px; }}
-    tbody tr.sec-row td {{ border-top: 0.65px solid #888888; padding-top: 5.5px; padding-bottom: 2.5px; text-align: left;
-      font-family: 'Liberation Sans', 'DejaVu Sans', sans-serif; font-weight: 700; font-size: 10.6px; color: #3D4A56; background: #FAFBFD; }}
-    tbody tr.ours-row td {{ background: #F2F8F5; }}
-    tbody tr.ours-row td.method-td {{ font-family: 'Liberation Sans', 'DejaVu Sans', sans-serif; font-weight: 700; font-size: 11.4px; }}
-    tbody td.best {{ font-family: 'Liberation Sans', 'DejaVu Sans', sans-serif; font-weight: 700; font-size: 11.1px; }}
-    tbody tr.ref-first td {{ border-top: 0.65px solid #555555; padding-top: 5.5px; }}
-    tbody tr.ref-row td {{ font-style: italic; color: #444444; font-size: 11.8px; }}
-    tbody tr.last-row td {{ border-bottom: 1.2px solid #222222; padding-bottom: 6px; }}
-    .footnote {{ margin-top: 6px; font-size: 10.6px; line-height: 1.40; color: #444444; text-align: left;
-      font-family: 'STIXSerif', serif; width: 0; min-width: 100%; }}
+    thead tr th {{ border-top: 1.25px solid #000000; border-bottom: 0.7px solid #000000;
+      padding: 6px 10px 6px 10px; text-align: center; white-space: nowrap;
+      font-family: 'STIXSerif', 'Times New Roman', serif; font-weight: 700; font-size: 13.0px; color: #000000; }}
+    thead tr th.method-th {{ text-align: left; padding-left: 10px; padding-right: 18px; }}
+    thead tr th:last-child {{ padding-right: 10px; }}
+    .unit {{ font-weight: 400; font-style: normal; }}
+    .arr {{ font-weight: 400; font-style: normal; font-size: 12.2px; margin-left: 2px; }}
+    tbody td {{ padding: 4.5px 10px; text-align: center; white-space: nowrap;
+      font-family: 'STIXSerif', 'Times New Roman', serif; font-weight: 400; font-size: 13.0px; color: #000000; }}
+    tbody td.method-td {{ text-align: left; padding-left: 10px; padding-right: 18px; }}
+    tbody td:last-child {{ padding-right: 10px; }}
+    tbody tr.first-row td {{ padding-top: 6.5px; }}
+    tbody tr.last-row td {{ border-bottom: 1.25px solid #000000; padding-bottom: 6.5px; }}
+    tbody td.best {{ font-weight: 700; }}
+    .footnote {{ margin-top: 7px; font-size: 10.5px; line-height: 1.40; color: #222222; text-align: justify;
+      font-family: 'STIXSerif', 'Times New Roman', serif; width: 0; min-width: 100%; }}
     """
 
 
-def render_html_to_png_and_pdf(html: str, png_path: Path, pdf_path: Path, width_px: int = 2300, height_px: int = 1200) -> None:
+def render_html_to_png_and_pdf(html: str, png_path: Path, pdf_path: Path, width_px: int = 2300, height_px: int = 900) -> None:
     with tempfile.TemporaryDirectory() as td:
         html_file = Path(td) / "table.html"
         raw_png = Path(td) / "raw.png"
@@ -178,22 +168,17 @@ def render_html_to_png_and_pdf(html: str, png_path: Path, pdf_path: Path, width_
 
 
 def extract_row_cells(blk: dict[str, Any]) -> list[tuple[str, str, float | None]]:
-    """Return the exact 10 columns: HR, LRS, z_hit, t_int, theta_out, v_out, d_land, T_opp, DSR, 95% CI."""
-    hr = blk["HR"]["pct"]
+    """Return the exact 8 columns: LRS, z_hit, t_int, theta_out, v_out, d_land, T_flight, T_net."""
     lrs = blk["LRS"]["pct"]
-    dsr = blk["DSR"]["pct"]
-    ci = blk["DSR"]["ci95"]
     return [
-        (f"{hr:.2f}", f"{hr:.2f}", hr),
         (f"{lrs:.2f}", f"{lrs:.2f}", lrs),
         (fmt_stat_html(blk["z_hit_m"], 2), fmt_stat_tex(blk["z_hit_m"], 2), blk["z_hit_m"]["mean"]),
         (fmt_stat_html(blk["t_int_s"], 3), fmt_stat_tex(blk["t_int_s"], 3), blk["t_int_s"]["mean"]),
         (fmt_stat_html(blk["theta_out_deg"], 1, signed=True), fmt_stat_tex(blk["theta_out_deg"], 1, signed=True), blk["theta_out_deg"]["mean"]),
         (fmt_stat_html(blk["v_out_mps"], 2), fmt_stat_tex(blk["v_out_mps"], 2), blk["v_out_mps"]["mean"]),
         (fmt_stat_html(blk["d_land_m"], 2), fmt_stat_tex(blk["d_land_m"], 2), blk["d_land_m"]["mean"]),
+        (fmt_stat_html(blk["t_post_hit_s"], 3), fmt_stat_tex(blk["t_post_hit_s"], 3), blk["t_post_hit_s"]["mean"]),
         (fmt_stat_html(blk["T_opp_s"], 3), fmt_stat_tex(blk["T_opp_s"], 3), blk["T_opp_s"]["mean"]),
-        (f"{dsr:.2f}", f"{dsr:.2f}", dsr),
-        (fmt_ci(ci), fmt_ci(ci), None),
     ]
 
 
@@ -216,145 +201,105 @@ def main() -> None:
     }
     (OUT_DIR / "exp2_paired_stats.json").write_text(json.dumps(stats_out, indent=2) + "\n")
 
-    # Column direction for per-section best bolding: max/min/None
-    COL_DIR = ["max", "max", "max", "min", "min", "max", "min", "min", "max", None]
-    GRP_START = {0, 2, 8}
-    GRP_END = {1, 7, 9}
+    # Column direction for best bolding: max/min/None
+    # Order: LRS ↑, z_hit ↑, t_int ↓, θ_out ↓, v_out ↑, d_land (no direction), T_flight ↓, T_net ↓
+    COL_DIR = ["max", "max", "min", "min", "max", None, "min", "min"]
 
-    # Build structured sections
-    sections = [
-        ("Overall A+B+C1 (<i>N</i> = 384, Identical Held-Out HighClear128 Serves)",
-         r"Overall A+B+C1 ($N{=}384$, Identical Held-Out HighClear128 Serves)", False, [
-             ("Ground Hit (eth_normal_hit, Nominal <i>z</i>* &approx; 1.05 m)", r"Ground Hit (\texttt{eth\_normal\_hit}, Nominal $z^*\!\approx\!1.05$\,m)", nm_s["overall_abc1_384"], "normal"),
-             ("Ground Hit (eth_normal_hit, Front-Drop <i>z</i>* &approx; 1.22 m)", r"Ground Hit (\texttt{eth\_normal\_hit}, Front-Drop $z^*\!\approx\!1.22$\,m)", fd_s["overall_abc1_384"], "normal"),
-             ("Ours (Jump-Smash, Step 31V, <i>z</i>* &isin; [1.70, 1.90] m)", r"Ours (Jump-Smash, Step 31V, $z^*\!\in\![1.70, 1.90]$\,m)", js_s["overall_abc1_384"], "ours"),
-         ]),
-        ("Zone A ([0, 0.06) m, <i>N</i> = 128) &mdash; Micro-Step Precision",
-         r"Zone A ($[0,\,0.06)\,\mathrm{m}$, $N{=}128$) --- Micro-Step Precision", False, [
-             ("Ground Hit (Front-Drop, <i>z</i>* &approx; 1.22 m)", r"Ground Hit (Front-Drop, $z^*\!\approx\!1.22$\,m)", fd_s["by_zone"]["zone_a_micro"], "normal"),
-             ("Ours (Jump-Smash, Step 31V)", r"Ours (Jump-Smash, Step 31V)", js_s["by_zone"]["zone_a_micro"], "ours"),
-         ]),
-        ("Zone B ([0.06, 0.34) m, <i>N</i> = 128) &mdash; Dynamic Approach",
-         r"Zone B ($[0.06,\,0.34)\,\mathrm{m}$, $N{=}128$) --- Dynamic Approach", False, [
-             ("Ground Hit (Front-Drop, <i>z</i>* &approx; 1.22 m)", r"Ground Hit (Front-Drop, $z^*\!\approx\!1.22$\,m)", fd_s["by_zone"]["zone_b_approach"], "normal"),
-             ("Ours (Jump-Smash, Step 31V)", r"Ours (Jump-Smash, Step 31V)", js_s["by_zone"]["zone_b_approach"], "ours"),
-         ]),
-        ("Zone C1 ([0.34, 0.50] m, <i>N</i> = 128) &mdash; Forced-Deadline Extension",
-         r"Zone C1 ($[0.34,\,0.50]\,\mathrm{m}$, $N{=}128$) --- Forced-Deadline Extension", False, [
-             ("Ground Hit (Front-Drop, <i>z</i>* &approx; 1.22 m)", r"Ground Hit (Front-Drop, $z^*\!\approx\!1.22$\,m)", fd_s["by_zone"]["zone_c1_extend"], "normal"),
-             ("Ours (Jump-Smash, Step 31V)", r"Ours (Jump-Smash, Step 31V)", js_s["by_zone"]["zone_c1_extend"], "ours"),
-         ]),
-        ("Anchor Reference (<i>d</i> = 0 m, <i>N</i> = 128)",
-         r"Anchor Reference ($d{=}0\,\mathrm{m}$, $N{=}128$)", True, [
-             ("Ground Hit Anchor (Front-Drop, <i>d</i> = 0)", r"Ground Hit Anchor (Front-Drop, $d{=}0$)", fd_s["by_zone"]["d0_anchor"], "ref"),
-             ("Ours Jump-Smash Anchor (<i>d</i> = 0)", r"Ours Jump-Smash Anchor ($d{=}0$)", js_s["by_zone"]["d0_anchor"], "ref"),
-         ]),
+    # Compact 2-row Overall A+B+C1 (N = 384) comparison matching classic booktabs style
+    rows = [
+        ("Ground Hit (Front-Drop)", "Ground Hit (Front-Drop)", fd_s["overall_abc1_384"]),
+        ("Ours (Jump-Smash)", "Ours (Jump-Smash)", js_s["overall_abc1_384"]),
     ]
 
-    # Render HTML + LaTeX + CSV
-    arr_u, arr_d = '<span class="arr">&uarr;</span>', '<span class="arr">&darr;</span>'
+    row_cells = [extract_row_cells(blk) for _, _, blk in rows]
+    best_vals: list[float | None] = []
+    for j, dmode in enumerate(COL_DIR):
+        if dmode is None:
+            best_vals.append(None)
+            continue
+        vals = [rc[j][2] for rc in row_cells if rc[j][2] is not None]
+        if len(vals) < 2:
+            best_vals.append(None)
+            continue
+        b = max(vals) if dmode == "max" else min(vals)
+        best_vals.append(None if all(abs(v - b) < 1e-9 for v in vals) else b)
+
     html_trs: list[str] = []
     tex_rows: list[str] = []
     csv_rows: list[list[Any]] = []
 
-    for si, (sec_h, sec_t, is_ref_sec, srows) in enumerate(sections):
-        if is_ref_sec:
-            tex_rows.append(r"\midrule")
-        else:
-            if si > 0:
-                tex_rows.append(r"\midrule")
-            html_trs.append(f'<tr class="sec-row"><td colspan="11">{sec_h}</td></tr>')
-            tex_rows.append(rf"\multicolumn{{11}}{{@{{}}l}}{{\footnotesize\textsf{{\textbf{{{sec_t}}}}}}} \\")
+    for ri, ((nh, nt, blk), cells) in enumerate(zip(rows, row_cells)):
+        tr_cls = []
+        if ri == 0:
+            tr_cls.append("first-row")
+        if ri == len(rows) - 1:
+            tr_cls.append("last-row")
+        tds = [f'<td class="method-td">{nh}</td>']
+        tex_c = []
+        for j, (ch, ct, val) in enumerate(cells):
+            is_best = best_vals[j] is not None and val is not None and abs(val - best_vals[j]) < 1e-9
+            cls_s = ' class="best"' if is_best else ""
+            tds.append(f"<td{cls_s}>{ch}</td>")
+            if is_best:
+                tex_c.append(rf"{{\boldmath {ct}}}" if ct.startswith("$") else rf"\textbf{{{ct}}}")
+            else:
+                tex_c.append(ct)
+        cls_tr = f' class="{" ".join(tr_cls)}"' if tr_cls else ""
+        html_trs.append(f"<tr{cls_tr}>{''.join(tds)}</tr>")
+        tex_rows.append(nt + " & " + " & ".join(tex_c) + r" \\")
+        csv_rows.append([
+            "Overall A+B+C1",
+            nh,
+            blk["LRS"]["pct"],
+            blk["z_hit_m"]["mean"], blk["z_hit_m"]["std"],
+            blk["t_int_s"]["mean"], blk["t_int_s"]["std"],
+            blk["theta_out_deg"]["mean"], blk["theta_out_deg"]["std"],
+            blk["v_out_mps"]["mean"], blk["v_out_mps"]["std"],
+            blk["d_land_m"]["mean"], blk["d_land_m"]["std"],
+            blk["t_post_hit_s"]["mean"], blk["t_post_hit_s"]["std"],
+            blk["T_opp_s"]["mean"], blk["T_opp_s"]["std"],
+        ])
 
-        # Compute section-wise best values
-        row_cells = [extract_row_cells(blk) for _, _, blk, _ in srows]
-        best_vals: list[float | None] = []
-        for j, dmode in enumerate(COL_DIR):
-            if is_ref_sec or dmode is None:
-                best_vals.append(None)
-                continue
-            vals = [rc[j][2] for rc in row_cells if rc[j][2] is not None]
-            if len(vals) < 2:
-                best_vals.append(None)
-                continue
-            b = max(vals) if dmode == "max" else min(vals)
-            best_vals.append(None if all(abs(v - b) < 1e-9 for v in vals) else b)
+    # Data-driven footnote stats (Ours vs. Ground Hit Front-Drop, Overall A+B+C1, N = 384)
+    st_fd = stats_out["ours_vs_ground_frontdrop_abc1"]
+    dz = st_fd["wilcoxon_z_hit_m"]["mean_diff"]
+    dtint = st_fd["wilcoxon_t_int_s"]["mean_diff"]
+    dth = st_fd["wilcoxon_theta_out_deg"]["mean_diff"]
+    dv = st_fd["wilcoxon_v_out_mps"]["mean_diff"]
+    p_v = st_fd["wilcoxon_v_out_mps"]["p"]
+    dtflight = st_fd["wilcoxon_t_post_hit_s"]["mean_diff"]
+    p_tflight = st_fd["wilcoxon_t_post_hit_s"]["p"]
+    dtnet = st_fd["wilcoxon_T_opp_s"]["mean_diff"]
+    p_tnet = st_fd["wilcoxon_T_opp_s"]["p"]
 
-        for ri, ((nh, nt, blk, kind), cells) in enumerate(zip(srows, row_cells)):
-            is_last_overall = (si == len(sections) - 1) and (ri == len(srows) - 1)
-            tr_cls = []
-            if kind == "ours": tr_cls.append("ours-row")
-            if kind == "ref": tr_cls.append("ref-row")
-            if is_ref_sec and ri == 0: tr_cls.append("ref-first")
-            if is_last_overall: tr_cls.append("last-row")
-            tds = [f'<td class="method-td">{nh}</td>']
-            tex_c = []
-            for j, (ch, ct, val) in enumerate(cells):
-                c_cls = []
-                if j in GRP_START: c_cls.append("grp-start")
-                if j in GRP_END: c_cls.append("grp-end")
-                is_best = (best_vals[j] is not None and val is not None and abs(val - best_vals[j]) < 1e-9)
-                if is_best: c_cls.append("best")
-                cls_s = f' class="{" ".join(c_cls)}"' if c_cls else ""
-                tds.append(f"<td{cls_s}>{ch}</td>")
-                if kind == "ref":
-                    tex_c.append(rf"\textit{{{ct}}}")
-                elif is_best:
-                    tex_c.append(rf"\textbf{{{ct}}}")
-                else:
-                    tex_c.append(ct)
-            cls_tr = f' class="{" ".join(tr_cls)}"' if tr_cls else ""
-            html_trs.append(f"<tr{cls_tr}>{''.join(tds)}</tr>")
-            name_t = rf"\textbf{{{nt}}}" if kind == "ours" else (rf"\textit{{{nt}}}" if kind == "ref" else nt)
-            tex_rows.append(name_t + " & " + " & ".join(tex_c) + r" \\")
-            csv_rows.append([
-                sec_h.split("(")[0].strip(),
-                nh.replace("<i>", "").replace("</i>", "").replace("&approx;", "~").replace("&isin;", "in"),
-                blk["HR"]["pct"], blk["LRS"]["pct"],
-                blk["z_hit_m"]["mean"], blk["z_hit_m"]["std"],
-                blk["t_int_s"]["mean"], blk["t_int_s"]["std"],
-                blk["theta_out_deg"]["mean"], blk["theta_out_deg"]["std"],
-                blk["v_out_mps"]["mean"], blk["v_out_mps"]["std"],
-                blk["d_land_m"]["mean"], blk["d_land_m"]["std"],
-                blk["T_opp_s"]["mean"], blk["T_opp_s"]["std"],
-                blk["DSR"]["pct"], fmt_ci(blk["DSR"]["ci95"]),
-            ])
-
-    # Data-driven footnote
-    p_dsr = stats_out["ours_vs_ground_frontdrop_abc1"]["mcnemar_DSR"]["p"]
-    dz = stats_out["ours_vs_ground_frontdrop_abc1"]["wilcoxon_z_hit_m"]["mean_diff"]
-    dth = stats_out["ours_vs_ground_frontdrop_abc1"]["wilcoxon_theta_out_deg"]["mean_diff"]
-    dtopp = stats_out["ours_vs_ground_frontdrop_abc1"]["wilcoxon_T_opp_s"]["mean_diff"]
-    dtint = stats_out["ours_vs_ground_frontdrop_abc1"]["wilcoxon_t_int_s"]["mean_diff"]
-    p_topp = stats_out["ours_vs_ground_frontdrop_abc1"]["wilcoxon_T_opp_s"]["p"]
+    arr_u = '<span class="arr">&uarr;</span>'
+    arr_d = '<span class="arr">&darr;</span>'
 
     foot_html = (
-        f"Evaluated on identical held-out Zone-HighClear128 serves at exact 16 kHz PhysX (<i>dt</i> = 62.50 &micro;s, unified 21.4696 kg Go2+PiPER, 1.524 m net at <i>x</i> = 1.50 m, locked V37 drag, 100.0% Go2 69% SoC BMS-safe across all 1,920 paired episodes). "
-        f"HR: valid stringbed hit rate; LRS: legal opponent-court return (<i>x</i> &isin; [1.50, 8.20] m, |<i>y</i>| &le; 2.59 m, zero net/fall faults); "
-        f"<i>z</i><sub>hit</sub>: contact height; <i>t</i><sub>int</sub>: intercept time from <i>t</i> = 0 serve launch; &theta;<sub>out</sub>: outgoing elevation angle; <i>v</i><sub>out</sub>: outgoing shuttle speed; "
-        f"<i>d</i><sub>land</sub> = <i>x</i><sub>land</sub> &minus; 1.50 m: opponent-side landing distance from the net; <i>T</i><sub>opp</sub>: post-net opponent reaction time; "
-        f"DSR: Downward Smash Rate (LRS &and; &theta;<sub>out</sub> &lt; 0&deg;) with Wilson 95% CI. "
-        f"Against the strongest Ground Hit (Front-Drop, <i>N</i> = 384 A+B+C1), Jump-Smash raises contact height by <b>+{dz:.2f} m</b>, intercepts <b>{abs(dtint)*1000:.0f} ms</b> earlier, shifts attack angle by <b>{dth:.1f}&deg;</b>, cuts opponent reaction time by <b>{abs(dtopp):.3f} s</b> (Wilcoxon <i>p</i> = {fmt_p_html(p_topp)}), and lifts DSR from 0.00% to <b>{js_s['overall_abc1_384']['DSR']['pct']:.2f}%</b> (exact McNemar <i>p</i> = {fmt_p_html(p_dsr)})."
+        f"Evaluated on identical held-out Zone-HighClear128 serves across Zones A+B+C1 (<i>N</i> = 384 paired episodes/method; exact 16 kHz PhysX, <i>dt</i> = 62.50 &micro;s, 21.4696 kg Go2+PiPER, 1.524 m net at <i>x</i> = 1.50 m, 100.0% BMS-safe). "
+        f"LRS: legal return rate under unified rules (<i>x</i> &isin; [1.50, 8.20] m, |<i>y</i>| &le; 2.59 m, zero net/fall faults); "
+        f"<i>z</i><sub>hit</sub>, <i>t</i><sub>int</sub>, <i>&theta;</i><sub>out</sub>, <i>v</i><sub>out</sub>: contact height, intercept time from <i>t</i> = 0 launch, outgoing elevation angle, and outgoing speed (valid hits); "
+        f"<i>d</i><sub>land</sub> = <i>x</i><sub>land</sub> &minus; 1.50 m: longitudinal landing distance from the net (no better/worse direction imposed; not bolded); "
+        f"<i>T</i><sub>flight</sub> (primary tactical metric) and <i>T</i><sub>net</sub>: hit-to-landing and net-crossing-to-landing times (legal returns). "
+        f"Against Ground Hit (Front-Drop, <i>z</i>* &approx; 1.22 m), Jump-Smash raises <i>z</i><sub>hit</sub> by <b>+{dz:.2f} m</b>, intercepts <b>{abs(dtint)*1000:.0f} ms</b> earlier, shifts <i>&theta;</i><sub>out</sub> by <b>&minus;{abs(dth):.1f}&deg;</b>, increases <i>v</i><sub>out</sub> by <b>+{dv:.2f} m/s</b> (Wilcoxon <i>p</i> = {fmt_p_html(p_v)}), cuts <i>T</i><sub>flight</sub> by <b>{abs(dtflight):.3f} s</b> (<i>p</i> = {fmt_p_html(p_tflight)}), and cuts <i>T</i><sub>net</sub> by <b>{abs(dtnet):.3f} s</b> (<i>p</i> = {fmt_p_html(p_tnet)})."
     )
 
     html = f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8"><style>{base_html_css()}</style></head>
 <body><div class="wrap"><div class="tbl-container">
-  <div class="caption"><span class="cap-bold">Table 2&nbsp;&nbsp;Exp. 2 Cross-Modal Tactical Comparison: Jump-Smash vs. Ground Hit on Identical Zone-HighClear128 Serves (Exact 16 kHz PhysX).</span>&nbsp;&nbsp;<span class="cap-roman"><b>Bold</b>: best per section; italic rows: <i>d</i>&nbsp;=&nbsp;0 anchor reference (<i>N</i>&nbsp;=&nbsp;128).</span></div>
+  <div class="caption"><b>Table 2.</b>&nbsp;&nbsp;Cross-modal tactical comparison between Ground Hit (Front-Drop) and Ours (Jump-Smash) on identical Zone-HighClear128 serves (Overall A+B+C1, <i>N</i> = 384). <b>Bold</b> indicates the best value for directional metrics (&uarr;/&darr;); continuous metrics are reported as Mean &plusmn; SD.</div>
   <table>
     <thead>
-      <tr class="super">
-        <th rowspan="2" class="method-th">Method / Zone</th>
-        <th colspan="2" class="grp-blue has-cmid">Return Efficacy (%)</th>
-        <th colspan="6" class="grp-blue has-cmid">Intercept &amp; Attack Kinematics (Mean &plusmn; SD)</th>
-        <th colspan="2" class="grp-amber has-cmid">Downward Smash</th>
-      </tr>
-      <tr class="sub">
-        <th class="grp-start">HR{arr_u}</th><th class="grp-end">LRS{arr_u}</th>
-        <th class="grp-start"><i>z</i><sub>hit</sub>{arr_u} (m)</th><th><i>t</i><sub>int</sub>{arr_d} (s)</th>
-        <th>&theta;<sub>out</sub>{arr_d} (&deg;)</th><th><i>v</i><sub>out</sub>{arr_u} (m/s)</th>
-        <th><i>d</i><sub>land</sub>{arr_d} (m)</th><th class="grp-end"><i>T</i><sub>opp</sub>{arr_d} (s)</th>
-        <th class="grp-start">DSR{arr_u} (%)</th><th class="grp-end">95% CI</th>
+      <tr>
+        <th class="method-th">Method</th>
+        <th>LRS <span class="unit">(%)</span>{arr_u}</th>
+        <th><i>z</i><sub>hit</sub> <span class="unit">(m)</span>{arr_u}</th>
+        <th><i>t</i><sub>int</sub> <span class="unit">(s)</span>{arr_d}</th>
+        <th><i>&theta;</i><sub>out</sub> <span class="unit">(&deg;)</span>{arr_d}</th>
+        <th><i>v</i><sub>out</sub> <span class="unit">(m/s)</span>{arr_u}</th>
+        <th><i>d</i><sub>land</sub> <span class="unit">(m)</span></th>
+        <th><i>T</i><sub>flight</sub> <span class="unit">(s)</span>{arr_d}</th>
+        <th><i>T</i><sub>net</sub> <span class="unit">(s)</span>{arr_d}</th>
       </tr>
     </thead>
     <tbody>
@@ -366,29 +311,31 @@ def main() -> None:
 
     tex_lines = [
         "% Auto-generated by EXP2/generate_exp2_table.py -- do not edit by hand.",
-        "% Required packages: \\usepackage{booktabs, multirow, xcolor, array, graphicx}",
-        "% \\definecolor{ZoneBlue}{RGB}{15,92,145}  \\definecolor{SummaryAmber}{RGB}{196,106,0}",
+        "% Required packages: \\usepackage{booktabs, graphicx}",
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{\textbf{\textsf{Exp.~2 Cross-Modal Tactical Comparison: Jump-Smash vs.\ Ground Hit on Identical Zone-HighClear128 Serves (Exact 16\,kHz PhysX).}}\quad \textbf{Bold}: best per section; italic rows: $d{=}0$ anchor reference ($N{=}128$).}",
+        r"\caption{Cross-modal tactical comparison between Ground Hit (Front-Drop) and Ours (Jump-Smash) on identical Zone-HighClear128 serves (Overall A+B+C1, $N{=}384$). \textbf{Bold} indicates the best value for directional metrics ($\uparrow$/$\downarrow$); continuous metrics are reported as Mean $\pm$ SD.}",
         r"\label{tab:exp2_tactical_comparison}",
-        r"\setlength{\tabcolsep}{3.8pt}",
-        r"\renewcommand{\arraystretch}{1.16}",
+        r"\setlength{\tabcolsep}{6.0pt}",
+        r"\renewcommand{\arraystretch}{1.18}",
         r"\resizebox{\textwidth}{!}{%",
-        r"\begin{tabular}{@{}lcccccccccc@{}}",
+        r"\begin{tabular}{lcccccccc}",
         r"\toprule",
-        r"\multirow{2}{*}{\rule{0pt}{2.4ex}Method / Zone}"
-        r" & \multicolumn{2}{c}{\textcolor{ZoneBlue}{\textsf{\textbf{Return Efficacy (\%)}}}}"
-        r" & \multicolumn{6}{c}{\textcolor{ZoneBlue}{\textsf{\textbf{Intercept \& Attack Kinematics (Mean $\pm$ SD)}}}}"
-        r" & \multicolumn{2}{c}{\textcolor{SummaryAmber}{\textsf{\textbf{Downward Smash}}}} \\",
-        r"\cmidrule(lr){2-3} \cmidrule(lr){4-9} \cmidrule(lr){10-11}",
-        r" & HR$\uparrow$ & LRS$\uparrow$ & $z_{\mathrm{hit}}\uparrow$ (m) & $t_{\mathrm{int}}\downarrow$ (s) & $\theta_{\mathrm{out}}\downarrow$ ($^\circ$) & $v_{\mathrm{out}}\uparrow$ (m/s) & $d_{\mathrm{land}}\downarrow$ (m) & $T_{\mathrm{opp}}\downarrow$ (s) & DSR$\uparrow$ (\%) & 95\% CI \\",
+        r"\textbf{Method}"
+        r" & \textbf{LRS}\,(\%)\,$\uparrow$"
+        r" & {\boldmath $z_{\mathrm{hit}}$}\,(m)\,$\uparrow$"
+        r" & {\boldmath $t_{\mathrm{int}}$}\,(s)\,$\downarrow$"
+        r" & {\boldmath $\theta_{\mathrm{out}}$}\,($^\circ$)\,$\downarrow$"
+        r" & {\boldmath $v_{\mathrm{out}}$}\,(m/s)\,$\uparrow$"
+        r" & {\boldmath $d_{\mathrm{land}}$}\,(m)"
+        r" & {\boldmath $T_{\mathrm{flight}}$}\,(s)\,$\downarrow$"
+        r" & {\boldmath $T_{\mathrm{net}}$}\,(s)\,$\downarrow$ \\",
         r"\midrule",
         *tex_rows,
         r"\bottomrule",
         r"\end{tabular}}",
-        r"\par\vspace{3pt}",
-        rf"\begin{{minipage}}{{\textwidth}}\footnotesize Evaluated on identical held-out Zone-HighClear128 serves at exact 16\,kHz PhysX ($dt{{=}}62.50\,\mu\mathrm{{s}}$, 21.4696\,kg Go2+PiPER, 1.524\,m net at $x{{=}}1.50$\,m, 100.0\% BMS-safe across 1,920 paired episodes). Against Ground Hit (Front-Drop, $N{{=}}384$ A+B+C1), Jump-Smash raises $z_{{\mathrm{{hit}}}}$ by $+{dz:.2f}$\,m, intercepts {abs(dtint)*1000:.0f}\,ms earlier, shifts $\theta_{{\mathrm{{out}}}}$ by ${dth:.1f}^\circ$, cuts $T_{{\mathrm{{opp}}}}$ by ${abs(dtopp):.3f}$\,s (Wilcoxon $p{{=}}${fmt_p_tex(p_topp)}), and raises DSR from $0.00\%$ to ${js_s['overall_abc1_384']['DSR']['pct']:.2f}\%$ (McNemar $p{{=}}${fmt_p_tex(p_dsr)}).\end{{minipage}}",
+        r"\par\vspace{4pt}",
+        rf"\begin{{minipage}}{{\textwidth}}\footnotesize Evaluated on identical held-out Zone-HighClear128 serves across Zones A+B+C1 ($N{{=}}384$ paired episodes per method; exact 16\,kHz PhysX, $dt{{=}}62.50\,\mu\mathrm{{s}}$, 21.4696\,kg Go2+PiPER, 1.524\,m net at $x{{=}}1.50$\,m, 100.0\% BMS-safe). LRS: legal return rate under unified rules; $z_{{\mathrm{{hit}}}}, t_{{\mathrm{{int}}}}, \theta_{{\mathrm{{out}}}}, v_{{\mathrm{{out}}}}$ aggregated over valid hits; $d_{{\mathrm{{land}}}}$ (longitudinal landing distance from net, no better/worse direction imposed), $T_{{\mathrm{{flight}}}}$ (hit-to-first-landing time, primary tactical metric), and $T_{{\mathrm{{net}}}}$ (net-crossing-to-first-landing time) aggregated over legal returns. Against Ground Hit (Front-Drop, $z^*\!\approx\!1.22$\,m), Jump-Smash raises $z_{{\mathrm{{hit}}}}$ by $+{dz:.2f}$\,m, intercepts {abs(dtint)*1000:.0f}\,ms earlier, shifts $\theta_{{\mathrm{{out}}}}$ by ${dth:.1f}^\circ$, increases $v_{{\mathrm{{out}}}}$ by $+{dv:.2f}$\,m/s (Wilcoxon {fmt_p_tex(p_v)}), cuts $T_{{\mathrm{{flight}}}}$ by ${abs(dtflight):.3f}$\,s (Wilcoxon {fmt_p_tex(p_tflight)}), and cuts $T_{{\mathrm{{net}}}}$ by ${abs(dtnet):.3f}$\,s (Wilcoxon {fmt_p_tex(p_tnet)}).\end{{minipage}}",
         r"\end{table*}",
     ]
     (OUT_DIR / "table_exp2_tactical_comparison.tex").write_text("\n".join(tex_lines) + "\n", encoding="utf-8")
@@ -396,9 +343,9 @@ def main() -> None:
 
     with (OUT_DIR / "exp2_tactical_comparison.csv").open("w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["Section", "Method", "HR_pct", "LRS_pct", "z_hit_mean", "z_hit_std", "t_int_mean", "t_int_std",
+        w.writerow(["Section", "Method", "LRS_pct", "z_hit_mean", "z_hit_std", "t_int_mean", "t_int_std",
                     "theta_out_mean", "theta_out_std", "v_out_mean", "v_out_std", "d_land_mean", "d_land_std",
-                    "T_opp_mean", "T_opp_std", "DSR_pct", "DSR_CI95"])
+                    "T_flight_mean", "T_flight_std", "T_net_mean", "T_net_std"])
         w.writerows(csv_rows)
 
     all_summary = {
@@ -408,7 +355,7 @@ def main() -> None:
         "paired_tests": stats_out,
     }
     (OUT_DIR / "exp2_all_summary.json").write_text(json.dumps(all_summary, indent=2) + "\n")
-    print(f"[DONE] Generated Exp. 2 table (TEX + 300-DPI PNG + PDF + CSV + JSON) in {OUT_DIR}")
+    print(f"[DONE] Generated classic booktabs Exp. 2 table (TEX + 300-DPI PNG + PDF + CSV + JSON) in {OUT_DIR}")
 
 
 if __name__ == "__main__":
