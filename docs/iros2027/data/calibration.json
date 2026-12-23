@@ -1,0 +1,180 @@
+{
+  "git": "d207cbd547255db00b9e179779df81ad504ced2f",
+  "scope": "Offline. Three aggregate static snapshots, no hardware or UDP traffic. No live timing measurements.",
+  "source_sha256": {
+    "sim2real_test/live_logs/fzmotion_calib/20261223_163840_pose1_lying_current.json": "f072561e0a0a9e6b085ede6f8182fb96a6e994a871183bda70fe7363d687e317",
+    "sim2real_test/live_logs/fzmotion_calib/20261223_164016_pose2_lying_ready.json": "989066e2e84a9240b1356024468eabfbfa7550819fac840bb01a622a5e26b1b7",
+    "sim2real_test/live_logs/fzmotion_calib/20261223_164147_pose3_standing_ready.json": "65cedcbb9fc442403c9393109b6a080af7a3c9df6c03542b5b0bc2c9171d6103",
+    "sim2real_test/weights/fzmotion_joint_calib_v1.json": "b53eb9fa25765f58056490da8673cd9205dd69d37a66d57a6d171f700d4f19ee",
+    "sim2real_test/fzmotion_wholebody_calibrator.py": "487d100e08b5a19201d9617a8113cb12e0ea25304e1c7f8d0dc8680b7b4fe5da",
+    "sim2real_test/intercept_planner.py": "93ba0f915c3b3e2391edff70f532e016934802abfcad3aacfd7a624fd0b14ad7",
+    "sim2real_test/normal_hit_controller.py": "34f969a25d49a98ad7f9c616d7e87e8b44ccd5978ff661d01b76eab6cf459fa8",
+    "sim2real_test/hardware_contract.py": "bcbd56099e8a9e6e39ea3122104311b6cc668c32e583bf2d8249f2766c77716e"
+  },
+  "refit_parameters_equal": true,
+  "refit_summary": {
+    "mean_j3_err_mm": [
+      16.78,
+      3.45
+    ],
+    "mean_j5_err_mm": [
+      21.45,
+      4.97
+    ],
+    "mean_sweetspot_err_mm": [
+      24.54,
+      2.08
+    ],
+    "mean_face_normal_err_deg": [
+      1.64,
+      0.44
+    ]
+  },
+  "independent_fk_description": "SciPy SO(3) chain using saved joint coefficients, IMU + head/J2 base and top marker minus 132 mm along racket shaft. Legacy paths use firmware nominal offsets for the same encoder readings and base pose, unchanged even in the after block. These FK differences are offline model checks, not measured swing or ball interception errors.",
+  "independent_fk": {
+    "pose1_lying_current": {
+      "before": {
+        "sweetspot_mm": 27.291988188188316,
+        "normal_deg": 2.149147095853691,
+        "J3_mm": 12.964074942550237,
+        "J5_mm": 14.247179724434556,
+        "legacy_intercept_FK_at_nominal_sdk_mm": 106.68190854053022,
+        "normal_hit_FK_at_nominal_sdk_mm": 27.291988188188665
+      },
+      "after": {
+        "sweetspot_mm": 1.4506034327516413,
+        "normal_deg": 0.5025678341097652,
+        "J3_mm": 2.5437732681656917,
+        "J5_mm": 6.641533276661018,
+        "legacy_intercept_FK_at_nominal_sdk_mm": 106.68190854053022,
+        "normal_hit_FK_at_nominal_sdk_mm": 27.291988188188665
+      }
+    },
+    "pose2_lying_ready": {
+      "before": {
+        "sweetspot_mm": 22.64926812924322,
+        "normal_deg": 1.8012807830445534,
+        "J3_mm": 19.412763613660196,
+        "J5_mm": 26.284263459428118,
+        "legacy_intercept_FK_at_nominal_sdk_mm": 100.72879676244112,
+        "normal_hit_FK_at_nominal_sdk_mm": 22.64926812924264
+      },
+      "after": {
+        "sweetspot_mm": 1.6625434770490513,
+        "normal_deg": 0.16083810026319018,
+        "J3_mm": 3.9742429681566755,
+        "J5_mm": 5.426984125503592,
+        "legacy_intercept_FK_at_nominal_sdk_mm": 100.72879676244112,
+        "normal_hit_FK_at_nominal_sdk_mm": 22.64926812924264
+      }
+    },
+    "pose3_standing_ready": {
+      "before": {
+        "sweetspot_mm": 23.670437514118785,
+        "normal_deg": 0.9713498569076323,
+        "J3_mm": 17.955518762661743,
+        "J5_mm": 23.829176617679835,
+        "legacy_intercept_FK_at_nominal_sdk_mm": 102.2097780092422,
+        "normal_hit_FK_at_nominal_sdk_mm": 23.67043751411846
+      },
+      "after": {
+        "sweetspot_mm": 3.1233835773569787,
+        "normal_deg": 0.6697580192689848,
+        "J3_mm": 3.841139087876252,
+        "J5_mm": 2.8272317405059297,
+        "legacy_intercept_FK_at_nominal_sdk_mm": 102.2097780092422,
+        "normal_hit_FK_at_nominal_sdk_mm": 23.67043751411846
+      }
+    }
+  },
+  "held_out_one_pose": {
+    "pose1_lying_current": {
+      "fit_files": [
+        "sim2real_test/live_logs/fzmotion_calib/20261223_164016_pose2_lying_ready.json",
+        "sim2real_test/live_logs/fzmotion_calib/20261223_164147_pose3_standing_ready.json"
+      ],
+      "held_out": "sim2real_test/live_logs/fzmotion_calib/20261223_163840_pose1_lying_current.json",
+      "unsigned_face_normal_error_deg": 1.14,
+      "shaft_angle_error_deg": 1.55,
+      "meets_5mm_1deg": false,
+      "mount_rpy_deg": [
+        0.02,
+        -3.37,
+        4.09
+      ],
+      "model_minus_sdk_deg": [
+        0,
+        2.84,
+        -0.63,
+        -2.43,
+        1.13,
+        0.22
+      ],
+      "tool_m": [
+        0.44565,
+        0.00663,
+        0.0442
+      ],
+      "sweetspot_3d_error_mm": 17.55
+    },
+    "pose2_lying_ready": {
+      "fit_files": [
+        "sim2real_test/live_logs/fzmotion_calib/20261223_163840_pose1_lying_current.json",
+        "sim2real_test/live_logs/fzmotion_calib/20261223_164147_pose3_standing_ready.json"
+      ],
+      "held_out": "sim2real_test/live_logs/fzmotion_calib/20261223_164016_pose2_lying_ready.json",
+      "unsigned_face_normal_error_deg": 0.26,
+      "shaft_angle_error_deg": 1.32,
+      "meets_5mm_1deg": true,
+      "mount_rpy_deg": [
+        0.53,
+        -3.08,
+        1.57
+      ],
+      "model_minus_sdk_deg": [
+        0,
+        2.86,
+        -1.25,
+        -0.32,
+        0.83,
+        0.16
+      ],
+      "tool_m": [
+        0.44685,
+        0.00675,
+        0.03961
+      ],
+      "sweetspot_3d_error_mm": 3.85
+    },
+    "pose3_standing_ready": {
+      "fit_files": [
+        "sim2real_test/live_logs/fzmotion_calib/20261223_163840_pose1_lying_current.json",
+        "sim2real_test/live_logs/fzmotion_calib/20261223_164016_pose2_lying_ready.json"
+      ],
+      "held_out": "sim2real_test/live_logs/fzmotion_calib/20261223_164147_pose3_standing_ready.json",
+      "unsigned_face_normal_error_deg": 1.06,
+      "shaft_angle_error_deg": 0.66,
+      "meets_5mm_1deg": false,
+      "mount_rpy_deg": [
+        0.61,
+        -3.46,
+        2.65
+      ],
+      "model_minus_sdk_deg": [
+        0,
+        3,
+        -0.54,
+        -1.16,
+        0.32,
+        -0.01
+      ],
+      "tool_m": [
+        0.4476,
+        0.009,
+        0.03883
+      ],
+      "sweetspot_3d_error_mm": 5.68
+    }
+  },
+  "held_out_note": "A leave-one-pose-out refit measures sensitivity to removing one static posture. The remaining training snapshots can have nearly identical arm angles. This is not a test of the full-fit parameters on unseen trajectories. The comparison uses 5 mm and 1 degree as a reference and an unsigned normal angle."
+}

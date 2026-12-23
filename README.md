@@ -1,5 +1,7 @@
 # QuadSmash：Codex /goal 实施与训练任务包
 
+**[IROS 2027 跳扣论文工作稿 · 技术贡献、仿真对照与真机记录](docs/iros2027/README.md)**　[距离与方向热图](docs/iros2027/results.svg) · [复算方法](docs/iros2027/REPRODUCE.md)
+
 当前进展（2026-10-27T01:04:23.750617+00:00）：[新origin0残差15训练与独立原128例均已完成](reports/G07_full_racket_v4/origin0_residual15_completed_delivery_20261027/REPORT.md)。最终冻结策略为**0完整、0合格空中拍线、0合格恢复、NF0**；3次实际球拍接触全为拍框。训练中721回合的7次空中触球不能当作冻结成绩。新策略未超过原教师同协议4次空中触球，保留原教师作为当前实测较好来源，正式A/B各200及原50/70/85门槛未通过。
 
 [最新70.16秒实际视频：三次拍框误击与两个未触球对照](https://github.com/lzqw/unitree-smash/releases/download/g07-full-racket-v4-progress-20261024/Current_effect_origin0_residual15_fixed_cold128_20261027.mp4)已上传并独立下载SHA回验，3508帧全解码、实际输入一致和视觉审核通过。[155MB完整训练、权重、程序、原128评估与视频包](https://github.com/lzqw/unitree-smash/releases/download/g07-full-racket-v4-progress-20261024/G07_origin0_residual15_completed_training_cold128_and_current_video_20261027.zip)保留全部721回合和15个诊断检查点，159成员CRC/158payload SHA已新下载核验。此前73秒四次空中触球视频属于原教师，历史视频与成绩保留。
