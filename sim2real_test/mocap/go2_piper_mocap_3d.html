@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Go2 + PiPER 动捕反光球 3D 贴装交互示意图</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #0b1220;
+      --card: #111c30;
+      --card-border: #25344d;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --primary: #10b981;
+      --primary-foreground: #032219;
+    }
+    html, body { background: var(--background); color: var(--foreground); font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .standalone-wrap { max-width: 1120px; margin: 14px auto; padding: 0 16px; }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    canvas { display: block; cursor: grab; touch-action: none; }
+    canvas:active { cursor: grabbing; }
+    .btn-chip {
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+  </style>
+</head>
+<body class="antialiased p-0 m-0">
+  <div class="standalone-wrap py-2 space-y-2.5">
+    <!-- Top compact toolbar -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[var(--card-border)] text-xs">
+      <div class="flex flex-wrap items-center gap-1" id="viewBtns">
+        <span class="text-[var(--muted-foreground)] mr-0.5">视角:</span>
+        <button data-view="iso" class="btn-chip px-2 py-0.5 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">整机 3/4</button>
+        <button data-view="top" class="btn-chip px-2 py-0.5 rounded border border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)]">机身俯视</button>
+        <button data-view="side" class="btn-chip px-2 py-0.5 rounded border border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)]">机身侧斜</button>
+        <button data-view="racket" class="btn-chip px-2 py-0.5 rounded border border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)]">拍头特写</button>
+      </div>
+      <div class="flex flex-wrap items-center gap-1" id="poseBtns">
+        <span class="text-[var(--muted-foreground)] mr-0.5">臂姿:</span>
+        <button data-pose="ready" class="btn-chip px-2 py-0.5 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">待命立拍</button>
+        <button data-pose="smash" class="btn-chip px-2 py-0.5 rounded border border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)]">空中扣杀</button>
+        <button data-pose="fold" class="btn-chip px-2 py-0.5 rounded border border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)]">收臂折叠</button>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <label class="inline-flex items-center gap-1 cursor-pointer text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+          <input id="chkGlare" type="checkbox" checked class="accent-[var(--primary)]" />消光区
+        </label>
+        <label class="inline-flex items-center gap-1 cursor-pointer text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+          <input id="chkDanger" type="checkbox" class="accent-[var(--primary)]" />避碰包络
+        </label>
+        <label class="inline-flex items-center gap-1 cursor-pointer text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+          <input id="chkOpt" type="checkbox" class="accent-[var(--primary)]" />选贴点
+        </label>
+        <button id="btnSnap" class="btn-chip px-2 py-0.5 rounded border border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)] hover:border-[var(--primary)]" title="导出当前 3D 视角为 PNG">导出PNG</button>
+      </div>
+    </div>
+
+    <!-- 3D Interactive Viewport (348px tall so total widget stays <= 445px) -->
+    <div class="relative w-full rounded-lg overflow-hidden border border-[var(--card-border)]" style="height: 620px;">
+      <canvas id="scene3d" class="w-full h-full"></canvas>
+      <!-- Top-left floating legend -->
+      <div class="pointer-events-none absolute top-2 left-2.5 flex flex-col gap-1 text-xs">
+        <div class="flex items-center gap-2 px-2 py-1 rounded bg-[var(--card)]/85 border border-[var(--card-border)] backdrop-blur-sm">
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 border border-white inline-block"></span>Go2_Base (G1–G5, Ø14mm)</span>
+          <span class="text-[var(--muted-foreground)]">|</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 border border-white inline-block"></span>Racket_Head (R1–R4, Ø6mm)</span>
+        </div>
+      </div>
+      <!-- Top-right hint -->
+      <div class="pointer-events-none absolute top-2 right-2.5 px-2 py-0.5 rounded bg-[var(--card)]/80 border border-[var(--card-border)] text-xs text-[var(--muted-foreground)]">
+        左键拖拽旋转 · 滚轮缩放 · 点击球看坐标
+      </div>
+    </div>
+
+    <!-- Compact Marker Inspector Strip -->
+    <div id="inspector" class="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs">
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="insBadge" class="px-2 py-0.5 rounded font-mono font-semibold bg-emerald-500/15 text-emerald-500 border border-emerald-500/40 shrink-0">G3</span>
+        <span id="insTitle" class="font-medium text-[var(--foreground)] truncate">6061 铝转接盒左侧偏前上沿（高 Z 破共面点）</span>
+        <span id="insCoord" class="font-mono tabular-nums text-[var(--muted-foreground)] shrink-0">Go2/base: (+24, +58, +126) mm</span>
+      </div>
+      <div id="insTip" class="text-[var(--muted-foreground)] truncate">比背壳高 ~60mm，彻底打破 5 点共面；周围铝面务必贴哑光黑胶带消光</div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById("scene3d");
+  const ctx = canvas.getContext("2d");
+
+  // ---------------------------------------------------------------------------
+  // 1. Exact Calibrated Robot Constants (from Go2_Piper_measured_calibrated.usda)
+  // ---------------------------------------------------------------------------
+  const ARM_CHAIN = [
+    { name: "MountPlate", p: [-0.02201637, -0.00022126, 0.1071001], q: [1, -2.019e-6, 6.605e-6, -2.174e-6], j: -1 },
+    { name: "base_link",  p: [0.005, 0, 0.02160001],                q: [1, 0, 0, 0], j: -1 },
+    { name: "link1",      p: [0, 0, 0.123],                         q: [1, 0, 0, 0], j: 0 },
+    { name: "link2",      p: [0, 0, 0],                             q: [0.04800847, -0.04801341, -0.7054761, -0.7054739], j: 1 },
+    { name: "link3",      p: [0.28503, 0, 0],                       q: [0.6239962, 0, 0, -0.7814274], j: 2 },
+    { name: "link4",      p: [-0.021984, -0.25075, 0],              q: [0.7071055, 0.7071081, 0, 0], j: 3 },
+    { name: "link5",      p: [0, 0, 0],                             q: [0.7071055, -0.7071081, 0, 0], j: 4 },
+    { name: "link6",      p: [8.8259e-5, -0.091, 0],                q: [0.7071055, 0.7071081, 0, 0], j: 5 },
+    { name: "Racket",     p: [0.45, 0, 0.04],                       q: [0, 0.7071068, 0, 0.7071068], j: -1 },
+  ];
+
+  // Calibrated PiPER 6-DoF poses (rad)
+  const POSES = {
+    ready: [0.05, 1.08, -2.54, -0.08, -1.12, 0.08], // 待命立拍 (拍头高举 ~1.23m)
+    smash: [0.00, 1.54, -2.10,  0.00, -0.78, 0.00], // 空中高点扣杀 (大臂前压挥拍)
+    fold:  [0.00, 0.14, -0.35,  0.00, -0.62, 0.00], // 收臂/断电垂臂 (展示为何后背不可插高杆)
+  };
+
+  // Surface-snapped markers from Go2_Piper_measured_calibrated.usda!
+  const GO2_MARKERS = [
+    {
+      id: "G1", frame: "base", pos: [0.245, 0.022, 0.0855], surf: [0.245, 0.022, 0.0785], r: 0.0095,
+      kind: "base", title: "头部顶壳偏左（前额眉骨）",
+      coord: "Go2/base: (+245, +22, +86) mm",
+      tip: "Ø14mm 硬球贴头顶后额白壳；严禁遮挡前视镜头与下方 LiDAR 扫描窗"
+    },
+    {
+      id: "G2", frame: "base", pos: [0.122, -0.056, 0.0816], surf: [0.122, -0.056, 0.0746], r: 0.0095,
+      kind: "base", title: "右前肩背顶面（扩展坞右前方）",
+      coord: "Go2/base: (+122, -56, +82) mm",
+      tip: "Ø14mm 朝上平贴，顶视相机无遮挡；位于右前大腿摆动面(Y=-142mm)内侧"
+    },
+    {
+      id: "G3", frame: "base", pos: [0.024, 0.0582, 0.1258], surf: [0.024, 0.0522, 0.1221], r: 0.0095,
+      kind: "base", title: "6061 铝转接盒左侧偏前上沿（高 Z 点）",
+      coord: "Go2/base: (+24, +58, +126) mm",
+      tip: "比背壳高 ~60mm，彻底打破 5 点共面；周围 6061 裸铝务必贴哑光黑胶带消光"
+    },
+    {
+      id: "G4", frame: "base", pos: [-0.072, -0.068, 0.0602], surf: [-0.072, -0.068, 0.0532], r: 0.0095,
+      kind: "base", title: "右后肩台顶面（扩展坞右侧平直区）",
+      coord: "Go2/base: (-72, -68, +60) mm",
+      tip: "机身宽 194mm、扩展坞宽 104mm，外侧有 45mm 刚性肩台，完全在后髋活动件前方"
+    },
+    {
+      id: "G5", frame: "base", pos: [-0.110, 0.034, 0.0925], surf: [-0.110, 0.034, 0.0855], r: 0.0095,
+      kind: "base", title: "Orin 扩展坞左后顶角（矮底座）",
+      coord: "Go2/base: (-110, +34, +93) mm",
+      tip: "绝不贴到 X<-128mm 后髋活动件！严禁插高杆(>20mm)防 PiPER 收臂碰撞"
+    },
+  ];
+
+  const RACKET_MARKERS = [
+    {
+      id: "R1", frame: "Racket", pos: [0.000, 0.096, 0.042], surf: [0.000, 0.094, 0.042], r: 0.0068,
+      kind: "racket", title: "拍框 9–10 点钟外缘（左偏上）",
+      coord: "Racket: (0, +96, +42) mm",
+      tip: "Ø4–6mm 超轻半球或 3M 贴片，贴在拍框外侧脊（勿碰拍线），总重 <2g"
+    },
+    {
+      id: "R2", frame: "Racket", pos: [0.000, -0.098, 0.012], surf: [0.000, -0.095, 0.012], r: 0.0068,
+      kind: "racket", title: "拍框 2–3 点钟外缘（右偏中）",
+      coord: "Racket: (0, -98, +12) mm",
+      tip: "与 R1 高度错开 30mm 打破左右对称；切忌贴在 12 点拍头顶端（离心力 >100g）"
+    },
+    {
+      id: "R3", frame: "Racket", pos: [0.000, -0.064, -0.090], surf: [0.000, -0.062, -0.090], r: 0.0068,
+      kind: "racket", title: "拍框 5 点钟外缘（右下拍喉侧）",
+      coord: "Racket: (0, -64, -90) mm",
+      tip: "贴在刚性拍框区（不跨碳杆贴到夹具），高速挥拍碳杆弯曲不影响刚体残差"
+    },
+    {
+      id: "R4", frame: "Racket", pos: [0.015, 0.014, -0.126], surf: [0.000, 0.014, -0.126], r: 0.0072,
+      kind: "racket", title: "三通正拍面侧（+X 凸起 14mm 短桩）",
+      coord: "Racket: (+15, +14, -126) mm",
+      tip: "最关键一点！用超轻 EVA 泡棉往 +n 垫高 14mm，彻底杜绝拍面正反法向 180° 翻转"
+    },
+  ];
+
+  const OPT_MARKERS = [
+    {
+      id: "C1", frame: "Racket", pos: [0.012, 0.028, -0.450], surf: [0.000, 0.024, -0.450], r: 0.0065,
+      kind: "opt", title: "[选贴] R2.1 快拆夹具单点（拆解碳杆甩鞭）",
+      coord: "Racket: (+12, +28, -450) mm",
+      tip: "仅用于离线诊断：对比 C1 与 R1–R4 即可分离「夹具打滑」与「碳杆弹性甩鞭角」"
+    },
+    {
+      id: "F1", frame: "base", pos: [0.168, 0.165, -0.250], surf: [0.168, 0.155, -0.250], r: 0.0062,
+      kind: "opt", title: "[选贴] 前左小腿外侧扁平 3M 反光贴环",
+      coord: "FL_calf 外侧（零凸起贴纸）",
+      tip: "仅诊断跳测足端离地高度用；绝不要在足端/小腿粘凸出硬球，落地一次就磕飞"
+    },
+    {
+      id: "F2", frame: "base", pos: [-0.215, 0.165, -0.250], surf: [-0.215, 0.155, -0.250], r: 0.0062,
+      kind: "opt", title: "[选贴] 后左小腿外侧扁平 3M 反光贴环",
+      coord: "RL_calf 外侧（零凸起贴纸）",
+      tip: "平时闭环不依赖腿部点，直接用 Go2_Base 动捕 + 12 路编码器 FK 重建四足位置"
+    },
+  ];
+
+  // Camera presets (yaw rad, pitch rad, dist m, target [x,y,z] m)
+  const VIEWS = {
+    iso:    { yaw: -0.68, pitch: 0.32, dist: 2.08, tgt: [0.02, 0.00, 0.44] },
+    top:    { yaw: -1.57, pitch: 1.44, dist: 0.88, tgt: [0.05, 0.00, 0.08] },
+    side:   { yaw:  2.22, pitch: 0.28, dist: 0.94, tgt: [0.03, 0.00, 0.07] },
+    racket: { yaw: -0.62, pitch: 0.20, dist: 0.68, tgt: null }, // dynamically follows sweetspot!
+  };
+
+  // ---------------------------------------------------------------------------
+  // 2. Minimal 3D Math & Quaternion FK
+  // ---------------------------------------------------------------------------
+  const vAdd = (a, b) => [a[0]+b[0], a[1]+b[1], a[2]+b[2]];
+  const vSub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+  const vScale = (a, s) => [a[0]*s, a[1]*s, a[2]*s];
+  const vDot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+  const vCross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+  const vNorm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1e-12; return [a[0]/l, a[1]/l, a[2]/l]; };
+
+  function qMul(a, b) {
+    return [
+      a[0]*b[0] - a[1]*b[1] - a[2]*b[2] - a[3]*b[3],
+      a[0]*b[1] + a[1]*b[0] + a[2]*b[3] - a[3]*b[2],
+      a[0]*b[2] - a[1]*b[3] + a[2]*b[0] + a[3]*b[1],
+      a[0]*b[3] + a[1]*b[2] - a[2]*b[1] + a[3]*b[0],
+    ];
+  }
+  function qNorm(q) {
+    const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+    return [q[0]/l, q[1]/l, q[2]/l, q[3]/l];
+  }
+  function qRot(q, v) {
+    const w = q[0], u = [q[1], q[2], q[3]];
+    const t = vScale(vCross(u, v), 2);
+    return vAdd(vAdd(v, vScale(t, w)), vCross(u, t));
+  }
+  function qAxisAngle(axis, ang) {
+    const h = 0.5 * ang, s = Math.sin(h);
+    return [Math.cos(h), axis[0]*s, axis[1]*s, axis[2]*s];
+  }
+  function computeArmFK(q6) {
+    const frames = { base: { p: [0,0,0], q: [1,0,0,0] } };
+    let p = [0, 0, 0], q = [1, 0, 0, 0];
+    for (const seg of ARM_CHAIN) {
+      p = vAdd(p, qRot(q, seg.p));
+      q = qNorm(qMul(q, qNorm(seg.q)));
+      if (seg.j >= 0) {
+        const a = 0.5 * q6[seg.j];
+        q = qNorm(qMul(q, [Math.cos(a), 0, 0, Math.sin(a)]));
+      }
+      frames[seg.name] = { p: p.slice(), q: q.slice() };
+    }
+    return frames;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3. Procedural Calibrated 3D Geometry Builders (Boxes, Cylinders, Ellipsoids)
+  // ---------------------------------------------------------------------------
+  function xformPt(pt, frame) {
+    return vAdd(frame.p, qRot(frame.q, pt));
+  }
+
+  function pushBox(tris, frame, cx, cy, cz, sx, sy, sz, color, alpha = 1.0, stroke = null) {
+    const hx = sx/2, hy = sy/2, hz = sz/2;
+    const c = [
+      [cx-hx, cy-hy, cz-hz], [cx+hx, cy-hy, cz-hz], [cx+hx, cy+hy, cz-hz], [cx-hx, cy+hy, cz-hz],
+      [cx-hx, cy-hy, cz+hz], [cx+hx, cy-hy, cz+hz], [cx+hx, cy+hy, cz+hz], [cx-hx, cy+hy, cz+hz],
+    ].map(p => xformPt(p, frame));
+    const faces = [
+      [0,3,2,1], [4,5,6,7], [0,1,5,4], [2,3,7,6], [1,2,6,5], [3,0,4,7]
+    ];
+    for (const f of faces) {
+      tris.push({ pts: [c[f[0]], c[f[1]], c[f[2]], c[f[3]]], color, alpha, stroke });
+    }
+  }
+
+  function pushPrism(tris, frame, ring0, ring1, color, alpha = 1.0, stroke = null) {
+    const r0 = ring0.map(p => xformPt(p, frame));
+    const r1 = ring1.map(p => xformPt(p, frame));
+    const n = r0.length;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      tris.push({ pts: [r0[i], r0[j], r1[j], r1[i]], color, alpha, stroke });
+    }
+    tris.push({ pts: [...r0].reverse(), color, alpha, stroke });
+    tris.push({ pts: r1, color, alpha, stroke });
+  }
+
+  function pushCylinder(tris, frame, p0, p1, r0, r1, segs, color, alpha = 1.0) {
+    const a = xformPt(p0, frame), b = xformPt(p1, frame);
+    const axis = vSub(b, a);
+    const len = Math.hypot(axis[0], axis[1], axis[2]);
+    if (len < 1e-6) return;
+    const w = vScale(axis, 1/len);
+    const ref = Math.abs(w[2]) < 0.9 ? [0,0,1] : [1,0,0];
+    const u = vNorm(vCross(ref, w));
+    const v = vCross(w, u);
+    const c0 = [], c1 = [];
+    for (let i = 0; i < segs; i++) {
+      const th = (i / segs) * Math.PI * 2;
+      const cs = Math.cos(th), sn = Math.sin(th);
+      const dir = [u[0]*cs + v[0]*sn, u[1]*cs + v[1]*sn, u[2]*cs + v[2]*sn];
+      c0.push(vAdd(a, vScale(dir, r0)));
+      c1.push(vAdd(b, vScale(dir, r1)));
+    }
+    for (let i = 0; i < segs; i++) {
+      const j = (i + 1) % segs;
+      tris.push({ pts: [c0[i], c0[j], c1[j], c1[i]], color, alpha, stroke: null });
+    }
+    tris.push({ pts: [...c0].reverse(), color, alpha, stroke: null });
+    tris.push({ pts: c1, color, alpha, stroke: null });
+  }
+
+  // Build full scene primitives for current arm pose
+  function buildScene(q6, opts) {
+    const frames = computeArmFK(q6);
+    const baseF = frames.base;
+    const polys = [];
+    const lines = [];
+
+    // 1. Go2 Torso (contoured octagonal cross-section matching Go2_Piper_measured_calibrated.usda!)
+    const ringRear = [
+      [-0.126, -0.068,  0.056], [-0.126,  0.068,  0.056],
+      [-0.126,  0.095,  0.025], [-0.126,  0.095, -0.032],
+      [-0.126,  0.062, -0.058], [-0.126, -0.062, -0.058],
+      [-0.126, -0.095, -0.032], [-0.126, -0.095,  0.025],
+    ];
+    const ringMid = [
+      [ 0.135, -0.068,  0.074], [ 0.135,  0.068,  0.074],
+      [ 0.135,  0.095,  0.032], [ 0.135,  0.095, -0.038],
+      [ 0.135,  0.062, -0.064], [ 0.135, -0.062, -0.064],
+      [ 0.135, -0.095, -0.038], [ 0.135, -0.095,  0.032],
+    ];
+    const ringNeck = [
+      [ 0.258, -0.044,  0.082], [ 0.258,  0.044,  0.082],
+      [ 0.258,  0.062,  0.036], [ 0.258,  0.062, -0.040],
+      [ 0.258,  0.042, -0.068], [ 0.258, -0.042, -0.068],
+      [ 0.258, -0.062, -0.040], [ 0.258, -0.062,  0.036],
+    ];
+    const ringNose = [
+      [ 0.326, -0.030,  0.055], [ 0.326,  0.030,  0.055],
+      [ 0.326,  0.040,  0.018], [ 0.326,  0.040, -0.032],
+      [ 0.326,  0.026, -0.054], [ 0.326, -0.026, -0.054],
+      [ 0.326, -0.040, -0.032], [ 0.326, -0.040,  0.018],
+    ];
+    pushPrism(polys, baseF, ringRear, ringMid,  "#dde4ee");
+    pushPrism(polys, baseF, ringMid,  ringNeck, "#e4ebf4");
+    pushPrism(polys, baseF, ringNeck, ringNose, "#eaf0f7");
+
+    // Front camera visor & 4D LiDAR L1 chin dome (keep-out reference!)
+    pushBox(polys, baseF, 0.322, 0, 0.014, 0.018, 0.058, 0.034, "#1e293b");
+    pushCylinder(polys, baseF, [0.285, 0, -0.052], [0.285, 0, -0.094], 0.036, 0.032, 10, "#111827");
+
+    // 2. Orin NX ExpansionDock (X=[-118, +69], Y=[-52, +52], Z=[+57, +85.5] mm)
+    pushBox(polys, baseF, -0.0245, -0.0002, 0.0712, 0.187, 0.104, 0.0285, "#334155");
+    pushBox(polys, baseF, -0.031,   0.029,  0.082,  0.172, 0.012, 0.008,  "#475569");
+    pushBox(polys, baseF, -0.031,  -0.029,  0.082,  0.172, 0.012, 0.008,  "#475569");
+
+    // 3. 6061-T6 CNC Aluminum MountPlate (highlight amber when glare warning ON!)
+    const mpCol = opts.showGlare ? "#f59e0b" : "#94a3b8";
+    const mpStroke = opts.showGlare ? "#78350f" : null;
+    pushBox(polys, baseF, -0.022, -0.0002, 0.1071, 0.144, 0.105, 0.045, mpCol, 1.0, mpStroke);
+
+    // 4. Four Go2 Legs in STAND_READY (hip=0, thigh=+0.80 rad, calf=-1.60 rad)
+    const legs = [
+      { sx:  1, sy:  1 }, { sx:  1, sy: -1 },
+      { sx: -1, sy:  1 }, { sx: -1, sy: -1 },
+    ];
+    const qTh = 0.80, qCa = -1.60;
+    const c1 = Math.cos(qTh), s1 = Math.sin(qTh);
+    const c2 = Math.cos(qTh + qCa), s2 = Math.sin(qTh + qCa);
+    for (const lg of legs) {
+      const hip = [lg.sx * 0.1934, lg.sy * 0.0465, 0];
+      // Rear/front hip motor pod (highlight rear moving hip slightly darker grey so user sees X<-128mm is hip!)
+      const podCol = lg.sx < 0 ? "#94a3b8" : "#cbd5e1";
+      pushCylinder(polys, baseF, [hip[0]-0.050, hip[1], hip[2]], [hip[0]+0.050, hip[1], hip[2]], 0.042, 0.042, 10, podCol);
+      const th0 = [hip[0], hip[1] + lg.sy * 0.0955, hip[2]];
+      pushCylinder(polys, baseF, hip, th0, 0.032, 0.034, 8, "#cbd5e1");
+      // Thigh down along rotated -Z: x' = -L*sin(q), z' = -L*cos(q)
+      const kn = [th0[0] - 0.213 * s1, th0[1], th0[2] - 0.213 * c1];
+      pushCylinder(polys, baseF, th0, kn, 0.028, 0.020, 8, "#dce3ec");
+      // Calf down along rotated -Z
+      const ft = [kn[0] - 0.213 * s2, kn[1], kn[2] - 0.213 * c2];
+      pushCylinder(polys, baseF, kn, ft, 0.017, 0.012, 8, "#cbd5e1");
+      // Rubber foot pad
+      pushCylinder(polys, baseF, ft, [ft[0], ft[1], ft[2]-0.020], 0.019, 0.018, 8, "#1e293b");
+    }
+
+    // 5. AgileX PiPER 6-DoF Arm (Exact USD Link Geometry along FK Frames!)
+    pushCylinder(polys, frames.base_link, [0,0,0], [0,0,0.088], 0.042, 0.038, 12, "#475569");
+    pushCylinder(polys, frames.link1, [0,0,-0.035], [0,0,0.038], 0.036, 0.035, 10, "#64748b");
+    pushCylinder(polys, frames.link2, [0,0,-0.038], [0,0,0.038], 0.034, 0.034, 10, "#475569");
+    pushCylinder(polys, frames.link2, [0,0,0], [0.28503,0,0], 0.025, 0.022, 10, "#f1f5f9");
+    pushCylinder(polys, frames.link3, [0,0,-0.030], [0,0,0.030], 0.028, 0.028, 10, "#475569");
+    pushCylinder(polys, frames.link3, [0,0,0], [-0.022,-0.25075,0], 0.020, 0.018, 10, "#f1f5f9");
+    pushCylinder(polys, frames.link4, [0,0,-0.024], [0,0,0.024], 0.024, 0.024, 10, "#475569");
+    pushCylinder(polys, frames.link5, [0,0,0], [0,-0.091,0], 0.019, 0.017, 10, "#e2e8f0");
+    pushCylinder(polys, frames.link6, [0,0,-0.012], [0,0,0.012], 0.028, 0.028, 10, "#334155");
+
+    // 6. R2.1 Quick-Release Clamp + AXFORCE80 Badminton Racket (in frames.Racket!)
+    const rkF = frames.Racket;
+    // Clamp box (Z=[-0.479, -0.424] m in Racket frame)
+    pushBox(polys, rkF, -0.004, 0, -0.451, 0.054, 0.056, 0.056, opts.showGlare ? "#f97316" : "#475569");
+    // Grip handle (Z=[-0.552, -0.348])
+    pushCylinder(polys, rkF, [0,0,-0.552], [0,0,-0.348], 0.013, 0.012, 8, "#1e293b");
+    // Carbon shaft (Z=[-0.350, -0.124])
+    pushCylinder(polys, rkF, [0,0,-0.350], [0,0,-0.124], 0.0045, 0.004, 6, "#38bdf8");
+
+    // Oval Carbon Frame (Y=0.096 cos, Z=0.122 sin) & Stringbed lines
+    const N_OVAL = 28;
+    const ovalPts = [];
+    for (let i = 0; i < N_OVAL; i++) {
+      const th = (i / N_OVAL) * Math.PI * 2;
+      ovalPts.push(xformPt([0, 0.096 * Math.cos(th), 0.122 * Math.sin(th)], rkF));
+    }
+    for (let i = 0; i < N_OVAL; i++) {
+      lines.push({ a: ovalPts[i], b: ovalPts[(i+1)%N_OVAL], color: "#f8fafc", width: 3.4 });
+    }
+    // Stringbed grid
+    for (let k = -3; k <= 3; k++) {
+      const yv = k * 0.024;
+      const zm = 0.118 * Math.sqrt(Math.max(0, 1 - (yv/0.096)**2));
+      lines.push({ a: xformPt([0, yv, -zm], rkF), b: xformPt([0, yv, zm], rkF), color: "rgba(148,163,184,0.45)", width: 0.9 });
+    }
+    for (let k = -4; k <= 4; k++) {
+      const zv = k * 0.024;
+      const ym = 0.092 * Math.sqrt(Math.max(0, 1 - (zv/0.122)**2));
+      lines.push({ a: xformPt([0, -ym, zv], rkF), b: xformPt([0, ym, zv], rkF), color: "rgba(148,163,184,0.45)", width: 0.9 });
+    }
+    // Sweetspot normal arrow (+X of Racket frame)
+    lines.push({ a: xformPt([0,0,0], rkF), b: xformPt([0.115,0,0], rkF), color: "#fbbf24", width: 2.5, arrow: true });
+
+    // 7. Optional Danger / Exclusion Zones (PiPER back-sweep + Overhead tether + LiDAR FOV)
+    if (opts.showDanger) {
+      // PiPER folded-back sweep cylinder above rear torso (Z=+185..+310mm)
+      pushBox(polys, baseF, -0.14, 0, 0.235, 0.24, 0.11, 0.09, "#ef4444", 0.20, "rgba(239,68,68,0.65)");
+      // Rear moving hip warning caps (X<-128mm)
+      pushBox(polys, baseF, -0.193,  0.048, 0.005, 0.105, 0.075, 0.095, "#ef4444", 0.18, "rgba(239,68,68,0.55)");
+      pushBox(polys, baseF, -0.193, -0.048, 0.005, 0.105, 0.075, 0.095, "#ef4444", 0.18, "rgba(239,68,68,0.55)");
+      // LiDAR front-bottom keep-out rays
+      const lid = xformPt([0.285, 0, -0.072], baseF);
+      for (const ang of [-0.7, -0.35, 0, 0.35, 0.7]) {
+        lines.push({ a: lid, b: xformPt([0.285 + 0.16*Math.cos(ang), 0.16*Math.sin(ang), -0.095], baseF), color: "rgba(56,189,248,0.55)", width: 1.2, dash: [3,3] });
+      }
+      // Overhead safety tether line above rear center
+      lines.push({ a: xformPt([-0.08, 0, 0.13], baseF), b: xformPt([-0.08, 0, 0.78], baseF), color: "rgba(250,204,21,0.7)", width: 1.8, dash: [5,4] });
+    }
+
+    // 8. Markers (transformed to world!)
+    const activeMarkers = [...GO2_MARKERS, ...RACKET_MARKERS, ...(opts.showOpt ? OPT_MARKERS : [])];
+    const markersW = activeMarkers.map(m => {
+      const f = frames[m.frame] || baseF;
+      return { ...m, pw: xformPt(m.pos, f), sw: xformPt(m.surf, f) };
+    });
+
+    // Rigid-body dashed outline for Go2_Base & Racket_Head
+    const gMap = Object.fromEntries(markersW.filter(m => m.kind === "base").map(m => [m.id, m.pw]));
+    const gLoop = ["G1","G2","G4","G5","G3","G1"];
+    for (let i = 0; i < gLoop.length - 1; i++) {
+      lines.push({ a: gMap[gLoop[i]], b: gMap[gLoop[i+1]], color: "rgba(16,185,129,0.72)", width: 1.4, dash: [4,4] });
+    }
+    const rMap = Object.fromEntries(markersW.filter(m => m.kind === "racket").map(m => [m.id, m.pw]));
+    const rLoop = ["R1","R2","R3","R4","R1"];
+    for (let i = 0; i < rLoop.length - 1; i++) {
+      lines.push({ a: rMap[rLoop[i]], b: rMap[rLoop[i+1]], color: "rgba(244,63,94,0.78)", width: 1.4, dash: [4,4] });
+    }
+    // R4 +X standoff stem
+    const r4 = markersW.find(m => m.id === "R4");
+    if (r4) lines.push({ a: r4.sw, b: r4.pw, color: "#fb7185", width: 3.0 });
+
+    // Subtle ground grid at Z = -0.337 m
+    const gz = -0.337;
+    for (let g = -0.4; g <= 0.401; g += 0.1) {
+      lines.push({ a: [g, -0.4, gz], b: [g, 0.4, gz], color: "GRID", width: 0.75 });
+      lines.push({ a: [-0.4, g, gz], b: [0.4, g, gz], color: "GRID", width: 0.75 });
+    }
+
+    return { polys, lines, markersW, sweetspot: frames.Racket.p };
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4. Interactive Camera, State & Animation Loop
+  // ---------------------------------------------------------------------------
+  let cam = { yaw: VIEWS.iso.yaw, pitch: VIEWS.iso.pitch, dist: VIEWS.iso.dist, tgt: [...VIEWS.iso.tgt] };
+  let camGoal = { yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist, tgt: [...cam.tgt] };
+  let qCur = [...POSES.ready];
+  let qGoal = [...POSES.ready];
+  let activeView = "iso";
+  let activePose = "ready";
+  let selectedId = "G3";
+  let hoveredId = null;
+  let lastScreenMarkers = [];
+
+  const opts = { showGlare: true, showDanger: false, showOpt: false };
+
+  function getThemeColors() {
+    const isLight = document.documentElement.classList.contains("light");
+    const cs = getComputedStyle(document.documentElement);
+    const bg = isLight ? "#f4f7fb" : "#0b1220";
+    const grid = isLight ? "rgba(100,116,139,0.22)" : "rgba(148,163,184,0.14)";
+    const text = cs.getPropertyValue("--foreground").trim() || (isLight ? "#0f172a" : "#f8fafc");
+    const muted = cs.getPropertyValue("--muted-foreground").trim() || (isLight ? "#475569" : "#94a3b8");
+    return { isLight, bg, grid, text, muted };
+  }
+
+  function shadeHex(hex, factor) {
+    const n = parseInt(hex.slice(1), 16);
+    const r = Math.min(255, Math.max(0, Math.round(((n >> 16) & 255) * factor)));
+    const g = Math.min(255, Math.max(0, Math.round(((n >> 8) & 255) * factor)));
+    const b = Math.min(255, Math.max(0, Math.round((n & 255) * factor)));
+    return `rgb(${r},${g},${b})`;
+  }
+
+  function makeCameraBasis() {
+    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+    const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const eye = [
+      cam.tgt[0] + cam.dist * cp * cy,
+      cam.tgt[1] + cam.dist * cp * sy,
+      cam.tgt[2] + cam.dist * sp,
+    ];
+    const fwd = vNorm(vSub(cam.tgt, eye));
+    const right = vNorm(vCross(fwd, [0, 0, 1]));
+    const up = vCross(right, fwd);
+    return { eye, fwd, right, up };
+  }
+
+  function render() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = Math.max(300, Math.round(rect.width));
+    const H = Math.max(240, Math.round(rect.height));
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const theme = getThemeColors();
+    // Subtle studio gradient background
+    const grad = ctx.createRadialGradient(W*0.5, H*0.42, 20, W*0.5, H*0.5, Math.max(W, H)*0.75);
+    grad.addColorStop(0, theme.isLight ? "#ffffff" : "#152238");
+    grad.addColorStop(1, theme.bg);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    const scene = buildScene(qCur, opts);
+    if (activeView === "racket") {
+      camGoal.tgt = [scene.sweetspot[0], scene.sweetspot[1], scene.sweetspot[2] - 0.04];
+    }
+
+    const { eye, fwd, right, up } = makeCameraBasis();
+    const focal = Math.min(W, H) * 1.18;
+    const cx = W * 0.5, cy = H * 0.52;
+
+    const project = (pt) => {
+      const rel = vSub(pt, eye);
+      const z = vDot(rel, fwd);
+      if (z < 0.05) return null;
+      const x = vDot(rel, right);
+      const y = vDot(rel, up);
+      const s = focal / z;
+      return { x: cx + x * s, y: cy - y * s, z, s };
+    };
+
+    // Light direction (studio top-front-right + fill)
+    const lightDir = vNorm([0.55, -0.45, 0.85]);
+
+    // Build unified depth-sorted draw list (polygons + lines + spheres)
+    const drawList = [];
+
+    for (const poly of scene.polys) {
+      const pts = poly.pts;
+      const e1 = vSub(pts[1], pts[0]);
+      const e2 = vSub(pts[2], pts[0]);
+      const nrm = vNorm(vCross(e1, e2));
+      const ctr = pts.reduce((acc, p) => vAdd(acc, p), [0,0,0]).map(v => v / pts.length);
+      // Backface culling for opaque solids
+      if (poly.alpha >= 0.99 && vDot(nrm, vSub(eye, ctr)) < -0.02) continue;
+      const proj = pts.map(project);
+      if (proj.some(p => !p)) continue;
+      const depth = proj.reduce((s, p) => s + p.z, 0) / proj.length;
+      const diff = Math.max(0, Math.abs(vDot(nrm, lightDir)));
+      const shade = 0.48 + 0.56 * diff;
+      drawList.push({ type: "poly", depth, proj, color: shadeHex(poly.color, shade), alpha: poly.alpha, stroke: poly.stroke });
+    }
+
+    for (const ln of scene.lines) {
+      const pa = project(ln.a), pb = project(ln.b);
+      if (!pa || !pb) continue;
+      drawList.push({
+        type: "line",
+        depth: (pa.z + pb.z) * 0.5 + (ln.color === "GRID" ? 5.0 : -0.008),
+        pa, pb,
+        color: ln.color === "GRID" ? theme.grid : ln.color,
+        width: ln.width, dash: ln.dash, arrow: ln.arrow
+      });
+    }
+
+    const screenMarkers = [];
+    for (const m of scene.markersW) {
+      const pm = project(m.pw);
+      if (!pm) continue;
+      const radPx = Math.max(5.5, Math.min(16, m.r * pm.s));
+      screenMarkers.push({ m, x: pm.x, y: pm.y, z: pm.z, radPx });
+      drawList.push({ type: "marker", depth: pm.z - 0.025, m, x: pm.x, y: pm.y, radPx });
+    }
+    lastScreenMarkers = screenMarkers;
+
+    // Painter's sort back-to-front
+    drawList.sort((a, b) => b.depth - a.depth);
+
+    for (const item of drawList) {
+      if (item.type === "poly") {
+        ctx.save();
+        ctx.globalAlpha = item.alpha;
+        ctx.beginPath();
+        ctx.moveTo(item.proj[0].x, item.proj[0].y);
+        for (let i = 1; i < item.proj.length; i++) ctx.lineTo(item.proj[i].x, item.proj[i].y);
+        ctx.closePath();
+        ctx.fillStyle = item.color;
+        ctx.fill();
+        if (item.stroke) {
+          ctx.strokeStyle = item.stroke;
+          ctx.lineWidth = 0.9;
+          ctx.stroke();
+        } else if (item.alpha >= 0.99) {
+          ctx.strokeStyle = item.color;
+          ctx.lineWidth = 0.45;
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (item.type === "line") {
+        ctx.save();
+        ctx.beginPath();
+        if (item.dash) ctx.setLineDash(item.dash);
+        ctx.moveTo(item.pa.x, item.pa.y);
+        ctx.lineTo(item.pb.x, item.pb.y);
+        ctx.strokeStyle = item.color;
+        ctx.lineWidth = item.width;
+        ctx.lineCap = "round";
+        ctx.stroke();
+        if (item.arrow) {
+          const ang = Math.atan2(item.pb.y - item.pa.y, item.pb.x - item.pa.x);
+          ctx.setLineDash([]);
+          ctx.fillStyle = item.color;
+          ctx.beginPath();
+          ctx.moveTo(item.pb.x, item.pb.y);
+          ctx.lineTo(item.pb.x - 9*Math.cos(ang-0.42), item.pb.y - 9*Math.sin(ang-0.42));
+          ctx.lineTo(item.pb.x - 9*Math.cos(ang+0.42), item.pb.y - 9*Math.sin(ang+0.42));
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      } else if (item.type === "marker") {
+        const { m, x, y, radPx } = item;
+        const isSel = m.id === selectedId;
+        const isHov = m.id === hoveredId;
+        const baseCol = m.kind === "base" ? "#10b981" : (m.kind === "racket" ? "#f43f5e" : "#38bdf8");
+        const hiCol   = m.kind === "base" ? "#a7f3d0" : (m.kind === "racket" ? "#fecdd3" : "#bae6fd");
+        const darkCol = m.kind === "base" ? "#047857" : (m.kind === "racket" ? "#9f1239" : "#0369a1");
+
+        ctx.save();
+        // Selection / IR glow ring
+        if (isSel || isHov) {
+          ctx.beginPath();
+          ctx.arc(x, y, radPx + (isSel ? 6 : 4), 0, Math.PI * 2);
+          ctx.strokeStyle = baseCol;
+          ctx.lineWidth = isSel ? 2.2 : 1.4;
+          ctx.globalAlpha = 0.85;
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        // Shaded 3D reflective sphere
+        const sg = ctx.createRadialGradient(x - radPx*0.32, y - radPx*0.32, radPx*0.12, x, y, radPx);
+        sg.addColorStop(0, "#ffffff");
+        sg.addColorStop(0.32, hiCol);
+        sg.addColorStop(0.75, baseCol);
+        sg.addColorStop(1, darkCol);
+        ctx.beginPath();
+        ctx.arc(x, y, radPx, 0, Math.PI * 2);
+        ctx.fillStyle = sg;
+        ctx.fill();
+        ctx.lineWidth = isSel ? 2.0 : 1.2;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // Draw crisp always-readable 2D marker tags on top (sorted front-to-back with gentle collision nudge)
+    const tagBoxes = [];
+    const sortedTags = [...screenMarkers].sort((a, b) => a.z - b.z);
+    ctx.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+    for (const sm of sortedTags) {
+      const label = sm.m.id;
+      const isSel = sm.m.id === selectedId;
+      const tw = ctx.measureText(label).width + 10;
+      const th = 17;
+      let tx = sm.x + sm.radPx + 5;
+      let ty = sm.y - th * 0.5;
+      if (tx + tw > W - 8) tx = sm.x - sm.radPx - tw - 5;
+      // Nudge vertically if overlapping an existing tag
+      for (const b of tagBoxes) {
+        if (Math.abs(tx - b.x) < (tw + b.w) * 0.52 && Math.abs(ty - b.y) < th + 2) {
+          ty = b.y + (ty >= b.y ? th + 3 : -(th + 3));
+        }
+      }
+      ty = Math.max(30, Math.min(H - th - 6, ty));
+      tagBoxes.push({ x: tx, y: ty, w: tw, h: th });
+
+      const bgCol = sm.m.kind === "base"
+        ? (isSel ? "#059669" : (theme.isLight ? "rgba(236,253,245,0.92)" : "rgba(6,78,59,0.90)"))
+        : sm.m.kind === "racket"
+          ? (isSel ? "#e11d48" : (theme.isLight ? "rgba(255,241,242,0.92)" : "rgba(136,19,55,0.90)"))
+          : (isSel ? "#0284c7" : (theme.isLight ? "rgba(240,249,255,0.92)" : "rgba(12,74,110,0.90)"));
+      const bdCol = sm.m.kind === "base" ? "#10b981" : (sm.m.kind === "racket" ? "#f43f5e" : "#38bdf8");
+      const fgCol = isSel ? "#ffffff" : (theme.isLight ? "#0f172a" : "#f8fafc");
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(tx, ty, tw, th, 4);
+      ctx.fillStyle = bgCol;
+      ctx.fill();
+      ctx.strokeStyle = bdCol;
+      ctx.lineWidth = isSel ? 1.6 : 1.0;
+      ctx.stroke();
+      ctx.fillStyle = fgCol;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, tx + tw/2, ty + th/2 + 0.5);
+      ctx.restore();
+    }
+
+    // Bottom-left 3D Axis Triad (X前 red, Y左 green, Z上 blue)
+    const gx = 36, gy = H - 34, gl = 22;
+    const axes = [
+      { v: [1,0,0], c: "#ef4444", t: "X前" },
+      { v: [0,1,0], c: "#22c55e", t: "Y左" },
+      { v: [0,0,1], c: "#3b82f6", t: "Z上" },
+    ];
+    ctx.font = "600 10px sans-serif";
+    for (const ax of axes) {
+      const dx = vDot(ax.v, right) * gl;
+      const dy = -vDot(ax.v, up) * gl;
+      ctx.beginPath();
+      ctx.moveTo(gx, gy);
+      ctx.lineTo(gx + dx, gy + dy);
+      ctx.strokeStyle = ax.c;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = ax.c;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(ax.t, gx + dx * 1.48, gy + dy * 1.48);
+    }
+
+    // Bottom-right sweetspot readout badge
+    const sw = scene.sweetspot;
+    ctx.font = "500 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillStyle = theme.muted;
+    ctx.textAlign = "right";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(`甜区(相对base): X=${(sw[0]*1000).toFixed(0)}  Z=${(sw[2]*1000).toFixed(0)} mm`, W - 10, H - 8);
+  }
+
+  function updateInspector(id) {
+    const all = [...GO2_MARKERS, ...RACKET_MARKERS, ...OPT_MARKERS];
+    const m = all.find(x => x.id === id) || GO2_MARKERS[2];
+    const badge = document.getElementById("insBadge");
+    badge.textContent = m.id;
+    if (m.kind === "base") {
+      badge.className = "px-2 py-0.5 rounded font-mono font-semibold bg-emerald-500/15 text-emerald-500 border border-emerald-500/40 shrink-0";
+    } else if (m.kind === "racket") {
+      badge.className = "px-2 py-0.5 rounded font-mono font-semibold bg-rose-500/15 text-rose-500 border border-rose-500/40 shrink-0";
+    } else {
+      badge.className = "px-2 py-0.5 rounded font-mono font-semibold bg-sky-500/15 text-sky-500 border border-sky-500/40 shrink-0";
+    }
+    document.getElementById("insTitle").textContent = m.title;
+    document.getElementById("insCoord").textContent = m.coord;
+    document.getElementById("insTip").textContent = m.tip;
+  }
+
+  // Smooth animation loop (only runs while interpolating or dragging, sleeps cleanly at rest!)
+  let animId = null;
+  function stepAnim() {
+    let moving = false;
+    const k = 0.18;
+    const lerp = (a, b) => a + (b - a) * k;
+    // Shortest angular diff for yaw
+    let dy = camGoal.yaw - cam.yaw;
+    while (dy > Math.PI) dy -= 2 * Math.PI;
+    while (dy < -Math.PI) dy += 2 * Math.PI;
+    if (Math.abs(dy) > 1e-3) { cam.yaw += dy * k; moving = true; } else cam.yaw = camGoal.yaw;
+    if (Math.abs(camGoal.pitch - cam.pitch) > 1e-3) { cam.pitch = lerp(cam.pitch, camGoal.pitch); moving = true; } else cam.pitch = camGoal.pitch;
+    if (Math.abs(camGoal.dist - cam.dist) > 1e-3) { cam.dist = lerp(cam.dist, camGoal.dist); moving = true; } else cam.dist = camGoal.dist;
+    for (let i = 0; i < 3; i++) {
+      if (Math.abs(camGoal.tgt[i] - cam.tgt[i]) > 1e-3) { cam.tgt[i] = lerp(cam.tgt[i], camGoal.tgt[i]); moving = true; }
+      else cam.tgt[i] = camGoal.tgt[i];
+    }
+    for (let i = 0; i < 6; i++) {
+      if (Math.abs(qGoal[i] - qCur[i]) > 1e-3) { qCur[i] = lerp(qCur[i], qGoal[i]); moving = true; }
+      else qCur[i] = qGoal[i];
+    }
+    render();
+    if (moving) {
+      animId = requestAnimationFrame(stepAnim);
+    } else {
+      animId = null;
+    }
+  }
+  function kick() { if (!animId) animId = requestAnimationFrame(stepAnim); }
+
+  // ---------------------------------------------------------------------------
+  // 5. Pointer Controls & UI Bindings
+  // ---------------------------------------------------------------------------
+  let dragging = false, moved = false, lastX = 0, lastY = 0;
+
+  canvas.addEventListener("pointerdown", (e) => {
+    dragging = true; moved = false;
+    lastX = e.clientX; lastY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    if (dragging) {
+      const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      if (Math.hypot(dx, dy) > 2) moved = true;
+      lastX = e.clientX; lastY = e.clientY;
+      cam.yaw -= dx * 0.0085;
+      cam.pitch = Math.max(-0.45, Math.min(1.50, cam.pitch + dy * 0.0075));
+      camGoal.yaw = cam.yaw; camGoal.pitch = cam.pitch;
+      render();
+      return;
+    }
+    // Hit-test hover
+    let best = null, bestD = 18;
+    for (const sm of lastScreenMarkers) {
+      const d = Math.hypot(mx - sm.x, my - sm.y);
+      if (d < bestD) { bestD = d; best = sm.m.id; }
+    }
+    if (best !== hoveredId) {
+      hoveredId = best;
+      canvas.style.cursor = best ? "pointer" : "grab";
+      render();
+    }
+  });
+
+  canvas.addEventListener("pointerup", (e) => {
+    if (!moved) {
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+      let best = null, bestD = 20;
+      for (const sm of lastScreenMarkers) {
+        const d = Math.hypot(mx - sm.x, my - sm.y);
+        if (d < bestD) { bestD = d; best = sm.m.id; }
+      }
+      if (best) {
+        selectedId = best;
+        updateInspector(best);
+        render();
+      }
+    }
+    dragging = false;
+  });
+
+  canvas.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const factor = e.deltaY > 0 ? 1.09 : 0.92;
+    cam.dist = Math.max(0.45, Math.min(3.8, cam.dist * factor));
+    camGoal.dist = cam.dist;
+    render();
+  }, { passive: false });
+
+  function styleBtnGroup(containerId, attr, activeVal) {
+    document.querySelectorAll(`#${containerId} button`).forEach(btn => {
+      const on = btn.dataset[attr] === activeVal;
+      btn.className = on
+        ? "btn-chip px-2 py-0.5 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium"
+        : "btn-chip px-2 py-0.5 rounded border border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)]";
+    });
+  }
+
+  document.querySelectorAll("#viewBtns button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      activeView = btn.dataset.view;
+      styleBtnGroup("viewBtns", "view", activeView);
+      const v = VIEWS[activeView];
+      camGoal.yaw = v.yaw; camGoal.pitch = v.pitch; camGoal.dist = v.dist;
+      if (v.tgt) {
+        camGoal.tgt = [...v.tgt];
+      } else {
+        const sw = computeArmFK(qGoal).Racket.p;
+        camGoal.tgt = [sw[0], sw[1], sw[2] - 0.04];
+      }
+      if (activeView === "racket" && !selectedId.startsWith("R")) {
+        selectedId = "R4"; updateInspector("R4");
+      } else if ((activeView === "top" || activeView === "side") && !selectedId.startsWith("G")) {
+        selectedId = "G3"; updateInspector("G3");
+      }
+      kick();
+    });
+  });
+
+  document.querySelectorAll("#poseBtns button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      activePose = btn.dataset.pose;
+      styleBtnGroup("poseBtns", "pose", activePose);
+      qGoal = [...POSES[activePose]];
+      kick();
+    });
+  });
+
+  document.getElementById("chkGlare").addEventListener("change", (e) => { opts.showGlare = e.target.checked; render(); });
+  document.getElementById("chkDanger").addEventListener("change", (e) => { opts.showDanger = e.target.checked; render(); });
+  document.getElementById("chkOpt").addEventListener("change", (e) => { opts.showOpt = e.target.checked; render(); });
+
+  document.getElementById("btnSnap").addEventListener("click", () => {
+    const a = document.createElement("a");
+    a.download = `go2_piper_mocap_3d_${activeView}_${activePose}.png`;
+    a.href = canvas.toDataURL("image/png");
+    a.click();
+  });
+
+  window.addEventListener("resize", render);
+  window.addEventListener("themechange", render);
+
+  updateInspector(selectedId);
+  render();
+})();
+</script>
+</body>
+</html>
