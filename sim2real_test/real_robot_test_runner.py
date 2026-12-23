@@ -98,11 +98,73 @@ from sim2real_test.obs_packer import (
     VelocityFilterConfig,
     racket_fk_and_jacobian_body,
 )
+from sim2real_test.calibrated_kinematics import JointCalibrationProfile
 from sim2real_test.dual_track_controller import (
     LowDimRealCalibConfig,
     RouteB1CalibratedController,
     Step28OnlineDeployController,
 )
+from sim2real_test.mocap.mocap_datalink import MocapUdpReceiver
+
+
+def _apply_joint_calib_to_packet(
+    pkt: Any,
+    q_cmd_18: np.ndarray,
+    joint_calib: JointCalibrationProfile | None,
+) -> Any:
+    """Re-encode `pkt.piper_q_sdk_rad` / `piper_q_sdk_mdeg` using calibrated 6-axis zero offsets."""
+    if joint_calib is None or pkt is None:
+        return pkt
+    q_arm_sdk = quad_arm_to_piper_sdk(
+        np.asarray(q_cmd_18, dtype=np.float64).reshape(18)[12:],
+        zero_offset_rad=joint_calib.piper_zero_offset_rad,
+    )
+    pkt.piper_q_sdk_rad = q_arm_sdk.tolist()
+    pkt.piper_q_sdk_mdeg = [int(round(math.degrees(val) * 1000.0)) for val in q_arm_sdk]
+    return pkt
+
+
+def _extract_udp_capture_latency_s(msg: dict[str, Any]) -> float:
+    """Extract explicit per-frame sensor capture latency (s) from a UDP ball/mocap packet."""
+    if "capture_latency_s" in msg and msg["capture_latency_s"] is not None:
+        return max(0.0, float(msg["capture_latency_s"]))
+    if "capture_latency_ms" in msg and msg["capture_latency_ms"] is not None:
+        return max(0.0, float(msg["capture_latency_ms"]) * 1e-3)
+    if "t_send_epoch_s" in msg and "t_cam_epoch_s" in msg:
+        return max(0.0, float(msg["t_send_epoch_s"]) - float(msg["t_cam_epoch_s"]))
+    return 0.0
+
+
+def _snapshot_mocap_telemetry(mocap_rx: MocapUdpReceiver | None, now_s: float) -> dict[str, Any]:
+    """Read latest synchronized mocap frame (non-blocking) for 100 Hz dynamic .npz logging."""
+    nan3 = np.full(3, np.nan, dtype=np.float64)
+    nan4 = np.full(4, np.nan, dtype=np.float64)
+    if mocap_rx is None:
+        return {}
+    fr = mocap_rx.poll_latest()
+    if fr is None:
+        return {
+            "mocap_seq": 0.0,
+            "mocap_age_ms": float("nan"),
+            "mocap_capture_latency_ms": float("nan"),
+            "mocap_base_pos": nan3.copy(),
+            "mocap_base_quat": nan4.copy(),
+            "mocap_racket_pos": nan3.copy(),
+            "mocap_racket_normal": nan3.copy(),
+            "mocap_ball_pos": nan3.copy(),
+            "mocap_ball_vel": nan3.copy(),
+        }
+    return {
+        "mocap_seq": float(fr.seq),
+        "mocap_age_ms": float(max(0.0, (now_s - fr.t_aligned_mono_s) * 1000.0)),
+        "mocap_capture_latency_ms": float(fr.capture_latency_s * 1000.0),
+        "mocap_base_pos": fr.go2_base.pos.copy() if fr.go2_base.valid else nan3.copy(),
+        "mocap_base_quat": fr.go2_base.quat_wxyz.copy() if fr.go2_base.valid else nan4.copy(),
+        "mocap_racket_pos": fr.racket_head.pos.copy() if fr.racket_head.valid else nan3.copy(),
+        "mocap_racket_normal": fr.racket_head.face_normal().copy() if fr.racket_head.valid else nan3.copy(),
+        "mocap_ball_pos": fr.shuttlecock.pos.copy() if fr.shuttlecock.valid else nan3.copy(),
+        "mocap_ball_vel": fr.shuttlecock.vel.copy() if fr.shuttlecock.valid else nan3.copy(),
+    }
 
 
 def _git_commit_short() -> str:
@@ -188,6 +250,7 @@ def _create_stage_controller(
     track: str = "track_b",
     policy_ckpt: Path | None = None,
     calib_cfg: LowDimRealCalibConfig | None = None,
+    joint_calib: JointCalibrationProfile | None = None,
     piper_lead_s: float = 0.20,
     piper_high_follow: bool = False,
 ) -> tuple[Any, Any]:
@@ -217,6 +280,7 @@ def _create_stage_controller(
         ctrl = NormalHitPolicyController(
             normal_hit_stages[stage_name],
             start_from_ready_arm=True,
+            joint_calib=joint_calib,
         )
         return ctrl.stage, ctrl
     adv_stages = get_adv_jump_smash_stages()
@@ -323,6 +387,7 @@ def run_dry_run(
     track: str = "track_b",
     policy_ckpt: Path | None = None,
     calib_cfg: LowDimRealCalibConfig | None = None,
+    joint_calib: JointCalibrationProfile | None = None,
     piper_lead_s: float = 0.20,
     piper_high_follow: bool = False,
 ) -> dict[str, Any]:
@@ -334,6 +399,7 @@ def run_dry_run(
         track=track,
         policy_ckpt=policy_ckpt,
         calib_cfg=calib_cfg,
+        joint_calib=joint_calib,
         piper_lead_s=piper_lead_s,
         piper_high_follow=piper_high_follow,
     )
@@ -344,7 +410,11 @@ def run_dry_run(
             intercept_plan_dict = ctrl.apply_target_3d(tgt, update_oblique=True)
             ctrl.reset()
         else:
-            plan = solve_safe_overhead_strike(tgt)
+            plan = solve_safe_overhead_strike(
+                tgt,
+                calib=joint_calib,
+                geometry_mode="measured_calibrated" if joint_calib is not None else "legacy_v4_r3",
+            )
             if plan.feasible:
                 ctrl.apply_arm_targets_deg(plan.q_ready_deg, plan.q_ready_deg, plan.q_smash_deg)
                 ctrl.reset()
@@ -377,6 +447,7 @@ def run_dry_run(
             sim_t=sim_t,
         )
         pkt, q_cmd = ctrl.step_hardware_packet(tick, sim_t, obs, prev_target_q_18=prev_q)
+        _apply_joint_calib_to_packet(pkt, q_cmd, joint_calib)
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
         loop_ms.append(elapsed_ms)
 
@@ -801,6 +872,15 @@ def _save_live_telemetry(
         "ball_v_world",
         "ball_t_hit_abs",
         "ball_p_hit_pred",
+        "mocap_seq",
+        "mocap_age_ms",
+        "mocap_capture_latency_ms",
+        "mocap_base_pos",
+        "mocap_base_quat",
+        "mocap_racket_pos",
+        "mocap_racket_normal",
+        "mocap_ball_pos",
+        "mocap_ball_vel",
     )
     has_v3 = any(k in records[0] for k in v3_optional_keys)
     for k in v3_optional_keys:
@@ -1162,6 +1242,8 @@ def run_live_hardware(
     track: str = "track_b",
     policy_ckpt: Path | None = None,
     calib_cfg: LowDimRealCalibConfig | None = None,
+    joint_calib: JointCalibrationProfile | None = None,
+    mocap_port: int = 0,
     piper_lead_s: float = 0.20,
     piper_high_follow: bool = False,
     zone_id: str = "",
@@ -1197,9 +1279,16 @@ def run_live_hardware(
         track=track,
         policy_ckpt=policy_ckpt,
         calib_cfg=calib_cfg,
+        joint_calib=joint_calib,
         piper_lead_s=piper_lead_s,
         piper_high_follow=piper_high_follow,
     )
+    piper_zero_off = joint_calib.piper_zero_offset_rad if joint_calib is not None else None
+    mocap_rx: MocapUdpReceiver | None = None
+    if int(mocap_port) > 0:
+        mocap_rx = MocapUdpReceiver("0.0.0.0", int(mocap_port))
+        mocap_rx.open()
+        print(f"[LIVE] Listening for synchronized mocap_frame on UDP 0.0.0.0:{int(mocap_port)}", flush=True)
     guard = RealRobotSafetyGuard(SafetyGuardConfig())
     crc = CRC()
 
@@ -1323,7 +1412,7 @@ def run_live_hardware(
             q_arm_sdk = np.deg2rad(
                 np.array([jm.joint_1, jm.joint_2, jm.joint_3, jm.joint_4, jm.joint_5, jm.joint_6], dtype=np.float64) * 1e-3
             )
-            q_arm = piper_sdk_to_quad_arm(q_arm_sdk)
+            q_arm = piper_sdk_to_quad_arm(q_arm_sdk, zero_offset_rad=piper_zero_off)
             dq_arm = arm_vel_filter_live.update(q_arm, dt_s=CONTROL_DT_S)
             p_temp, p_eff = _extract_piper_diag(piper)
         else:
@@ -1380,63 +1469,65 @@ def run_live_hardware(
         last_state_meta_live["t_prev_ctrl"] = t_now
         q_m = np.asarray(q_meas, dtype=np.float64)
         dq_m = np.zeros(18, dtype=np.float64) if dq_meas is None else np.asarray(dq_meas, dtype=np.float64)
-        p_sweet, n_face, _, j_v, _ = racket_fk_and_jacobian_body(q_m[12:])
+        p_sweet, n_face, _, j_v, _ = racket_fk_and_jacobian_body(q_m[12:], calib=joint_calib)
         v_sweet = j_v @ dq_m[12:]
+        mc_snap = _snapshot_mocap_telemetry(mocap_rx, t_now)
         bms_d = last_state_meta_live["bms"]
         a_raw = (
             ctrl.last_raw_action_18
             if hasattr(ctrl, "last_raw_action_18")
             else np.zeros(18, dtype=np.float64)
         )
-        telemetry_records.append(
-            {
-                "phase": phase,
-                "sim_t": float(sim_t),
-                "wall_t": float(t_now - t_wall0),
-                "t_meas_ball": float("nan"),
-                "t_rx_ball": float("nan"),
-                "t_ctrl_start": float(t_now),
-                "t_can_tx": float(t_now),
-                "ball_seq": 0.0,
-                "ball_age_ms": float("nan"),
-                "ball_valid": 0.0,
-                "dt_ctrl_actual": float(dt_actual),
-                "grav": np.asarray(grav, dtype=np.float64).copy(),
-                "gyro": np.asarray(gyro, dtype=np.float64).copy(),
-                "imu_quat": np.asarray(last_state_meta_live["imu_quat"], dtype=np.float64).copy(),
-                "q_meas": q_m.copy(),
-                "dq_meas": dq_m.copy(),
-                "dq_arm_filt": dq_m[12:].copy(),
-                "q_cmd": np.asarray(q_cmd, dtype=np.float64).copy(),
-                "a_raw_18d": np.asarray(a_raw, dtype=np.float64).copy(),
-                "a_filtered_18d": np.asarray(q_cmd, dtype=np.float64).copy(),
-                "q_cmd_clipped_18d": np.asarray(q_cmd, dtype=np.float64).copy(),
-                "can_tx_go2_q_12d": np.asarray(pkt.go2_q_sdk_rad, dtype=np.float64) if pkt is not None else np.zeros(12),
-                "can_tx_go2_kp_12d": np.asarray(pkt.go2_kp, dtype=np.float64) if pkt is not None else np.zeros(12),
-                "can_tx_go2_kd_12d": np.asarray(pkt.go2_kd, dtype=np.float64) if pkt is not None else np.zeros(12),
-                "can_tx_go2_tau_ff_12d": np.asarray(pkt.go2_tau_ff_nm, dtype=np.float64) if pkt is not None else np.zeros(12),
-                "can_tx_piper_mdeg_6d": np.asarray(pkt.piper_q_sdk_mdeg, dtype=np.float64) if pkt is not None else np.zeros(6),
-                "can_tx_piper_speed_pct": float(piper_speed_pct),
-                "temps": np.asarray(temps, dtype=np.float64).copy(),
-                "tau_est": np.asarray(tau_est, dtype=np.float64).copy(),
-                "foot_force": np.asarray(foot_force, dtype=np.float64).copy(),
-                "piper_drv_temp": np.asarray(last_state_meta_live["piper_drv_temp"], dtype=np.float64).copy(),
-                "piper_effort": np.asarray(last_state_meta_live["piper_effort"], dtype=np.float64).copy(),
-                "bms_v_bus": float(bms_d["v_bus"]),
-                "bms_i_batt": float(bms_d["i_batt"]),
-                "bms_soc_pct": float(bms_d["soc_pct"]),
-                "bms_power_proxy_w": float(bms_d["power_proxy_w"]),
-                "fk_p_sweet": p_sweet,
-                "fk_n_face": n_face,
-                "fk_v_sweet": v_sweet,
-                "ball_p_world": np.full(3, np.nan, dtype=np.float64),
-                "ball_v_world": np.full(3, np.nan, dtype=np.float64),
-                "ball_t_hit_abs": float("nan"),
-                "ball_p_hit_pred": np.full(3, np.nan, dtype=np.float64),
-                "tilt_deg": float(verdict.tilt_deg),
-                "track_err_deg": float(verdict.max_tracking_err_deg),
-            }
-        )
+        rec_live: dict[str, Any] = {
+            "phase": phase,
+            "sim_t": float(sim_t),
+            "wall_t": float(t_now - t_wall0),
+            "t_meas_ball": float("nan"),
+            "t_rx_ball": float("nan"),
+            "t_ctrl_start": float(t_now),
+            "t_can_tx": float(t_now),
+            "ball_seq": 0.0,
+            "ball_age_ms": float("nan"),
+            "ball_valid": 0.0,
+            "dt_ctrl_actual": float(dt_actual),
+            "grav": np.asarray(grav, dtype=np.float64).copy(),
+            "gyro": np.asarray(gyro, dtype=np.float64).copy(),
+            "imu_quat": np.asarray(last_state_meta_live["imu_quat"], dtype=np.float64).copy(),
+            "q_meas": q_m.copy(),
+            "dq_meas": dq_m.copy(),
+            "dq_arm_filt": dq_m[12:].copy(),
+            "q_cmd": np.asarray(q_cmd, dtype=np.float64).copy(),
+            "a_raw_18d": np.asarray(a_raw, dtype=np.float64).copy(),
+            "a_filtered_18d": np.asarray(q_cmd, dtype=np.float64).copy(),
+            "q_cmd_clipped_18d": np.asarray(q_cmd, dtype=np.float64).copy(),
+            "can_tx_go2_q_12d": np.asarray(pkt.go2_q_sdk_rad, dtype=np.float64) if pkt is not None else np.zeros(12),
+            "can_tx_go2_kp_12d": np.asarray(pkt.go2_kp, dtype=np.float64) if pkt is not None else np.zeros(12),
+            "can_tx_go2_kd_12d": np.asarray(pkt.go2_kd, dtype=np.float64) if pkt is not None else np.zeros(12),
+            "can_tx_go2_tau_ff_12d": np.asarray(pkt.go2_tau_ff_nm, dtype=np.float64) if pkt is not None else np.zeros(12),
+            "can_tx_piper_mdeg_6d": np.asarray(pkt.piper_q_sdk_mdeg, dtype=np.float64) if pkt is not None else np.zeros(6),
+            "can_tx_piper_speed_pct": float(piper_speed_pct),
+            "temps": np.asarray(temps, dtype=np.float64).copy(),
+            "tau_est": np.asarray(tau_est, dtype=np.float64).copy(),
+            "foot_force": np.asarray(foot_force, dtype=np.float64).copy(),
+            "piper_drv_temp": np.asarray(last_state_meta_live["piper_drv_temp"], dtype=np.float64).copy(),
+            "piper_effort": np.asarray(last_state_meta_live["piper_effort"], dtype=np.float64).copy(),
+            "bms_v_bus": float(bms_d["v_bus"]),
+            "bms_i_batt": float(bms_d["i_batt"]),
+            "bms_soc_pct": float(bms_d["soc_pct"]),
+            "bms_power_proxy_w": float(bms_d["power_proxy_w"]),
+            "fk_p_sweet": p_sweet,
+            "fk_n_face": n_face,
+            "fk_v_sweet": v_sweet,
+            "ball_p_world": np.full(3, np.nan, dtype=np.float64),
+            "ball_v_world": np.full(3, np.nan, dtype=np.float64),
+            "ball_t_hit_abs": float("nan"),
+            "ball_p_hit_pred": np.full(3, np.nan, dtype=np.float64),
+            "tilt_deg": float(verdict.tilt_deg),
+            "track_err_deg": float(verdict.max_tracking_err_deg),
+        }
+        if mc_snap:
+            rec_live.update(mc_snap)
+        telemetry_records.append(rec_live)
 
     print(
         "[LIVE] E-STOP ARMED: Go2 Remote [L2+B | L1+L2 | Start] | Keyboard [SPACE | ESC | Ctrl+C] | Auto SafetyGuard",
@@ -1607,6 +1698,7 @@ def run_live_hardware(
                     pkt, q_cmd = ctrl.step_hardware_packet(tick, sim_t, obs, prev_target_q_18=prev_q)
                 if not stage_cfg.enable_swing:
                     q_cmd[12:] = q_target_init[12:]
+                _apply_joint_calib_to_packet(pkt, q_cmd, joint_calib)
                 air_win = float(getattr(stage_cfg, "airborne_guard_window_s", 0.35))
                 dyn_win = float(getattr(stage_cfg, "dynamic_jump_window_s", 0.55))
                 airborne = stage_cfg.enable_jump and (ctrl.t_takeoff_s <= sim_t <= ctrl.t_takeoff_s + air_win)
@@ -1833,6 +1925,8 @@ def run_live_hardware(
         raise
     finally:
         signal.signal(signal.SIGTERM, prev_sigterm)
+        if mocap_rx is not None:
+            mocap_rx.close()
         hold_mdeg = _send_go2_damping_and_hold_piper(0.6)
         if hold_mdeg is not None:
             hold_deg = [round(v * 1e-3, 2) for v in hold_mdeg]
@@ -1851,6 +1945,7 @@ def run_live_hardware(
                 "zone_id": zone_id,
                 "trial_id": trial_id,
                 "calib_params": calib_cfg.to_dict() if calib_cfg is not None else None,
+                "joint_calib": joint_calib.to_dict() if joint_calib is not None else None,
             },
         )
         if saved_summary is not None:
@@ -1877,6 +1972,9 @@ def run_intercept_hardware(
     track: str = "track_b",
     policy_ckpt: Path | None = None,
     calib_cfg: LowDimRealCalibConfig | None = None,
+    joint_calib: JointCalibrationProfile | None = None,
+    max_ball_age_ms: float = 90.0,
+    mocap_port: int = 0,
     piper_lead_s: float = 0.20,
     piper_high_follow: bool = False,
     zone_id: str = "",
@@ -1891,10 +1989,10 @@ def run_intercept_hardware(
       - Multi-source non-blocking triggers:
           * Keyboard `t` / `T`
           * Go2 wireless remote `R1` or `L1+A`
-          * UDP JSON on `0.0.0.0:<udp_port>` (`trigger`, `pre_aim`, `ball_state`, `cancel`, `estop`)
+          * UDP JSON on `0.0.0.0:<udp_port>` (`trigger`, `pre_aim`, `ball_state`, `mocap_frame`, `cancel`, `estop`)
           * Optional `--auto-trigger-s` timer for repeatable hands-free testing
       - RK4 aerodynamic shuttlecock drag trajectory predictor + lead-time countdown (`lead_time_s`).
-      - All Stage 3 multi-channel E-stop invariants + full v2 telemetry (`tau_est`, `foot_force`).
+      - All Stage 3 multi-channel E-stop invariants + full v3 telemetry (`tau_est`, `foot_force`, `mocap_*`).
     """
     from unitree_sdk2py.comm.motion_switcher.motion_switcher_client import MotionSwitcherClient
     from unitree_sdk2py.core.channel import ChannelPublisher, ChannelSubscriber
@@ -1908,17 +2006,32 @@ def run_intercept_hardware(
         track=track,
         policy_ckpt=policy_ckpt,
         calib_cfg=calib_cfg,
+        joint_calib=joint_calib,
         piper_lead_s=piper_lead_s,
         piper_high_follow=piper_high_follow,
     )
+    piper_zero_off = joint_calib.piper_zero_offset_rad if joint_calib is not None else None
+    mocap_rx: MocapUdpReceiver | None = None
+    if int(mocap_port) > 0 and int(mocap_port) != int(udp_port):
+        mocap_rx = MocapUdpReceiver("0.0.0.0", int(mocap_port))
+        mocap_rx.open()
+        print(f"[INTERCEPT] Listening for synchronized mocap_frame on UDP 0.0.0.0:{int(mocap_port)}", flush=True)
     guard = RealRobotSafetyGuard(SafetyGuardConfig())
     crc = CRC()
 
-    predictor = ShuttlecockTrajectoryPredictor(ShuttleDragConfig.from_terminal_velocity(float(drag_vterm)))
+    predictor = ShuttlecockTrajectoryPredictor(
+        ShuttleDragConfig.from_terminal_velocity(float(drag_vterm)),
+        calib=joint_calib,
+        geometry_mode="measured_calibrated",
+        max_ball_age_ms=float(max_ball_age_ms),
+    )
     scheduler = InterceptTriggerScheduler(
         lead_time_s=float(lead_time_s),
         default_target_xyz=intercept_target_xyz,
         predictor=predictor,
+        max_ball_age_ms=float(max_ball_age_ms),
+        calib=joint_calib,
+        geometry_mode="measured_calibrated",
     )
     init_plan = scheduler.state.arm_plan
     if init_plan is None or not init_plan.feasible:
@@ -1931,6 +2044,9 @@ def run_intercept_hardware(
             lead_time_s=float(lead_time_s),
             default_target_xyz=intercept_target_xyz,
             predictor=predictor,
+            max_ball_age_ms=float(max_ball_age_ms),
+            calib=joint_calib,
+            geometry_mode="measured_calibrated",
         )
         init_plan = scheduler.state.arm_plan
     assert init_plan is not None
@@ -2049,7 +2165,7 @@ def run_intercept_hardware(
             q_arm_sdk = np.deg2rad(
                 np.array([jm.joint_1, jm.joint_2, jm.joint_3, jm.joint_4, jm.joint_5, jm.joint_6], dtype=np.float64) * 1e-3
             )
-            q_arm = piper_sdk_to_quad_arm(q_arm_sdk)
+            q_arm = piper_sdk_to_quad_arm(q_arm_sdk, zero_offset_rad=piper_zero_off)
             dq_arm = arm_vel_filter_int.update(q_arm, dt_s=CONTROL_DT_S)
             p_temp, p_eff = _extract_piper_diag(piper)
         else:
@@ -2107,8 +2223,9 @@ def run_intercept_hardware(
         last_state_meta_int["t_prev_ctrl"] = t_now
         q_m = np.asarray(q_meas, dtype=np.float64)
         dq_m = np.zeros(18, dtype=np.float64) if dq_meas is None else np.asarray(dq_meas, dtype=np.float64)
-        p_sweet, n_face, _, j_v, _ = racket_fk_and_jacobian_body(q_m[12:])
+        p_sweet, n_face, _, j_v, _ = racket_fk_and_jacobian_body(q_m[12:], calib=joint_calib)
         v_sweet = j_v @ dq_m[12:]
+        mc_snap = _snapshot_mocap_telemetry(mocap_rx, t_now)
         bms_d = last_state_meta_int["bms"]
         st = scheduler.state
         ball_p = np.asarray(st.last_ball_pos_w, dtype=np.float64) if st.last_ball_pos_w is not None else np.full(3, np.nan)
@@ -2119,55 +2236,56 @@ def run_intercept_hardware(
             if hasattr(ctrl, "last_raw_action_18")
             else np.zeros(18, dtype=np.float64)
         )
-        telemetry_records.append(
-            {
-                "phase": phase,
-                "sim_t": float(sim_t),
-                "wall_t": float(t_now - t_wall0),
-                "t_meas_ball": float(st.t_meas_last_s) if st.t_meas_last_s is not None else float("nan"),
-                "t_rx_ball": float(st.t_rx_last_s) if st.t_rx_last_s is not None else float("nan"),
-                "t_ctrl_start": float(t_now),
-                "t_can_tx": float(t_now),
-                "ball_seq": float(st.ball_seq),
-                "ball_age_ms": float(st.ball_age_ms),
-                "ball_valid": 1.0 if st.ball_valid else 0.0,
-                "dt_ctrl_actual": float(dt_actual),
-                "grav": np.asarray(grav, dtype=np.float64).copy(),
-                "gyro": np.asarray(gyro, dtype=np.float64).copy(),
-                "imu_quat": np.asarray(last_state_meta_int["imu_quat"], dtype=np.float64).copy(),
-                "q_meas": q_m.copy(),
-                "dq_meas": dq_m.copy(),
-                "dq_arm_filt": dq_m[12:].copy(),
-                "q_cmd": np.asarray(q_cmd, dtype=np.float64).copy(),
-                "a_raw_18d": np.asarray(a_raw, dtype=np.float64).copy(),
-                "a_filtered_18d": np.asarray(q_cmd, dtype=np.float64).copy(),
-                "q_cmd_clipped_18d": np.asarray(q_cmd, dtype=np.float64).copy(),
-                "can_tx_go2_q_12d": np.asarray(pkt.go2_q_sdk_rad, dtype=np.float64) if pkt is not None else np.zeros(12),
-                "can_tx_go2_kp_12d": np.asarray(pkt.go2_kp, dtype=np.float64) if pkt is not None else np.zeros(12),
-                "can_tx_go2_kd_12d": np.asarray(pkt.go2_kd, dtype=np.float64) if pkt is not None else np.zeros(12),
-                "can_tx_go2_tau_ff_12d": np.asarray(pkt.go2_tau_ff_nm, dtype=np.float64) if pkt is not None else np.zeros(12),
-                "can_tx_piper_mdeg_6d": np.asarray(pkt.piper_q_sdk_mdeg, dtype=np.float64) if pkt is not None else np.zeros(6),
-                "can_tx_piper_speed_pct": float(piper_speed_pct),
-                "temps": np.asarray(temps, dtype=np.float64).copy(),
-                "tau_est": np.asarray(tau_est, dtype=np.float64).copy(),
-                "foot_force": np.asarray(foot_force, dtype=np.float64).copy(),
-                "piper_drv_temp": np.asarray(last_state_meta_int["piper_drv_temp"], dtype=np.float64).copy(),
-                "piper_effort": np.asarray(last_state_meta_int["piper_effort"], dtype=np.float64).copy(),
-                "bms_v_bus": float(bms_d["v_bus"]),
-                "bms_i_batt": float(bms_d["i_batt"]),
-                "bms_soc_pct": float(bms_d["soc_pct"]),
-                "bms_power_proxy_w": float(bms_d["power_proxy_w"]),
-                "fk_p_sweet": p_sweet,
-                "fk_n_face": n_face,
-                "fk_v_sweet": v_sweet,
-                "ball_p_world": ball_p,
-                "ball_v_world": ball_v,
-                "ball_t_hit_abs": float(st.t_hit_abs_s) if st.t_hit_abs_s is not None else float("nan"),
-                "ball_p_hit_pred": hit_p,
-                "tilt_deg": float(verdict.tilt_deg),
-                "track_err_deg": float(verdict.max_tracking_err_deg),
-            }
-        )
+        rec_int: dict[str, Any] = {
+            "phase": phase,
+            "sim_t": float(sim_t),
+            "wall_t": float(t_now - t_wall0),
+            "t_meas_ball": float(st.t_meas_last_s) if st.t_meas_last_s is not None else float("nan"),
+            "t_rx_ball": float(st.t_rx_last_s) if st.t_rx_last_s is not None else float("nan"),
+            "t_ctrl_start": float(t_now),
+            "t_can_tx": float(t_now),
+            "ball_seq": float(st.ball_seq),
+            "ball_age_ms": float(st.ball_age_ms),
+            "ball_valid": 1.0 if st.ball_valid else 0.0,
+            "dt_ctrl_actual": float(dt_actual),
+            "grav": np.asarray(grav, dtype=np.float64).copy(),
+            "gyro": np.asarray(gyro, dtype=np.float64).copy(),
+            "imu_quat": np.asarray(last_state_meta_int["imu_quat"], dtype=np.float64).copy(),
+            "q_meas": q_m.copy(),
+            "dq_meas": dq_m.copy(),
+            "dq_arm_filt": dq_m[12:].copy(),
+            "q_cmd": np.asarray(q_cmd, dtype=np.float64).copy(),
+            "a_raw_18d": np.asarray(a_raw, dtype=np.float64).copy(),
+            "a_filtered_18d": np.asarray(q_cmd, dtype=np.float64).copy(),
+            "q_cmd_clipped_18d": np.asarray(q_cmd, dtype=np.float64).copy(),
+            "can_tx_go2_q_12d": np.asarray(pkt.go2_q_sdk_rad, dtype=np.float64) if pkt is not None else np.zeros(12),
+            "can_tx_go2_kp_12d": np.asarray(pkt.go2_kp, dtype=np.float64) if pkt is not None else np.zeros(12),
+            "can_tx_go2_kd_12d": np.asarray(pkt.go2_kd, dtype=np.float64) if pkt is not None else np.zeros(12),
+            "can_tx_go2_tau_ff_12d": np.asarray(pkt.go2_tau_ff_nm, dtype=np.float64) if pkt is not None else np.zeros(12),
+            "can_tx_piper_mdeg_6d": np.asarray(pkt.piper_q_sdk_mdeg, dtype=np.float64) if pkt is not None else np.zeros(6),
+            "can_tx_piper_speed_pct": float(piper_speed_pct),
+            "temps": np.asarray(temps, dtype=np.float64).copy(),
+            "tau_est": np.asarray(tau_est, dtype=np.float64).copy(),
+            "foot_force": np.asarray(foot_force, dtype=np.float64).copy(),
+            "piper_drv_temp": np.asarray(last_state_meta_int["piper_drv_temp"], dtype=np.float64).copy(),
+            "piper_effort": np.asarray(last_state_meta_int["piper_effort"], dtype=np.float64).copy(),
+            "bms_v_bus": float(bms_d["v_bus"]),
+            "bms_i_batt": float(bms_d["i_batt"]),
+            "bms_soc_pct": float(bms_d["soc_pct"]),
+            "bms_power_proxy_w": float(bms_d["power_proxy_w"]),
+            "fk_p_sweet": p_sweet,
+            "fk_n_face": n_face,
+            "fk_v_sweet": v_sweet,
+            "ball_p_world": ball_p,
+            "ball_v_world": ball_v,
+            "ball_t_hit_abs": float(st.t_hit_abs_s) if st.t_hit_abs_s is not None else float("nan"),
+            "ball_p_hit_pred": hit_p,
+            "tilt_deg": float(verdict.tilt_deg),
+            "track_err_deg": float(verdict.max_tracking_err_deg),
+        }
+        if mc_snap:
+            rec_int.update(mc_snap)
+        telemetry_records.append(rec_int)
 
     udp = InterceptUdpReceiver("0.0.0.0", int(udp_port))
     bound_port = udp.open()
@@ -2315,20 +2433,45 @@ def run_intercept_hardware(
                                     flush=True,
                                 )
                             elif cmd_name == "ball_state" and "pos" in m:
+                                cap_lat = _extract_udp_capture_latency_s(m)
                                 pred = scheduler.handle_ball_state(
                                     now,
                                     pos_xyz=m["pos"],
                                     vel_xyz=m.get("vel"),
-                                    stamp_s=m.get("t", m.get("stamp")),
+                                    stamp_s=m.get("t_send_epoch_s", m.get("t", m.get("stamp"))),
+                                    capture_latency_s=cap_lat,
+                                    seq=m.get("seq"),
                                     source="udp_ball",
                                 )
                                 if pred is not None and pred.reachable and pred.arm_plan is not None:
                                     print(
-                                        f"[INTERCEPT] UDP ball predicted hit={pred.hit_xyz_w} "
+                                        f"[INTERCEPT] UDP ball (age={scheduler.state.ball_age_ms:.1f}ms) predicted hit={pred.hit_xyz_w} "
                                         f"in dt={pred.dt_to_hit_s:.3f}s -> mode={scheduler.state.mode} "
                                         f"J1_smash={pred.arm_plan.q_smash_deg[0]:+.1f}deg",
                                         flush=True,
                                     )
+                            elif cmd_name == "mocap_frame":
+                                sh = m.get("shuttlecock") if isinstance(m.get("shuttlecock"), dict) else {}
+                                if sh.get("valid") and "pos" in sh:
+                                    cap_lat = _extract_udp_capture_latency_s(m)
+                                    v_sh = sh.get("vel")
+                                    if v_sh is not None and float(np.linalg.norm(np.asarray(v_sh, dtype=np.float64))) < 1e-6:
+                                        v_sh = None
+                                    pred = scheduler.handle_ball_state(
+                                        now,
+                                        pos_xyz=sh["pos"],
+                                        vel_xyz=v_sh,
+                                        stamp_s=m.get("t_send_epoch_s", m.get("t_mocap_s")),
+                                        capture_latency_s=cap_lat,
+                                        seq=m.get("seq"),
+                                        source="udp_mocap_frame",
+                                    )
+                                    if pred is not None and pred.reachable and pred.arm_plan is not None:
+                                        print(
+                                            f"[INTERCEPT] Mocap ball (age={scheduler.state.ball_age_ms:.1f}ms) hit={pred.hit_xyz_w} "
+                                            f"in dt={pred.dt_to_hit_s:.3f}s -> mode={scheduler.state.mode}",
+                                            flush=True,
+                                        )
                         except Exception as parse_exc:
                             print(f"[INTERCEPT][WARN] Ignored malformed UDP packet {m!r}: {parse_exc}", flush=True)
 
@@ -2481,6 +2624,7 @@ def run_intercept_hardware(
                         pkt, q_cmd = ctrl.step_hardware_packet(global_tick, sim_t, obs, prev_target_q_18=prev_q)
                     if not stage_cfg.enable_swing:
                         q_cmd[12:] = q_target_init[12:]
+                    _apply_joint_calib_to_packet(pkt, q_cmd, joint_calib)
                     air_win = float(getattr(stage_cfg, "airborne_guard_window_s", 0.35))
                     dyn_win = float(getattr(stage_cfg, "dynamic_jump_window_s", 0.55))
                     airborne = stage_cfg.enable_jump and (ctrl.t_takeoff_s <= sim_t <= ctrl.t_takeoff_s + air_win)
@@ -2754,6 +2898,8 @@ def run_intercept_hardware(
         raise
     finally:
         udp.close()
+        if mocap_rx is not None:
+            mocap_rx.close()
         signal.signal(signal.SIGTERM, prev_sigterm)
         hold_mdeg = _send_go2_damping_and_hold_piper(0.6)
         if hold_mdeg is not None:
@@ -2774,6 +2920,8 @@ def run_intercept_hardware(
                 "zone_id": zone_id,
                 "trial_id": trial_id,
                 "calib_params": calib_cfg.to_dict() if calib_cfg is not None else None,
+                "joint_calib": joint_calib.to_dict() if joint_calib is not None else None,
+                "max_ball_age_ms": float(max_ball_age_ms),
                 "clock_sync_residual_ms": round(float(scheduler.clock_sync.residual_ms), 3),
                 "clock_sync_ok": bool(scheduler.clock_sync.sync_ok),
                 "udp_port": int(bound_port),
@@ -2896,6 +3044,24 @@ def main() -> None:
     )
     parser.add_argument("--policy-ckpt", type=Path, default=None, help="Step 28/29 .pt checkpoint path (required for --track track_a).")
     parser.add_argument("--calib-json", type=Path, default=None, help="Optional LowDimRealCalibConfig JSON path (3-5D physical residuals).")
+    parser.add_argument(
+        "--joint-calib-json",
+        type=Path,
+        default=None,
+        help="Optional FZMotion whole-body joint calibration JSON (e.g. sim2real_test/weights/fzmotion_joint_calib_v1.json) unifying MountPlate RPY, PiPER 6-axis zero offsets & Racket tool FK across ALL paths.",
+    )
+    parser.add_argument(
+        "--max-ball-age-ms",
+        type=float,
+        default=90.0,
+        help="Max acceptable shuttlecock measurement age (ms) including camera-to-broadcast latency (FZMotion ~42 ms -> default 90 ms).",
+    )
+    parser.add_argument(
+        "--mocap-port",
+        type=int,
+        default=0,
+        help="Optional UDP port (e.g. 15556) to listen for `quadsmash-mocap-frame-v1` for 100 Hz synchronized dynamic .npz telemetry.",
+    )
     parser.add_argument("--piper-lead-s", type=float, default=0.20, help="PiPER servo lead compensation (s) for --track track_b_calib (0x00 ~0.20s, 0xAD ~0.11s).")
     parser.add_argument(
         "--piper-high-follow",
@@ -2911,6 +3077,7 @@ def main() -> None:
     )
     args = parser.parse_args()
     calib_cfg = LowDimRealCalibConfig.load_json(args.calib_json) if args.calib_json is not None else None
+    joint_calib = JointCalibrationProfile.from_json(args.joint_calib_json) if args.joint_calib_json is not None else None
 
     if args.mode == "dry-run":
         tgt = _parse_target_xyz(args.intercept_target) if (args.intercept_target or args.stage == "stage4_triggered_intercept") else None
@@ -2923,6 +3090,7 @@ def main() -> None:
             track=args.track,
             policy_ckpt=args.policy_ckpt,
             calib_cfg=calib_cfg,
+            joint_calib=joint_calib,
             piper_lead_s=float(args.piper_lead_s),
             piper_high_follow=bool(args.piper_high_follow),
         )
@@ -3004,6 +3172,9 @@ def main() -> None:
             track=args.track,
             policy_ckpt=args.policy_ckpt,
             calib_cfg=calib_cfg,
+            joint_calib=joint_calib,
+            max_ball_age_ms=float(args.max_ball_age_ms),
+            mocap_port=int(args.mocap_port),
             piper_lead_s=float(args.piper_lead_s),
             piper_high_follow=bool(args.piper_high_follow),
             zone_id=args.zone_id,
@@ -3030,6 +3201,8 @@ def main() -> None:
         track=args.track,
         policy_ckpt=args.policy_ckpt,
         calib_cfg=calib_cfg,
+        joint_calib=joint_calib,
+        mocap_port=int(args.mocap_port),
         piper_lead_s=float(args.piper_lead_s),
         piper_high_follow=bool(args.piper_high_follow),
         zone_id=args.zone_id,

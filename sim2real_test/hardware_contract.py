@@ -177,20 +177,38 @@ def go2_sdk_to_quad_legs(sdk_vec: np.ndarray) -> np.ndarray:
     return arr[..., GO2_SDK_TO_QUAD_IDX].copy()
 
 
-def quad_arm_to_piper_sdk(arm_q_model_rad: np.ndarray) -> np.ndarray:
-    """Convert 6-D PiPER model joint positions to firmware S-V1.9-0 SDK angles (rad)."""
+def quad_arm_to_piper_sdk(
+    arm_q_model_rad: np.ndarray,
+    *,
+    zero_offset_rad: np.ndarray | None = None,
+) -> np.ndarray:
+    """Convert 6-D PiPER model joint positions to SDK angles (rad).
+
+    Defaults to firmware S-V1.9-0 nominal offset `[0, +2°, -2°, 0, 0, 0]`; pass
+    `zero_offset_rad=calib.piper_zero_offset_rad` when a joint calibration profile is active.
+    """
     arr = np.asarray(arm_q_model_rad, dtype=np.float64)
     if arr.shape[-1] != 6:
         raise ValueError(f"Expected 6 arm joints, got shape {arr.shape}")
-    return arr - PIPER_SV190_ZERO_OFFSET_RAD
+    off = PIPER_SV190_ZERO_OFFSET_RAD if zero_offset_rad is None else np.asarray(zero_offset_rad, dtype=np.float64).reshape(6)
+    return arr - off
 
 
-def piper_sdk_to_quad_arm(arm_q_sdk_rad: np.ndarray) -> np.ndarray:
-    """Convert 6-D PiPER firmware S-V1.9-0 SDK angles (rad) to QuadSmash model angles."""
+def piper_sdk_to_quad_arm(
+    arm_q_sdk_rad: np.ndarray,
+    *,
+    zero_offset_rad: np.ndarray | None = None,
+) -> np.ndarray:
+    """Convert 6-D PiPER SDK angles (rad) to QuadSmash model angles (rad).
+
+    Defaults to firmware S-V1.9-0 nominal offset `[0, +2°, -2°, 0, 0, 0]`; pass
+    `zero_offset_rad=calib.piper_zero_offset_rad` when a joint calibration profile is active.
+    """
     arr = np.asarray(arm_q_sdk_rad, dtype=np.float64)
     if arr.shape[-1] != 6:
         raise ValueError(f"Expected 6 PiPER SDK joints, got shape {arr.shape}")
-    return arr + PIPER_SV190_ZERO_OFFSET_RAD
+    off = PIPER_SV190_ZERO_OFFSET_RAD if zero_offset_rad is None else np.asarray(zero_offset_rad, dtype=np.float64).reshape(6)
+    return arr + off
 
 
 @dataclass
@@ -226,6 +244,7 @@ def build_hardware_packet(
     recovery_gate_active: bool = False,
     dt_s: float = CONTROL_DT_S,
     arm_max_slew_rad_s: float = 10.0,
+    piper_zero_offset_rad: np.ndarray | None = None,
 ) -> RealRobotCommandPacket:
     """Validate, safety-clamp, and encode an 18-DoF joint target into Go2 + PiPER packets."""
     q = np.asarray(target_q_18, dtype=np.float64).reshape(18)
@@ -252,7 +271,7 @@ def build_hardware_packet(
             q_clamped[12:] = prev[12:] + arm_delta_clipped
 
     go2_q = quad_legs_to_go2_sdk(q_clamped[:12])
-    piper_q = quad_arm_to_piper_sdk(q_clamped[12:])
+    piper_q = quad_arm_to_piper_sdk(q_clamped[12:], zero_offset_rad=piper_zero_offset_rad)
     piper_mdeg = [int(round(math.degrees(val) * 1000.0)) for val in piper_q]
 
     return RealRobotCommandPacket(

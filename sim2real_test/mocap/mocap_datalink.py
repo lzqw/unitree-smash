@@ -44,6 +44,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from sim2real_test.calibrated_kinematics import JointCalibrationProfile
 from sim2real_test.intercept_planner import (
     ClockSyncTracker,
     ShuttleDragConfig,
@@ -353,6 +354,7 @@ class MocapFrameV1:
     mocap_fps: float = 120.0
     t_mocap_s: float = 0.0
     t_send_epoch_s: float = 0.0
+    capture_latency_s: float = 0.0
     t_recv_mono_s: float = 0.0
     t_aligned_mono_s: float = 0.0
     coord_frame: str = "court"
@@ -363,13 +365,22 @@ class MocapFrameV1:
     clamp_pos: np.ndarray = field(default_factory=lambda: np.zeros(3, dtype=np.float64))
 
     def to_controller_mocap_state(self, now_mono_s: float | None = None) -> dict[str, Any]:
-        """Convert to the exact `mocap_state` dict consumed by `normal_hit_controller.py`."""
-        age_ms = 0.0 if now_mono_s is None else max(0.0, (float(now_mono_s) - self.t_recv_mono_s) * 1000.0)
+        """Convert to the exact `mocap_state` dict consumed by `normal_hit_controller.py`.
+
+        `frame_age_ms` measures true physical age since camera exposure (`now - t_aligned_mono_s`),
+        explicitly preserving sensor capture-to-broadcast latency (e.g. 42.03 ms for FZMotion).
+        """
+        if now_mono_s is None:
+            age_ms = max(0.0, float(self.capture_latency_s) * 1000.0)
+        else:
+            age_ms = max(0.0, (float(now_mono_s) - self.t_aligned_mono_s) * 1000.0)
         out: dict[str, Any] = {
             "seq": int(self.seq),
             "frame_id": int(self.frame_id),
             "frame_age_ms": float(age_ms),
+            "capture_latency_ms": float(self.capture_latency_s * 1000.0),
             "t_aligned_mono_s": float(self.t_aligned_mono_s),
+            "coord_frame": str(self.coord_frame),
             "base_valid": bool(self.go2_base.valid),
             "ee_valid": bool(self.racket_head.valid),
             "ball_valid": bool(self.shuttlecock.valid),
@@ -400,6 +411,7 @@ def build_mocap_packet(frame: MocapFrameV1) -> dict[str, Any]:
         "mocap_fps": round(float(frame.mocap_fps), 2),
         "t_mocap_s": round(float(frame.t_mocap_s), 6),
         "t_send_epoch_s": round(float(frame.t_send_epoch_s), 6),
+        "capture_latency_s": round(max(0.0, float(frame.capture_latency_s)), 6),
         "coord_frame": str(frame.coord_frame),
         "go2_base": frame.go2_base.to_wire_dict(include_normal=False),
         "racket_head": frame.racket_head.to_wire_dict(include_normal=True),
@@ -458,14 +470,19 @@ def parse_mocap_packet(raw_obj: dict[str, Any], *, recv_mono_s: float | None = N
     ball_valid = bool(sh.get("valid", False))
     ball_pos = _parse_vec3(sh.get("pos"))
     ball_vel = _parse_vec3(sh.get("vel"))
+    cap_lat = float(raw_obj.get("capture_latency_s", 0.0))
+    if cap_lat <= 0.0 and "capture_latency_ms" in raw_obj:
+        cap_lat = float(raw_obj["capture_latency_ms"]) * 1e-3
+    cap_lat = max(0.0, cap_lat)
     return MocapFrameV1(
         seq=int(raw_obj.get("seq", 0)),
         frame_id=int(raw_obj.get("frame_id", 0)),
         mocap_fps=float(raw_obj.get("mocap_fps", 120.0)),
         t_mocap_s=float(raw_obj.get("t_mocap_s", 0.0)),
         t_send_epoch_s=float(raw_obj.get("t_send_epoch_s", 0.0)),
+        capture_latency_s=cap_lat,
         t_recv_mono_s=t_recv,
-        t_aligned_mono_s=t_recv,
+        t_aligned_mono_s=t_recv - cap_lat,
         coord_frame=str(raw_obj.get("coord_frame", "court")),
         go2_base=_parse_rb(raw_obj.get("go2_base")),
         racket_head=_parse_rb(raw_obj.get("racket_head")),
@@ -583,6 +600,8 @@ class MocapUdpPublisher:
         unlabeled_markers_raw: list[Any] | None = None,
         clamp_valid: bool = False,
         clamp_pos_raw: Any = None,
+        capture_latency_s: float = 0.0,
+        coord_frame: str = "court",
     ) -> MocapFrameV1:
         """Transform raw SDK data into standard Z-up `court` frame and broadcast via UDP."""
         self._seq += 1
@@ -671,15 +690,18 @@ class MocapUdpPublisher:
         c_pos = cfg.raw_pos_to_court(clamp_pos_raw) if (clamp_valid and clamp_pos_raw is not None) else np.zeros(3)
 
         now_epoch = time.time()
+        cap_lat = max(0.0, float(capture_latency_s))
+        now_mono = time.monotonic()
         frame = MocapFrameV1(
             seq=self._seq,
             frame_id=int(frame_id),
             mocap_fps=self.mocap_fps,
             t_mocap_s=float(t_mocap_s),
             t_send_epoch_s=now_epoch,
-            t_recv_mono_s=time.monotonic(),
-            t_aligned_mono_s=time.monotonic(),
-            coord_frame="court",
+            capture_latency_s=cap_lat,
+            t_recv_mono_s=now_mono,
+            t_aligned_mono_s=now_mono - cap_lat,
+            coord_frame=str(coord_frame),
             go2_base=go2_s,
             racket_head=racket_s,
             shuttlecock=ball_s,
@@ -697,6 +719,9 @@ class MocapUdpPublisher:
                 "pos": [round(float(x), 5) for x in ball_s.pos],
                 "vel": [round(float(x), 4) for x in ball_s.vel],
                 "stamp": round(now_epoch, 6),
+                "t_send_epoch_s": round(now_epoch, 6),
+                "capture_latency_s": round(cap_lat, 6),
+                "coord_frame": str(coord_frame),
             }
             self._sock.sendto(json.dumps(legacy, separators=(",", ":")).encode("utf-8"), self.mirror_ball_addr)
 
@@ -758,7 +783,7 @@ class MocapUdpReceiver:
         """Drain socket buffer non-blockingly and return the newest valid `MocapFrameV1`."""
         if self._sock is None:
             return self.latest_frame
-        newest: MocapFrameV1 | None = None
+        drained: list[MocapFrameV1] = []
         for _ in range(max_packets):
             try:
                 raw, _addr = self._sock.recvfrom(8192)
@@ -783,17 +808,33 @@ class MocapUdpReceiver:
                     self.packets_dropped += frame.seq - self._last_seq - 1
             self._last_seq = frame.seq
             self.packets_received += 1
+            drained.append(frame)
 
-            # Align timestamp to local monotonic clock
-            ext_t = frame.t_send_epoch_s if frame.t_send_epoch_s > 1e6 else frame.t_mocap_s
-            if ext_t > 0.0:
-                frame.t_aligned_mono_s = self.clock_sync.to_local_monotonic(ext_t, t_now)
-                self._max_abs_clock_residual_ms = max(
-                    self._max_abs_clock_residual_ms, abs(float(self.clock_sync.residual_ms))
-                )
-            else:
-                frame.t_aligned_mono_s = t_now
+        if not drained:
+            return self.latest_frame
 
+        # Run clock_sync ONLY on the newest drained packet (avoids OS-buffer startup queue bias!),
+        # then propagate the aligned offset consistently across the drained batch for velocity estimation.
+        newest = drained[-1]
+        ext_newest = newest.t_send_epoch_s if newest.t_send_epoch_s > 1e6 else newest.t_mocap_s
+        if ext_newest > 0.0:
+            newest.t_aligned_mono_s = self.clock_sync.to_local_monotonic(
+                ext_newest, newest.t_recv_mono_s, capture_latency_s=newest.capture_latency_s
+            )
+            self._max_abs_clock_residual_ms = max(
+                self._max_abs_clock_residual_ms, abs(float(self.clock_sync.residual_ms))
+            )
+        else:
+            newest.t_aligned_mono_s = newest.t_recv_mono_s - newest.capture_latency_s
+
+        clk_off = self.clock_sync.offset_s or 0.0
+        for frame in drained:
+            if frame is not newest:
+                ext_f = frame.t_send_epoch_s if frame.t_send_epoch_s > 1e6 else frame.t_mocap_s
+                if ext_f > 0.0:
+                    frame.t_aligned_mono_s = (ext_f + clk_off) - frame.capture_latency_s
+                else:
+                    frame.t_aligned_mono_s = frame.t_recv_mono_s - frame.capture_latency_s
             # Fill velocities automatically if sender omitted them (zeros)
             if frame.go2_base.valid and float(np.linalg.norm(frame.go2_base.vel)) < 1e-9:
                 frame.go2_base.vel = self._vel_go2.update(frame.t_aligned_mono_s, frame.go2_base.pos, True)
@@ -802,8 +843,7 @@ class MocapUdpReceiver:
             if frame.shuttlecock.valid and float(np.linalg.norm(frame.shuttlecock.vel)) < 1e-9:
                 frame.shuttlecock.vel = self._vel_ball.update(frame.t_aligned_mono_s, frame.shuttlecock.pos, True)
 
-            newest = frame
-            # Live rolling Hz estimate
+            t_now = frame.t_recv_mono_s
             if self._fps_t0 is None:
                 self._fps_t0 = t_now
                 self._fps_count = 0
@@ -815,16 +855,15 @@ class MocapUdpReceiver:
                     self._fps_t0 = t_now
                     self._fps_count = 0
 
-        if newest is not None:
-            self.latest_frame = newest
+        self.latest_frame = newest
         return self.latest_frame
 
-    def get_controller_mocap_state(self, *, max_age_ms: float = 40.0) -> dict[str, Any] | None:
+    def get_controller_mocap_state(self, *, max_age_ms: float = 90.0) -> dict[str, Any] | None:
         self.poll_latest()
         if self.latest_frame is None:
             return None
         now_s = time.monotonic()
-        age_ms = (now_s - self.latest_frame.t_recv_mono_s) * 1000.0
+        age_ms = max(0.0, (now_s - self.latest_frame.t_aligned_mono_s) * 1000.0)
         if age_ms > float(max_age_ms):
             return None
         return self.latest_frame.to_controller_mocap_state(now_mono_s=now_s)
@@ -849,10 +888,11 @@ def verify_racket_fk_consistency(
     frame: MocapFrameV1,
     q_arm_6_rad: np.ndarray,
     *,
+    calib: JointCalibrationProfile | None = None,
     max_pos_err_mm: float = 5.0,
     max_normal_err_deg: float = 1.0,
 ) -> dict[str, Any]:
-    """Compare measured `Racket_Head` mocap pose against exact `calibrated_piper_racket_fk_world()`."""
+    """Compare measured `Racket_Head` mocap pose against unified calibrated FK."""
     if not frame.go2_base.valid or not frame.racket_head.valid:
         return {
             "valid": False,
@@ -863,6 +903,7 @@ def verify_racket_fk_consistency(
         np.asarray(q_arm_6_rad, dtype=np.float64).reshape(6),
         frame.go2_base.pos,
         frame.go2_base.quat_wxyz,
+        calib=calib,
     )
     p_mc = frame.racket_head.pos
     n_mc = frame.racket_head.face_normal()

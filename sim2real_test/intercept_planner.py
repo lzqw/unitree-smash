@@ -21,6 +21,11 @@ from typing import Any
 
 import numpy as np
 
+from .calibrated_kinematics import (
+    JointCalibrationProfile,
+    calibrated_arm_fk_and_jacobian_body,
+)
+
 
 # Exact pinned geometry constants from `quadsmash/control/full_racket_geometry_v4.py`
 # and `configs/assembly_v2.json` for `quadsmash_full_racket_v4_r3.usd`.
@@ -100,17 +105,35 @@ def full_racket_forward_numpy(
     *,
     base_pos_w: tuple[float, float, float] | np.ndarray = DEFAULT_APEX_BASE_POS_M,
     base_rpy_rad: tuple[float, float, float] | np.ndarray = (0.0, 0.0, 0.0),
+    calib: JointCalibrationProfile | None = None,
+    geometry_mode: str = "legacy_v4_r3",
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Pure-NumPy forward kinematics returning `(string_center_w, face_normal_w, tool_R_w)`.
 
-    Matches `quadsmash.control.full_racket_geometry_v4.FullRacketGeometryV4.forward` to < 1e-5 m.
+    Unified kinematics routing:
+      - When `calib` is provided OR `geometry_mode == "measured_calibrated"`: delegates directly
+        to `calibrated_arm_fk_and_jacobian_body()` (0.00 mm parity with `normal_hit_controller.py`,
+        `obs_packer.py`, and `fzmotion_joint_calib_v1.json`).
+      - When `calib is None` and `geometry_mode == "legacy_v4_r3"`: matches historical
+        `FullRacketGeometryV4` (`PIPER_ARM_ORIGIN_M = [0.05, 0, 0.07]`) to `< 1e-5 m`.
     """
     q = np.asarray(q_arm_rad, dtype=np.float64).reshape(6)
     if not np.isfinite(q).all():
         raise ValueError("q_arm_rad must contain 6 finite values")
     rpy = np.asarray(base_rpy_rad, dtype=np.float64).reshape(3)
-    rot = _rot_xyz(float(rpy[0]), float(rpy[1]), float(rpy[2]))
-    pos = np.asarray(base_pos_w, dtype=np.float64).reshape(3) + rot @ PIPER_ARM_ORIGIN_M
+    R_wb = _rot_xyz(float(rpy[0]), float(rpy[1]), float(rpy[2]))
+    bp = np.asarray(base_pos_w, dtype=np.float64).reshape(3)
+
+    if calib is not None or geometry_mode == "measured_calibrated":
+        p_b, _n_b, R_b, _jv, _jw = calibrated_arm_fk_and_jacobian_body(q, calib=calib)
+        center_w = bp + R_wb @ p_b
+        tool_rot_w = R_wb @ R_b
+        normal_w = tool_rot_w[:, 0].copy()
+        normal_w = normal_w / max(1e-12, float(np.linalg.norm(normal_w)))
+        return center_w, normal_w, tool_rot_w
+
+    rot = R_wb
+    pos = bp + rot @ PIPER_ARM_ORIGIN_M
     for i in range(6):
         pos = pos + rot @ PIPER_JOINT_OFFSETS_M[i]
         rot = rot @ PIPER_JOINT_ROTATIONS[i] @ _rot_z(float(q[i]))
@@ -150,6 +173,8 @@ def solve_safe_overhead_strike(
     base_pitch_deg: float = DEFAULT_APEX_BASE_PITCH_DEG,
     max_iters: int = 18,
     max_acceptable_err_m: float = 0.12,
+    calib: JointCalibrationProfile | None = None,
+    geometry_mode: str = "legacy_v4_r3",
 ) -> InterceptArmPlan:
     """Solve collision-free bounded IK for `[J1, J2, J3, J5]` (`J4=J6=0`) to strike `target_xyz_w`.
 
@@ -165,9 +190,11 @@ def solve_safe_overhead_strike(
     hi_rad = np.deg2rad(SAFE_STRIKE_BOUNDS_DEG[:, 1])
     base_rpy = (0.0, math.radians(float(base_pitch_deg)), 0.0)
     active = (0, 1, 2, 4)  # J1, J2, J3, J5
+    eff_mode = "measured_calibrated" if calib is not None else geometry_mode
+    arm_orig_x = -0.017 if eff_mode == "measured_calibrated" else float(PIPER_ARM_ORIGIN_M[0])
 
     # Warm-start J1 toward target azimuth + two overhead seeds (mid-forward & high-overhead)
-    dx = max(0.15, float(tgt[0]) - float(base_pos_w[0]) - float(PIPER_ARM_ORIGIN_M[0]))
+    dx = max(0.15, float(tgt[0]) - float(base_pos_w[0]) - arm_orig_x)
     dy = float(tgt[1]) - float(base_pos_w[1])
     j1_init = float(np.clip(math.atan2(dy, dx), lo_rad[0], hi_rad[0]))
 
@@ -188,7 +215,9 @@ def solve_safe_overhead_strike(
         q_try = np.deg2rad(seed_deg).copy()
         q_try[0] = j1_init
         for _ in range(max_iters):
-            c, nrm, _ = full_racket_forward_numpy(q_try, base_pos_w=base_pos_w, base_rpy_rad=base_rpy)
+            c, nrm, _ = full_racket_forward_numpy(
+                q_try, base_pos_w=base_pos_w, base_rpy_rad=base_rpy, calib=calib, geometry_mode=eff_mode
+            )
             pos_err = tgt - c
             if float(np.linalg.norm(pos_err)) < 0.003:
                 break
@@ -198,7 +227,9 @@ def solve_safe_overhead_strike(
             for col, j_idx in enumerate(active):
                 qp = q_try.copy()
                 qp[j_idx] += eps
-                cp, np_, _ = full_racket_forward_numpy(qp, base_pos_w=base_pos_w, base_rpy_rad=base_rpy)
+                cp, np_, _ = full_racket_forward_numpy(
+                    qp, base_pos_w=base_pos_w, base_rpy_rad=base_rpy, calib=calib, geometry_mode=eff_mode
+                )
                 jac[:3, col] = (cp - c) / eps
                 jac[3:, col] = ((np_ - nrm) * nrm_w) / eps
 
@@ -208,7 +239,9 @@ def solve_safe_overhead_strike(
             dq_act = np.clip(dq_act, -0.35, 0.35)
             for col, j_idx in enumerate(active):
                 q_try[j_idx] = float(np.clip(q_try[j_idx] + dq_act[col], lo_rad[j_idx], hi_rad[j_idx]))
-        c_try, _, _ = full_racket_forward_numpy(q_try, base_pos_w=base_pos_w, base_rpy_rad=base_rpy)
+        c_try, _, _ = full_racket_forward_numpy(
+            q_try, base_pos_w=base_pos_w, base_rpy_rad=base_rpy, calib=calib, geometry_mode=eff_mode
+        )
         e_try = float(np.linalg.norm(tgt - c_try))
         if e_try < best_err:
             best_err = e_try
@@ -218,7 +251,9 @@ def solve_safe_overhead_strike(
 
     assert best_q is not None
     q = best_q
-    c_hit, n_hit, _ = full_racket_forward_numpy(q, base_pos_w=base_pos_w, base_rpy_rad=base_rpy)
+    c_hit, n_hit, _ = full_racket_forward_numpy(
+        q, base_pos_w=base_pos_w, base_rpy_rad=base_rpy, calib=calib, geometry_mode=eff_mode
+    )
     err_m = float(np.linalg.norm(tgt - c_hit))
     q_hit_deg = np.rad2deg(q)
 
@@ -343,33 +378,47 @@ class PredictedIntercept:
 
 
 class ClockSyncTracker:
-    """Aligns external wall/mocap timestamps to local `time.monotonic()` and monitors residual drift.
+    """Aligns external wall/mocap timestamps to local `time.monotonic()` without absorbing sensor latency.
 
-    Tracks `offset_s = t_local_mono - t_ext_epoch` with low-pass residual monitoring (`|residual| <= 2 ms`).
-    If incoming timestamps are already in local monotonic domain (close to `now_s`), passes through with
-    zero offset.
+    CRITICAL P0 DESIGN:
+      - `ext_stamp_s` MUST be the sender's transmit timestamp (`t_send_epoch_s`, right before `sendto()`).
+      - `self.offset_s = t_local_mono - t_send_epoch_s` tracks ONLY pure PC-to-PC clock skew (+ wire delay).
+      - `capture_latency_s` (e.g. FZMotion `(uBroadcastTime - uCameraSyncTime) * 1e-6 ≈ 0.04203 s`)
+        is subtracted AFTER clock-offset alignment so the true physical camera exposure age
+        (`age_ms = (rx_mono - t_meas_mono) * 1000 ≈ 42 ms`) is NEVER swallowed into `offset_s`!
     """
 
     def __init__(self, max_residual_ms: float = 2.0):
         self.max_residual_ms = float(max_residual_ms)
         self.offset_s: float | None = None
         self.residual_ms: float = 0.0
+        self.last_capture_latency_ms: float = 0.0
         self.samples: int = 0
 
     def reset(self) -> None:
         self.offset_s = None
         self.residual_ms = 0.0
+        self.last_capture_latency_ms = 0.0
         self.samples = 0
 
-    def to_local_monotonic(self, ext_stamp_s: float, rx_mono_s: float, *, assumed_transport_s: float = 0.0) -> float:
+    def to_local_monotonic(
+        self,
+        ext_stamp_s: float,
+        rx_mono_s: float,
+        *,
+        assumed_transport_s: float = 0.0,
+        capture_latency_s: float = 0.0,
+    ) -> float:
         ext = float(ext_stamp_s)
         rx = float(rx_mono_s)
+        cap_lat = max(0.0, float(capture_latency_s))
+        self.last_capture_latency_ms = cap_lat * 1000.0
         # If ext_stamp is already near rx_mono_s (within +/-60 s), treat as already on local monotonic clock
         if abs(ext - rx) <= 60.0 and self.offset_s is None:
             self.offset_s = 0.0
             self.residual_ms = 0.0
             self.samples += 1
-            return ext
+            return ext - cap_lat
         est_offset = (rx - float(assumed_transport_s)) - ext
         if self.offset_s is None:
             self.offset_s = est_offset
@@ -377,11 +426,16 @@ class ClockSyncTracker:
         else:
             err_s = est_offset - self.offset_s
             self.residual_ms = float(err_s * 1000.0)
-            # Slow PLL update only on smooth drift (reject single-packet network delay spikes)
-            if abs(err_s) < 0.020:
+            if err_s < 0.0:
+                # Lower-envelope (minimum-delay) clock-offset tracking: a packet cannot be
+                # received before it was sent, so a smaller `rx - ext` reveals less OS/network
+                # queuing delay and immediately corrects stale startup buffer bias!
+                self.offset_s = est_offset
+            elif err_s < 0.020:
+                # Slow upward PLL only on tiny smooth positive drift (rejects network delay spikes)
                 self.offset_s += 0.05 * err_s
         self.samples += 1
-        return ext + self.offset_s
+        return (ext + self.offset_s) - cap_lat
 
     @property
     def sync_ok(self) -> bool:
@@ -399,12 +453,18 @@ class ShuttlecockTrajectoryPredictor:
         strike_y_range: tuple[float, float] = (-0.24, 0.24),
         strike_z_range: tuple[float, float] = (1.00, 1.44),
         preferred_xyz: tuple[float, float, float] = DEFAULT_INTERCEPT_TARGET_XYZ,
+        calib: JointCalibrationProfile | None = None,
+        geometry_mode: str = "legacy_v4_r3",
+        max_ball_age_ms: float = 90.0,
     ):
         self.drag = drag or ShuttleDragConfig()
         self.strike_x_range = strike_x_range
         self.strike_y_range = strike_y_range
         self.strike_z_range = strike_z_range
         self.preferred_xyz = np.asarray(preferred_xyz, dtype=np.float64)
+        self.calib = calib
+        self.geometry_mode = "measured_calibrated" if calib is not None else geometry_mode
+        self.max_ball_age_ms = float(max_ball_age_ms)
         self._last_pos: np.ndarray | None = None
         self._last_stamp: float | None = None
         self._vel_est: np.ndarray | None = None
@@ -529,7 +589,7 @@ class ShuttlecockTrajectoryPredictor:
                 t_meas_s=t_meas_s,
                 t_hit_abs_s=None,
                 ball_age_ms=age_ms,
-                ball_valid=(age_ms <= 50.0),
+                ball_valid=(age_ms <= self.max_ball_age_ms),
             )
         # Prefer points close to the robot's highest-margin strike sweet spot (0.58, 0, 1.24)
         cand_p = ps[idxs]
@@ -540,7 +600,7 @@ class ShuttlecockTrajectoryPredictor:
         hit_v = vs[best_i]
         dt_rk4 = float(ts[best_i])
         t_hit_abs = (float(t_meas_s) + dt_rk4) if t_meas_s is not None else None
-        plan = solve_safe_overhead_strike(hit_p)
+        plan = solve_safe_overhead_strike(hit_p, calib=self.calib, geometry_mode=self.geometry_mode)
         return PredictedIntercept(
             reachable=plan.feasible,
             dt_to_hit_s=dt_rk4,
@@ -551,7 +611,7 @@ class ShuttlecockTrajectoryPredictor:
             t_meas_s=t_meas_s,
             t_hit_abs_s=t_hit_abs,
             ball_age_ms=age_ms,
-            ball_valid=(age_ms <= 50.0),
+            ball_valid=(age_ms <= self.max_ball_age_ms),
         )
 
 
@@ -597,20 +657,30 @@ class InterceptTriggerScheduler:
         lead_time_s: float = DEFAULT_LEAD_TIME_S,
         default_target_xyz: tuple[float, float, float] = DEFAULT_INTERCEPT_TARGET_XYZ,
         predictor: ShuttlecockTrajectoryPredictor | None = None,
-        max_ball_age_ms: float = 50.0,
+        max_ball_age_ms: float = 90.0,
         commitment_window_s: float = 0.180,
         commitment_trust_radius_m: float = 0.015,
+        calib: JointCalibrationProfile | None = None,
+        geometry_mode: str = "legacy_v4_r3",
     ):
         self.lead_time_s = float(lead_time_s)
         self.default_target_xyz = tuple(float(v) for v in default_target_xyz)
-        self.predictor = predictor or ShuttlecockTrajectoryPredictor()
+        self.calib = calib
+        self.geometry_mode = "measured_calibrated" if calib is not None else geometry_mode
         self.max_ball_age_ms = float(max_ball_age_ms)
+        self.predictor = predictor or ShuttlecockTrajectoryPredictor(
+            calib=self.calib,
+            geometry_mode=self.geometry_mode,
+            max_ball_age_ms=self.max_ball_age_ms,
+        )
         self.commitment_window_s = float(commitment_window_s)
         self.commitment_trust_radius_m = float(commitment_trust_radius_m)
         self.clock_sync = ClockSyncTracker(max_residual_ms=2.0)
         self.state = TriggerScheduleState(
             mode="ARMED_WAIT",
-            arm_plan=solve_safe_overhead_strike(self.default_target_xyz),
+            arm_plan=solve_safe_overhead_strike(
+                self.default_target_xyz, calib=self.calib, geometry_mode=self.geometry_mode
+            ),
         )
 
     def reset_for_next_shot(self) -> None:
@@ -618,7 +688,8 @@ class InterceptTriggerScheduler:
         self.state = TriggerScheduleState(
             mode="ARMED_WAIT",
             shot_index=self.state.shot_index + 1,
-            arm_plan=self.state.arm_plan or solve_safe_overhead_strike(self.default_target_xyz),
+            arm_plan=self.state.arm_plan
+            or solve_safe_overhead_strike(self.default_target_xyz, calib=self.calib, geometry_mode=self.geometry_mode),
         )
 
     def effective_lead_time_s(self, target_z_m: float) -> float:
@@ -676,10 +747,12 @@ class InterceptTriggerScheduler:
         if self.state.mode in ("EXECUTING",):
             return self.state
         tgt = self.default_target_xyz if target_xyz is None else tuple(float(v) for v in target_xyz)
-        plan = solve_safe_overhead_strike(tgt)
+        plan = solve_safe_overhead_strike(tgt, calib=self.calib, geometry_mode=self.geometry_mode)
         if not plan.feasible:
             # Fall back cleanly to safe default strike rather than risking a bad arm pose!
-            plan = solve_safe_overhead_strike(self.default_target_xyz)
+            plan = solve_safe_overhead_strike(
+                self.default_target_xyz, calib=self.calib, geometry_mode=self.geometry_mode
+            )
         self.state.arm_plan = plan
         self.state.trigger_source = source
         hit_t = float(now_s) + max(0.0, float(lead_s))
@@ -698,7 +771,7 @@ class InterceptTriggerScheduler:
 
     def handle_pre_aim(self, target_xyz: tuple[float, float, float]) -> InterceptArmPlan:
         """Update pre-takeoff arm aim (`q_ready_deg`) while staying in calm `ARMED_WAIT`."""
-        plan = solve_safe_overhead_strike(target_xyz)
+        plan = solve_safe_overhead_strike(target_xyz, calib=self.calib, geometry_mode=self.geometry_mode)
         if plan.feasible and self.state.mode in ("ARMED_WAIT", "COUNTDOWN") and not self.state.commitment_latched:
             self.state.arm_plan = plan
         return plan
@@ -710,23 +783,29 @@ class InterceptTriggerScheduler:
         pos_xyz: np.ndarray | list[float],
         vel_xyz: np.ndarray | list[float] | None = None,
         stamp_s: float | None = None,
+        capture_latency_s: float = 0.0,
         seq: int | None = None,
         source: str = "udp_ball",
     ) -> PredictedIntercept | None:
         """Ingest a 3D shuttlecock measurement using monotonic `t_meas` -> `t_hit_abs = t_meas + dt_RK4`.
 
         Enforces:
-          1. Single data-age compensation via `t_meas_mono` (eliminating `now_s + dt_to_hit_s` drift).
+          1. Single data-age compensation via `t_meas_mono` with explicit `capture_latency_s`
+             subtracted AFTER `ClockSyncTracker` skew alignment so fixed ~42 ms FZMotion broadcast
+             latency is NEVER swallowed into clock offset!
           2. Out-of-order rejection (`t_meas_mono < t_meas_last_s`).
-          3. Stale-data protection (`age > 50 ms` sets `ball_valid = False` and keeps last RK4 trajectory).
+          3. Stale-data protection (`age > max_ball_age_ms` sets `ball_valid = False` and keeps last RK4 trajectory).
           4. Swing commitment latch (`mode == EXECUTING` or `t_go <= 180 ms`): never resets launch phase;
              allows only bounded `±15 mm` target refinement inside trust region.
         """
         now_f = float(now_s)
+        cap_lat = max(0.0, float(capture_latency_s))
         if stamp_s is None:
-            t_meas_mono = now_f
+            t_meas_mono = now_f - cap_lat
         else:
-            t_meas_mono = self.clock_sync.to_local_monotonic(float(stamp_s), now_f)
+            t_meas_mono = self.clock_sync.to_local_monotonic(
+                float(stamp_s), now_f, capture_latency_s=cap_lat
+            )
 
         # 1. Reject strictly out-of-order (backward timestamp) packets
         if self.state.t_meas_last_s is not None and t_meas_mono < self.state.t_meas_last_s - 1e-6:
@@ -780,7 +859,9 @@ class InterceptTriggerScheduler:
                 if norm_d > self.commitment_trust_radius_m:
                     delta = delta * (self.commitment_trust_radius_m / norm_d)
                 refined_xyz = prev_xyz + delta
-                refined_plan = solve_safe_overhead_strike(refined_xyz)
+                refined_plan = solve_safe_overhead_strike(
+                    refined_xyz, calib=self.calib, geometry_mode=self.geometry_mode
+                )
                 if refined_plan.feasible:
                     self.state.arm_plan = refined_plan
             return pred

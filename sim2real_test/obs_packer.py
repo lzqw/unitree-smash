@@ -26,6 +26,10 @@ from typing import Any
 
 import numpy as np
 
+from .calibrated_kinematics import (
+    JointCalibrationProfile,
+    calibrated_arm_fk_and_jacobian_body,
+)
 from .intercept_planner import (
     PIPER_ARM_ORIGIN_M,
     PIPER_JOINT_OFFSETS_M,
@@ -329,17 +333,20 @@ def racket_fk_and_jacobian_body(
     q_arm_rad: np.ndarray,
     *,
     arm_origin_m: np.ndarray = PIPER_ARM_ORIGIN_CALIBRATED_2147_M,
+    calib: JointCalibrationProfile | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Exact pure-NumPy PiPER+Racket FK and analytical 3x6 geometric Jacobians in Go2 base frame.
 
-    Returns:
-        `(tool_pos_b [3], tool_normal_b [3], tool_R_b [3,3], J_v_b [3,6], J_w_b [3,6])`
-    such that:
-        `tool_rel_lin_vel_b = J_v_b @ dq_arm_rad`
-        `tool_rel_ang_vel_b = J_w_b @ dq_arm_rad`
+    When `calib` is provided (or when `arm_origin_m` matches `PIPER_ARM_ORIGIN_CALIBRATED_2147_M`
+    without legacy override), delegates directly to `calibrated_arm_fk_and_jacobian_body` so ALL
+    FK paths share the exact same single source of truth.
     """
+    if calib is not None:
+        return calibrated_arm_fk_and_jacobian_body(q_arm_rad, calib=calib)
     q = np.asarray(q_arm_rad, dtype=np.float64).reshape(6)
     pos = np.asarray(arm_origin_m, dtype=np.float64).reshape(3).copy()
+    if np.allclose(pos, PIPER_ARM_ORIGIN_CALIBRATED_2147_M, atol=1e-4):
+        return calibrated_arm_fk_and_jacobian_body(q, calib=None)
     rot = np.eye(3, dtype=np.float64)
 
     joint_origins = np.zeros((6, 3), dtype=np.float64)
@@ -397,6 +404,7 @@ class ObsPackerConfig:
     """Configuration for exact 794D Sim-to-Real observation construction."""
 
     arm_origin_mode: str = "measured_calibrated"  # "measured_calibrated" | "legacy_v4_r3"
+    joint_calib: JointCalibrationProfile | None = None
     arm_vel_filter: VelocityFilterConfig = VelocityFilterConfig(
         method="butter2_diff", cutoff_hz=22.0, sample_hz=100.0
     )
@@ -560,7 +568,7 @@ class Sim2RealObsPacker794:
 
         # Racket tool FK + geometric Jacobian in body frame
         tool_p_b, tool_n_b, _, j_v_b, j_w_b = racket_fk_and_jacobian_body(
-            q18[12:], arm_origin_m=self._arm_origin
+            q18[12:], arm_origin_m=self._arm_origin, calib=self.cfg.joint_calib
         )
         tool_v_rel_b = j_v_b @ dq_arm
         tool_w_rel_b = j_w_b @ dq_arm

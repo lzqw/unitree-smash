@@ -74,18 +74,11 @@ TACTICAL_ZONES: dict[int, dict[str, Any]] = {
     3: {"name": "front_drop", "center": (2.88, 0.00), "x_range": (2.40, 3.35), "y_range": (-1.35, 1.35)},
 }
 
-# Exact calibrated PiPER + MountPlate + Racket kinematic chain from `Go2_Piper_measured_calibrated.usda`
-# Each tuple: (pos_xyz_m, quat_wxyz, joint_idx_or_None) where every actuated joint rotates about local +Z.
-_CALIBRATED_ARM_CHAIN: tuple[tuple[tuple[float, float, float], tuple[float, float, float, float], int | None], ...] = (
-    ((-0.02201637, -0.0002212563, 0.1071001), (1.0, -2.019027e-6, 6.60469e-6, -2.173672e-6), None),  # MountPlate
-    ((0.005, 0.0, 0.02160001), (1.0, 0.0, 0.0, 0.0), None),  # Piper/base_link
-    ((0.0, 0.0, 0.123), (1.0, 0.0, 0.0, 0.0), 0),  # link1 (joint1, +Z)
-    ((0.0, 0.0, 0.0), (0.04800847, -0.04801341, -0.7054761, -0.7054739), 1),  # link2 (joint2, +Z)
-    ((0.28503, 0.0, 0.0), (0.6239962, 0.0, 0.0, -0.7814274), 2),  # link3 (joint3, +Z)
-    ((-0.021984, -0.25075, 0.0), (0.7071055, 0.7071081, 0.0, 0.0), 3),  # link4 (joint4, +Z)
-    ((0.0, 0.0, 0.0), (0.7071055, -0.7071081, 0.0, 0.0), 4),  # link5 (joint5, +Z)
-    ((8.8259e-5, -0.091, 0.0), (0.7071055, 0.7071081, 0.0, 0.0), 5),  # link6 (joint6, +Z)
-    ((0.45, 0.0, 0.04), (0.0, 0.7071068, 0.0, 0.7071068), None),  # Racket sweetspot
+from .calibrated_kinematics import (
+    CALIBRATED_ARM_CHAIN as _CALIBRATED_ARM_CHAIN,
+    JointCalibrationProfile,
+    calibrated_arm_fk_and_jacobian_body,
+    calibrated_arm_fk_world,
 )
 
 
@@ -132,44 +125,29 @@ def _rotmat_to_quat_wxyz(R: np.ndarray) -> np.ndarray:
     return q / max(1e-12, float(np.linalg.norm(q)))
 
 
-def calibrated_piper_racket_fk_body(q_arm_6: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Exact pure-NumPy FK of `Go2_Piper_measured_calibrated.usda` in Go2 `base` body frame.
+def calibrated_piper_racket_fk_body(
+    q_arm_6: np.ndarray,
+    *,
+    calib: JointCalibrationProfile | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Exact pure-NumPy FK of `Go2_Piper_measured_calibrated.usda` (with optional joint calibration).
 
-    Returns:
-      - `racket_pos_b` (3,): racket sweet-spot position [m] in Go2 `base` frame
-      - `racket_normal_b` (3,): unit racket face normal (local `+X` of `Racket` body) in Go2 `base` frame
+    Delegates directly to `sim2real_test.calibrated_kinematics.calibrated_arm_fk_and_jacobian_body`
+    so normal-hit, intercept-planner, and obs-packer share ONE single kinematics source of truth.
     """
-    qa = np.asarray(q_arm_6, dtype=np.float64).reshape(6)
-    pos = np.zeros(3, dtype=np.float64)
-    quat = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64)
-    for rel_p, rel_q, j_idx in _CALIBRATED_ARM_CHAIN:
-        pos = pos + _quat_rot(quat, np.asarray(rel_p, dtype=np.float64))
-        rq = np.asarray(rel_q, dtype=np.float64)
-        rq = rq / max(1e-12, float(np.linalg.norm(rq)))
-        quat = _quat_mul(quat, rq)
-        if j_idx is not None:
-            ang = 0.5 * float(qa[j_idx])
-            qz = np.array([math.cos(ang), 0.0, 0.0, math.sin(ang)], dtype=np.float64)
-            quat = _quat_mul(quat, qz)
-        quat = quat / max(1e-12, float(np.linalg.norm(quat)))
-    normal_b = _quat_rot(quat, np.array([1.0, 0.0, 0.0], dtype=np.float64))
-    normal_b = normal_b / max(1e-12, float(np.linalg.norm(normal_b)))
-    return pos, normal_b
+    p_b, n_b, _R_b, _jv, _jw = calibrated_arm_fk_and_jacobian_body(q_arm_6, calib=calib)
+    return p_b, n_b
 
 
 def calibrated_piper_racket_fk_world(
     q_arm_6: np.ndarray,
     base_pos_w: np.ndarray,
     base_quat_wxyz: np.ndarray,
+    *,
+    calib: JointCalibrationProfile | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Compute world/court-frame racket sweet-spot position and unit face normal."""
-    p_b, n_b = calibrated_piper_racket_fk_body(q_arm_6)
-    bp = np.asarray(base_pos_w, dtype=np.float64).reshape(3)
-    bq = np.asarray(base_quat_wxyz, dtype=np.float64).reshape(4)
-    bq = bq / max(1e-12, float(np.linalg.norm(bq)))
-    p_w = bp + _quat_rot(bq, p_b)
-    n_w = _quat_rot(bq, n_b)
-    n_w = n_w / max(1e-12, float(np.linalg.norm(n_w)))
+    p_w, n_w, _R_w = calibrated_arm_fk_world(q_arm_6, base_pos_w, base_quat_wxyz, calib=calib)
     return p_w, n_w
 
 
@@ -753,11 +731,13 @@ class NormalHitPolicyController:
         limits_18x2: np.ndarray | None = None,
         start_from_ready_arm: bool = True,
         arm_lead_s: float | None = None,
+        joint_calib: JointCalibrationProfile | None = None,
     ):
         self.cfg = cfg or get_normal_hit_stages()["stage11a_mid_center_clear"]
         self.stage = self.cfg
         self.start_from_ready_arm = bool(start_from_ready_arm)
         self.arm_lead_s = float(self.cfg.arm_lead_s if arm_lead_s is None else arm_lead_s)
+        self.joint_calib: JointCalibrationProfile | None = joint_calib
 
         w_path = DEFAULT_NORMAL_HIT_NPZ_PATH if weights_path is None else Path(weights_path)
         self.policy = NumpyEthNormalHitPolicy(w_path)
@@ -1030,7 +1010,7 @@ class NormalHitPolicyController:
                 ee_vel_court = np.asarray(mocap_state["ee_vel_court"], dtype=np.float64).reshape(3)
             else:
                 ee_pos_court, ee_normal_court = calibrated_piper_racket_fk_world(
-                    q18_meas[12:18], base_pos_court, base_quat_wxyz
+                    q18_meas[12:18], base_pos_court, base_quat_wxyz, calib=self.joint_calib
                 )
                 ee_vel_court = (
                     (ee_pos_court - self._prev_ee_pos_w) / max(dt_s, 1e-4)
@@ -1056,7 +1036,7 @@ class NormalHitPolicyController:
             fwd_w = R_wb @ np.array([1.0, 0.0, 0.0], dtype=np.float64)
             h_xy = fwd_w[:2] / max(1e-6, float(np.linalg.norm(fwd_w[:2])))
             ee_pos_court, ee_normal_court = calibrated_piper_racket_fk_world(
-                q18_meas[12:18], base_pos_court, base_quat_wxyz
+                q18_meas[12:18], base_pos_court, base_quat_wxyz, calib=self.joint_calib
             )
             if self._prev_ee_pos_w is not None:
                 raw_ev = (ee_pos_court - self._prev_ee_pos_w) / max(dt_s, 1e-4)

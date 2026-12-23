@@ -40,12 +40,18 @@ if str(_REPO_ROOT) not in sys.path:
 
 from sim2real_test.normal_hit_controller import (
     _CALIBRATED_ARM_CHAIN,
+    COURT_HOME_XY,
     _quat_mul,
     _quat_rot,
+    _rotmat_to_quat_wxyz,
     go2_leg_fk_and_jac,
     rotmat_from_gravity_and_yaw,
 )
 from sim2real_test.hardware_contract import go2_sdk_to_quad_legs, piper_sdk_to_quad_arm
+from sim2real_test.mocap.mocap_datalink import (
+    MocapCoordConfig,
+    MocapUdpPublisher,
+)
 
 # Nominal physical constants for topology-invariant marker matching (meters)
 NOMINAL_J2_WIDTH_M = 0.1125
@@ -578,13 +584,67 @@ def run_calibrate(jsonl_paths: list[Path], out_json: Path) -> dict[str, Any]:
     return calib
 
 
+def transform_fzm_world_to_target_frame(
+    pos_w: np.ndarray,
+    *,
+    origin_xy_m: tuple[float, float],
+    origin_yaw_rad: float,
+    home_xy_m: tuple[float, float] = (0.0, 0.0),
+) -> np.ndarray:
+    """Transform a 3D point from FZMotion Z-up world frame into `launch_origin` or `court` frame.
+
+    Rotates around +Z by `-origin_yaw_rad` after subtracting `(origin_x, origin_y, 0)`, then adds
+    `(home_x, home_y, 0)` (which is `(0, 0)` for `launch_origin` and `COURT_HOME_XY` for `court`).
+    """
+    p = np.asarray(pos_w, dtype=np.float64).reshape(3)
+    dx = p[0] - float(origin_xy_m[0])
+    dy = p[1] - float(origin_xy_m[1])
+    c, s = math.cos(-float(origin_yaw_rad)), math.sin(-float(origin_yaw_rad))
+    return np.array(
+        [
+            c * dx - s * dy + float(home_xy_m[0]),
+            s * dx + c * dy + float(home_xy_m[1]),
+            p[2],
+        ],
+        dtype=np.float64,
+    )
+
+
+def _extract_fzm_capture_latency_s(record: dict[str, Any], default_latency_s: float = 0.04203) -> float:
+    """Extract per-frame FZMotion camera-to-broadcast latency (s) without hiding it in wall stamps."""
+    if "uBroadcastTime" in record and "uCameraSyncTime" in record:
+        try:
+            dt_us = int(record["uBroadcastTime"]) - int(record["uCameraSyncTime"])
+            if 0 <= dt_us <= 250_000:
+                return float(dt_us) * 1e-6
+        except Exception:
+            pass
+    return float(default_latency_s)
+
+
 def run_track_stdin(
     *,
     calib_json: Path | None,
     udp_out: str | None,
+    mocap_udp_out: str | None = None,
+    frame_mode: str = "launch_origin",
+    origin_xy_override: tuple[float, float] | None = None,
+    origin_yaw_deg_override: float | None = None,
+    default_capture_latency_s: float = 0.04203,
     print_hz: float = 2.0,
 ) -> None:
-    """Consume live JSONL frames from `mocap_raw_receiver.py` on stdin, solve robot pose & stream shuttlecock UDP."""
+    """Consume live JSONL frames from `mocap_raw_receiver.py`, transform coordinates & stream UDP.
+
+    P0 Fixes enforced:
+      1. NEVER subtracts 42 ms from `stamp` alone (which `ClockSyncTracker` absorbs into clock skew!).
+         Always sends unsubtracted `t_send_epoch_s = time.time()` PLUS explicit per-frame
+         `capture_latency_s = (uBroadcastTime - uCameraSyncTime) * 1e-6` (~42.03 ms).
+      2. Transforms FZMotion world Z-up coordinates into `launch_origin` (`Go2` starts at `(0,0)`
+         facing `+X`), `court` (`Go2` starts at `COURT_HOME_XY=(-0.50, 0.00)` facing `+X`), or
+         `fzm_world` before broadcasting.
+      3. Supports simultaneous `--mocap-udp-out <host:15556>` (`quadsmash-mocap-frame-v1` carrying
+         Go2_Base + Racket_Head + Shuttlecock) and `--udp-out <host:15555>` (`ball_state`).
+    """
     bg_mask = np.zeros((0, 3), dtype=np.float64)
     if calib_json is not None and calib_json.exists():
         c = json.loads(calib_json.read_text(encoding="utf-8"))
@@ -599,65 +659,179 @@ def run_track_stdin(
         addr = (host, int(port_s))
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 
+    mocap_pub: MocapUdpPublisher | None = None
+    if mocap_udp_out:
+        mhost, mport_s = mocap_udp_out.rsplit(":", 1)
+        mocap_pub = MocapUdpPublisher(
+            mhost,
+            int(mport_s),
+            coord_cfg=MocapCoordConfig(axis_convention="z_up", unit_scale=1.0),
+            mocap_fps=120.0,
+        )
+
+    home_xy = COURT_HOME_XY if frame_mode == "court" else (0.0, 0.0)
+    origin_xy: tuple[float, float] | None = origin_xy_override
+    origin_yaw_rad: float | None = (
+        math.radians(float(origin_yaw_deg_override)) if origin_yaw_deg_override is not None else None
+    )
+    if frame_mode == "fzm_world":
+        origin_xy = (0.0, 0.0)
+        origin_yaw_rad = 0.0
+
     last_print = 0.0
     seq = 0
-    origin_xy = None
+    t_stream0 = time.monotonic()
 
-    for line in sys.stdin:
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            r = json.loads(line)
-        except Exception:
-            continue
-        mks = r.get("markers", [])
-        if not mks:
-            continue
-        pts_raw = np.array([[float(m.get("X", 0.0)), float(m.get("Y", 0.0)), float(m.get("Z", 0.0))] for m in mks], dtype=np.float64)
-        pts_zup = fzm_mm_to_zup_m(pts_raw)
-        ids_map = identify_scene_markers(pts_zup)
-        now = time.monotonic()
+    try:
+        for line in sys.stdin:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                r = json.loads(line)
+            except Exception:
+                continue
+            mks = r.get("markers", [])
+            if not mks:
+                continue
+            pts_raw = np.array(
+                [[float(m.get("X", 0.0)), float(m.get("Y", 0.0)), float(m.get("Z", 0.0))] for m in mks],
+                dtype=np.float64,
+            )
+            pts_zup = fzm_mm_to_zup_m(pts_raw)
+            ids_map = identify_scene_markers(pts_zup)
+            now = time.monotonic()
+            cap_lat_s = _extract_fzm_capture_latency_s(r, default_latency_s=default_capture_latency_s)
+            sol = solve_wholebody_pose(pts_zup, ids_map) if ids_map.get("ok") else None
 
-        # Check for any flying shuttlecock marker (unassigned, not in static bg_mask, Z > 0.30 m)
-        ball_pt = None
-        if ids_map.get("ok"):
-            for ui in ids_map["unassigned_indices"]:
-                p = pts_zup[ui]
-                if p[2] < 0.30:
-                    continue
-                if len(bg_mask) > 0 and float(np.min(np.linalg.norm(bg_mask - p[None, :], axis=1))) < 0.08:
-                    continue
-                ball_pt = p
-                break
-
-        if ball_pt is not None and sock is not None and addr is not None:
-            seq += 1
-            # Convert world Z-up ball point into robot-launch-origin frame if robot pose known
-            payload = {
-                "type": "ball_state",
-                "seq": seq,
-                "pos": [round(float(x), 4) for x in ball_pt],
-                "stamp": time.time() - 0.042,  # Compensate measured 42 ms FZMotion internal pipeline delay
-            }
-            sock.sendto(json.dumps(payload).encode("utf-8"), addr)
-
-        if now - last_print >= (1.0 / max(0.2, print_hz)):
-            last_print = now
-            if ids_map.get("ok"):
-                sol = solve_wholebody_pose(pts_zup, ids_map)
-                bp = sol["base_pos_zup_m"]
+            if sol is not None and (origin_xy is None or origin_yaw_rad is None):
+                bp0 = sol["base_pos_zup_m"]
                 if origin_xy is None:
-                    origin_xy = (bp[0], bp[1])
-                print(
-                    f"[FZM-LIVE] fid={r.get('FrameId')} | Go2 base=({bp[0]:+.3f},{bp[1]:+.3f},{bp[2]:+.3f})m "
-                    f"yaw={sol['base_yaw_deg']:+.1f}deg | PiPER_sdk={sol.get('piper_joints_sdk_deg')} | "
-                    f"sweet={sol.get('sweetspot_zup_m')} | feet={len(ids_map['feet'])}/4 | "
-                    f"ball={np.round(ball_pt,3).tolist() if ball_pt is not None else None}",
-                    flush=True,
+                    origin_xy = (float(bp0[0]), float(bp0[1]))
+                if origin_yaw_rad is None:
+                    origin_yaw_rad = math.radians(float(sol["base_yaw_deg"]))
+
+            eff_ox_oy = (0.0, 0.0) if origin_xy is None else origin_xy
+            eff_yaw = 0.0 if origin_yaw_rad is None else origin_yaw_rad
+            Rz_inv = _rot_xyz_rad(0.0, 0.0, -eff_yaw)
+
+            # Check for any flying shuttlecock marker (unassigned, not in static bg_mask, Z > 0.30 m)
+            ball_pt_w = None
+            if ids_map.get("ok"):
+                for ui in ids_map["unassigned_indices"]:
+                    p = pts_zup[ui]
+                    if p[2] < 0.30:
+                        continue
+                    if len(bg_mask) > 0 and float(np.min(np.linalg.norm(bg_mask - p[None, :], axis=1))) < 0.08:
+                        continue
+                    ball_pt_w = p
+                    break
+
+            ball_pt_out = (
+                transform_fzm_world_to_target_frame(
+                    ball_pt_w, origin_xy_m=eff_ox_oy, origin_yaw_rad=eff_yaw, home_xy_m=home_xy
                 )
-            else:
-                print(f"[FZM-LIVE] fid={r.get('FrameId')} | markers={len(pts_zup)} | status={ids_map.get('reason')}", flush=True)
+                if ball_pt_w is not None
+                else None
+            )
+
+            now_epoch = time.time()
+            if ball_pt_out is not None and sock is not None and addr is not None:
+                seq += 1
+                payload = {
+                    "type": "ball_state",
+                    "seq": seq,
+                    "pos": [round(float(x), 5) for x in ball_pt_out],
+                    "stamp": round(now_epoch, 6),
+                    "t_send_epoch_s": round(now_epoch, 6),
+                    "capture_latency_s": round(cap_lat_s, 6),
+                    "coord_frame": frame_mode,
+                }
+                sock.sendto(json.dumps(payload, separators=(",", ":")).encode("utf-8"), addr)
+
+            if mocap_pub is not None:
+                go2_valid = sol is not None
+                go2_pos_out = None
+                go2_quat_out = None
+                rkt_valid = False
+                rkt_pos_out = None
+                rkt_quat_out = None
+                if sol is not None:
+                    go2_pos_out = transform_fzm_world_to_target_frame(
+                        np.asarray(sol["base_pos_zup_m"], dtype=np.float64),
+                        origin_xy_m=eff_ox_oy,
+                        origin_yaw_rad=eff_yaw,
+                        home_xy_m=home_xy,
+                    )
+                    R_base_w = _rot_xyz_rad(0.0, 0.0, math.radians(float(sol["base_yaw_deg"])))
+                    go2_quat_out = _rotmat_to_quat_wxyz(Rz_inv @ R_base_w)
+                    if "sweetspot_zup_m" in sol and "racket_normal_zup" in sol and "racket_shaft_zup" in sol:
+                        rkt_valid = True
+                        rkt_pos_out = transform_fzm_world_to_target_frame(
+                            np.asarray(sol["sweetspot_zup_m"], dtype=np.float64),
+                            origin_xy_m=eff_ox_oy,
+                            origin_yaw_rad=eff_yaw,
+                            home_xy_m=home_xy,
+                        )
+                        ex = Rz_inv @ np.asarray(sol["racket_normal_zup"], dtype=np.float64)
+                        ez = Rz_inv @ np.asarray(sol["racket_shaft_zup"], dtype=np.float64)
+                        ex /= max(1e-9, float(np.linalg.norm(ex)))
+                        ez = ez - float(np.dot(ez, ex)) * ex
+                        ez /= max(1e-9, float(np.linalg.norm(ez)))
+                        ey = np.cross(ez, ex)
+                        ey /= max(1e-9, float(np.linalg.norm(ey)))
+                        rkt_quat_out = _rotmat_to_quat_wxyz(np.column_stack([ex, ey, ez]))
+
+                t_cam_s = (
+                    float(int(r["uCameraSyncTime"])) * 1e-6
+                    if "uCameraSyncTime" in r
+                    else (now - t_stream0 - cap_lat_s)
+                )
+                mocap_pub.publish_raw_frame(
+                    frame_id=int(r.get("FrameId", 0)),
+                    t_mocap_s=t_cam_s,
+                    quat_order="wxyz",
+                    go2_valid=go2_valid,
+                    go2_pos_raw=go2_pos_out,
+                    go2_quat_raw=go2_quat_out,
+                    go2_n_markers=len(ids_map.get("feet", [])) + 3 if go2_valid else 0,
+                    racket_valid=rkt_valid,
+                    racket_pos_raw=rkt_pos_out,
+                    racket_quat_raw=rkt_quat_out,
+                    racket_n_markers=3 if rkt_valid else 0,
+                    shuttle_valid=(ball_pt_out is not None),
+                    shuttle_pos_raw=ball_pt_out,
+                    capture_latency_s=cap_lat_s,
+                    coord_frame=frame_mode,
+                )
+
+            if now - last_print >= (1.0 / max(0.2, print_hz)):
+                last_print = now
+                if sol is not None:
+                    bp = transform_fzm_world_to_target_frame(
+                        np.asarray(sol["base_pos_zup_m"], dtype=np.float64),
+                        origin_xy_m=eff_ox_oy,
+                        origin_yaw_rad=eff_yaw,
+                        home_xy_m=home_xy,
+                    )
+                    print(
+                        f"[FZM-LIVE:{frame_mode}] fid={r.get('FrameId')} lat={cap_lat_s*1000:.1f}ms | "
+                        f"Go2=({bp[0]:+.3f},{bp[1]:+.3f},{bp[2]:+.3f})m "
+                        f"yaw={math.degrees(math.radians(float(sol['base_yaw_deg'])) - eff_yaw):+.1f}deg | "
+                        f"PiPER_sdk={sol.get('piper_joints_sdk_deg')} | "
+                        f"ball={np.round(ball_pt_out,3).tolist() if ball_pt_out is not None else None}",
+                        flush=True,
+                    )
+                else:
+                    print(
+                        f"[FZM-LIVE:{frame_mode}] fid={r.get('FrameId')} | markers={len(pts_zup)} | status={ids_map.get('reason')}",
+                        flush=True,
+                    )
+    finally:
+        if sock is not None:
+            sock.close()
+        if mocap_pub is not None:
+            mocap_pub.close()
 
 
 def _wrap_deg_180(deg: float) -> float:
@@ -891,30 +1065,33 @@ def run_pair_snapshot(
     return snap
 
 
-def run_solve_joint_calib(snapshot_paths: list[Path], out_json: Path) -> dict[str, Any]:
-    """Joint multi-pose calibration solving MountPlate RPY, PiPER 6-axis zero offsets & Racket 6-DoF tool frame.
+RECOMMENDED_16_POSE_CALIB_PLAN: list[dict[str, Any]] = [
+    {"id": "P01_stand_ready",       "go2": "stand", "q_sdk_deg": [  0.0,  48.0, -138.0,   0.0, -50.0,   0.0], "note": "基准正中预备"},
+    {"id": "P02_stand_high_smash",  "go2": "stand", "q_sdk_deg": [  0.0,  86.0, -108.0,   0.0, -20.0,   0.0], "note": "正中跳杀高点"},
+    {"id": "P03_stand_backswing",   "go2": "stand", "q_sdk_deg": [  0.0,  58.0, -155.0,   0.0, -58.0,   0.0], "note": "正中引拍后仰"},
+    {"id": "P04_stand_followthru",  "go2": "stand", "q_sdk_deg": [  0.0, 100.0,  -95.0,   0.0,  15.0,   0.0], "note": "正中随挥前压"},
+    {"id": "P05_stand_j1_left30",   "go2": "stand", "q_sdk_deg": [ 30.0,  68.0, -125.0,   0.0, -35.0,   0.0], "note": "左偏正手斜击 (J1+)"},
+    {"id": "P06_stand_j1_right30",  "go2": "stand", "q_sdk_deg": [-30.0,  68.0, -125.0,   0.0, -35.0,   0.0], "note": "右偏反手斜击 (J1-)"},
+    {"id": "P07_stand_j1_left45",   "go2": "stand", "q_sdk_deg": [ 45.0,  80.0, -115.0,  15.0, -25.0,  20.0], "note": "大左角+J4/J6耦合"},
+    {"id": "P08_stand_j1_right45",  "go2": "stand", "q_sdk_deg": [-45.0,  80.0, -115.0, -15.0, -25.0, -20.0], "note": "大右角+J4/J6耦合"},
+    {"id": "P09_stand_j4_plus40",   "go2": "stand", "q_sdk_deg": [ 10.0,  75.0, -120.0,  40.0, -30.0,   0.0], "note": "解耦 J4 正转"},
+    {"id": "P10_stand_j4_minus40",  "go2": "stand", "q_sdk_deg": [-10.0,  75.0, -120.0, -40.0, -30.0,   0.0], "note": "解耦 J4 反转"},
+    {"id": "P11_stand_j6_plus50",   "go2": "stand", "q_sdk_deg": [  0.0,  72.0, -128.0,   0.0, -35.0,  50.0], "note": "解耦 J6 拍面正旋"},
+    {"id": "P12_stand_j6_minus50",  "go2": "stand", "q_sdk_deg": [  0.0,  72.0, -128.0,   0.0, -35.0, -50.0], "note": "解耦 J6 拍面反旋"},
+    {"id": "P13_stand_j5_up35",     "go2": "stand", "q_sdk_deg": [  0.0,  90.0, -155.0,   0.0,  35.0,   0.0], "note": "高位 J5 抬头解耦"},
+    {"id": "P14_stand_j4_j6_cross", "go2": "stand", "q_sdk_deg": [ 20.0,  62.0, -135.0,  35.0, -40.0, -45.0], "note": "J4+/J6- 反向交叉"},
+    {"id": "P15_lying_high_up",     "go2": "lying", "q_sdk_deg": [ -5.0,  96.0, -165.0,  10.0,  35.0,  30.0], "note": "趴姿高举交叉验证"},
+    {"id": "P16_lying_mid_left",    "go2": "lying", "q_sdk_deg": [ 25.0,  64.0, -132.0, -25.0, -42.0, -35.0], "note": "趴姿左斜交叉验证"},
+]
 
-    Preserves Go2's uncorrupted IMU (verified to -0.85 mm standing base_z error!) and cleanly isolates
-    the physical MountPlate + Orin + 6061 aluminum box mounting slope on Go2's curved back shell.
-    """
-    snaps = [json.loads(Path(p).read_text(encoding="utf-8")) for p in snapshot_paths]
-    if not snaps:
-        raise ValueError("Need at least 1 paired snapshot JSON")
 
-    nom_off = np.array([0.0, 2.0, -2.0, 0.0, 0.0, 0.0], dtype=np.float64)
-    nom_tool = np.array([0.45, 0.0, 0.04], dtype=np.float64)
-
-    before_evals = [
-        _eval_forward_pose(s, mount_rpy_deg=(0.0, 0.0, 0.0), piper_zero_offset_deg=nom_off, racket_tool_offset_m=nom_tool)
-        for s in snaps
-    ]
-
-    # Check if J6 has a ~180 deg mounting flip vs encoder across all poses!
+def _fit_joint_calib_params(
+    snaps: list[dict[str, Any]],
+) -> tuple[tuple[float, float, float], np.ndarray, np.ndarray, tuple[float, float, float], float]:
+    """Fit `(mount_rpy_deg, piper_zero_offset_deg, tool_offset_m, racket_rot_deg, j6_init)` on `snaps`."""
     j6_diffs = [_wrap_deg_180(float(s["mocap_minus_encoder_sdk_deg"][5])) for s in snaps]
     j6_init = 180.0 if abs(float(np.median(j6_diffs))) > 90.0 else 0.0
 
-    # params = [mount_roll, mount_pitch, mount_yaw, o2, o3, o4, o5, o6, tx_mm, ty_mm, tz_mm]
-    # (mount_yaw absorbs J1 base mounting azimuth cleanly, so o1 stays 0.0!)
     x = np.array([0.0, -3.0, 2.0, 2.0, -2.0, 0.0, 0.0, j6_init, 450.0, 0.0, 40.0], dtype=np.float64)
 
     def _loss(p: np.ndarray) -> float:
@@ -953,7 +1130,6 @@ def run_solve_joint_calib(snapshot_paths: list[Path], out_json: Path) -> dict[st
             if not improved:
                 break
 
-    # Solve small residual racket face orientation correction (rx, ry, rz) inside link6
     rot_deg = np.zeros(3, dtype=np.float64)
     mrpy_opt = (float(x[0]), float(x[1]), float(x[2]))
     off_opt = np.array([0.0, x[3], x[4], x[5], x[6], x[7]], dtype=np.float64)
@@ -984,16 +1160,101 @@ def run_solve_joint_calib(snapshot_paths: list[Path], out_json: Path) -> dict[st
                     if lv + 1e-6 < best_rl:
                         rot_deg, best_rl = c, lv
 
+    return mrpy_opt, off_opt, tool_opt, (float(rot_deg[0]), float(rot_deg[1]), float(rot_deg[2])), j6_init
+
+
+def run_solve_joint_calib(
+    snapshot_paths: list[Path],
+    out_json: Path,
+    *,
+    run_loo_cv: bool = True,
+    loo_max_sweetspot_mm: float = 5.0,
+    loo_max_normal_deg: float = 1.0,
+    min_poses_for_gate: int = 6,
+) -> dict[str, Any]:
+    """Joint multi-pose calibration with automatic Leave-One-Pose-Out (LOO) cross-validation gate."""
+    snaps = [json.loads(Path(p).read_text(encoding="utf-8")) for p in snapshot_paths]
+    if not snaps:
+        raise ValueError("Need at least 1 paired snapshot JSON")
+
+    nom_off = np.array([0.0, 2.0, -2.0, 0.0, 0.0, 0.0], dtype=np.float64)
+    nom_tool = np.array([0.45, 0.0, 0.04], dtype=np.float64)
+
+    before_evals = [
+        _eval_forward_pose(s, mount_rpy_deg=(0.0, 0.0, 0.0), piper_zero_offset_deg=nom_off, racket_tool_offset_m=nom_tool)
+        for s in snaps
+    ]
+
+    mrpy_opt, off_opt, tool_opt, rot_opt, _j6_init = _fit_joint_calib_params(snaps)
+
     after_evals = [
         _eval_forward_pose(
             s,
             mount_rpy_deg=mrpy_opt,
             piper_zero_offset_deg=off_opt,
             racket_tool_offset_m=tool_opt,
-            racket_rot_deg=(float(rot_deg[0]), float(rot_deg[1]), float(rot_deg[2])),
+            racket_rot_deg=rot_opt,
         )
         for s in snaps
     ]
+
+    # Automatic Leave-One-Pose-Out (LOO) Cross-Validation Gate
+    loo_section: dict[str, Any] = {"enabled": bool(run_loo_cv), "per_pose": [], "loo_gate_passed": False}
+    if run_loo_cv and len(snaps) >= 2:
+        loo_rows: list[dict[str, Any]] = []
+        for hold_idx in range(len(snaps)):
+            train_snaps = [s for j, s in enumerate(snaps) if j != hold_idx]
+            mrpy_cv, off_cv, tool_cv, rot_cv, _ = _fit_joint_calib_params(train_snaps)
+            ev_hold = _eval_forward_pose(
+                snaps[hold_idx],
+                mount_rpy_deg=mrpy_cv,
+                piper_zero_offset_deg=off_cv,
+                racket_tool_offset_m=tool_cv,
+                racket_rot_deg=rot_cv,
+            )
+            sw_mm = ev_hold.get("sweetspot_err_mm")
+            nm_deg = ev_hold.get("face_normal_ang_err_deg")
+            pose_pass = (
+                sw_mm is not None
+                and nm_deg is not None
+                and float(sw_mm) <= loo_max_sweetspot_mm
+                and float(nm_deg) <= loo_max_normal_deg
+            )
+            loo_rows.append(
+                {
+                    "held_out_label": snaps[hold_idx]["label"],
+                    "sweetspot_err_mm": sw_mm,
+                    "face_normal_ang_err_deg": nm_deg,
+                    "j3_err_mm": ev_hold.get("j3_err_mm"),
+                    "j5_err_mm": ev_hold.get("j5_err_mm"),
+                    "pose_gate_passed": bool(pose_pass),
+                }
+            )
+        sw_vals = [float(r["sweetspot_err_mm"]) for r in loo_rows if r["sweetspot_err_mm"] is not None]
+        nm_vals = [float(r["face_normal_ang_err_deg"]) for r in loo_rows if r["face_normal_ang_err_deg"] is not None]
+        mean_sw = round(float(np.mean(sw_vals)), 2) if sw_vals else None
+        max_sw = round(float(np.max(sw_vals)), 2) if sw_vals else None
+        mean_nm = round(float(np.mean(nm_vals)), 2) if nm_vals else None
+        max_nm = round(float(np.max(nm_vals)), 2) if nm_vals else None
+        gate_ok = (
+            len(snaps) >= int(min_poses_for_gate)
+            and max_sw is not None
+            and max_nm is not None
+            and max_sw <= float(loo_max_sweetspot_mm)
+            and max_nm <= float(loo_max_normal_deg)
+        )
+        loo_section = {
+            "enabled": True,
+            "num_poses": len(snaps),
+            "min_poses_required": int(min_poses_for_gate),
+            "thresholds": {"max_sweetspot_mm": float(loo_max_sweetspot_mm), "max_normal_deg": float(loo_max_normal_deg)},
+            "mean_sweetspot_err_mm": mean_sw,
+            "max_sweetspot_err_mm": max_sw,
+            "mean_face_normal_err_deg": mean_nm,
+            "max_face_normal_err_deg": max_nm,
+            "loo_gate_passed": bool(gate_ok),
+            "per_pose": loo_rows,
+        }
 
     report = {
         "schema": "quadsmash-fzmotion-joint-calib-v1",
@@ -1001,13 +1262,13 @@ def run_solve_joint_calib(snapshot_paths: list[Path], out_json: Path) -> dict[st
         "snapshots_used": [str(p) for p in snapshot_paths],
         "calibrated_parameters": {
             "go2_imu_bias_deg": [0.0, 0.0],
-            "mountplate_rpy_offset_deg": [round(float(x[0]), 3), round(float(x[1]), 3), round(float(x[2]), 3)],
+            "mountplate_rpy_offset_deg": [round(float(v), 3) for v in mrpy_opt],
             "piper_zero_offset_model_minus_sdk_deg": [round(float(v), 3) for v in off_opt],
             "piper_nominal_sv190_offset_deg": [0.0, 2.0, -2.0, 0.0, 0.0, 0.0],
             "piper_delta_vs_sv190_deg": [round(float(off_opt[i] - nom_off[i]), 3) for i in range(6)],
             "j6_180deg_clamp_flip_detected": bool(abs(_wrap_deg_180(float(off_opt[5]))) > 90.0),
             "racket_tool_offset_calibrated_m": [round(float(v), 5) for v in tool_opt],
-            "racket_tool_rot_corr_deg": [round(float(v), 3) for v in rot_deg],
+            "racket_tool_rot_corr_deg": [round(float(v), 3) for v in rot_opt],
             "go2_leg_fk_base_z_diff_mm_per_pose": [ev["base_z_diff_mm"] for ev in after_evals],
         },
         "before_vs_after_summary": {
@@ -1028,6 +1289,7 @@ def run_solve_joint_calib(snapshot_paths: list[Path], out_json: Path) -> dict[st
                 round(float(np.mean([e["face_normal_ang_err_deg"] for e in after_evals if "face_normal_ang_err_deg" in e])), 2),
             ],
         },
+        "leave_one_pose_out_cv": loo_section,
         "per_pose_audit": [
             {"label": s["label"], "before": b, "after": a}
             for s, b, a in zip(snaps, before_evals, after_evals)
@@ -1055,7 +1317,11 @@ def main() -> None:
         "--calib-json",
         default=str(_REPO_ROOT / "sim2real_test/weights/fzmotion_wholebody_calib_v1.json"),
     )
-    p_trk.add_argument("--udp-out", default=None, help="Optional host:port to stream extracted shuttlecock ball_state.")
+    p_trk.add_argument("--udp-out", default=None, help="Optional host:port to stream legacy shuttlecock ball_state (e.g. 127.0.0.1:15555).")
+    p_trk.add_argument("--mocap-udp-out", default=None, help="Optional host:port to stream full quadsmash-mocap-frame-v1 (e.g. 127.0.0.1:15556).")
+    p_trk.add_argument("--frame-mode", choices=("launch_origin", "court", "fzm_world"), default="launch_origin")
+    p_trk.add_argument("--origin-xy", default=None, help="Optional fixed origin x,y (m) in FZMotion Z-up world.")
+    p_trk.add_argument("--origin-yaw-deg", type=float, default=None, help="Optional fixed heading yaw (deg) in FZMotion Z-up world.")
     p_trk.add_argument("--print-hz", type=float, default=2.0)
 
     p_snap = sub.add_parser("pair-snapshot", help="Read-only synchronized snapshot: FZMotion (stdin) + Go2 + PiPER.")
@@ -1064,12 +1330,15 @@ def main() -> None:
     p_snap.add_argument("--piper-can", default="can0")
     p_snap.add_argument("--out-dir", default=str(_REPO_ROOT / "sim2real_test/live_logs/fzmotion_calib"))
 
-    p_jc = sub.add_parser("solve-joint-calib", help="Solve joint PiPER 6-axis + Go2 IMU + Racket 6-DoF calibration.")
+    p_jc = sub.add_parser("solve-joint-calib", help="Solve joint PiPER 6-axis + Go2 IMU + Racket 6-DoF calibration + LOO CV.")
     p_jc.add_argument("--snapshots", nargs="+", required=True, help="One or more paired snapshot JSON paths.")
     p_jc.add_argument(
         "--out-json",
         default=str(_REPO_ROOT / "sim2real_test/weights/fzmotion_joint_calib_v1.json"),
     )
+    p_jc.add_argument("--no-loo", action="store_true", help="Skip Leave-One-Pose-Out cross-validation.")
+
+    sub.add_parser("pose-plan", help="Print 16 safe diverse calibration poses covering J1-J6 for LOO <= 5 mm validation.")
 
     args = parser.parse_args()
     if args.cmd == "calibrate":
@@ -1077,9 +1346,19 @@ def main() -> None:
         print(json.dumps(res["robot_calibrated_geometry"], indent=2, ensure_ascii=False))
         print(f"[CALIB] Saved whole-body calibration -> {args.out_json}")
     elif args.cmd == "track-stdin":
+        oxy = None
+        if args.origin_xy:
+            parts = [float(s.strip()) for s in args.origin_xy.split(",")]
+            if len(parts) != 2:
+                raise ValueError(f"Expected x,y for --origin-xy, got {args.origin_xy!r}")
+            oxy = (parts[0], parts[1])
         run_track_stdin(
             calib_json=Path(args.calib_json) if args.calib_json else None,
             udp_out=args.udp_out,
+            mocap_udp_out=args.mocap_udp_out,
+            frame_mode=args.frame_mode,
+            origin_xy_override=oxy,
+            origin_yaw_deg_override=args.origin_yaw_deg,
             print_hz=float(args.print_hz),
         )
     elif args.cmd == "pair-snapshot":
@@ -1106,10 +1385,17 @@ def main() -> None:
             )
         )
     elif args.cmd == "solve-joint-calib":
-        rep = run_solve_joint_calib([Path(p) for p in args.snapshots], Path(args.out_json))
+        rep = run_solve_joint_calib(
+            [Path(p) for p in args.snapshots],
+            Path(args.out_json),
+            run_loo_cv=(not args.no_loo),
+        )
         print(json.dumps(rep["calibrated_parameters"], indent=2, ensure_ascii=False))
         print(json.dumps(rep["before_vs_after_summary"], indent=2, ensure_ascii=False))
+        print(json.dumps(rep["leave_one_pose_out_cv"], indent=2, ensure_ascii=False))
         print(f"[JOINT-CALIB] Saved joint calibration -> {args.out_json}")
+    elif args.cmd == "pose-plan":
+        print(json.dumps(RECOMMENDED_16_POSE_CALIB_PLAN, indent=2, ensure_ascii=False))
 
 
 if __name__ == "__main__":
