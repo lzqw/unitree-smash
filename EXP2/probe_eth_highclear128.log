@@ -1,0 +1,57 @@
+[INFO][AppLauncher]: Using device: cuda:0
+[INFO][AppLauncher]: Loading experience file: /home/autodrive/Isaac/IsaacLab/apps/isaaclab.python.headless.kit
+Loading user config located at: '/home/autodrive/Isaac/env_isaaclab/lib/python3.11/site-packages/isaacsim/kit/data/Kit/Isaac-Sim/5.1/user.config.json'
+[Info] [carb] Logging to file: /home/autodrive/Isaac/env_isaaclab/lib/python3.11/site-packages/isaacsim/kit/logs/Kit/Isaac-Sim/5.1/kit_20261212_170451.log
+2026-12-12T09:04:51Z [63ms] [Warning] [omni.usd_config.extension] Enable omni.materialx.libs extension to use MaterialX
+2026-12-12T09:04:51Z [298ms] [Warning] [carb] Acquiring non optional plugin interface which is not listed as dependency: [omni::physx::IPhysxBenchmarks v1.0] (plugin: <default plugin>), by client: omni.physics.physx.plugin. Add it to CARB_PLUGIN_IMPL_DEPS() macro of a client.
+2026-12-12T09:04:51Z [412ms] [Warning] [omni.isaac.dynamic_control] omni.isaac.dynamic_control is deprecated as of Isaac Sim 4.5. No action is needed from end-users.
+
+|---------------------------------------------------------------------------------------------|
+| Driver Version: 595.99.02     | Graphics API: Vulkan
+|=============================================================================================|
+| GPU | Name                             | Active | LDA | GPU Memory | Vendor-ID | LUID       |
+|     |                                  |        |     |            | Device-ID | UUID       |
+|     |                                  |        |     |            | Bus-ID    |            |
+|---------------------------------------------------------------------------------------------|
+| 0   | NVIDIA GeForce RTX 5080          | Yes: 0 |     | 16303   MB | 10de      | 0          |
+|     |                                  |        |     |            | 2c02      | ac315b09.. |
+|     |                                  |        |     |            | 1         |            |
+|=============================================================================================|
+| OS: 24.04.4 LTS (Noble Numbat) ubuntu, Version: 24.04.4, Kernel: 7.0.0-43-generic
+| XServer Vendor: The X.Org Foundation, XServer Version: 12302006 (1.23.2.6)
+| Processor: Intel(R) Core(TM) i9-14900KF
+| Bare Metal Cores: 24 | Bare Metal Logical Cores: 48
+| Available Cores:  32 
+|---------------------------------------------------------------------------------------------|
+| Total Memory (MB): 64065 | Free Memory: 46989
+| Total Page/Swap (MB): 8191 | Free Page/Swap: 625
+|---------------------------------------------------------------------------------------------|
+2026-12-12T09:04:54Z [3,011ms] [Warning] [gpu.foundation.plugin] CPU performance profile is set to powersave. This profile sets the CPU to the lowest frequency reducing performance.
+2026-12-12T09:04:54Z [3,021ms] [Warning] [gpu.foundation.plugin] IOMMU is enabled.
+Setting seed: 882072
+[INFO]: Base environment:
+	Environment device    : cuda:0
+	Environment seed      : 882072
+	Physics step-size     : 6.25e-05
+	Rendering step-size   : 0.01
+	Environment step-size : 0.01
+[INFO]: Time taken for scene creation : 2.444750 seconds
+[INFO]: Scene manager:  <class InteractiveScene>
+	Number of environments: 256
+	Environment spacing   : 16.0
+	Source prim name      : /World/envs/env_0
+	Global prim paths     : ['/World/Ground']
+	Replicate physics     : True
+[INFO]: Starting the simulation. This may take a few seconds. Please wait...
+[INFO]: Time taken for simulation start : 0.848274 seconds
+[INFO]: Completed setting up the environment...
+2026-12-12T09:04:58Z [7,467ms] [Warning] [isaaclab.assets.rigid_object.rigid_object] The external wrench frame has been changed from False to True. This may lead to unexpected behavior.
+[PROBE] step=100/440 wall=136.0s finished=0/256 has_cmd=256
+[PROBE] step=200/440 wall=270.4s finished=0/256 has_cmd=256
+[PROBE] step=300/440 wall=391.3s finished=0/256 has_cmd=0
+[PROBE] step=400/440 wall=517.1s finished=0/256 has_cmd=0
+
+=== ETH NORMAL-HIT PROBE ON HighClear128 (Zone A + Zone B, N=256, wall=567.3s) ===
+  Zone A [0,0.06)m    : HR=100.00% LRS=50.78% DSR= 0.00% | z_hit=1.055±0.019m t_int=1.878±0.047s th=40.3±3.3deg v_out=8.45±0.27m/s d_land=6.34±0.25m T_opp=1.171±0.047s | falls=0 bnet=46 rnet=0 BMS=128/128
+  Zone B [0.06,0.34)m : HR=100.00% LRS=50.00% DSR= 0.00% | z_hit=1.059±0.021m t_int=1.877±0.047s th=40.5±3.6deg v_out=8.48±0.30m/s d_land=6.33±0.22m T_opp=1.171±0.056s | falls=0 bnet=43 rnet=0 BMS=128/128
+  A+B Combined        : HR=100.00% LRS=50.39% DSR= 0.00% | z_hit=1.057±0.020m t_int=1.878±0.047s th=40.4±3.4deg v_out=8.46±0.28m/s d_land=6.33±0.24m T_opp=1.171±0.051s | falls=0 bnet=89 rnet=0 BMS=256/256

@@ -1,0 +1,734 @@
+{
+  "wall_s": 923.8,
+  "configs": [
+    {
+      "n": 64,
+      "HR_n": 64,
+      "HR_pct": 100.0,
+      "LRS_n": 55,
+      "LRS_pct": 85.94,
+      "in_target_n": 55,
+      "in_target_pct": 85.94,
+      "bms_safe_n": 64,
+      "grounded_at_hit_n": 42,
+      "outcome_counts": {
+        "legal_return": 55,
+        "net_or_short_fault": 9
+      },
+      "eval_subset_label": "LRS",
+      "z_hit_m": {
+        "n": 55,
+        "mean": 1.2656,
+        "std": 0.0171,
+        "median": 1.2649
+      },
+      "theta_out_deg": {
+        "n": 55,
+        "mean": 39.44,
+        "std": 2.91,
+        "median": 39.72
+      },
+      "v_out_mps": {
+        "n": 55,
+        "mean": 6.053,
+        "std": 0.683,
+        "median": 5.933
+      },
+      "T_flight_ms": {
+        "n": 55,
+        "mean": 997.46,
+        "std": 60.79,
+        "median": 985.52
+      },
+      "T_net_ms": {
+        "n": 55,
+        "mean": 879.36,
+        "std": 69.41,
+        "median": 869.99
+      },
+      "x_land_m": {
+        "n": 55,
+        "mean": 3.937,
+        "std": 0.312,
+        "median": 3.911
+      },
+      "y_land_m": {
+        "n": 55,
+        "mean": 0.294,
+        "std": 0.193,
+        "median": 0.314
+      },
+      "d_land_m": {
+        "n": 55,
+        "mean": 2.437,
+        "std": 0.312,
+        "median": 2.411
+      },
+      "LRS_x_land_m": {
+        "n": 55,
+        "mean": 3.937,
+        "std": 0.312,
+        "median": 3.911
+      },
+      "LRS_y_land_m": {
+        "n": 55,
+        "mean": 0.294,
+        "std": 0.193,
+        "median": 0.314
+      },
+      "LRS_d_land_m": {
+        "n": 55,
+        "mean": 2.437,
+        "std": 0.312,
+        "median": 2.411
+      },
+      "LRS_T_flight_ms": {
+        "n": 55,
+        "mean": 997.46,
+        "std": 60.79,
+        "median": 985.52
+      },
+      "aim_x": 2.5,
+      "aim_y": 0.1,
+      "ckpt": "/home/autodrive/LZQW/REAL_SHUTTLE/champions/eth_normal_hit_real_L41_champion.pt"
+    },
+    {
+      "n": 64,
+      "HR_n": 64,
+      "HR_pct": 100.0,
+      "LRS_n": 51,
+      "LRS_pct": 79.69,
+      "in_target_n": 51,
+      "in_target_pct": 79.69,
+      "bms_safe_n": 64,
+      "grounded_at_hit_n": 42,
+      "outcome_counts": {
+        "legal_return": 51,
+        "net_or_short_fault": 13
+      },
+      "eval_subset_label": "LRS",
+      "z_hit_m": {
+        "n": 51,
+        "mean": 1.2537,
+        "std": 0.0134,
+        "median": 1.2544
+      },
+      "theta_out_deg": {
+        "n": 51,
+        "mean": 39.01,
+        "std": 3.03,
+        "median": 39.07
+      },
+      "v_out_mps": {
+        "n": 51,
+        "mean": 6.592,
+        "std": 0.687,
+        "median": 6.514
+      },
+      "T_flight_ms": {
+        "n": 51,
+        "mean": 1026.7,
+        "std": 54.6,
+        "median": 1014.88
+      },
+      "T_net_ms": {
+        "n": 51,
+        "mean": 918.85,
+        "std": 61.65,
+        "median": 908.2
+      },
+      "x_land_m": {
+        "n": 51,
+        "mean": 4.191,
+        "std": 0.318,
+        "median": 4.16
+      },
+      "y_land_m": {
+        "n": 51,
+        "mean": 0.282,
+        "std": 0.227,
+        "median": 0.308
+      },
+      "d_land_m": {
+        "n": 51,
+        "mean": 2.691,
+        "std": 0.318,
+        "median": 2.66
+      },
+      "LRS_x_land_m": {
+        "n": 51,
+        "mean": 4.191,
+        "std": 0.318,
+        "median": 4.16
+      },
+      "LRS_y_land_m": {
+        "n": 51,
+        "mean": 0.282,
+        "std": 0.227,
+        "median": 0.308
+      },
+      "LRS_d_land_m": {
+        "n": 51,
+        "mean": 2.691,
+        "std": 0.318,
+        "median": 2.66
+      },
+      "LRS_T_flight_ms": {
+        "n": 51,
+        "mean": 1026.7,
+        "std": 54.6,
+        "median": 1014.88
+      },
+      "aim_x": 2.9,
+      "aim_y": 0.1,
+      "ckpt": "/home/autodrive/LZQW/REAL_SHUTTLE/champions/eth_normal_hit_real_L41_champion.pt"
+    },
+    {
+      "n": 64,
+      "HR_n": 64,
+      "HR_pct": 100.0,
+      "LRS_n": 50,
+      "LRS_pct": 78.12,
+      "in_target_n": 50,
+      "in_target_pct": 78.12,
+      "bms_safe_n": 64,
+      "grounded_at_hit_n": 45,
+      "outcome_counts": {
+        "legal_return": 50,
+        "net_or_short_fault": 14
+      },
+      "eval_subset_label": "LRS",
+      "z_hit_m": {
+        "n": 50,
+        "mean": 1.2554,
+        "std": 0.0115,
+        "median": 1.2586
+      },
+      "theta_out_deg": {
+        "n": 50,
+        "mean": 38.6,
+        "std": 3.26,
+        "median": 38.48
+      },
+      "v_out_mps": {
+        "n": 50,
+        "mean": 6.688,
+        "std": 0.676,
+        "median": 6.71
+      },
+      "T_flight_ms": {
+        "n": 50,
+        "mean": 1028.91,
+        "std": 55.44,
+        "median": 1020.62
+      },
+      "T_net_ms": {
+        "n": 50,
+        "mean": 922.8,
+        "std": 61.61,
+        "median": 915.86
+      },
+      "x_land_m": {
+        "n": 50,
+        "mean": 4.229,
+        "std": 0.303,
+        "median": 4.203
+      },
+      "y_land_m": {
+        "n": 50,
+        "mean": 0.308,
+        "std": 0.292,
+        "median": 0.298
+      },
+      "d_land_m": {
+        "n": 50,
+        "mean": 2.729,
+        "std": 0.303,
+        "median": 2.702
+      },
+      "LRS_x_land_m": {
+        "n": 50,
+        "mean": 4.229,
+        "std": 0.303,
+        "median": 4.203
+      },
+      "LRS_y_land_m": {
+        "n": 50,
+        "mean": 0.308,
+        "std": 0.292,
+        "median": 0.298
+      },
+      "LRS_d_land_m": {
+        "n": 50,
+        "mean": 2.729,
+        "std": 0.303,
+        "median": 2.702
+      },
+      "LRS_T_flight_ms": {
+        "n": 50,
+        "mean": 1028.91,
+        "std": 55.44,
+        "median": 1020.62
+      },
+      "aim_x": 3.3,
+      "aim_y": 0.1,
+      "ckpt": "/home/autodrive/LZQW/REAL_SHUTTLE/champions/eth_normal_hit_real_L41_champion.pt"
+    },
+    {
+      "n": 64,
+      "HR_n": 64,
+      "HR_pct": 100.0,
+      "LRS_n": 54,
+      "LRS_pct": 84.38,
+      "in_target_n": 54,
+      "in_target_pct": 84.38,
+      "bms_safe_n": 64,
+      "grounded_at_hit_n": 42,
+      "outcome_counts": {
+        "legal_return": 54,
+        "net_or_short_fault": 10
+      },
+      "eval_subset_label": "LRS",
+      "z_hit_m": {
+        "n": 54,
+        "mean": 1.2517,
+        "std": 0.0139,
+        "median": 1.2546
+      },
+      "theta_out_deg": {
+        "n": 54,
+        "mean": 39.15,
+        "std": 3.02,
+        "median": 38.47
+      },
+      "v_out_mps": {
+        "n": 54,
+        "mean": 6.654,
+        "std": 0.693,
+        "median": 6.608
+      },
+      "T_flight_ms": {
+        "n": 54,
+        "mean": 1032.24,
+        "std": 57.52,
+        "median": 1025.62
+      },
+      "T_net_ms": {
+        "n": 54,
+        "mean": 924.85,
+        "std": 64.63,
+        "median": 917.78
+      },
+      "x_land_m": {
+        "n": 54,
+        "mean": 4.211,
+        "std": 0.311,
+        "median": 4.191
+      },
+      "y_land_m": {
+        "n": 54,
+        "mean": 0.294,
+        "std": 0.246,
+        "median": 0.278
+      },
+      "d_land_m": {
+        "n": 54,
+        "mean": 2.711,
+        "std": 0.311,
+        "median": 2.692
+      },
+      "LRS_x_land_m": {
+        "n": 54,
+        "mean": 4.211,
+        "std": 0.311,
+        "median": 4.191
+      },
+      "LRS_y_land_m": {
+        "n": 54,
+        "mean": 0.294,
+        "std": 0.246,
+        "median": 0.278
+      },
+      "LRS_d_land_m": {
+        "n": 54,
+        "mean": 2.711,
+        "std": 0.311,
+        "median": 2.692
+      },
+      "LRS_T_flight_ms": {
+        "n": 54,
+        "mean": 1032.24,
+        "std": 57.52,
+        "median": 1025.62
+      },
+      "aim_x": 3.7,
+      "aim_y": 0.1,
+      "ckpt": "/home/autodrive/LZQW/REAL_SHUTTLE/champions/eth_normal_hit_real_L41_champion.pt"
+    },
+    {
+      "n": 64,
+      "HR_n": 64,
+      "HR_pct": 100.0,
+      "LRS_n": 51,
+      "LRS_pct": 79.69,
+      "in_target_n": 51,
+      "in_target_pct": 79.69,
+      "bms_safe_n": 64,
+      "grounded_at_hit_n": 39,
+      "outcome_counts": {
+        "legal_return": 51,
+        "net_or_short_fault": 13
+      },
+      "eval_subset_label": "LRS",
+      "z_hit_m": {
+        "n": 51,
+        "mean": 1.2459,
+        "std": 0.0119,
+        "median": 1.2467
+      },
+      "theta_out_deg": {
+        "n": 51,
+        "mean": 40.01,
+        "std": 3.82,
+        "median": 39.08
+      },
+      "v_out_mps": {
+        "n": 51,
+        "mean": 6.636,
+        "std": 0.627,
+        "median": 6.511
+      },
+      "T_flight_ms": {
+        "n": 51,
+        "mean": 1039.78,
+        "std": 64.91,
+        "median": 1037.49
+      },
+      "T_net_ms": {
+        "n": 51,
+        "mean": 930.3,
+        "std": 68.97,
+        "median": 919.18
+      },
+      "x_land_m": {
+        "n": 51,
+        "mean": 4.175,
+        "std": 0.271,
+        "median": 4.149
+      },
+      "y_land_m": {
+        "n": 51,
+        "mean": 0.324,
+        "std": 0.256,
+        "median": 0.339
+      },
+      "d_land_m": {
+        "n": 51,
+        "mean": 2.675,
+        "std": 0.271,
+        "median": 2.649
+      },
+      "LRS_x_land_m": {
+        "n": 51,
+        "mean": 4.175,
+        "std": 0.271,
+        "median": 4.149
+      },
+      "LRS_y_land_m": {
+        "n": 51,
+        "mean": 0.324,
+        "std": 0.256,
+        "median": 0.339
+      },
+      "LRS_d_land_m": {
+        "n": 51,
+        "mean": 2.675,
+        "std": 0.271,
+        "median": 2.649
+      },
+      "LRS_T_flight_ms": {
+        "n": 51,
+        "mean": 1039.78,
+        "std": 64.91,
+        "median": 1037.49
+      },
+      "aim_x": 4.0,
+      "aim_y": 0.05,
+      "ckpt": "/home/autodrive/LZQW/REAL_SHUTTLE/champions/eth_normal_hit_real_L41_champion.pt"
+    },
+    {
+      "n": 64,
+      "HR_n": 64,
+      "HR_pct": 100.0,
+      "LRS_n": 51,
+      "LRS_pct": 79.69,
+      "in_target_n": 51,
+      "in_target_pct": 79.69,
+      "bms_safe_n": 64,
+      "grounded_at_hit_n": 39,
+      "outcome_counts": {
+        "legal_return": 51,
+        "net_or_short_fault": 13
+      },
+      "eval_subset_label": "LRS",
+      "z_hit_m": {
+        "n": 51,
+        "mean": 1.2431,
+        "std": 0.0128,
+        "median": 1.2425
+      },
+      "theta_out_deg": {
+        "n": 51,
+        "mean": 40.46,
+        "std": 3.92,
+        "median": 40.24
+      },
+      "v_out_mps": {
+        "n": 51,
+        "mean": 6.661,
+        "std": 0.639,
+        "median": 6.6
+      },
+      "T_flight_ms": {
+        "n": 51,
+        "mean": 1045.24,
+        "std": 61.68,
+        "median": 1038.62
+      },
+      "T_net_ms": {
+        "n": 51,
+        "mean": 935.43,
+        "std": 64.69,
+        "median": 925.92
+      },
+      "x_land_m": {
+        "n": 51,
+        "mean": 4.178,
+        "std": 0.281,
+        "median": 4.13
+      },
+      "y_land_m": {
+        "n": 51,
+        "mean": 0.243,
+        "std": 0.351,
+        "median": 0.277
+      },
+      "d_land_m": {
+        "n": 51,
+        "mean": 2.678,
+        "std": 0.281,
+        "median": 2.63
+      },
+      "LRS_x_land_m": {
+        "n": 51,
+        "mean": 4.178,
+        "std": 0.281,
+        "median": 4.13
+      },
+      "LRS_y_land_m": {
+        "n": 51,
+        "mean": 0.243,
+        "std": 0.351,
+        "median": 0.277
+      },
+      "LRS_d_land_m": {
+        "n": 51,
+        "mean": 2.678,
+        "std": 0.281,
+        "median": 2.63
+      },
+      "LRS_T_flight_ms": {
+        "n": 51,
+        "mean": 1045.24,
+        "std": 61.68,
+        "median": 1038.62
+      },
+      "aim_x": 4.25,
+      "aim_y": 0.05,
+      "ckpt": "/home/autodrive/LZQW/REAL_SHUTTLE/champions/eth_normal_hit_real_L41_champion.pt"
+    },
+    {
+      "n": 64,
+      "HR_n": 64,
+      "HR_pct": 100.0,
+      "LRS_n": 56,
+      "LRS_pct": 87.5,
+      "in_target_n": 56,
+      "in_target_pct": 87.5,
+      "bms_safe_n": 64,
+      "grounded_at_hit_n": 40,
+      "outcome_counts": {
+        "legal_return": 56,
+        "net_or_short_fault": 8
+      },
+      "eval_subset_label": "LRS",
+      "z_hit_m": {
+        "n": 56,
+        "mean": 1.2446,
+        "std": 0.0139,
+        "median": 1.2445
+      },
+      "theta_out_deg": {
+        "n": 56,
+        "mean": 41.39,
+        "std": 3.8,
+        "median": 41.21
+      },
+      "v_out_mps": {
+        "n": 56,
+        "mean": 6.65,
+        "std": 0.567,
+        "median": 6.619
+      },
+      "T_flight_ms": {
+        "n": 56,
+        "mean": 1055.99,
+        "std": 62.94,
+        "median": 1049.83
+      },
+      "T_net_ms": {
+        "n": 56,
+        "mean": 945.03,
+        "std": 65.92,
+        "median": 947.71
+      },
+      "x_land_m": {
+        "n": 56,
+        "mean": 4.169,
+        "std": 0.249,
+        "median": 4.107
+      },
+      "y_land_m": {
+        "n": 56,
+        "mean": 0.135,
+        "std": 0.292,
+        "median": 0.143
+      },
+      "d_land_m": {
+        "n": 56,
+        "mean": 2.669,
+        "std": 0.249,
+        "median": 2.607
+      },
+      "LRS_x_land_m": {
+        "n": 56,
+        "mean": 4.169,
+        "std": 0.249,
+        "median": 4.107
+      },
+      "LRS_y_land_m": {
+        "n": 56,
+        "mean": 0.135,
+        "std": 0.292,
+        "median": 0.143
+      },
+      "LRS_d_land_m": {
+        "n": 56,
+        "mean": 2.669,
+        "std": 0.249,
+        "median": 2.607
+      },
+      "LRS_T_flight_ms": {
+        "n": 56,
+        "mean": 1055.99,
+        "std": 62.94,
+        "median": 1049.83
+      },
+      "aim_x": 4.5,
+      "aim_y": 0.05,
+      "ckpt": "/home/autodrive/LZQW/REAL_SHUTTLE/champions/eth_normal_hit_real_L41_champion.pt"
+    },
+    {
+      "n": 64,
+      "HR_n": 60,
+      "HR_pct": 93.75,
+      "LRS_n": 52,
+      "LRS_pct": 81.25,
+      "in_target_n": 52,
+      "in_target_pct": 81.25,
+      "bms_safe_n": 64,
+      "grounded_at_hit_n": 44,
+      "outcome_counts": {
+        "net_or_short_fault": 8,
+        "legal_return": 52,
+        "no_hit": 4
+      },
+      "eval_subset_label": "LRS",
+      "z_hit_m": {
+        "n": 52,
+        "mean": 1.2446,
+        "std": 0.0163,
+        "median": 1.2463
+      },
+      "theta_out_deg": {
+        "n": 52,
+        "mean": 41.87,
+        "std": 3.53,
+        "median": 41.46
+      },
+      "v_out_mps": {
+        "n": 52,
+        "mean": 6.617,
+        "std": 0.498,
+        "median": 6.598
+      },
+      "T_flight_ms": {
+        "n": 52,
+        "mean": 1058.21,
+        "std": 48.83,
+        "median": 1059.32
+      },
+      "T_net_ms": {
+        "n": 52,
+        "mean": 945.65,
+        "std": 51.09,
+        "median": 944.46
+      },
+      "x_land_m": {
+        "n": 52,
+        "mean": 4.146,
+        "std": 0.246,
+        "median": 4.156
+      },
+      "y_land_m": {
+        "n": 52,
+        "mean": -0.074,
+        "std": 0.329,
+        "median": -0.061
+      },
+      "d_land_m": {
+        "n": 52,
+        "mean": 2.646,
+        "std": 0.246,
+        "median": 2.656
+      },
+      "LRS_x_land_m": {
+        "n": 52,
+        "mean": 4.146,
+        "std": 0.246,
+        "median": 4.156
+      },
+      "LRS_y_land_m": {
+        "n": 52,
+        "mean": -0.074,
+        "std": 0.329,
+        "median": -0.061
+      },
+      "LRS_d_land_m": {
+        "n": 52,
+        "mean": 2.646,
+        "std": 0.246,
+        "median": 2.656
+      },
+      "LRS_T_flight_ms": {
+        "n": 52,
+        "mean": 1058.21,
+        "std": 48.83,
+        "median": 1059.32
+      },
+      "aim_x": 4.8,
+      "aim_y": 0.05,
+      "ckpt": "/home/autodrive/LZQW/REAL_SHUTTLE/champions/eth_normal_hit_real_L41_champion.pt"
+    }
+  ]
+}

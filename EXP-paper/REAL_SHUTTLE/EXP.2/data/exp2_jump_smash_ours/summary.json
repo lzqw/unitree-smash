@@ -1,0 +1,846 @@
+{
+  "schema": "exp2-real-feathered-shuttle-v1",
+  "shuttle_physics": {
+    "mode": "eth_real_feathered",
+    "mass_kg": 0.0052,
+    "aero_length_m": 4.1,
+    "drag_k_per_m": 0.24390243902439027,
+    "terminal_vel_mps": 6.342,
+    "intercept_x_m": 1.1
+  },
+  "tag": "exp2_jump_smash_ours",
+  "modality": "jump_smash",
+  "actor_ckpt": "/home/autodrive/LZQW/REAL_SHUTTLE/champions/step32b_real_shuttle_L41_champion.pt",
+  "bridge_ckpt": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/final_2147kg_calibrated_champion/step31_running_jump_bridge_v5_champion.pt",
+  "loco_ckpt": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/final_2147kg_calibrated_champion/loco_v4_sprint_champion.pt",
+  "serve_set": "fixed128",
+  "physics_dt_s": 6.25e-05,
+  "physx_mass_kg": 21.485,
+  "wall_s": 1261.7,
+  "by_zone": {
+    "d0_anchor": {
+      "n": 128,
+      "HR": {
+        "k": 128,
+        "n": 128,
+        "pct": 100.0,
+        "ci95": [
+          97.09,
+          100.0
+        ]
+      },
+      "LRS": {
+        "k": 121,
+        "n": 128,
+        "pct": 94.53,
+        "ci95": [
+          89.14,
+          97.33
+        ]
+      },
+      "DSR": {
+        "k": 121,
+        "n": 128,
+        "pct": 94.53,
+        "ci95": [
+          89.14,
+          97.33
+        ]
+      },
+      "DSR_steep10": {
+        "k": 120,
+        "n": 128,
+        "pct": 93.75,
+        "ci95": [
+          88.15,
+          96.8
+        ]
+      },
+      "CSSR_rel": {
+        "k": 114,
+        "n": 128,
+        "pct": 89.06,
+        "ci95": [
+          82.48,
+          93.37
+        ]
+      },
+      "bms_safe": {
+        "k": 128,
+        "n": 128,
+        "pct": 100.0,
+        "ci95": [
+          97.09,
+          100.0
+        ]
+      },
+      "z_hit_m": {
+        "n": 128,
+        "mean": 1.8343,
+        "std": 0.031,
+        "median": 1.8369
+      },
+      "t_int_s": {
+        "n": 128,
+        "mean": 1.7949,
+        "std": 0.0561,
+        "median": 1.7939
+      },
+      "theta_out_deg": {
+        "n": 128,
+        "mean": -20.63,
+        "std": 4.51,
+        "median": -20.33
+      },
+      "v_out_mps": {
+        "n": 128,
+        "mean": 7.568,
+        "std": 0.732,
+        "median": 7.703
+      },
+      "d_land_m": {
+        "n": 121,
+        "mean": 2.013,
+        "std": 0.282,
+        "median": 1.995
+      },
+      "T_opp_s": {
+        "n": 121,
+        "mean": 0.4296,
+        "std": 0.0356,
+        "median": 0.427
+      },
+      "t_post_hit_s": {
+        "n": 121,
+        "mean": 0.4927,
+        "std": 0.0319,
+        "median": 0.4921
+      },
+      "body_falls": 1,
+      "robot_net_faults": 0,
+      "shuttle_net_hits": 6,
+      "peak_sum12_tau_nm_max": 169.3
+    },
+    "zone_a_micro": {
+      "n": 128,
+      "HR": {
+        "k": 128,
+        "n": 128,
+        "pct": 100.0,
+        "ci95": [
+          97.09,
+          100.0
+        ]
+      },
+      "LRS": {
+        "k": 120,
+        "n": 128,
+        "pct": 93.75,
+        "ci95": [
+          88.15,
+          96.8
+        ]
+      },
+      "DSR": {
+        "k": 120,
+        "n": 128,
+        "pct": 93.75,
+        "ci95": [
+          88.15,
+          96.8
+        ]
+      },
+      "DSR_steep10": {
+        "k": 120,
+        "n": 128,
+        "pct": 93.75,
+        "ci95": [
+          88.15,
+          96.8
+        ]
+      },
+      "CSSR_rel": {
+        "k": 119,
+        "n": 128,
+        "pct": 92.97,
+        "ci95": [
+          87.18,
+          96.26
+        ]
+      },
+      "bms_safe": {
+        "k": 128,
+        "n": 128,
+        "pct": 100.0,
+        "ci95": [
+          97.09,
+          100.0
+        ]
+      },
+      "z_hit_m": {
+        "n": 128,
+        "mean": 1.8268,
+        "std": 0.0308,
+        "median": 1.8302
+      },
+      "t_int_s": {
+        "n": 128,
+        "mean": 1.7962,
+        "std": 0.0559,
+        "median": 1.7952
+      },
+      "theta_out_deg": {
+        "n": 128,
+        "mean": -21.57,
+        "std": 4.55,
+        "median": -21.36
+      },
+      "v_out_mps": {
+        "n": 128,
+        "mean": 7.485,
+        "std": 0.712,
+        "median": 7.582
+      },
+      "d_land_m": {
+        "n": 120,
+        "mean": 1.954,
+        "std": 0.268,
+        "median": 1.945
+      },
+      "T_opp_s": {
+        "n": 120,
+        "mean": 0.4204,
+        "std": 0.0331,
+        "median": 0.4154
+      },
+      "t_post_hit_s": {
+        "n": 120,
+        "mean": 0.4847,
+        "std": 0.0294,
+        "median": 0.4836
+      },
+      "body_falls": 1,
+      "robot_net_faults": 0,
+      "shuttle_net_hits": 7,
+      "peak_sum12_tau_nm_max": 169.3
+    },
+    "zone_b_approach": {
+      "n": 128,
+      "HR": {
+        "k": 127,
+        "n": 128,
+        "pct": 99.22,
+        "ci95": [
+          95.71,
+          99.86
+        ]
+      },
+      "LRS": {
+        "k": 112,
+        "n": 128,
+        "pct": 87.5,
+        "ci95": [
+          80.66,
+          92.16
+        ]
+      },
+      "DSR": {
+        "k": 112,
+        "n": 128,
+        "pct": 87.5,
+        "ci95": [
+          80.66,
+          92.16
+        ]
+      },
+      "DSR_steep10": {
+        "k": 112,
+        "n": 128,
+        "pct": 87.5,
+        "ci95": [
+          80.66,
+          92.16
+        ]
+      },
+      "CSSR_rel": {
+        "k": 114,
+        "n": 128,
+        "pct": 89.06,
+        "ci95": [
+          82.48,
+          93.37
+        ]
+      },
+      "bms_safe": {
+        "k": 128,
+        "n": 128,
+        "pct": 100.0,
+        "ci95": [
+          97.09,
+          100.0
+        ]
+      },
+      "z_hit_m": {
+        "n": 127,
+        "mean": 1.823,
+        "std": 0.0288,
+        "median": 1.8263
+      },
+      "t_int_s": {
+        "n": 127,
+        "mean": 1.7964,
+        "std": 0.056,
+        "median": 1.7954
+      },
+      "theta_out_deg": {
+        "n": 127,
+        "mean": -22.38,
+        "std": 4.48,
+        "median": -22.31
+      },
+      "v_out_mps": {
+        "n": 127,
+        "mean": 7.451,
+        "std": 0.694,
+        "median": 7.586
+      },
+      "d_land_m": {
+        "n": 112,
+        "mean": 1.92,
+        "std": 0.251,
+        "median": 1.911
+      },
+      "T_opp_s": {
+        "n": 112,
+        "mean": 0.4146,
+        "std": 0.0314,
+        "median": 0.4105
+      },
+      "t_post_hit_s": {
+        "n": 112,
+        "mean": 0.4794,
+        "std": 0.0278,
+        "median": 0.4737
+      },
+      "body_falls": 3,
+      "robot_net_faults": 1,
+      "shuttle_net_hits": 11,
+      "peak_sum12_tau_nm_max": 169.2
+    },
+    "zone_c1_extend": {
+      "n": 128,
+      "HR": {
+        "k": 122,
+        "n": 128,
+        "pct": 95.31,
+        "ci95": [
+          90.15,
+          97.83
+        ]
+      },
+      "LRS": {
+        "k": 111,
+        "n": 128,
+        "pct": 86.72,
+        "ci95": [
+          79.76,
+          91.54
+        ]
+      },
+      "DSR": {
+        "k": 111,
+        "n": 128,
+        "pct": 86.72,
+        "ci95": [
+          79.76,
+          91.54
+        ]
+      },
+      "DSR_steep10": {
+        "k": 111,
+        "n": 128,
+        "pct": 86.72,
+        "ci95": [
+          79.76,
+          91.54
+        ]
+      },
+      "CSSR_rel": {
+        "k": 110,
+        "n": 128,
+        "pct": 85.94,
+        "ci95": [
+          78.86,
+          90.92
+        ]
+      },
+      "bms_safe": {
+        "k": 128,
+        "n": 128,
+        "pct": 100.0,
+        "ci95": [
+          97.09,
+          100.0
+        ]
+      },
+      "z_hit_m": {
+        "n": 122,
+        "mean": 1.8248,
+        "std": 0.0293,
+        "median": 1.8243
+      },
+      "t_int_s": {
+        "n": 122,
+        "mean": 1.7955,
+        "std": 0.0568,
+        "median": 1.7917
+      },
+      "theta_out_deg": {
+        "n": 122,
+        "mean": -21.92,
+        "std": 5.34,
+        "median": -21.07
+      },
+      "v_out_mps": {
+        "n": 122,
+        "mean": 7.451,
+        "std": 0.648,
+        "median": 7.509
+      },
+      "d_land_m": {
+        "n": 111,
+        "mean": 1.947,
+        "std": 0.274,
+        "median": 1.928
+      },
+      "T_opp_s": {
+        "n": 111,
+        "mean": 0.4199,
+        "std": 0.0395,
+        "median": 0.4205
+      },
+      "t_post_hit_s": {
+        "n": 111,
+        "mean": 0.4842,
+        "std": 0.036,
+        "median": 0.4847
+      },
+      "body_falls": 3,
+      "robot_net_faults": 0,
+      "shuttle_net_hits": 9,
+      "peak_sum12_tau_nm_max": 169.3
+    },
+    "zone_c2_outer": {
+      "n": 128,
+      "HR": {
+        "k": 56,
+        "n": 128,
+        "pct": 43.75,
+        "ci95": [
+          35.46,
+          52.4
+        ]
+      },
+      "LRS": {
+        "k": 42,
+        "n": 128,
+        "pct": 32.81,
+        "ci95": [
+          25.28,
+          41.34
+        ]
+      },
+      "DSR": {
+        "k": 42,
+        "n": 128,
+        "pct": 32.81,
+        "ci95": [
+          25.28,
+          41.34
+        ]
+      },
+      "DSR_steep10": {
+        "k": 41,
+        "n": 128,
+        "pct": 32.03,
+        "ci95": [
+          24.57,
+          40.54
+        ]
+      },
+      "CSSR_rel": {
+        "k": 39,
+        "n": 128,
+        "pct": 30.47,
+        "ci95": [
+          23.16,
+          38.92
+        ]
+      },
+      "bms_safe": {
+        "k": 128,
+        "n": 128,
+        "pct": 100.0,
+        "ci95": [
+          97.09,
+          100.0
+        ]
+      },
+      "z_hit_m": {
+        "n": 56,
+        "mean": 1.8398,
+        "std": 0.041,
+        "median": 1.8486
+      },
+      "t_int_s": {
+        "n": 56,
+        "mean": 1.7799,
+        "std": 0.0467,
+        "median": 1.7717
+      },
+      "theta_out_deg": {
+        "n": 56,
+        "mean": -21.88,
+        "std": 8.04,
+        "median": -20.01
+      },
+      "v_out_mps": {
+        "n": 56,
+        "mean": 7.505,
+        "std": 0.726,
+        "median": 7.675
+      },
+      "d_land_m": {
+        "n": 42,
+        "mean": 2.062,
+        "std": 0.324,
+        "median": 2.096
+      },
+      "T_opp_s": {
+        "n": 42,
+        "mean": 0.4385,
+        "std": 0.0464,
+        "median": 0.4418
+      },
+      "t_post_hit_s": {
+        "n": 42,
+        "mean": 0.5008,
+        "std": 0.041,
+        "median": 0.4991
+      },
+      "body_falls": 33,
+      "robot_net_faults": 1,
+      "shuttle_net_hits": 7,
+      "peak_sum12_tau_nm_max": 169.4
+    }
+  },
+  "overall_ab_256": {
+    "n": 256,
+    "HR": {
+      "k": 255,
+      "n": 256,
+      "pct": 99.61,
+      "ci95": [
+        97.82,
+        99.93
+      ]
+    },
+    "LRS": {
+      "k": 232,
+      "n": 256,
+      "pct": 90.62,
+      "ci95": [
+        86.43,
+        93.62
+      ]
+    },
+    "DSR": {
+      "k": 232,
+      "n": 256,
+      "pct": 90.62,
+      "ci95": [
+        86.43,
+        93.62
+      ]
+    },
+    "DSR_steep10": {
+      "k": 232,
+      "n": 256,
+      "pct": 90.62,
+      "ci95": [
+        86.43,
+        93.62
+      ]
+    },
+    "CSSR_rel": {
+      "k": 233,
+      "n": 256,
+      "pct": 91.02,
+      "ci95": [
+        86.88,
+        93.94
+      ]
+    },
+    "bms_safe": {
+      "k": 256,
+      "n": 256,
+      "pct": 100.0,
+      "ci95": [
+        98.52,
+        100.0
+      ]
+    },
+    "z_hit_m": {
+      "n": 255,
+      "mean": 1.8249,
+      "std": 0.0299,
+      "median": 1.829
+    },
+    "t_int_s": {
+      "n": 255,
+      "mean": 1.7963,
+      "std": 0.056,
+      "median": 1.7954
+    },
+    "theta_out_deg": {
+      "n": 255,
+      "mean": -21.98,
+      "std": 4.54,
+      "median": -21.8
+    },
+    "v_out_mps": {
+      "n": 255,
+      "mean": 7.468,
+      "std": 0.703,
+      "median": 7.584
+    },
+    "d_land_m": {
+      "n": 232,
+      "mean": 1.937,
+      "std": 0.26,
+      "median": 1.936
+    },
+    "T_opp_s": {
+      "n": 232,
+      "mean": 0.4176,
+      "std": 0.0325,
+      "median": 0.4134
+    },
+    "t_post_hit_s": {
+      "n": 232,
+      "mean": 0.4821,
+      "std": 0.0288,
+      "median": 0.4809
+    },
+    "body_falls": 4,
+    "robot_net_faults": 1,
+    "shuttle_net_hits": 18,
+    "peak_sum12_tau_nm_max": 169.3
+  },
+  "overall_abc1_384": {
+    "n": 384,
+    "HR": {
+      "k": 377,
+      "n": 384,
+      "pct": 98.18,
+      "ci95": [
+        96.29,
+        99.11
+      ]
+    },
+    "LRS": {
+      "k": 343,
+      "n": 384,
+      "pct": 89.32,
+      "ci95": [
+        85.84,
+        92.03
+      ]
+    },
+    "DSR": {
+      "k": 343,
+      "n": 384,
+      "pct": 89.32,
+      "ci95": [
+        85.84,
+        92.03
+      ]
+    },
+    "DSR_steep10": {
+      "k": 343,
+      "n": 384,
+      "pct": 89.32,
+      "ci95": [
+        85.84,
+        92.03
+      ]
+    },
+    "CSSR_rel": {
+      "k": 343,
+      "n": 384,
+      "pct": 89.32,
+      "ci95": [
+        85.84,
+        92.03
+      ]
+    },
+    "bms_safe": {
+      "k": 384,
+      "n": 384,
+      "pct": 100.0,
+      "ci95": [
+        99.01,
+        100.0
+      ]
+    },
+    "z_hit_m": {
+      "n": 377,
+      "mean": 1.8249,
+      "std": 0.0297,
+      "median": 1.827
+    },
+    "t_int_s": {
+      "n": 377,
+      "mean": 1.7961,
+      "std": 0.0562,
+      "median": 1.7949
+    },
+    "theta_out_deg": {
+      "n": 377,
+      "mean": -21.96,
+      "std": 4.81,
+      "median": -21.59
+    },
+    "v_out_mps": {
+      "n": 377,
+      "mean": 7.462,
+      "std": 0.686,
+      "median": 7.564
+    },
+    "d_land_m": {
+      "n": 343,
+      "mean": 1.94,
+      "std": 0.265,
+      "median": 1.933
+    },
+    "T_opp_s": {
+      "n": 343,
+      "mean": 0.4184,
+      "std": 0.0349,
+      "median": 0.4148
+    },
+    "t_post_hit_s": {
+      "n": 343,
+      "mean": 0.4828,
+      "std": 0.0313,
+      "median": 0.4817
+    },
+    "body_falls": 7,
+    "robot_net_faults": 1,
+    "shuttle_net_hits": 27,
+    "peak_sum12_tau_nm_max": 169.3
+  },
+  "overall_all": {
+    "n": 640,
+    "HR": {
+      "k": 561,
+      "n": 640,
+      "pct": 87.66,
+      "ci95": [
+        84.88,
+        89.98
+      ]
+    },
+    "LRS": {
+      "k": 506,
+      "n": 640,
+      "pct": 79.06,
+      "ci95": [
+        75.74,
+        82.04
+      ]
+    },
+    "DSR": {
+      "k": 506,
+      "n": 640,
+      "pct": 79.06,
+      "ci95": [
+        75.74,
+        82.04
+      ]
+    },
+    "DSR_steep10": {
+      "k": 504,
+      "n": 640,
+      "pct": 78.75,
+      "ci95": [
+        75.41,
+        81.74
+      ]
+    },
+    "CSSR_rel": {
+      "k": 496,
+      "n": 640,
+      "pct": 77.5,
+      "ci95": [
+        74.11,
+        80.57
+      ]
+    },
+    "bms_safe": {
+      "k": 640,
+      "n": 640,
+      "pct": 100.0,
+      "ci95": [
+        99.4,
+        100.0
+      ]
+    },
+    "z_hit_m": {
+      "n": 561,
+      "mean": 1.8285,
+      "std": 0.0318,
+      "median": 1.8317
+    },
+    "t_int_s": {
+      "n": 561,
+      "mean": 1.7942,
+      "std": 0.0555,
+      "median": 1.7929
+    },
+    "theta_out_deg": {
+      "n": 561,
+      "mean": -21.65,
+      "std": 5.19,
+      "median": -21.11
+    },
+    "v_out_mps": {
+      "n": 561,
+      "mean": 7.491,
+      "std": 0.702,
+      "median": 7.594
+    },
+    "d_land_m": {
+      "n": 506,
+      "mean": 1.968,
+      "std": 0.277,
+      "median": 1.953
+    },
+    "T_opp_s": {
+      "n": 506,
+      "mean": 0.4227,
+      "std": 0.0368,
+      "median": 0.4205
+    },
+    "t_post_hit_s": {
+      "n": 506,
+      "mean": 0.4867,
+      "std": 0.0329,
+      "median": 0.4853
+    },
+    "body_falls": 41,
+    "robot_net_faults": 2,
+    "shuttle_net_hits": 40,
+    "peak_sum12_tau_nm_max": 169.4
+  }
+}

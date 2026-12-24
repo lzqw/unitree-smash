@@ -1,0 +1,111 @@
+{
+  "n": 384,
+  "HR_n": 358,
+  "HR_pct": 93.23,
+  "LRS_n": 357,
+  "LRS_pct": 92.97,
+  "in_target_n": 287,
+  "in_target_pct": 74.74,
+  "bms_safe_n": 384,
+  "grounded_at_hit_n": 324,
+  "outcome_counts": {
+    "in_target": 287,
+    "legal_outside_target": 70,
+    "net_or_short_fault": 1,
+    "no_hit": 26
+  },
+  "eval_subset_label": "in_target",
+  "z_hit_m": {
+    "n": 287,
+    "mean": 1.2282,
+    "std": 0.0137,
+    "median": 1.2289
+  },
+  "theta_out_deg": {
+    "n": 287,
+    "mean": 54.5,
+    "std": 4.23,
+    "median": 54.84
+  },
+  "v_out_mps": {
+    "n": 287,
+    "mean": 5.911,
+    "std": 0.447,
+    "median": 5.917
+  },
+  "T_flight_ms": {
+    "n": 287,
+    "mean": 1117.73,
+    "std": 62.55,
+    "median": 1123.32
+  },
+  "T_net_ms": {
+    "n": 287,
+    "mean": 951.66,
+    "std": 61.48,
+    "median": 954.79
+  },
+  "x_land_m": {
+    "n": 287,
+    "mean": 3.445,
+    "std": 0.201,
+    "median": 3.457
+  },
+  "y_land_m": {
+    "n": 287,
+    "mean": -0.004,
+    "std": 0.185,
+    "median": -0.009
+  },
+  "d_land_m": {
+    "n": 287,
+    "mean": 1.945,
+    "std": 0.201,
+    "median": 1.957
+  },
+  "LRS_x_land_m": {
+    "n": 357,
+    "mean": 3.505,
+    "std": 0.294,
+    "median": 3.497
+  },
+  "LRS_y_land_m": {
+    "n": 357,
+    "mean": 0.004,
+    "std": 0.194,
+    "median": 0.0
+  },
+  "LRS_d_land_m": {
+    "n": 357,
+    "mean": 2.005,
+    "std": 0.294,
+    "median": 1.997
+  },
+  "LRS_T_flight_ms": {
+    "n": 357,
+    "mean": 1123.22,
+    "std": 61.51,
+    "median": 1125.88
+  },
+  "config": {
+    "tag": "grounded_PanelA",
+    "ckpt": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/champion_physx_real_L41/champion_physx_real_L41.pt",
+    "serve_set": "fixed128",
+    "mode": "zone_abc1",
+    "aim_x": 2.5,
+    "aim_y": 0.75,
+    "z_sweet": 1.26,
+    "goal_id": 1,
+    "net_margin_m": 0.3,
+    "mocap_latency_steps": 1,
+    "aero_length_m": 4.1,
+    "physx_mass_kg": 21.485,
+    "target_box": {
+      "x_min": 3.0,
+      "x_max": 3.8,
+      "y_min": -0.6,
+      "y_max": 0.6
+    },
+    "wall_s": 880.8
+  }
+}
