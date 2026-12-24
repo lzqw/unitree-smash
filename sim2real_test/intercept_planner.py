@@ -468,6 +468,7 @@ class ShuttlecockTrajectoryPredictor:
         self._last_pos: np.ndarray | None = None
         self._last_stamp: float | None = None
         self._vel_est: np.ndarray | None = None
+        self._pos_hist: list[tuple[float, np.ndarray]] = []
         self._filt_hit_xyz: np.ndarray | None = None
         self._filt_hit_wall_t: float | None = None
 
@@ -475,29 +476,54 @@ class ShuttlecockTrajectoryPredictor:
         self._last_pos = None
         self._last_stamp = None
         self._vel_est = None
+        self._pos_hist.clear()
         self._filt_hit_xyz = None
         self._filt_hit_wall_t = None
 
     def update_position_only(self, pos_xyz: np.ndarray, stamp_s: float, alpha: float = 0.65) -> np.ndarray | None:
-        """Estimate velocity from consecutive position-only measurements (e.g., RGB/mocap feed)."""
+        """Estimate zero-lag instantaneous velocity from consecutive position-only measurements.
+
+        Uses a rolling local quadratic Savitzky-Golay fit `p(tau) = c0 + c1*tau + 0.5*c2*tau^2`
+        evaluated at `tau = 0` (`t = stamp_s`) once >= 4 samples (>= 20 ms span) are available.
+        This eliminates the ~50 ms systematic late-launch bias that backward-difference EMA suffers
+        during steep early-ascent shuttlecock deceleration (`a ~ -30 m/s^2`) before an apex FOV gap!
+        """
         p = np.asarray(pos_xyz, dtype=np.float64).reshape(3)
+        t_now = float(stamp_s)
         if self._last_pos is None or self._last_stamp is None:
             self._last_pos = p.copy()
-            self._last_stamp = float(stamp_s)
+            self._last_stamp = t_now
+            self._pos_hist = [(t_now, p.copy())]
             return None
-        dt = float(stamp_s) - self._last_stamp
+        dt = t_now - self._last_stamp
         if dt <= 1e-4 or dt > 0.30:
             self._last_pos = p.copy()
-            self._last_stamp = float(stamp_s)
+            self._last_stamp = t_now
             self._vel_est = None
+            self._pos_hist = [(t_now, p.copy())]
             return None
-        v_raw = (p - self._last_pos) / dt
-        if self._vel_est is None:
-            self._vel_est = v_raw
+
+        self._pos_hist.append((t_now, p.copy()))
+        # Keep rolling ~85 ms window (at most 12 samples at 120 Hz)
+        while len(self._pos_hist) > 12 or (len(self._pos_hist) > 4 and (t_now - self._pos_hist[0][0]) > 0.090):
+            self._pos_hist.pop(0)
+
+        span = t_now - self._pos_hist[0][0]
+        if len(self._pos_hist) >= 4 and span >= 0.020:
+            taus = np.asarray([ts - t_now for ts, _ in self._pos_hist], dtype=np.float64)
+            pts = np.asarray([pt for _, pt in self._pos_hist], dtype=np.float64)
+            X = np.column_stack([np.ones_like(taus), taus, 0.5 * taus * taus])
+            coef, *_ = np.linalg.lstsq(X, pts, rcond=None)
+            self._vel_est = coef[1].copy()
         else:
-            self._vel_est = alpha * v_raw + (1.0 - alpha) * self._vel_est
+            v_raw = (p - self._last_pos) / dt
+            if self._vel_est is None:
+                self._vel_est = v_raw
+            else:
+                self._vel_est = alpha * v_raw + (1.0 - alpha) * self._vel_est
+
         self._last_pos = p.copy()
-        self._last_stamp = float(stamp_s)
+        self._last_stamp = t_now
         return self._vel_est.copy()
 
     def _accel(self, vel: np.ndarray) -> np.ndarray:
@@ -880,7 +906,9 @@ class InterceptTriggerScheduler:
             self.predictor._filt_hit_xyz = filt_xyz
             self.predictor._filt_hit_wall_t = filt_t
 
-            plan = solve_safe_overhead_strike(filt_xyz)
+            plan = solve_safe_overhead_strike(
+                filt_xyz, calib=self.calib, geometry_mode=self.geometry_mode
+            )
             if not plan.feasible:
                 plan = pred.arm_plan
             self.state.arm_plan = plan

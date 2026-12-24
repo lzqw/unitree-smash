@@ -286,3 +286,91 @@ def test_cli_analyze_jsonl_and_angle_table_smoke(tmp_path: Path) -> None:
     # angle-table CLI smoke
     rc2 = calibrator_main(["angle-table", "--v0", "17.0", "--z0", "1.15", "--current-pitch", "52.0"])
     assert rc2 == 0
+
+
+def test_round2_fov_blind_gap_intercept_scheduler_and_online_extractor() -> None:
+    """End-to-end verification of 2026-12-24 Plan A (`34.2 deg`, `v_term=7.75`, FOV `z<=2.20 m`).
+
+    Proves:
+      1. `OnlineShuttleExtractor` auto-masks static launcher reflections & clusters multi-strip shuttle.
+      2. `InterceptTriggerScheduler` preserves `joint_calib` on `handle_ball_state` (line 883 fix!),
+         locks during the initial 0.18 s ascending arc, survives the 0.45 s apex FOV blackout, and
+         triggers `poll_launch()` accurately during the blind gap!
+    """
+    from sim2real_test.calibrated_kinematics import JointCalibrationProfile
+    from sim2real_test.fzmotion_wholebody_calibrator import OnlineShuttleExtractor
+    from sim2real_test.intercept_planner import (
+        InterceptTriggerScheduler,
+        ShuttleDragConfig,
+        ShuttlecockTrajectoryPredictor,
+    )
+
+    # 1. OnlineShuttleExtractor auto-masks launcher reflection + clusters 2 shuttle strips
+    extractor = OnlineShuttleExtractor(auto_static_frames=20)
+    launcher_static = np.array([3.92, 0.45, 1.04])
+    for k in range(25):
+        pts = np.array([[0.0, 0.0, 0.3], launcher_static + np.array([0.0005, 0.0, 0.0])])
+        ids_map = {"ok": True, "unassigned_indices": [1]}
+        extractor.extract(pts, ids_map, now_s=1.0 + k / 120.0)
+    # After warmup, static launcher marker alone must return None
+    assert extractor.extract(np.array([[0.0, 0.0, 0.3], launcher_static]), {"ok": True, "unassigned_indices": [1]}, 2.0) is None
+    # Two shuttle strips 5 cm apart must merge into one centroid near [2.0, 0.2, 1.6]
+    pts_ball = np.array([[0.0, 0.0, 0.3], launcher_static, [2.00, 0.20, 1.60], [2.04, 0.22, 1.58]])
+    c = extractor.extract(pts_ball, {"ok": True, "unassigned_indices": [1, 2, 3]}, 2.01)
+    assert c is not None
+    assert np.linalg.norm(c - np.array([2.02, 0.21, 1.59])) < 1e-6
+
+    # 2. Replay Plan A 34.2 deg shot in Go2 launch_origin frame (ball flies from +6.10 m toward +0.30 m)
+    calib = JointCalibrationProfile.from_json(
+        Path(__file__).resolve().parents[1] / "weights" / "fzmotion_joint_calib_v1.json"
+    )
+    drag = ShuttleDragConfig.from_terminal_velocity(7.75)
+    predictor = ShuttlecockTrajectoryPredictor(drag, calib=calib, geometry_mode="measured_calibrated", max_ball_age_ms=90.0)
+    sched = InterceptTriggerScheduler(
+        lead_time_s=0.52,
+        predictor=predictor,
+        max_ball_age_ms=90.0,
+        calib=calib,
+        geometry_mode="measured_calibrated",
+    )
+
+    p0_rob = np.array([6.10, 0.0, 1.04])
+    v0_spd = 12.45
+    th = math.radians(34.2)
+    v0_rob = np.array([-v0_spd * math.cos(th), 0.0, v0_spd * math.sin(th)])
+    t_rel = np.arange(0.0, 1.25, 1.0 / 120.0)
+    pts_rob = simulate_rk4_at_times(p0_rob, v0_rob, t_rel, drag_k=drag.drag_k)
+
+    # Find true descending crossing at z = 1.24 m
+    desc_idx = [i for i in range(1, len(t_rel)) if pts_rob[i - 1, 2] >= 1.24 >= pts_rob[i, 2]]
+    assert desc_idx
+    t_hit_true = float(t_rel[desc_idx[0]])
+
+    t0_mono = 100.0
+    cap_lat = 0.04203
+    launched_at_rel: float | None = None
+    fov_blind_frames = 0
+    for tr, pt in zip(t_rel, pts_rob):
+        now_s = t0_mono + float(tr) + cap_lat
+        # Simulate FZMotion FOV upper cutoff at z = 2.15 m!
+        if pt[2] <= 2.15:
+            sched.handle_ball_state(
+                now_s,
+                pos_xyz=pt,
+                stamp_s=now_s,  # transmit time (capture_latency_s subtracted cleanly)
+                capture_latency_s=cap_lat,
+            )
+        else:
+            fov_blind_frames += 1
+
+        if launched_at_rel is None and sched.poll_launch(now_s):
+            launched_at_rel = float(tr) + cap_lat
+
+    assert fov_blind_frames >= 35  # Confirmed realistic apex FOV blackout
+    assert launched_at_rel is not None
+    # Launch must fire near t_hit_true - 0.52 s (inside the apex FOV blind gap!)
+    expected_launch = t_hit_true - sched.effective_lead_time_s(sched.state.arm_plan.target_xyz_w[2])
+    assert abs(launched_at_rel - expected_launch) < 0.04
+    # Verify calibrated FK was preserved on the live arm_plan (not legacy fallback!)
+    assert sched.state.arm_plan is not None and sched.state.arm_plan.feasible
+

@@ -622,6 +622,129 @@ def _extract_fzm_capture_latency_s(record: dict[str, Any], default_latency_s: fl
     return float(default_latency_s)
 
 
+class OnlineShuttleExtractor:
+    """Extracts a single flying shuttlecock centroid from unassigned FZMotion markers.
+
+    Handles three real-arena hazards discovered in 2026-12-24 launcher calibration:
+      1. Launcher chassis / tripod static reflections not in `fzmotion_wholebody_calib_v1.json`
+         (auto-masked after lingering in the same 10 cm voxel for >= 30 frames / ~0.25 s).
+      2. Multi-strip shuttlecock markers splitting into 2–4 nearby points (clustered within 9.5 cm
+         into one stable centroid so velocity estimation never sees 5 cm strip-flicker spikes).
+      3. Single-frame robot-topology flicker during jump/swing (falls back to masking last known
+         robot marker cloud so flying shuttlecock frames are never dropped).
+    """
+
+    def __init__(
+        self,
+        *,
+        initial_bg_mask: np.ndarray | None = None,
+        static_radius_m: float = 0.09,
+        cluster_radius_m: float = 0.095,
+        min_z_m: float = 0.35,
+        auto_static_frames: int = 30,
+    ) -> None:
+        self.static_pts: list[np.ndarray] = []
+        if initial_bg_mask is not None and len(initial_bg_mask) > 0:
+            for pt in np.asarray(initial_bg_mask, dtype=np.float64).reshape(-1, 3):
+                self.static_pts.append(pt.copy())
+        self.static_radius_m = float(static_radius_m)
+        self.cluster_radius_m = float(cluster_radius_m)
+        self.min_z_m = float(min_z_m)
+        self.auto_static_frames = int(auto_static_frames)
+        self._voxels: dict[tuple[int, int, int], list[Any]] = {}
+        self._last_ball: np.ndarray | None = None
+        self._last_ball_t: float | None = None
+        self._last_robot_pts: np.ndarray | None = None
+
+    def _is_static(self, pt: np.ndarray) -> bool:
+        if not self.static_pts:
+            return False
+        arr = np.asarray(self.static_pts, dtype=np.float64)
+        return bool(np.min(np.linalg.norm(arr - pt[None, :], axis=1)) <= self.static_radius_m)
+
+    def _cluster(self, pts: np.ndarray) -> np.ndarray:
+        n = len(pts)
+        if n <= 1:
+            return pts
+        vis = np.zeros(n, dtype=bool)
+        out: list[np.ndarray] = []
+        for i in range(n):
+            if vis[i]:
+                continue
+            q = [i]
+            vis[i] = True
+            mem = [i]
+            while q:
+                cur = q.pop()
+                d = np.linalg.norm(pts - pts[cur], axis=1)
+                for j in np.where((~vis) & (d <= self.cluster_radius_m))[0]:
+                    vis[int(j)] = True
+                    q.append(int(j))
+                    mem.append(int(j))
+            out.append(np.mean(pts[mem], axis=0))
+        return np.asarray(out, dtype=np.float64)
+
+    def extract(
+        self,
+        pts_zup: np.ndarray,
+        ids_map: dict[str, Any],
+        now_s: float,
+    ) -> np.ndarray | None:
+        pts = np.asarray(pts_zup, dtype=np.float64).reshape(-1, 3)
+        if len(pts) == 0:
+            return None
+
+        if ids_map.get("ok"):
+            unassigned_set = set(ids_map.get("unassigned_indices", []))
+            robot_idx = [i for i in range(len(pts)) if i not in unassigned_set]
+            if robot_idx:
+                self._last_robot_pts = pts[robot_idx].copy()
+            cand_pts = pts[sorted(unassigned_set)] if unassigned_set else np.zeros((0, 3), dtype=np.float64)
+        elif self._last_robot_pts is not None:
+            # Fallback during single-frame robot marker flicker: exclude points near last robot cloud
+            d_rob = np.min(np.linalg.norm(pts[:, None, :] - self._last_robot_pts[None, :, :], axis=2), axis=1)
+            cand_pts = pts[d_rob > 0.25]
+        else:
+            return None
+
+        if len(cand_pts) == 0:
+            return None
+
+        # Update online static voxel learner on unassigned points (catches launcher/tripod reflections!)
+        for pt in cand_pts:
+            if self._is_static(pt):
+                continue
+            key = (int(round(pt[0] / 0.10)), int(round(pt[1] / 0.10)), int(round(pt[2] / 0.10)))
+            entry = self._voxels.get(key)
+            if entry is None:
+                self._voxels[key] = [1, pt.copy()]
+            else:
+                entry[0] += 1
+                entry[1] = entry[1] + (pt - entry[1]) / entry[0]
+                if entry[0] == self.auto_static_frames:
+                    self.static_pts.append(entry[1].copy())
+
+        dyn = [p for p in cand_pts if p[2] >= self.min_z_m and not self._is_static(p)]
+        if not dyn:
+            return None
+
+        clusters = self._cluster(np.asarray(dyn, dtype=np.float64))
+        chosen: np.ndarray
+        if self._last_ball is not None and self._last_ball_t is not None and 0.0 < (now_s - self._last_ball_t) <= 0.22:
+            dists = np.linalg.norm(clusters - self._last_ball[None, :], axis=1)
+            best_i = int(np.argmin(dists))
+            if float(dists[best_i]) <= 0.65:
+                chosen = clusters[best_i]
+            else:
+                chosen = clusters[int(np.argmax(clusters[:, 2]))]
+        else:
+            chosen = clusters[int(np.argmax(clusters[:, 2]))]
+
+        self._last_ball = chosen.copy()
+        self._last_ball_t = float(now_s)
+        return chosen
+
+
 def run_track_stdin(
     *,
     calib_json: Path | None,
@@ -681,6 +804,7 @@ def run_track_stdin(
     last_print = 0.0
     seq = 0
     t_stream0 = time.monotonic()
+    shuttle_extractor = OnlineShuttleExtractor(initial_bg_mask=bg_mask)
 
     try:
         for line in sys.stdin:
@@ -715,17 +839,8 @@ def run_track_stdin(
             eff_yaw = 0.0 if origin_yaw_rad is None else origin_yaw_rad
             Rz_inv = _rot_xyz_rad(0.0, 0.0, -eff_yaw)
 
-            # Check for any flying shuttlecock marker (unassigned, not in static bg_mask, Z > 0.30 m)
-            ball_pt_w = None
-            if ids_map.get("ok"):
-                for ui in ids_map["unassigned_indices"]:
-                    p = pts_zup[ui]
-                    if p[2] < 0.30:
-                        continue
-                    if len(bg_mask) > 0 and float(np.min(np.linalg.norm(bg_mask - p[None, :], axis=1))) < 0.08:
-                        continue
-                    ball_pt_w = p
-                    break
+            # Extract flying shuttlecock centroid (auto-masks static launcher reflections & clusters multi-strips)
+            ball_pt_w = shuttle_extractor.extract(pts_zup, ids_map, now)
 
             ball_pt_out = (
                 transform_fzm_world_to_target_frame(
