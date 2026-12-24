@@ -1,0 +1,159 @@
+{
+  "schema": "quadsmash-sysid-calibrated-params-v2-0xAD",
+  "date": "2026-12-08",
+  "robot_usd": "/home/autodrive/LZQW/experiments/eth_normal_hit/assets/Go2_Piper_measured_calibrated.usda",
+  "robot_mass_kg": 21.485,
+  "piper_mode": "MOVE_J_HIGH_FOLLOW_0xAD",
+  "static_sensors": {
+    "source": "20261208_213415_test_eng6b_static_live",
+    "leg_encoder_sigma_rad": 0.00032,
+    "arm_encoder_sigma_rad": 0.0,
+    "imu_gyro_sigma_rad_s": 0.0072,
+    "imu_gyro_t_corr_s": 0.006,
+    "level_body_com_front_rear_pct": [
+      48.5,
+      51.5
+    ],
+    "inverted_pendulum_slope_pct_per_sin_pitch": -57.9,
+    "robot_calibrated_mass_kg": 21.485,
+    "mount_plate_weighed_kg": 0.6
+  },
+  "go2_leg_actuator": {
+    "tau_delay_s": 0.013,
+    "t_lag_s": 0.01,
+    "coulomb_tau_nm": 0.97,
+    "coulomb_omega0": 0.12,
+    "viscous_b_nm_s_rad": 0.038,
+    "rotor_armature_kgm2": 0.015,
+    "source_sysid": "real_robot_20261208_6c1_suspended_1p10ms_rmse"
+  },
+  "go2_leg_sysid_fit_rmse": {
+    "lag_rmse_ms_12seg": 1.1,
+    "gain_rmse_12seg": 0.0258
+  },
+  "piper_pos_servo": {
+    "tau_comm_s": 0.006,
+    "dq_max_rad_s": [
+      2.3875,
+      2.4799999999999995,
+      2.9875000000000003,
+      3.6,
+      3.6999999999999993,
+      3.6
+    ],
+    "ddq_max_rad_s2": [
+      95.0,
+      81.5,
+      95.0,
+      35.0,
+      48.75,
+      35.0
+    ],
+    "t_track_s": [
+      0.008,
+      0.026100000000000005,
+      0.032,
+      0.035,
+      0.068,
+      0.035
+    ],
+    "speed_pct_scale": 1.0,
+    "kp_eq": [
+      260.0,
+      52.25,
+      260.0,
+      28.0,
+      91.25,
+      18.0
+    ],
+    "kd_eq": [
+      6.460000000000001,
+      5.049999999999999,
+      8.45,
+      1.4,
+      3.9750000000000005,
+      0.9
+    ],
+    "viscous_b": [
+      0.14,
+      0.18,
+      0.15,
+      0.08,
+      0.06,
+      0.05
+    ],
+    "coulomb_tau_nm": [
+      0.3,
+      0.45,
+      0.35,
+      0.15,
+      0.12,
+      0.1
+    ],
+    "coulomb_omega0": 0.08,
+    "tau_max_nm": [
+      30.0,
+      32.0,
+      25.0,
+      12.0,
+      12.0,
+      8.0
+    ],
+    "j_eff_kgm2": [
+      0.08,
+      0.12,
+      0.07,
+      0.015,
+      0.015,
+      0.008
+    ],
+    "cmd_deadtime_s": 0.05159999999999999,
+    "source_sysid": "real_robot_20261208_0xAD_streaming_v2"
+  },
+  "piper_0xAD_holdout_eval_stream": {
+    "num_windows": 3,
+    "joint_rmse_deg": 1.61,
+    "sweet_spot_rmse_500ms_mm": 42.08,
+    "face_normal_rmse_500ms_deg": 4.05,
+    "timing_lag_mae_ms": 10.0,
+    "per_variant": {
+      "V6f_stage10a_4joint_0xAD_smooth240ms": {
+        "pos_rmse_mm": 40.2,
+        "lag_err_ms": 0.0
+      },
+      "V6g_stage10a_4joint_0xAD_smooth160ms": {
+        "pos_rmse_mm": 50.0,
+        "lag_err_ms": 20.0
+      },
+      "V6i_stage10b_oblique_0xAD_smooth200ms": {
+        "pos_rmse_mm": 34.5,
+        "lag_err_ms": 10.0
+      }
+    }
+  },
+  "piper_0xAD_holdout_eval_all": {
+    "num_windows": 4,
+    "joint_rmse_deg": 2.25,
+    "sweet_spot_rmse_500ms_mm": 63.53,
+    "face_normal_rmse_500ms_deg": 5.87,
+    "timing_lag_mae_ms": 22.5,
+    "per_variant": {
+      "V6f_stage10a_4joint_0xAD_smooth240ms": {
+        "pos_rmse_mm": 48.7,
+        "lag_err_ms": 10.0
+      },
+      "V6g_stage10a_4joint_0xAD_smooth160ms": {
+        "pos_rmse_mm": 30.1,
+        "lag_err_ms": 20.0
+      },
+      "V6h_stage10a_4joint_0xAD_oneshot": {
+        "pos_rmse_mm": 109.3,
+        "lag_err_ms": 60.0
+      },
+      "V6i_stage10b_oblique_0xAD_smooth200ms": {
+        "pos_rmse_mm": 30.5,
+        "lag_err_ms": 0.0
+      }
+    }
+  }
+}

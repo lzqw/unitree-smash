@@ -1,0 +1,63 @@
+{
+  "config": {
+    "initialization": "random",
+    "seed": 42741,
+    "iterations": 260,
+    "lanes_per_method": 1024,
+    "control_dt": 0.02,
+    "physics_dt": 0.002,
+    "contact_dt": 0.00025,
+    "final_contact_dt": 6.25e-05,
+    "actions": 72,
+    "passive_steps": 36,
+    "train_task": "PhysX racket-shuttle collisions, release velocity, net, target landing, body-plane safety and recovery",
+    "train": "TRAIN128",
+    "validation": "VAL128",
+    "selection": "matched validation score every 20 updates",
+    "style_weight_amp": 0.24,
+    "handoff_sha256": "34c063d6d9e734e5d7234769a3c9e0e72cefb8a6e6dad7b5b7032e883051b56c",
+    "protocol": "rally-v2",
+    "sources": {
+      "rally_legal/train.py": "505373ddb272d18dccc965eaad344e22d8c42ceac4dae01b0548f5434407927b",
+      "rally_legal/learner.py": "4f9e7fe7645bc578df1c911ce985eb0e4b8bebf2d46b3d37db457752eff364f9",
+      "rally_legal/court.py": "1a29249cafa7b393462d106764b8217f7bf3479dcf2ef20be6fe395f7bc300ca",
+      "rally_legal/references.py": "3575a4fdabb9f8bde691862ce64319acd0903da05965306484f6cdbfaccc118f",
+      "rally_legal/lock_validation.py": "a0e57d26f3e49263f2cccbff5f99a80316f3d58c89d5573c1844fba96cf79550",
+      "scratch_jump/native.py": "43bf39fa44e6d0ffe3a051b41e3b80645cc4852ec1cceff8725de343c407b6f7",
+      "scratch_jump/policy.py": "ee8d9b79568563a519ddd222867ebb7c57f69b9e49c1730555d07328e10595f2",
+      "scratch_jump/controller.py": "e5ac59d9df76b71ef5ca5139e68f86a7a5b52765fe7a0f45ae44528349d3d013",
+      "scratch_jump/gait.py": "841dd68c19e112a7c578e9ac817715898c01ff2c63befa8ae05da2b846269b7e"
+    }
+  },
+  "initial_actor": "9f527cb086043d7747659931f2d991889949ac847554aea19bb9feb81bcf683d",
+  "reference_sha256": "9d8fc9a89748a2e1b2fe0c5ab597265e69c8ad95b489a57ddee7ecb72ce0fef9",
+  "disjoint_case_ids": true,
+  "reference_clips": 107,
+  "methods": {
+    "ppo": {
+      "updates": 260,
+      "training_episodes": 266240,
+      "policy_steps": 19169280,
+      "style_weight": 0.0,
+      "selected": 220,
+      "score": 1.6564524,
+      "actor_digest": "d3f61f1e25adf83a30e1000e4408387d8f0420d65fd765bb85efd92f21eba829",
+      "sha256": "8030ff55e55d61353b5949da8c790c14ee30718f65a1be4f8e59c8e8f9d3a53b",
+      "log_sha256": "6683b510e20c282f5c25e9b123f609debee8fc8dcf340cca2d0351077aa143b2"
+    },
+    "amp": {
+      "updates": 260,
+      "training_episodes": 266240,
+      "policy_steps": 19169280,
+      "style_weight": 0.24,
+      "selected": 180,
+      "score": 1.64150445,
+      "actor_digest": "cc6c1d41be6244dd6e25963d5e3b159f7f844f5907fb197d4f4fc0f3c7be7fc7",
+      "sha256": "ce2bab0f0d237f86b33003a5a6746f3b2ec7672edb479b7fa6d30d80c26ca1db",
+      "log_sha256": "92a277662e7fd607b1a412742119ff30d55643b01948da6eab794552bc14f2e4"
+    }
+  },
+  "initial_observation_hash_matches": 274,
+  "initial_observation_hash_total": 274,
+  "discriminator": "ecc44c42efb5787a69c9311dceb8b4b4e695bc11f03d5347695c1cb91ccd55b5"
+}

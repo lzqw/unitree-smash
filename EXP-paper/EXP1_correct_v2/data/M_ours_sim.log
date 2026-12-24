@@ -1,0 +1,61 @@
+[INFO][AppLauncher]: Using device: cuda:0
+[INFO][AppLauncher]: Loading experience file: /home/autodrive/Isaac/IsaacLab/apps/isaaclab.python.headless.kit
+Loading user config located at: '/home/autodrive/Isaac/env_isaaclab/lib/python3.11/site-packages/isaacsim/kit/data/Kit/Isaac-Sim/5.1/user.config.json'
+[Info] [carb] Logging to file: /home/autodrive/Isaac/env_isaaclab/lib/python3.11/site-packages/isaacsim/kit/logs/Kit/Isaac-Sim/5.1/kit_20261223_195551.log
+2026-12-23T11:55:51Z [73ms] [Warning] [omni.usd_config.extension] Enable omni.materialx.libs extension to use MaterialX
+2026-12-23T11:55:51Z [345ms] [Warning] [carb] Acquiring non optional plugin interface which is not listed as dependency: [omni::physx::IPhysxBenchmarks v1.0] (plugin: <default plugin>), by client: omni.physics.physx.plugin. Add it to CARB_PLUGIN_IMPL_DEPS() macro of a client.
+2026-12-23T11:55:51Z [460ms] [Warning] [omni.isaac.dynamic_control] omni.isaac.dynamic_control is deprecated as of Isaac Sim 4.5. No action is needed from end-users.
+
+|---------------------------------------------------------------------------------------------|
+| Driver Version: 595.99.02     | Graphics API: Vulkan
+|=============================================================================================|
+| GPU | Name                             | Active | LDA | GPU Memory | Vendor-ID | LUID       |
+|     |                                  |        |     |            | Device-ID | UUID       |
+|     |                                  |        |     |            | Bus-ID    |            |
+|---------------------------------------------------------------------------------------------|
+| 0   | NVIDIA GeForce RTX 5080          | Yes: 0 |     | 16303   MB | 10de      | 0          |
+|     |                                  |        |     |            | 2c02      | ac315b09.. |
+|     |                                  |        |     |            | 1         |            |
+|=============================================================================================|
+| OS: 24.04.4 LTS (Noble Numbat) ubuntu, Version: 24.04.4, Kernel: 7.0.0-43-generic
+| XServer Vendor: The X.Org Foundation, XServer Version: 12302006 (1.23.2.6)
+| Processor: Intel(R) Core(TM) i9-14900KF
+| Bare Metal Cores: 24 | Bare Metal Logical Cores: 48
+| Available Cores:  32 
+|---------------------------------------------------------------------------------------------|
+| Total Memory (MB): 64065 | Free Memory: 38369
+| Total Page/Swap (MB): 8191 | Free Page/Swap: 4
+|---------------------------------------------------------------------------------------------|
+2026-12-23T11:55:53Z [2,369ms] [Warning] [gpu.foundation.plugin] CPU performance profile is set to powersave. This profile sets the CPU to the lowest frequency reducing performance.
+2026-12-23T11:55:53Z [2,379ms] [Warning] [gpu.foundation.plugin] IOMMU is enabled.
+2026-12-23T11:55:53Z [2,399ms] [Warning] [omni.kvdb.plugin] Disabling key-value database because another kit process is locking it
+Setting seed: 882072
+[INFO]: Base environment:
+	Environment device    : cuda:0
+	Environment seed      : 882072
+	Physics step-size     : 6.25e-05
+	Rendering step-size   : 0.01
+	Environment step-size : 0.01
+[INFO]: Time taken for scene creation : 6.262073 seconds
+[INFO]: Scene manager:  <class InteractiveScene>
+	Number of environments: 512
+	Environment spacing   : 0.0
+	Source prim name      : /World/envs/env_0
+	Global prim paths     : ['/World/Ground']
+	Replicate physics     : True
+[INFO]: Starting the simulation. This may take a few seconds. Please wait...
+[INFO]: Time taken for simulation start : 1.339240 seconds
+[INFO]: Completed setting up the environment...
+  [HW CAPS] ht_vel=30.1 calf_vel=15.7 piper_real_caps=True | arm_joints=['joint1', 'joint2', 'joint3', 'joint4', 'joint5', 'joint6']
+2026-12-23T11:56:03Z [12,289ms] [Warning] [isaaclab.assets.rigid_object.rigid_object] The external wrench frame has been changed from False to True. This may lead to unexpected behavior.
+  [batch 1/1] n=512 wall=1220.7s
+
+================ [M_ours_sim | zone_main | fixed128 | 16 kHz | wall=1220.7s] ================
+  zone_a_micro    : AHR=97.66% TSR=90.62% SRR=91.41% CSSR=90.62% (str=88.28%) BMS=100.0% | GNI=74.54 | L:94% R:84% N:94% R:91%
+  zone_b_approach : AHR=96.88% TSR=85.94% SRR=86.72% CSSR=85.94% (str=80.47%) BMS=100.0% | GNI=73.73 | L:88% R:88% N:88% R:81%
+  zone_c1_extend  : AHR=90.62% TSR=82.81% SRR=82.81% CSSR=82.81% (str=78.91%) BMS=100.0% | GNI=64.20 | L:78% R:94% N:69% R:91%
+  zone_c2_outer   : AHR=30.47% TSR=25.00% SRR=25.00% CSSR=24.22% (str=21.09%) BMS=100.0% | GNI=40.81 | L:3% R:28% N:6% R:59%
+  Fall stages: {'landing': 13, 'jump_pre_rel': 3}
+  OVERALL         : CSSR=86.46% [82.67, 89.52] | SRR=86.98% | BMS=100.0%
+  GNI TOTAL       : 71.15 / 100  (Loco=66.79 | Smooth=74.21 | Settle=50.46 | LandRec=80.57)
+  1kHz HW AUDIT   : real_caps=True | comp_pk(H/T/C)=30.3/53.1/42.6Nm | 1leg_pk=68.3Nm | sum12_comp=278.5Nm (gt230=32ms) | vel(HT/C)=28.3/28.4rad/s | sat%(H/T/C/Cv/ST)=0.03/5.22/0.00/4.37/4.35 | PiPER(tauR=1.00, velR=2.82, P=338.7W) | slip_p95=3.34m/s | w_p95=3.6rad/s

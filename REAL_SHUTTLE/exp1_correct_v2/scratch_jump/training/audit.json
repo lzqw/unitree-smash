@@ -1,0 +1,49 @@
+{
+  "config": {
+    "seed": 78131,
+    "lanes_per_method": 1024,
+    "iterations": 450,
+    "physics_dt": 0.002,
+    "control_dt": 0.02,
+    "initialization": "random",
+    "policy": "one MLP, 18 joint target modes",
+    "demo": "procedural PhysX splines",
+    "train_task": "timed airborne racket interception, forward swing and landing",
+    "style_weight": 0.24
+  },
+  "actor_initial_sha256": "813b8e09e5d1a561554e6de98b9e5e15a7940d6914f4d08d7bd9a453e63f96d4",
+  "updates_done": 450,
+  "train_episodes_per_method": 460800,
+  "train_ticks_per_method": 33177600,
+  "actors": {
+    "ppo": {
+      "tensor_sha256": "2fb82ed677c83815e42e484dfd26c944df8c0a5c0268838fb11af93ae19659c5",
+      "iteration": 450,
+      "style_reward": 0
+    },
+    "amp": {
+      "tensor_sha256": "c80e04ab43fe43004f04d57abc884187fc17d4e964751e3469a5486fb1ab05b1",
+      "iteration": 450,
+      "style_reward": 0.24
+    }
+  },
+  "elapsed_s": 2394.7,
+  "discriminator_sha256": "8a8e5453bcd7e3c3998dee209345be21bbb3c45e2592e55e0cd319f93d4c1907",
+  "reference_clips": 26,
+  "reference_transitions": 1872,
+  "files": {
+    "discriminator.pt": "91283bdea722370426bca4aff148162fecc108141535639e39e9450dae7404f1",
+    "ppo_last.pt": "54e6e8b12a814ae6e5278eeaa11916364e8e2dd342008e9f499b7afd2dd74a93",
+    "amp_best.pt": "a5c7b5bc3807d554a7bffadaaddf989e0a1d1a435924834e6c4f9075873f5010",
+    "amp_last.pt": "6e23e09c33e13a835072a25356d78d32fbc51a988f990c664c57f4f204c06aa1",
+    "procedural.pt": "18a2dabaa494b9055926c6885efcc7f7eaec344116672ccda96807605bd6a1f6",
+    "ppo_initial.pt": "e8fb75c3a55ce37602ddcfc709e27166e6fdb3b71f81dddc7ac3e9b16d7a3f77",
+    "ppo_best.pt": "f2da193152974d78de2dd57540eb64f2e3495d8adfc5fabfdfa1668bbfb7b829",
+    "amp_initial.pt": "4591bd19518116d24f6942749632022780f8c1f8ac12e478766d32b38e588425",
+    "config.json": "d178343882b539f85c5118b1a4e8b42fe57b9ed971b0aeb957c44a79b3c0d001",
+    "history.jsonl": "10f1c1677dfe5bc3b88be0c57a1e8bdbab725aee83b5c4530440616182a73348",
+    "native.py": "43bf39fa44e6d0ffe3a051b41e3b80645cc4852ec1cceff8725de343c407b6f7",
+    "train.py": "2643a48cf7f3b511a464e38da3d16a830c5eacb2c17daf267ce00bb9c25c3467",
+    "policy.py": "ee8d9b79568563a519ddd222867ebb7c57f69b9e49c1730555d07328e10595f2"
+  }
+}

@@ -1,0 +1,6153 @@
+{
+  "schema": "exp1-zone-fixed128-result-v1",
+  "method": "M5_ours_full",
+  "method_label": "Ours (loco_v3 + Bridge v4 + Step 28)",
+  "policy_ckpt": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/final_2147kg_calibrated_champion/step28_it15_move_pb_champion.pt",
+  "policy_sha256": "78d7a706866afe376229c99fb534e58c7da5563694b7f593a11b461bfb65e6f7",
+  "locomotion_ckpt": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/final_2147kg_calibrated_champion/loco_ppo_v3_sim2real.pt",
+  "bridge_ckpt": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/final_2147kg_calibrated_champion/run_in_bridge_v4_2147kg.pt",
+  "bridge_anchor_x_m": -0.026,
+  "manifest_path": "/home/autodrive/LZQW/EXP.1/zone_fixed128_8dir_manifest.json",
+  "manifest_sha256": "43450bbe53aadd005a3a63a29c3c2ab6ceb412313bb40e1aeff188bf58e16705",
+  "robot_usd": "/home/autodrive/LZQW/experiments/eth_normal_hit/assets/Go2_Piper_measured_calibrated.usda",
+  "robot_mass_kg": 21.4696,
+  "physics_dt_s": 6.25e-05,
+  "wall_s": 1832.5,
+  "total_trials": 384,
+  "v33d_disk_sha256": "a4475d79bec8e51107a716fa7d217df101326a189b92864d5a94b2a561cfde6b",
+  "frozen_weight_audit": {
+    "checkpoint_path": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/final_2147kg_calibrated_champion/step28_it15_move_pb_champion.pt",
+    "checkpoint_sha256": "78d7a706866afe376229c99fb534e58c7da5563694b7f593a11b461bfb65e6f7",
+    "total_frozen_tensors": 31,
+    "approach_tensors": 6,
+    "recovery_tensors": 6,
+    "base_and_normalizer_tensors": 13,
+    "all_requires_grad_false": true,
+    "all_bitwise_unchanged": true,
+    "full_actor_sha256_before": "efdfe79282b3fd46c37858cea7efc345a6e36002239151c58bf1630bb74d6edd",
+    "full_actor_sha256_after": "efdfe79282b3fd46c37858cea7efc345a6e36002239151c58bf1630bb74d6edd",
+    "approach_sha256_before": "6e599d4c60ac5e3fb654ee43ca8cd156400b76005c78f92463050d3ef8c3a425",
+    "approach_sha256_after": "6e599d4c60ac5e3fb654ee43ca8cd156400b76005c78f92463050d3ef8c3a425",
+    "recovery_sha256_before": "e050548d95a45ba872c83cfecec7589338cc99c9fcc80da9b4c08c64f1c167b4",
+    "recovery_sha256_after": "e050548d95a45ba872c83cfecec7589338cc99c9fcc80da9b4c08c64f1c167b4",
+    "changed_keys": []
+  },
+  "overall": {
+    "n": 384,
+    "track_b": {
+      "AHR": {
+        "k": 366,
+        "n": 384,
+        "pct": 95.31,
+        "ci95": [
+          92.71,
+          97.01
+        ]
+      },
+      "TSR_str": {
+        "k": 291,
+        "n": 384,
+        "pct": 75.78,
+        "ci95": [
+          71.25,
+          79.8
+        ]
+      },
+      "TSR_rel": {
+        "k": 312,
+        "n": 384,
+        "pct": 81.25,
+        "ci95": [
+          77.04,
+          84.84
+        ]
+      },
+      "SRR_str": {
+        "k": 336,
+        "n": 384,
+        "pct": 87.5,
+        "ci95": [
+          83.82,
+          90.44
+        ]
+      },
+      "SRR_rel": {
+        "k": 337,
+        "n": 384,
+        "pct": 87.76,
+        "ci95": [
+          84.1,
+          90.67
+        ]
+      },
+      "CSSR_str": {
+        "k": 272,
+        "n": 384,
+        "pct": 70.83,
+        "ci95": [
+          66.1,
+          75.16
+        ]
+      },
+      "CSSR_rel": {
+        "k": 293,
+        "n": 384,
+        "pct": 76.3,
+        "ci95": [
+          71.8,
+          80.28
+        ]
+      },
+      "no_body_fall": {
+        "k": 354,
+        "n": 384,
+        "pct": 92.19,
+        "ci95": [
+          89.07,
+          94.47
+        ]
+      },
+      "bms_safe": {
+        "k": 384,
+        "n": 384,
+        "pct": 100.0,
+        "ci95": [
+          99.01,
+          100.0
+        ]
+      },
+      "robot_net_faults": 1,
+      "body_falls": 30,
+      "shuttle_net_hits": 3,
+      "loob": 42,
+      "woob": 5,
+      "frame_hits": 17,
+      "numerical_failures": 0
+    },
+    "track_a": {
+      "LRS": {
+        "k": 334,
+        "n": 384,
+        "pct": 86.98,
+        "ci95": [
+          83.24,
+          89.98
+        ]
+      },
+      "valid_hit": {
+        "k": 366,
+        "n": 384,
+        "pct": 95.31,
+        "ci95": [
+          92.71,
+          97.01
+        ]
+      },
+      "z_hit_m": {
+        "n": 366,
+        "mean": 1.8098,
+        "std": 0.0434,
+        "median": 1.806,
+        "p95": 1.9002
+      },
+      "theta_out_deg": {
+        "n": 366,
+        "mean": -19.2792,
+        "std": 6.1648,
+        "median": -20.52,
+        "p95": -9.0375
+      },
+      "v_out_mps": {
+        "n": 366,
+        "mean": 6.1209,
+        "std": 0.6483,
+        "median": 6.1825,
+        "p95": 7.161
+      },
+      "T_opp_s": {
+        "n": 334,
+        "mean": 0.3696,
+        "std": 0.0423,
+        "median": 0.3621,
+        "p95": 0.4422
+      }
+    },
+    "move_and_hw": {
+      "move_arrived": {
+        "k": 384,
+        "n": 384,
+        "pct": 100.0,
+        "ci95": [
+          99.01,
+          100.0
+        ]
+      },
+      "move_falls": 0,
+      "move_timed_out": 0,
+      "d_xy_m": {
+        "n": 384,
+        "mean": 0.29,
+        "std": 0.2112,
+        "median": 0.2271,
+        "p95": 0.7257
+      },
+      "T_0A_s": {
+        "n": 384,
+        "mean": 1.6447,
+        "std": 0.6163,
+        "median": 1.51,
+        "p95": 2.91
+      },
+      "T_0B_s": {
+        "n": 384,
+        "mean": 2.0054,
+        "std": 0.005,
+        "median": 2.01,
+        "p95": 2.01
+      },
+      "T_pre_total_s": {
+        "n": 384,
+        "mean": 3.6502,
+        "std": 0.6162,
+        "median": 3.51,
+        "p95": 4.91
+      },
+      "T_jump_s": {
+        "n": 366,
+        "mean": 0.7483,
+        "std": 0.0591,
+        "median": 0.7523,
+        "p95": 0.8411
+      },
+      "handoff_pos_err_cm": {
+        "n": 384,
+        "mean": 1.624,
+        "std": 0.275,
+        "median": 1.59,
+        "p95": 2.1185
+      },
+      "handoff_vel_mps": {
+        "n": 384,
+        "mean": 0.2612,
+        "std": 0.005,
+        "median": 0.258,
+        "p95": 0.268
+      },
+      "peak_base_z_m": {
+        "n": 384,
+        "mean": 0.7007,
+        "std": 0.0211,
+        "median": 0.6996,
+        "p95": 0.7393
+      },
+      "peak_racket_z_m": {
+        "n": 384,
+        "mean": 1.8342,
+        "std": 0.0436,
+        "median": 1.8396,
+        "p95": 1.9031
+      },
+      "peak_sum12_tau_nm": {
+        "n": 384,
+        "mean": 176.4635,
+        "std": 12.5006,
+        "median": 171.5,
+        "p95": 204.4
+      },
+      "max_cont_gt230nm_ms": 0.0,
+      "max_body_x_move_m": 0.9175
+    }
+  },
+  "by_zone": {
+    "zone_a_micro": {
+      "overall": {
+        "n": 256,
+        "track_b": {
+          "AHR": {
+            "k": 244,
+            "n": 256,
+            "pct": 95.31,
+            "ci95": [
+              91.99,
+              97.3
+            ]
+          },
+          "TSR_str": {
+            "k": 194,
+            "n": 256,
+            "pct": 75.78,
+            "ci95": [
+              70.18,
+              80.62
+            ]
+          },
+          "TSR_rel": {
+            "k": 206,
+            "n": 256,
+            "pct": 80.47,
+            "ci95": [
+              75.18,
+              84.86
+            ]
+          },
+          "SRR_str": {
+            "k": 227,
+            "n": 256,
+            "pct": 88.67,
+            "ci95": [
+              84.2,
+              92.0
+            ]
+          },
+          "SRR_rel": {
+            "k": 227,
+            "n": 256,
+            "pct": 88.67,
+            "ci95": [
+              84.2,
+              92.0
+            ]
+          },
+          "CSSR_str": {
+            "k": 183,
+            "n": 256,
+            "pct": 71.48,
+            "ci95": [
+              65.67,
+              76.67
+            ]
+          },
+          "CSSR_rel": {
+            "k": 195,
+            "n": 256,
+            "pct": 76.17,
+            "ci95": [
+              70.59,
+              80.98
+            ]
+          },
+          "no_body_fall": {
+            "k": 237,
+            "n": 256,
+            "pct": 92.58,
+            "ci95": [
+              88.7,
+              95.2
+            ]
+          },
+          "bms_safe": {
+            "k": 256,
+            "n": 256,
+            "pct": 100.0,
+            "ci95": [
+              98.52,
+              100.0
+            ]
+          },
+          "robot_net_faults": 0,
+          "body_falls": 19,
+          "shuttle_net_hits": 3,
+          "loob": 29,
+          "woob": 3,
+          "frame_hits": 11,
+          "numerical_failures": 0
+        },
+        "track_a": {
+          "LRS": {
+            "k": 224,
+            "n": 256,
+            "pct": 87.5,
+            "ci95": [
+              82.89,
+              91.0
+            ]
+          },
+          "valid_hit": {
+            "k": 244,
+            "n": 256,
+            "pct": 95.31,
+            "ci95": [
+              91.99,
+              97.3
+            ]
+          },
+          "z_hit_m": {
+            "n": 244,
+            "mean": 1.8099,
+            "std": 0.0432,
+            "median": 1.8049,
+            "p95": 1.8995
+          },
+          "theta_out_deg": {
+            "n": 244,
+            "mean": -19.3934,
+            "std": 6.5648,
+            "median": -20.83,
+            "p95": -9.0305
+          },
+          "v_out_mps": {
+            "n": 244,
+            "mean": 6.1384,
+            "std": 0.6584,
+            "median": 6.1765,
+            "p95": 7.1657
+          },
+          "T_opp_s": {
+            "n": 224,
+            "mean": 0.3688,
+            "std": 0.0444,
+            "median": 0.3598,
+            "p95": 0.4422
+          }
+        },
+        "move_and_hw": {
+          "move_arrived": {
+            "k": 256,
+            "n": 256,
+            "pct": 100.0,
+            "ci95": [
+              98.52,
+              100.0
+            ]
+          },
+          "move_falls": 0,
+          "move_timed_out": 0,
+          "d_xy_m": {
+            "n": 256,
+            "mean": 0.16,
+            "std": 0.0774,
+            "median": 0.16,
+            "p95": 0.2816
+          },
+          "T_0A_s": {
+            "n": 256,
+            "mean": 1.312,
+            "std": 0.3118,
+            "median": 1.29,
+            "p95": 1.7625
+          },
+          "T_0B_s": {
+            "n": 256,
+            "mean": 2.0054,
+            "std": 0.005,
+            "median": 2.01,
+            "p95": 2.01
+          },
+          "T_pre_total_s": {
+            "n": 256,
+            "mean": 3.3174,
+            "std": 0.3121,
+            "median": 3.29,
+            "p95": 3.77
+          },
+          "T_jump_s": {
+            "n": 244,
+            "mean": 0.749,
+            "std": 0.0588,
+            "median": 0.7531,
+            "p95": 0.8417
+          },
+          "handoff_pos_err_cm": {
+            "n": 256,
+            "mean": 1.6132,
+            "std": 0.3016,
+            "median": 1.58,
+            "p95": 2.14
+          },
+          "handoff_vel_mps": {
+            "n": 256,
+            "mean": 0.2612,
+            "std": 0.0051,
+            "median": 0.259,
+            "p95": 0.268
+          },
+          "peak_base_z_m": {
+            "n": 256,
+            "mean": 0.7007,
+            "std": 0.0213,
+            "median": 0.6996,
+            "p95": 0.7394
+          },
+          "peak_racket_z_m": {
+            "n": 256,
+            "mean": 1.8341,
+            "std": 0.0437,
+            "median": 1.8401,
+            "p95": 1.9003
+          },
+          "peak_sum12_tau_nm": {
+            "n": 256,
+            "mean": 176.4574,
+            "std": 12.5101,
+            "median": 171.5,
+            "p95": 204.4
+          },
+          "max_cont_gt230nm_ms": 0.0,
+          "max_body_x_move_m": 0.9175
+        }
+      },
+      "by_panel": {
+        "A": {
+          "n": 128,
+          "track_b": {
+            "AHR": {
+              "k": 125,
+              "n": 128,
+              "pct": 97.66,
+              "ci95": [
+                93.34,
+                99.2
+              ]
+            },
+            "TSR_str": {
+              "k": 121,
+              "n": 128,
+              "pct": 94.53,
+              "ci95": [
+                89.14,
+                97.33
+              ]
+            },
+            "TSR_rel": {
+              "k": 121,
+              "n": 128,
+              "pct": 94.53,
+              "ci95": [
+                89.14,
+                97.33
+              ]
+            },
+            "SRR_str": {
+              "k": 124,
+              "n": 128,
+              "pct": 96.88,
+              "ci95": [
+                92.24,
+                98.78
+              ]
+            },
+            "SRR_rel": {
+              "k": 124,
+              "n": 128,
+              "pct": 96.88,
+              "ci95": [
+                92.24,
+                98.78
+              ]
+            },
+            "CSSR_str": {
+              "k": 120,
+              "n": 128,
+              "pct": 93.75,
+              "ci95": [
+                88.15,
+                96.8
+              ]
+            },
+            "CSSR_rel": {
+              "k": 120,
+              "n": 128,
+              "pct": 93.75,
+              "ci95": [
+                88.15,
+                96.8
+              ]
+            },
+            "no_body_fall": {
+              "k": 127,
+              "n": 128,
+              "pct": 99.22,
+              "ci95": [
+                95.71,
+                99.86
+              ]
+            },
+            "bms_safe": {
+              "k": 128,
+              "n": 128,
+              "pct": 100.0,
+              "ci95": [
+                97.09,
+                100.0
+              ]
+            },
+            "robot_net_faults": 0,
+            "body_falls": 1,
+            "shuttle_net_hits": 2,
+            "loob": 0,
+            "woob": 0,
+            "frame_hits": 3,
+            "numerical_failures": 0
+          },
+          "track_a": {
+            "LRS": {
+              "k": 122,
+              "n": 128,
+              "pct": 95.31,
+              "ci95": [
+                90.15,
+                97.83
+              ]
+            },
+            "valid_hit": {
+              "k": 125,
+              "n": 128,
+              "pct": 97.66,
+              "ci95": [
+                93.34,
+                99.2
+              ]
+            },
+            "z_hit_m": {
+              "n": 125,
+              "mean": 1.8032,
+              "std": 0.0241,
+              "median": 1.8006,
+              "p95": 1.8396
+            },
+            "theta_out_deg": {
+              "n": 125,
+              "mean": -21.6109,
+              "std": 3.1687,
+              "median": -21.71,
+              "p95": -16.86
+            },
+            "v_out_mps": {
+              "n": 125,
+              "mean": 6.115,
+              "std": 0.4448,
+              "median": 6.171,
+              "p95": 6.7612
+            },
+            "T_opp_s": {
+              "n": 122,
+              "mean": 0.3517,
+              "std": 0.0222,
+              "median": 0.3508,
+              "p95": 0.3865
+            }
+          },
+          "move_and_hw": {
+            "move_arrived": {
+              "k": 128,
+              "n": 128,
+              "pct": 100.0,
+              "ci95": [
+                97.09,
+                100.0
+              ]
+            },
+            "move_falls": 0,
+            "move_timed_out": 0,
+            "d_xy_m": {
+              "n": 128,
+              "mean": 0.1532,
+              "std": 0.0873,
+              "median": 0.1432,
+              "p95": 0.2816
+            },
+            "T_0A_s": {
+              "n": 128,
+              "mean": 1.271,
+              "std": 0.3473,
+              "median": 1.28,
+              "p95": 1.77
+            },
+            "T_0B_s": {
+              "n": 128,
+              "mean": 2.0052,
+              "std": 0.005,
+              "median": 2.01,
+              "p95": 2.01
+            },
+            "T_pre_total_s": {
+              "n": 128,
+              "mean": 3.2763,
+              "std": 0.3477,
+              "median": 3.29,
+              "p95": 3.77
+            },
+            "T_jump_s": {
+              "n": 125,
+              "mean": 0.7413,
+              "std": 0.0416,
+              "median": 0.7423,
+              "p95": 0.8021
+            },
+            "handoff_pos_err_cm": {
+              "n": 128,
+              "mean": 1.6254,
+              "std": 0.3125,
+              "median": 1.585,
+              "p95": 2.1365
+            },
+            "handoff_vel_mps": {
+              "n": 128,
+              "mean": 0.2613,
+              "std": 0.0052,
+              "median": 0.259,
+              "p95": 0.2686
+            },
+            "peak_base_z_m": {
+              "n": 128,
+              "mean": 0.6946,
+              "std": 0.0161,
+              "median": 0.695,
+              "p95": 0.7202
+            },
+            "peak_racket_z_m": {
+              "n": 128,
+              "mean": 1.8392,
+              "std": 0.0269,
+              "median": 1.8401,
+              "p95": 1.8759
+            },
+            "peak_sum12_tau_nm": {
+              "n": 128,
+              "mean": 171.4273,
+              "std": 3.6388,
+              "median": 169.7,
+              "p95": 179.465
+            },
+            "max_cont_gt230nm_ms": 0.0,
+            "max_body_x_move_m": 0.9175
+          }
+        },
+        "B": {
+          "n": 128,
+          "track_b": {
+            "AHR": {
+              "k": 119,
+              "n": 128,
+              "pct": 92.97,
+              "ci95": [
+                87.18,
+                96.26
+              ]
+            },
+            "TSR_str": {
+              "k": 73,
+              "n": 128,
+              "pct": 57.03,
+              "ci95": [
+                48.37,
+                65.28
+              ]
+            },
+            "TSR_rel": {
+              "k": 85,
+              "n": 128,
+              "pct": 66.41,
+              "ci95": [
+                57.85,
+                74.0
+              ]
+            },
+            "SRR_str": {
+              "k": 103,
+              "n": 128,
+              "pct": 80.47,
+              "ci95": [
+                72.76,
+                86.41
+              ]
+            },
+            "SRR_rel": {
+              "k": 103,
+              "n": 128,
+              "pct": 80.47,
+              "ci95": [
+                72.76,
+                86.41
+              ]
+            },
+            "CSSR_str": {
+              "k": 63,
+              "n": 128,
+              "pct": 49.22,
+              "ci95": [
+                40.71,
+                57.78
+              ]
+            },
+            "CSSR_rel": {
+              "k": 75,
+              "n": 128,
+              "pct": 58.59,
+              "ci95": [
+                49.93,
+                66.75
+              ]
+            },
+            "no_body_fall": {
+              "k": 110,
+              "n": 128,
+              "pct": 85.94,
+              "ci95": [
+                78.86,
+                90.92
+              ]
+            },
+            "bms_safe": {
+              "k": 128,
+              "n": 128,
+              "pct": 100.0,
+              "ci95": [
+                97.09,
+                100.0
+              ]
+            },
+            "robot_net_faults": 0,
+            "body_falls": 18,
+            "shuttle_net_hits": 1,
+            "loob": 29,
+            "woob": 3,
+            "frame_hits": 8,
+            "numerical_failures": 0
+          },
+          "track_a": {
+            "LRS": {
+              "k": 102,
+              "n": 128,
+              "pct": 79.69,
+              "ci95": [
+                71.9,
+                85.74
+              ]
+            },
+            "valid_hit": {
+              "k": 119,
+              "n": 128,
+              "pct": 92.97,
+              "ci95": [
+                87.18,
+                96.26
+              ]
+            },
+            "z_hit_m": {
+              "n": 119,
+              "mean": 1.8169,
+              "std": 0.0559,
+              "median": 1.8099,
+              "p95": 1.9093
+            },
+            "theta_out_deg": {
+              "n": 119,
+              "mean": -17.0642,
+              "std": 8.1993,
+              "median": -17.65,
+              "p95": -5.338
+            },
+            "v_out_mps": {
+              "n": 119,
+              "mean": 6.163,
+              "std": 0.8245,
+              "median": 6.183,
+              "p95": 7.4765
+            },
+            "T_opp_s": {
+              "n": 102,
+              "mean": 0.3892,
+              "std": 0.0546,
+              "median": 0.3874,
+              "p95": 0.4689
+            }
+          },
+          "move_and_hw": {
+            "move_arrived": {
+              "k": 128,
+              "n": 128,
+              "pct": 100.0,
+              "ci95": [
+                97.09,
+                100.0
+              ]
+            },
+            "move_falls": 0,
+            "move_timed_out": 0,
+            "d_xy_m": {
+              "n": 128,
+              "mean": 0.1668,
+              "std": 0.0654,
+              "median": 0.1768,
+              "p95": 0.29
+            },
+            "T_0A_s": {
+              "n": 128,
+              "mean": 1.353,
+              "std": 0.2654,
+              "median": 1.33,
+              "p95": 1.76
+            },
+            "T_0B_s": {
+              "n": 128,
+              "mean": 2.0056,
+              "std": 0.005,
+              "median": 2.01,
+              "p95": 2.01
+            },
+            "T_pre_total_s": {
+              "n": 128,
+              "mean": 3.3586,
+              "std": 0.2657,
+              "median": 3.33,
+              "p95": 3.77
+            },
+            "T_jump_s": {
+              "n": 119,
+              "mean": 0.7571,
+              "std": 0.0717,
+              "median": 0.7799,
+              "p95": 0.8431
+            },
+            "handoff_pos_err_cm": {
+              "n": 128,
+              "mean": 1.601,
+              "std": 0.2899,
+              "median": 1.58,
+              "p95": 2.133
+            },
+            "handoff_vel_mps": {
+              "n": 128,
+              "mean": 0.2611,
+              "std": 0.005,
+              "median": 0.259,
+              "p95": 0.268
+            },
+            "peak_base_z_m": {
+              "n": 128,
+              "mean": 0.7069,
+              "std": 0.0239,
+              "median": 0.705,
+              "p95": 0.7452
+            },
+            "peak_racket_z_m": {
+              "n": 128,
+              "mean": 1.829,
+              "std": 0.0552,
+              "median": 1.8358,
+              "p95": 1.9311
+            },
+            "peak_sum12_tau_nm": {
+              "n": 128,
+              "mean": 181.4875,
+              "std": 15.7849,
+              "median": 172.5,
+              "p95": 228.465
+            },
+            "max_cont_gt230nm_ms": 0.0,
+            "max_body_x_move_m": 0.9162
+          }
+        }
+      },
+      "by_direction": {
+        "right": {
+          "n": 32,
+          "track_b": {
+            "AHR": {
+              "k": 29,
+              "n": 32,
+              "pct": 90.62,
+              "ci95": [
+                75.78,
+                96.76
+              ]
+            },
+            "TSR_str": {
+              "k": 24,
+              "n": 32,
+              "pct": 75.0,
+              "ci95": [
+                57.89,
+                86.75
+              ]
+            },
+            "TSR_rel": {
+              "k": 26,
+              "n": 32,
+              "pct": 81.25,
+              "ci95": [
+                64.69,
+                91.11
+              ]
+            },
+            "SRR_str": {
+              "k": 27,
+              "n": 32,
+              "pct": 84.38,
+              "ci95": [
+                68.25,
+                93.14
+              ]
+            },
+            "SRR_rel": {
+              "k": 27,
+              "n": 32,
+              "pct": 84.38,
+              "ci95": [
+                68.25,
+                93.14
+              ]
+            },
+            "CSSR_str": {
+              "k": 22,
+              "n": 32,
+              "pct": 68.75,
+              "ci95": [
+                51.43,
+                82.05
+              ]
+            },
+            "CSSR_rel": {
+              "k": 24,
+              "n": 32,
+              "pct": 75.0,
+              "ci95": [
+                57.89,
+                86.75
+              ]
+            },
+            "no_body_fall": {
+              "k": 29,
+              "n": 32,
+              "pct": 90.62,
+              "ci95": [
+                75.78,
+                96.76
+              ]
+            },
+            "bms_safe": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "robot_net_faults": 0,
+            "body_falls": 3,
+            "shuttle_net_hits": 1,
+            "loob": 2,
+            "woob": 0,
+            "frame_hits": 3,
+            "numerical_failures": 0
+          },
+          "track_a": {
+            "LRS": {
+              "k": 26,
+              "n": 32,
+              "pct": 81.25,
+              "ci95": [
+                64.69,
+                91.11
+              ]
+            },
+            "valid_hit": {
+              "k": 29,
+              "n": 32,
+              "pct": 90.62,
+              "ci95": [
+                75.78,
+                96.76
+              ]
+            },
+            "z_hit_m": {
+              "n": 29,
+              "mean": 1.8065,
+              "std": 0.0436,
+              "median": 1.8036,
+              "p95": 1.8854
+            },
+            "theta_out_deg": {
+              "n": 29,
+              "mean": -19.8697,
+              "std": 5.1681,
+              "median": -21.64,
+              "p95": -11.938
+            },
+            "v_out_mps": {
+              "n": 29,
+              "mean": 5.989,
+              "std": 0.5441,
+              "median": 6.087,
+              "p95": 6.799
+            },
+            "T_opp_s": {
+              "n": 26,
+              "mean": 0.3671,
+              "std": 0.0358,
+              "median": 0.3568,
+              "p95": 0.4164
+            }
+          },
+          "move_and_hw": {
+            "move_arrived": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "move_falls": 0,
+            "move_timed_out": 0,
+            "d_xy_m": {
+              "n": 32,
+              "mean": 0.16,
+              "std": 0.0774,
+              "median": 0.16,
+              "p95": 0.277
+            },
+            "T_0A_s": {
+              "n": 32,
+              "mean": 1.3972,
+              "std": 0.314,
+              "median": 1.47,
+              "p95": 1.834
+            },
+            "T_0B_s": {
+              "n": 32,
+              "mean": 2.0041,
+              "std": 0.0049,
+              "median": 2.0,
+              "p95": 2.01
+            },
+            "T_pre_total_s": {
+              "n": 32,
+              "mean": 3.4013,
+              "std": 0.3151,
+              "median": 3.47,
+              "p95": 3.844
+            },
+            "T_jump_s": {
+              "n": 29,
+              "mean": 0.7479,
+              "std": 0.0597,
+              "median": 0.7437,
+              "p95": 0.8408
+            },
+            "handoff_pos_err_cm": {
+              "n": 32,
+              "mean": 1.6863,
+              "std": 0.1731,
+              "median": 1.7,
+              "p95": 1.909
+            },
+            "handoff_vel_mps": {
+              "n": 32,
+              "mean": 0.2623,
+              "std": 0.0048,
+              "median": 0.266,
+              "p95": 0.267
+            },
+            "peak_base_z_m": {
+              "n": 32,
+              "mean": 0.7027,
+              "std": 0.0212,
+              "median": 0.7026,
+              "p95": 0.7362
+            },
+            "peak_racket_z_m": {
+              "n": 32,
+              "mean": 1.8331,
+              "std": 0.0451,
+              "median": 1.8361,
+              "p95": 1.8896
+            },
+            "peak_sum12_tau_nm": {
+              "n": 32,
+              "mean": 176.6562,
+              "std": 12.46,
+              "median": 171.65,
+              "p95": 197.69
+            },
+            "max_cont_gt230nm_ms": 0.0,
+            "max_body_x_move_m": 0.9131
+          }
+        },
+        "fwd_right": {
+          "n": 32,
+          "track_b": {
+            "AHR": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "TSR_str": {
+              "k": 28,
+              "n": 32,
+              "pct": 87.5,
+              "ci95": [
+                71.93,
+                95.03
+              ]
+            },
+            "TSR_rel": {
+              "k": 29,
+              "n": 32,
+              "pct": 90.62,
+              "ci95": [
+                75.78,
+                96.76
+              ]
+            },
+            "SRR_str": {
+              "k": 30,
+              "n": 32,
+              "pct": 93.75,
+              "ci95": [
+                79.85,
+                98.27
+              ]
+            },
+            "SRR_rel": {
+              "k": 30,
+              "n": 32,
+              "pct": 93.75,
+              "ci95": [
+                79.85,
+                98.27
+              ]
+            },
+            "CSSR_str": {
+              "k": 27,
+              "n": 32,
+              "pct": 84.38,
+              "ci95": [
+                68.25,
+                93.14
+              ]
+            },
+            "CSSR_rel": {
+              "k": 28,
+              "n": 32,
+              "pct": 87.5,
+              "ci95": [
+                71.93,
+                95.03
+              ]
+            },
+            "no_body_fall": {
+              "k": 30,
+              "n": 32,
+              "pct": 93.75,
+              "ci95": [
+                79.85,
+                98.27
+              ]
+            },
+            "bms_safe": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "robot_net_faults": 0,
+            "body_falls": 2,
+            "shuttle_net_hits": 0,
+            "loob": 3,
+            "woob": 0,
+            "frame_hits": 0,
+            "numerical_failures": 0
+          },
+          "track_a": {
+            "LRS": {
+              "k": 30,
+              "n": 32,
+              "pct": 93.75,
+              "ci95": [
+                79.85,
+                98.27
+              ]
+            },
+            "valid_hit": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "z_hit_m": {
+              "n": 32,
+              "mean": 1.8093,
+              "std": 0.0399,
+              "median": 1.8007,
+              "p95": 1.8792
+            },
+            "theta_out_deg": {
+              "n": 32,
+              "mean": -18.8578,
+              "std": 7.8337,
+              "median": -21.295,
+              "p95": -8.477
+            },
+            "v_out_mps": {
+              "n": 32,
+              "mean": 6.1548,
+              "std": 0.5683,
+              "median": 6.226,
+              "p95": 7.0651
+            },
+            "T_opp_s": {
+              "n": 30,
+              "mean": 0.3657,
+              "std": 0.038,
+              "median": 0.3556,
+              "p95": 0.4312
+            }
+          },
+          "move_and_hw": {
+            "move_arrived": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "move_falls": 0,
+            "move_timed_out": 0,
+            "d_xy_m": {
+              "n": 32,
+              "mean": 0.16,
+              "std": 0.0774,
+              "median": 0.16,
+              "p95": 0.277
+            },
+            "T_0A_s": {
+              "n": 32,
+              "mean": 1.4406,
+              "std": 0.3949,
+              "median": 1.595,
+              "p95": 1.8105
+            },
+            "T_0B_s": {
+              "n": 32,
+              "mean": 2.0062,
+              "std": 0.0048,
+              "median": 2.01,
+              "p95": 2.01
+            },
+            "T_pre_total_s": {
+              "n": 32,
+              "mean": 3.4469,
+              "std": 0.3944,
+              "median": 3.6,
+              "p95": 3.815
+            },
+            "T_jump_s": {
+              "n": 32,
+              "mean": 0.7462,
+              "std": 0.0591,
+              "median": 0.7465,
+              "p95": 0.8381
+            },
+            "handoff_pos_err_cm": {
+              "n": 32,
+              "mean": 1.7784,
+              "std": 0.1574,
+              "median": 1.82,
+              "p95": 2.0145
+            },
+            "handoff_vel_mps": {
+              "n": 32,
+              "mean": 0.2605,
+              "std": 0.0046,
+              "median": 0.258,
+              "p95": 0.2675
+            },
+            "peak_base_z_m": {
+              "n": 32,
+              "mean": 0.7012,
+              "std": 0.0224,
+              "median": 0.7018,
+              "p95": 0.7342
+            },
+            "peak_racket_z_m": {
+              "n": 32,
+              "mean": 1.8332,
+              "std": 0.0444,
+              "median": 1.8393,
+              "p95": 1.8902
+            },
+            "peak_sum12_tau_nm": {
+              "n": 32,
+              "mean": 176.5531,
+              "std": 12.579,
+              "median": 171.45,
+              "p95": 198.2
+            },
+            "max_cont_gt230nm_ms": 0.0,
+            "max_body_x_move_m": 0.9149
+          }
+        },
+        "fwd": {
+          "n": 32,
+          "track_b": {
+            "AHR": {
+              "k": 31,
+              "n": 32,
+              "pct": 96.88,
+              "ci95": [
+                84.26,
+                99.45
+              ]
+            },
+            "TSR_str": {
+              "k": 25,
+              "n": 32,
+              "pct": 78.12,
+              "ci95": [
+                61.25,
+                88.98
+              ]
+            },
+            "TSR_rel": {
+              "k": 27,
+              "n": 32,
+              "pct": 84.38,
+              "ci95": [
+                68.25,
+                93.14
+              ]
+            },
+            "SRR_str": {
+              "k": 28,
+              "n": 32,
+              "pct": 87.5,
+              "ci95": [
+                71.93,
+                95.03
+              ]
+            },
+            "SRR_rel": {
+              "k": 28,
+              "n": 32,
+              "pct": 87.5,
+              "ci95": [
+                71.93,
+                95.03
+              ]
+            },
+            "CSSR_str": {
+              "k": 23,
+              "n": 32,
+              "pct": 71.88,
+              "ci95": [
+                54.63,
+                84.44
+              ]
+            },
+            "CSSR_rel": {
+              "k": 25,
+              "n": 32,
+              "pct": 78.12,
+              "ci95": [
+                61.25,
+                88.98
+              ]
+            },
+            "no_body_fall": {
+              "k": 29,
+              "n": 32,
+              "pct": 90.62,
+              "ci95": [
+                75.78,
+                96.76
+              ]
+            },
+            "bms_safe": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "robot_net_faults": 0,
+            "body_falls": 3,
+            "shuttle_net_hits": 0,
+            "loob": 4,
+            "woob": 0,
+            "frame_hits": 1,
+            "numerical_failures": 0
+          },
+          "track_a": {
+            "LRS": {
+              "k": 28,
+              "n": 32,
+              "pct": 87.5,
+              "ci95": [
+                71.93,
+                95.03
+              ]
+            },
+            "valid_hit": {
+              "k": 31,
+              "n": 32,
+              "pct": 96.88,
+              "ci95": [
+                84.26,
+                99.45
+              ]
+            },
+            "z_hit_m": {
+              "n": 31,
+              "mean": 1.8073,
+              "std": 0.0427,
+              "median": 1.8082,
+              "p95": 1.8881
+            },
+            "theta_out_deg": {
+              "n": 31,
+              "mean": -18.2035,
+              "std": 8.1762,
+              "median": -20.15,
+              "p95": -9.82
+            },
+            "v_out_mps": {
+              "n": 31,
+              "mean": 6.1246,
+              "std": 0.6458,
+              "median": 6.022,
+              "p95": 7.0925
+            },
+            "T_opp_s": {
+              "n": 28,
+              "mean": 0.3681,
+              "std": 0.0368,
+              "median": 0.3628,
+              "p95": 0.4341
+            }
+          },
+          "move_and_hw": {
+            "move_arrived": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "move_falls": 0,
+            "move_timed_out": 0,
+            "d_xy_m": {
+              "n": 32,
+              "mean": 0.16,
+              "std": 0.0774,
+              "median": 0.16,
+              "p95": 0.277
+            },
+            "T_0A_s": {
+              "n": 32,
+              "mean": 1.1387,
+              "std": 0.2135,
+              "median": 1.22,
+              "p95": 1.3145
+            },
+            "T_0B_s": {
+              "n": 32,
+              "mean": 2.005,
+              "std": 0.005,
+              "median": 2.005,
+              "p95": 2.01
+            },
+            "T_pre_total_s": {
+              "n": 32,
+              "mean": 3.1437,
+              "std": 0.2149,
+              "median": 3.23,
+              "p95": 3.319
+            },
+            "T_jump_s": {
+              "n": 31,
+              "mean": 0.7463,
+              "std": 0.0609,
+              "median": 0.7423,
+              "p95": 0.8404
+            },
+            "handoff_pos_err_cm": {
+              "n": 32,
+              "mean": 1.7759,
+              "std": 0.378,
+              "median": 1.845,
+              "p95": 2.24
+            },
+            "handoff_vel_mps": {
+              "n": 32,
+              "mean": 0.2605,
+              "std": 0.0057,
+              "median": 0.2615,
+              "p95": 0.269
+            },
+            "peak_base_z_m": {
+              "n": 32,
+              "mean": 0.7014,
+              "std": 0.0203,
+              "median": 0.6983,
+              "p95": 0.7327
+            },
+            "peak_racket_z_m": {
+              "n": 32,
+              "mean": 1.8337,
+              "std": 0.0451,
+              "median": 1.8418,
+              "p95": 1.8865
+            },
+            "peak_sum12_tau_nm": {
+              "n": 32,
+              "mean": 176.5781,
+              "std": 12.5565,
+              "median": 171.55,
+              "p95": 197.91
+            },
+            "max_cont_gt230nm_ms": 0.0,
+            "max_body_x_move_m": 0.9163
+          }
+        },
+        "fwd_left": {
+          "n": 32,
+          "track_b": {
+            "AHR": {
+              "k": 30,
+              "n": 32,
+              "pct": 93.75,
+              "ci95": [
+                79.85,
+                98.27
+              ]
+            },
+            "TSR_str": {
+              "k": 24,
+              "n": 32,
+              "pct": 75.0,
+              "ci95": [
+                57.89,
+                86.75
+              ]
+            },
+            "TSR_rel": {
+              "k": 26,
+              "n": 32,
+              "pct": 81.25,
+              "ci95": [
+                64.69,
+                91.11
+              ]
+            },
+            "SRR_str": {
+              "k": 29,
+              "n": 32,
+              "pct": 90.62,
+              "ci95": [
+                75.78,
+                96.76
+              ]
+            },
+            "SRR_rel": {
+              "k": 29,
+              "n": 32,
+              "pct": 90.62,
+              "ci95": [
+                75.78,
+                96.76
+              ]
+            },
+            "CSSR_str": {
+              "k": 23,
+              "n": 32,
+              "pct": 71.88,
+              "ci95": [
+                54.63,
+                84.44
+              ]
+            },
+            "CSSR_rel": {
+              "k": 25,
+              "n": 32,
+              "pct": 78.12,
+              "ci95": [
+                61.25,
+                88.98
+              ]
+            },
+            "no_body_fall": {
+              "k": 30,
+              "n": 32,
+              "pct": 93.75,
+              "ci95": [
+                79.85,
+                98.27
+              ]
+            },
+            "bms_safe": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "robot_net_faults": 0,
+            "body_falls": 2,
+            "shuttle_net_hits": 0,
+            "loob": 4,
+            "woob": 0,
+            "frame_hits": 2,
+            "numerical_failures": 0
+          },
+          "track_a": {
+            "LRS": {
+              "k": 29,
+              "n": 32,
+              "pct": 90.62,
+              "ci95": [
+                75.78,
+                96.76
+              ]
+            },
+            "valid_hit": {
+              "k": 30,
+              "n": 32,
+              "pct": 93.75,
+              "ci95": [
+                79.85,
+                98.27
+              ]
+            },
+            "z_hit_m": {
+              "n": 30,
+              "mean": 1.8067,
+              "std": 0.0435,
+              "median": 1.8018,
+              "p95": 1.877
+            },
+            "theta_out_deg": {
+              "n": 30,
+              "mean": -19.7883,
+              "std": 5.7342,
+              "median": -21.675,
+              "p95": -6.8485
+            },
+            "v_out_mps": {
+              "n": 30,
+              "mean": 6.1788,
+              "std": 0.638,
+              "median": 6.138,
+              "p95": 7.2172
+            },
+            "T_opp_s": {
+              "n": 29,
+              "mean": 0.3662,
+              "std": 0.0436,
+              "median": 0.3577,
+              "p95": 0.4583
+            }
+          },
+          "move_and_hw": {
+            "move_arrived": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "move_falls": 0,
+            "move_timed_out": 0,
+            "d_xy_m": {
+              "n": 32,
+              "mean": 0.16,
+              "std": 0.0774,
+              "median": 0.16,
+              "p95": 0.277
+            },
+            "T_0A_s": {
+              "n": 32,
+              "mean": 1.4131,
+              "std": 0.2892,
+              "median": 1.415,
+              "p95": 1.7645
+            },
+            "T_0B_s": {
+              "n": 32,
+              "mean": 2.0056,
+              "std": 0.005,
+              "median": 2.01,
+              "p95": 2.01
+            },
+            "T_pre_total_s": {
+              "n": 32,
+              "mean": 3.4188,
+              "std": 0.2889,
+              "median": 3.42,
+              "p95": 3.77
+            },
+            "T_jump_s": {
+              "n": 30,
+              "mean": 0.7534,
+              "std": 0.0558,
+              "median": 0.7558,
+              "p95": 0.842
+            },
+            "handoff_pos_err_cm": {
+              "n": 32,
+              "mean": 1.4622,
+              "std": 0.1871,
+              "median": 1.48,
+              "p95": 1.7535
+            },
+            "handoff_vel_mps": {
+              "n": 32,
+              "mean": 0.2612,
+              "std": 0.005,
+              "median": 0.258,
+              "p95": 0.268
+            },
+            "peak_base_z_m": {
+              "n": 32,
+              "mean": 0.7011,
+              "std": 0.0218,
+              "median": 0.7004,
+              "p95": 0.7352
+            },
+            "peak_racket_z_m": {
+              "n": 32,
+              "mean": 1.833,
+              "std": 0.0459,
+              "median": 1.8388,
+              "p95": 1.8908
+            },
+            "peak_sum12_tau_nm": {
+              "n": 32,
+              "mean": 176.2937,
+              "std": 12.4433,
+              "median": 171.2,
+              "p95": 197.525
+            },
+            "max_cont_gt230nm_ms": 0.0,
+            "max_body_x_move_m": 0.9118
+          }
+        },
+        "left": {
+          "n": 32,
+          "track_b": {
+            "AHR": {
+              "k": 31,
+              "n": 32,
+              "pct": 96.88,
+              "ci95": [
+                84.26,
+                99.45
+              ]
+            },
+            "TSR_str": {
+              "k": 22,
+              "n": 32,
+              "pct": 68.75,
+              "ci95": [
+                51.43,
+                82.05
+              ]
+            },
+            "TSR_rel": {
+              "k": 24,
+              "n": 32,
+              "pct": 75.0,
+              "ci95": [
+                57.89,
+                86.75
+              ]
+            },
+            "SRR_str": {
+              "k": 28,
+              "n": 32,
+              "pct": 87.5,
+              "ci95": [
+                71.93,
+                95.03
+              ]
+            },
+            "SRR_rel": {
+              "k": 28,
+              "n": 32,
+              "pct": 87.5,
+              "ci95": [
+                71.93,
+                95.03
+              ]
+            },
+            "CSSR_str": {
+              "k": 21,
+              "n": 32,
+              "pct": 65.62,
+              "ci95": [
+                48.31,
+                79.59
+              ]
+            },
+            "CSSR_rel": {
+              "k": 23,
+              "n": 32,
+              "pct": 71.88,
+              "ci95": [
+                54.63,
+                84.44
+              ]
+            },
+            "no_body_fall": {
+              "k": 30,
+              "n": 32,
+              "pct": 93.75,
+              "ci95": [
+                79.85,
+                98.27
+              ]
+            },
+            "bms_safe": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "robot_net_faults": 0,
+            "body_falls": 2,
+            "shuttle_net_hits": 0,
+            "loob": 6,
+            "woob": 0,
+            "frame_hits": 0,
+            "numerical_failures": 0
+          },
+          "track_a": {
+            "LRS": {
+              "k": 28,
+              "n": 32,
+              "pct": 87.5,
+              "ci95": [
+                71.93,
+                95.03
+              ]
+            },
+            "valid_hit": {
+              "k": 31,
+              "n": 32,
+              "pct": 96.88,
+              "ci95": [
+                84.26,
+                99.45
+              ]
+            },
+            "z_hit_m": {
+              "n": 31,
+              "mean": 1.8168,
+              "std": 0.0395,
+              "median": 1.809,
+              "p95": 1.8801
+            },
+            "theta_out_deg": {
+              "n": 31,
+              "mean": -19.1287,
+              "std": 5.2057,
+              "median": -20.61,
+              "p95": -9.33
+            },
+            "v_out_mps": {
+              "n": 31,
+              "mean": 6.2422,
+              "std": 0.6737,
+              "median": 6.202,
+              "p95": 7.38
+            },
+            "T_opp_s": {
+              "n": 28,
+              "mean": 0.3743,
+              "std": 0.0387,
+              "median": 0.3721,
+              "p95": 0.4448
+            }
+          },
+          "move_and_hw": {
+            "move_arrived": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "move_falls": 0,
+            "move_timed_out": 0,
+            "d_xy_m": {
+              "n": 32,
+              "mean": 0.16,
+              "std": 0.0774,
+              "median": 0.16,
+              "p95": 0.277
+            },
+            "T_0A_s": {
+              "n": 32,
+              "mean": 1.3781,
+              "std": 0.2899,
+              "median": 1.345,
+              "p95": 1.7645
+            },
+            "T_0B_s": {
+              "n": 32,
+              "mean": 2.0044,
+              "std": 0.005,
+              "median": 2.0,
+              "p95": 2.01
+            },
+            "T_pre_total_s": {
+              "n": 32,
+              "mean": 3.3825,
+              "std": 0.2905,
+              "median": 3.35,
+              "p95": 3.77
+            },
+            "T_jump_s": {
+              "n": 31,
+              "mean": 0.7477,
+              "std": 0.0586,
+              "median": 0.7526,
+              "p95": 0.8377
+            },
+            "handoff_pos_err_cm": {
+              "n": 32,
+              "mean": 1.4122,
+              "std": 0.1341,
+              "median": 1.425,
+              "p95": 1.597
+            },
+            "handoff_vel_mps": {
+              "n": 32,
+              "mean": 0.2626,
+              "std": 0.0048,
+              "median": 0.266,
+              "p95": 0.2675
+            },
+            "peak_base_z_m": {
+              "n": 32,
+              "mean": 0.6983,
+              "std": 0.0199,
+              "median": 0.6967,
+              "p95": 0.7285
+            },
+            "peak_racket_z_m": {
+              "n": 32,
+              "mean": 1.8354,
+              "std": 0.038,
+              "median": 1.8396,
+              "p95": 1.8894
+            },
+            "peak_sum12_tau_nm": {
+              "n": 32,
+              "mean": 176.4094,
+              "std": 12.485,
+              "median": 171.5,
+              "p95": 197.89
+            },
+            "max_cont_gt230nm_ms": 0.0,
+            "max_body_x_move_m": 0.9108
+          }
+        },
+        "bwd_left": {
+          "n": 32,
+          "track_b": {
+            "AHR": {
+              "k": 30,
+              "n": 32,
+              "pct": 93.75,
+              "ci95": [
+                79.85,
+                98.27
+              ]
+            },
+            "TSR_str": {
+              "k": 24,
+              "n": 32,
+              "pct": 75.0,
+              "ci95": [
+                57.89,
+                86.75
+              ]
+            },
+            "TSR_rel": {
+              "k": 26,
+              "n": 32,
+              "pct": 81.25,
+              "ci95": [
+                64.69,
+                91.11
+              ]
+            },
+            "SRR_str": {
+              "k": 29,
+              "n": 32,
+              "pct": 90.62,
+              "ci95": [
+                75.78,
+                96.76
+              ]
+            },
+            "SRR_rel": {
+              "k": 29,
+              "n": 32,
+              "pct": 90.62,
+              "ci95": [
+                75.78,
+                96.76
+              ]
+            },
+            "CSSR_str": {
+              "k": 23,
+              "n": 32,
+              "pct": 71.88,
+              "ci95": [
+                54.63,
+                84.44
+              ]
+            },
+            "CSSR_rel": {
+              "k": 25,
+              "n": 32,
+              "pct": 78.12,
+              "ci95": [
+                61.25,
+                88.98
+              ]
+            },
+            "no_body_fall": {
+              "k": 30,
+              "n": 32,
+              "pct": 93.75,
+              "ci95": [
+                79.85,
+                98.27
+              ]
+            },
+            "bms_safe": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "robot_net_faults": 0,
+            "body_falls": 2,
+            "shuttle_net_hits": 0,
+            "loob": 3,
+            "woob": 1,
+            "frame_hits": 2,
+            "numerical_failures": 0
+          },
+          "track_a": {
+            "LRS": {
+              "k": 29,
+              "n": 32,
+              "pct": 90.62,
+              "ci95": [
+                75.78,
+                96.76
+              ]
+            },
+            "valid_hit": {
+              "k": 30,
+              "n": 32,
+              "pct": 93.75,
+              "ci95": [
+                79.85,
+                98.27
+              ]
+            },
+            "z_hit_m": {
+              "n": 30,
+              "mean": 1.8092,
+              "std": 0.0427,
+              "median": 1.8047,
+              "p95": 1.8833
+            },
+            "theta_out_deg": {
+              "n": 30,
+              "mean": -20.136,
+              "std": 5.438,
+              "median": -21.26,
+              "p95": -11.034
+            },
+            "v_out_mps": {
+              "n": 30,
+              "mean": 6.2062,
+              "std": 0.6956,
+              "median": 6.3245,
+              "p95": 7.198
+            },
+            "T_opp_s": {
+              "n": 29,
+              "mean": 0.3631,
+              "std": 0.0395,
+              "median": 0.3503,
+              "p95": 0.4323
+            }
+          },
+          "move_and_hw": {
+            "move_arrived": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "move_falls": 0,
+            "move_timed_out": 0,
+            "d_xy_m": {
+              "n": 32,
+              "mean": 0.16,
+              "std": 0.0774,
+              "median": 0.16,
+              "p95": 0.277
+            },
+            "T_0A_s": {
+              "n": 32,
+              "mean": 1.2316,
+              "std": 0.222,
+              "median": 1.255,
+              "p95": 1.4845
+            },
+            "T_0B_s": {
+              "n": 32,
+              "mean": 2.0053,
+              "std": 0.005,
+              "median": 2.01,
+              "p95": 2.01
+            },
+            "T_pre_total_s": {
+              "n": 32,
+              "mean": 3.2369,
+              "std": 0.2217,
+              "median": 3.26,
+              "p95": 3.49
+            },
+            "T_jump_s": {
+              "n": 30,
+              "mean": 0.7516,
+              "std": 0.0587,
+              "median": 0.7556,
+              "p95": 0.8418
+            },
+            "handoff_pos_err_cm": {
+              "n": 32,
+              "mean": 1.4291,
+              "std": 0.1905,
+              "median": 1.415,
+              "p95": 1.7385
+            },
+            "handoff_vel_mps": {
+              "n": 32,
+              "mean": 0.2625,
+              "std": 0.005,
+              "median": 0.2595,
+              "p95": 0.269
+            },
+            "peak_base_z_m": {
+              "n": 32,
+              "mean": 0.7015,
+              "std": 0.0215,
+              "median": 0.6982,
+              "p95": 0.7378
+            },
+            "peak_racket_z_m": {
+              "n": 32,
+              "mean": 1.8351,
+              "std": 0.0449,
+              "median": 1.8434,
+              "p95": 1.8902
+            },
+            "peak_sum12_tau_nm": {
+              "n": 32,
+              "mean": 176.2875,
+              "std": 12.4811,
+              "median": 171.15,
+              "p95": 197.445
+            },
+            "max_cont_gt230nm_ms": 0.0,
+            "max_body_x_move_m": 0.9126
+          }
+        },
+        "bwd": {
+          "n": 32,
+          "track_b": {
+            "AHR": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "TSR_str": {
+              "k": 26,
+              "n": 32,
+              "pct": 81.25,
+              "ci95": [
+                64.69,
+                91.11
+              ]
+            },
+            "TSR_rel": {
+              "k": 26,
+              "n": 32,
+              "pct": 81.25,
+              "ci95": [
+                64.69,
+                91.11
+              ]
+            },
+            "SRR_str": {
+              "k": 28,
+              "n": 32,
+              "pct": 87.5,
+              "ci95": [
+                71.93,
+                95.03
+              ]
+            },
+            "SRR_rel": {
+              "k": 28,
+              "n": 32,
+              "pct": 87.5,
+              "ci95": [
+                71.93,
+                95.03
+              ]
+            },
+            "CSSR_str": {
+              "k": 24,
+              "n": 32,
+              "pct": 75.0,
+              "ci95": [
+                57.89,
+                86.75
+              ]
+            },
+            "CSSR_rel": {
+              "k": 24,
+              "n": 32,
+              "pct": 75.0,
+              "ci95": [
+                57.89,
+                86.75
+              ]
+            },
+            "no_body_fall": {
+              "k": 29,
+              "n": 32,
+              "pct": 90.62,
+              "ci95": [
+                75.78,
+                96.76
+              ]
+            },
+            "bms_safe": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "robot_net_faults": 0,
+            "body_falls": 3,
+            "shuttle_net_hits": 0,
+            "loob": 2,
+            "woob": 1,
+            "frame_hits": 0,
+            "numerical_failures": 0
+          },
+          "track_a": {
+            "LRS": {
+              "k": 28,
+              "n": 32,
+              "pct": 87.5,
+              "ci95": [
+                71.93,
+                95.03
+              ]
+            },
+            "valid_hit": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "z_hit_m": {
+              "n": 32,
+              "mean": 1.8124,
+              "std": 0.046,
+              "median": 1.8154,
+              "p95": 1.8986
+            },
+            "theta_out_deg": {
+              "n": 32,
+              "mean": -20.0938,
+              "std": 6.1494,
+              "median": -21.135,
+              "p95": -10.234
+            },
+            "v_out_mps": {
+              "n": 32,
+              "mean": 6.0379,
+              "std": 0.7838,
+              "median": 6.1575,
+              "p95": 7.093
+            },
+            "T_opp_s": {
+              "n": 28,
+              "mean": 0.3662,
+              "std": 0.0504,
+              "median": 0.3592,
+              "p95": 0.4399
+            }
+          },
+          "move_and_hw": {
+            "move_arrived": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "move_falls": 0,
+            "move_timed_out": 0,
+            "d_xy_m": {
+              "n": 32,
+              "mean": 0.16,
+              "std": 0.0774,
+              "median": 0.16,
+              "p95": 0.277
+            },
+            "T_0A_s": {
+              "n": 32,
+              "mean": 1.1262,
+              "std": 0.1995,
+              "median": 1.11,
+              "p95": 1.38
+            },
+            "T_0B_s": {
+              "n": 32,
+              "mean": 2.0056,
+              "std": 0.005,
+              "median": 2.01,
+              "p95": 2.01
+            },
+            "T_pre_total_s": {
+              "n": 32,
+              "mean": 3.1319,
+              "std": 0.2011,
+              "median": 3.11,
+              "p95": 3.39
+            },
+            "T_jump_s": {
+              "n": 32,
+              "mean": 0.7454,
+              "std": 0.0599,
+              "median": 0.7482,
+              "p95": 0.8358
+            },
+            "handoff_pos_err_cm": {
+              "n": 32,
+              "mean": 1.7722,
+              "std": 0.3963,
+              "median": 1.855,
+              "p95": 2.3005
+            },
+            "handoff_vel_mps": {
+              "n": 32,
+              "mean": 0.2602,
+              "std": 0.0053,
+              "median": 0.258,
+              "p95": 0.268
+            },
+            "peak_base_z_m": {
+              "n": 32,
+              "mean": 0.6993,
+              "std": 0.0202,
+              "median": 0.7004,
+              "p95": 0.7356
+            },
+            "peak_racket_z_m": {
+              "n": 32,
+              "mean": 1.8344,
+              "std": 0.0427,
+              "median": 1.8362,
+              "p95": 1.8897
+            },
+            "peak_sum12_tau_nm": {
+              "n": 32,
+              "mean": 176.5344,
+              "std": 12.5492,
+              "median": 171.65,
+              "p95": 198.28
+            },
+            "max_cont_gt230nm_ms": 0.0,
+            "max_body_x_move_m": 0.9175
+          }
+        },
+        "bwd_right": {
+          "n": 32,
+          "track_b": {
+            "AHR": {
+              "k": 29,
+              "n": 32,
+              "pct": 90.62,
+              "ci95": [
+                75.78,
+                96.76
+              ]
+            },
+            "TSR_str": {
+              "k": 21,
+              "n": 32,
+              "pct": 65.62,
+              "ci95": [
+                48.31,
+                79.59
+              ]
+            },
+            "TSR_rel": {
+              "k": 22,
+              "n": 32,
+              "pct": 68.75,
+              "ci95": [
+                51.43,
+                82.05
+              ]
+            },
+            "SRR_str": {
+              "k": 28,
+              "n": 32,
+              "pct": 87.5,
+              "ci95": [
+                71.93,
+                95.03
+              ]
+            },
+            "SRR_rel": {
+              "k": 28,
+              "n": 32,
+              "pct": 87.5,
+              "ci95": [
+                71.93,
+                95.03
+              ]
+            },
+            "CSSR_str": {
+              "k": 20,
+              "n": 32,
+              "pct": 62.5,
+              "ci95": [
+                45.25,
+                77.07
+              ]
+            },
+            "CSSR_rel": {
+              "k": 21,
+              "n": 32,
+              "pct": 65.62,
+              "ci95": [
+                48.31,
+                79.59
+              ]
+            },
+            "no_body_fall": {
+              "k": 30,
+              "n": 32,
+              "pct": 93.75,
+              "ci95": [
+                79.85,
+                98.27
+              ]
+            },
+            "bms_safe": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "robot_net_faults": 0,
+            "body_falls": 2,
+            "shuttle_net_hits": 2,
+            "loob": 5,
+            "woob": 1,
+            "frame_hits": 3,
+            "numerical_failures": 0
+          },
+          "track_a": {
+            "LRS": {
+              "k": 26,
+              "n": 32,
+              "pct": 81.25,
+              "ci95": [
+                64.69,
+                91.11
+              ]
+            },
+            "valid_hit": {
+              "k": 29,
+              "n": 32,
+              "pct": 90.62,
+              "ci95": [
+                75.78,
+                96.76
+              ]
+            },
+            "z_hit_m": {
+              "n": 29,
+              "mean": 1.8108,
+              "std": 0.0465,
+              "median": 1.8123,
+              "p95": 1.8894
+            },
+            "theta_out_deg": {
+              "n": 29,
+              "mean": -19.1138,
+              "std": 7.6114,
+              "median": -20.52,
+              "p95": -9.836
+            },
+            "v_out_mps": {
+              "n": 29,
+              "mean": 6.1724,
+              "std": 0.6413,
+              "median": 6.144,
+              "p95": 7.3658
+            },
+            "T_opp_s": {
+              "n": 26,
+              "mean": 0.3811,
+              "std": 0.0644,
+              "median": 0.3681,
+              "p95": 0.4427
+            }
+          },
+          "move_and_hw": {
+            "move_arrived": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "move_falls": 0,
+            "move_timed_out": 0,
+            "d_xy_m": {
+              "n": 32,
+              "mean": 0.16,
+              "std": 0.0774,
+              "median": 0.16,
+              "p95": 0.277
+            },
+            "T_0A_s": {
+              "n": 32,
+              "mean": 1.3703,
+              "std": 0.3285,
+              "median": 1.3,
+              "p95": 1.7735
+            },
+            "T_0B_s": {
+              "n": 32,
+              "mean": 2.0072,
+              "std": 0.0045,
+              "median": 2.01,
+              "p95": 2.01
+            },
+            "T_pre_total_s": {
+              "n": 32,
+              "mean": 3.3775,
+              "std": 0.3286,
+              "median": 3.31,
+              "p95": 3.779
+            },
+            "T_jump_s": {
+              "n": 29,
+              "mean": 0.7539,
+              "std": 0.0568,
+              "median": 0.7574,
+              "p95": 0.8388
+            },
+            "handoff_pos_err_cm": {
+              "n": 32,
+              "mean": 1.5894,
+              "std": 0.3191,
+              "median": 1.565,
+              "p95": 2.1525
+            },
+            "handoff_vel_mps": {
+              "n": 32,
+              "mean": 0.2599,
+              "std": 0.0044,
+              "median": 0.258,
+              "p95": 0.268
+            },
+            "peak_base_z_m": {
+              "n": 32,
+              "mean": 0.7003,
+              "std": 0.0226,
+              "median": 0.6988,
+              "p95": 0.7356
+            },
+            "peak_racket_z_m": {
+              "n": 32,
+              "mean": 1.8348,
+              "std": 0.0431,
+              "median": 1.8415,
+              "p95": 1.8815
+            },
+            "peak_sum12_tau_nm": {
+              "n": 32,
+              "mean": 176.3469,
+              "std": 12.5207,
+              "median": 171.25,
+              "p95": 197.96
+            },
+            "max_cont_gt230nm_ms": 0.0,
+            "max_body_x_move_m": 0.9156
+          }
+        }
+      }
+    },
+    "zone_b_approach": {
+      "overall": {
+        "n": 128,
+        "track_b": {
+          "AHR": {
+            "k": 122,
+            "n": 128,
+            "pct": 95.31,
+            "ci95": [
+              90.15,
+              97.83
+            ]
+          },
+          "TSR_str": {
+            "k": 97,
+            "n": 128,
+            "pct": 75.78,
+            "ci95": [
+              67.68,
+              82.38
+            ]
+          },
+          "TSR_rel": {
+            "k": 106,
+            "n": 128,
+            "pct": 82.81,
+            "ci95": [
+              75.35,
+              88.37
+            ]
+          },
+          "SRR_str": {
+            "k": 109,
+            "n": 128,
+            "pct": 85.16,
+            "ci95": [
+              77.98,
+              90.29
+            ]
+          },
+          "SRR_rel": {
+            "k": 110,
+            "n": 128,
+            "pct": 85.94,
+            "ci95": [
+              78.86,
+              90.92
+            ]
+          },
+          "CSSR_str": {
+            "k": 89,
+            "n": 128,
+            "pct": 69.53,
+            "ci95": [
+              61.08,
+              76.84
+            ]
+          },
+          "CSSR_rel": {
+            "k": 98,
+            "n": 128,
+            "pct": 76.56,
+            "ci95": [
+              68.52,
+              83.06
+            ]
+          },
+          "no_body_fall": {
+            "k": 117,
+            "n": 128,
+            "pct": 91.41,
+            "ci95": [
+              85.27,
+              95.13
+            ]
+          },
+          "bms_safe": {
+            "k": 128,
+            "n": 128,
+            "pct": 100.0,
+            "ci95": [
+              97.09,
+              100.0
+            ]
+          },
+          "robot_net_faults": 1,
+          "body_falls": 11,
+          "shuttle_net_hits": 0,
+          "loob": 13,
+          "woob": 2,
+          "frame_hits": 6,
+          "numerical_failures": 0
+        },
+        "track_a": {
+          "LRS": {
+            "k": 110,
+            "n": 128,
+            "pct": 85.94,
+            "ci95": [
+              78.86,
+              90.92
+            ]
+          },
+          "valid_hit": {
+            "k": 122,
+            "n": 128,
+            "pct": 95.31,
+            "ci95": [
+              90.15,
+              97.83
+            ]
+          },
+          "z_hit_m": {
+            "n": 122,
+            "mean": 1.8097,
+            "std": 0.0438,
+            "median": 1.807,
+            "p95": 1.9013
+          },
+          "theta_out_deg": {
+            "n": 122,
+            "mean": -19.0508,
+            "std": 5.2671,
+            "median": -19.475,
+            "p95": -9.3775
+          },
+          "v_out_mps": {
+            "n": 122,
+            "mean": 6.086,
+            "std": 0.6261,
+            "median": 6.221,
+            "p95": 7.0556
+          },
+          "T_opp_s": {
+            "n": 110,
+            "mean": 0.3711,
+            "std": 0.0376,
+            "median": 0.3671,
+            "p95": 0.4357
+          }
+        },
+        "move_and_hw": {
+          "move_arrived": {
+            "k": 128,
+            "n": 128,
+            "pct": 100.0,
+            "ci95": [
+              97.09,
+              100.0
+            ]
+          },
+          "move_falls": 0,
+          "move_timed_out": 0,
+          "d_xy_m": {
+            "n": 128,
+            "mean": 0.55,
+            "std": 0.143,
+            "median": 0.55,
+            "p95": 0.7745
+          },
+          "T_0A_s": {
+            "n": 128,
+            "mean": 2.3102,
+            "std": 0.5298,
+            "median": 2.24,
+            "p95": 3.224
+          },
+          "T_0B_s": {
+            "n": 128,
+            "mean": 2.0055,
+            "std": 0.005,
+            "median": 2.01,
+            "p95": 2.01
+          },
+          "T_pre_total_s": {
+            "n": 128,
+            "mean": 4.3156,
+            "std": 0.5292,
+            "median": 4.25,
+            "p95": 5.234
+          },
+          "T_jump_s": {
+            "n": 122,
+            "mean": 0.747,
+            "std": 0.0596,
+            "median": 0.747,
+            "p95": 0.8402
+          },
+          "handoff_pos_err_cm": {
+            "n": 128,
+            "mean": 1.6456,
+            "std": 0.2104,
+            "median": 1.635,
+            "p95": 2.0
+          },
+          "handoff_vel_mps": {
+            "n": 128,
+            "mean": 0.2612,
+            "std": 0.0049,
+            "median": 0.258,
+            "p95": 0.267
+          },
+          "peak_base_z_m": {
+            "n": 128,
+            "mean": 0.7005,
+            "std": 0.0208,
+            "median": 0.6997,
+            "p95": 0.7387
+          },
+          "peak_racket_z_m": {
+            "n": 128,
+            "mean": 1.8346,
+            "std": 0.0434,
+            "median": 1.839,
+            "p95": 1.8994
+          },
+          "peak_sum12_tau_nm": {
+            "n": 128,
+            "mean": 176.4758,
+            "std": 12.4814,
+            "median": 171.5,
+            "p95": 204.59
+          },
+          "max_cont_gt230nm_ms": 0.0,
+          "max_body_x_move_m": 0.9153
+        }
+      },
+      "by_panel": {
+        "A": {
+          "n": 64,
+          "track_b": {
+            "AHR": {
+              "k": 62,
+              "n": 64,
+              "pct": 96.88,
+              "ci95": [
+                89.3,
+                99.14
+              ]
+            },
+            "TSR_str": {
+              "k": 60,
+              "n": 64,
+              "pct": 93.75,
+              "ci95": [
+                85.0,
+                97.54
+              ]
+            },
+            "TSR_rel": {
+              "k": 62,
+              "n": 64,
+              "pct": 96.88,
+              "ci95": [
+                89.3,
+                99.14
+              ]
+            },
+            "SRR_str": {
+              "k": 59,
+              "n": 64,
+              "pct": 92.19,
+              "ci95": [
+                82.98,
+                96.62
+              ]
+            },
+            "SRR_rel": {
+              "k": 60,
+              "n": 64,
+              "pct": 93.75,
+              "ci95": [
+                85.0,
+                97.54
+              ]
+            },
+            "CSSR_str": {
+              "k": 57,
+              "n": 64,
+              "pct": 89.06,
+              "ci95": [
+                79.1,
+                94.6
+              ]
+            },
+            "CSSR_rel": {
+              "k": 60,
+              "n": 64,
+              "pct": 93.75,
+              "ci95": [
+                85.0,
+                97.54
+              ]
+            },
+            "no_body_fall": {
+              "k": 62,
+              "n": 64,
+              "pct": 96.88,
+              "ci95": [
+                89.3,
+                99.14
+              ]
+            },
+            "bms_safe": {
+              "k": 64,
+              "n": 64,
+              "pct": 100.0,
+              "ci95": [
+                94.34,
+                100.0
+              ]
+            },
+            "robot_net_faults": 0,
+            "body_falls": 2,
+            "shuttle_net_hits": 0,
+            "loob": 0,
+            "woob": 0,
+            "frame_hits": 2,
+            "numerical_failures": 0
+          },
+          "track_a": {
+            "LRS": {
+              "k": 60,
+              "n": 64,
+              "pct": 93.75,
+              "ci95": [
+                85.0,
+                97.54
+              ]
+            },
+            "valid_hit": {
+              "k": 62,
+              "n": 64,
+              "pct": 96.88,
+              "ci95": [
+                89.3,
+                99.14
+              ]
+            },
+            "z_hit_m": {
+              "n": 62,
+              "mean": 1.8058,
+              "std": 0.0226,
+              "median": 1.8061,
+              "p95": 1.8419
+            },
+            "theta_out_deg": {
+              "n": 62,
+              "mean": -20.9898,
+              "std": 3.4281,
+              "median": -21.34,
+              "p95": -15.974
+            },
+            "v_out_mps": {
+              "n": 62,
+              "mean": 6.1335,
+              "std": 0.4653,
+              "median": 6.256,
+              "p95": 6.7977
+            },
+            "T_opp_s": {
+              "n": 60,
+              "mean": 0.3561,
+              "std": 0.0259,
+              "median": 0.3546,
+              "p95": 0.4001
+            }
+          },
+          "move_and_hw": {
+            "move_arrived": {
+              "k": 64,
+              "n": 64,
+              "pct": 100.0,
+              "ci95": [
+                94.34,
+                100.0
+              ]
+            },
+            "move_falls": 0,
+            "move_timed_out": 0,
+            "d_xy_m": {
+              "n": 64,
+              "mean": 0.5229,
+              "std": 0.1372,
+              "median": 0.55,
+              "p95": 0.7722
+            },
+            "T_0A_s": {
+              "n": 64,
+              "mean": 2.2459,
+              "std": 0.5045,
+              "median": 2.16,
+              "p95": 3.0685
+            },
+            "T_0B_s": {
+              "n": 64,
+              "mean": 2.0059,
+              "std": 0.0049,
+              "median": 2.01,
+              "p95": 2.01
+            },
+            "T_pre_total_s": {
+              "n": 64,
+              "mean": 4.2519,
+              "std": 0.5038,
+              "median": 4.16,
+              "p95": 5.07
+            },
+            "T_jump_s": {
+              "n": 62,
+              "mean": 0.7396,
+              "std": 0.0413,
+              "median": 0.7353,
+              "p95": 0.7993
+            },
+            "handoff_pos_err_cm": {
+              "n": 64,
+              "mean": 1.6664,
+              "std": 0.2062,
+              "median": 1.65,
+              "p95": 2.0085
+            },
+            "handoff_vel_mps": {
+              "n": 64,
+              "mean": 0.2607,
+              "std": 0.0049,
+              "median": 0.258,
+              "p95": 0.267
+            },
+            "peak_base_z_m": {
+              "n": 64,
+              "mean": 0.6935,
+              "std": 0.016,
+              "median": 0.6954,
+              "p95": 0.7184
+            },
+            "peak_racket_z_m": {
+              "n": 64,
+              "mean": 1.8394,
+              "std": 0.0261,
+              "median": 1.839,
+              "p95": 1.8742
+            },
+            "peak_sum12_tau_nm": {
+              "n": 64,
+              "mean": 171.4313,
+              "std": 3.5815,
+              "median": 169.75,
+              "p95": 179.15
+            },
+            "max_cont_gt230nm_ms": 0.0,
+            "max_body_x_move_m": 0.9153
+          }
+        },
+        "B": {
+          "n": 64,
+          "track_b": {
+            "AHR": {
+              "k": 60,
+              "n": 64,
+              "pct": 93.75,
+              "ci95": [
+                85.0,
+                97.54
+              ]
+            },
+            "TSR_str": {
+              "k": 37,
+              "n": 64,
+              "pct": 57.81,
+              "ci95": [
+                45.61,
+                69.13
+              ]
+            },
+            "TSR_rel": {
+              "k": 44,
+              "n": 64,
+              "pct": 68.75,
+              "ci95": [
+                56.61,
+                78.77
+              ]
+            },
+            "SRR_str": {
+              "k": 50,
+              "n": 64,
+              "pct": 78.12,
+              "ci95": [
+                66.57,
+                86.5
+              ]
+            },
+            "SRR_rel": {
+              "k": 50,
+              "n": 64,
+              "pct": 78.12,
+              "ci95": [
+                66.57,
+                86.5
+              ]
+            },
+            "CSSR_str": {
+              "k": 32,
+              "n": 64,
+              "pct": 50.0,
+              "ci95": [
+                38.1,
+                61.9
+              ]
+            },
+            "CSSR_rel": {
+              "k": 38,
+              "n": 64,
+              "pct": 59.38,
+              "ci95": [
+                47.15,
+                70.54
+              ]
+            },
+            "no_body_fall": {
+              "k": 55,
+              "n": 64,
+              "pct": 85.94,
+              "ci95": [
+                75.38,
+                92.42
+              ]
+            },
+            "bms_safe": {
+              "k": 64,
+              "n": 64,
+              "pct": 100.0,
+              "ci95": [
+                94.34,
+                100.0
+              ]
+            },
+            "robot_net_faults": 1,
+            "body_falls": 9,
+            "shuttle_net_hits": 0,
+            "loob": 13,
+            "woob": 2,
+            "frame_hits": 4,
+            "numerical_failures": 0
+          },
+          "track_a": {
+            "LRS": {
+              "k": 50,
+              "n": 64,
+              "pct": 78.12,
+              "ci95": [
+                66.57,
+                86.5
+              ]
+            },
+            "valid_hit": {
+              "k": 60,
+              "n": 64,
+              "pct": 93.75,
+              "ci95": [
+                85.0,
+                97.54
+              ]
+            },
+            "z_hit_m": {
+              "n": 60,
+              "mean": 1.8138,
+              "std": 0.0577,
+              "median": 1.8081,
+              "p95": 1.9124
+            },
+            "theta_out_deg": {
+              "n": 60,
+              "mean": -17.0472,
+              "std": 6.0305,
+              "median": -17.75,
+              "p95": -7.215
+            },
+            "v_out_mps": {
+              "n": 60,
+              "mean": 6.037,
+              "std": 0.7541,
+              "median": 6.1245,
+              "p95": 7.204
+            },
+            "T_opp_s": {
+              "n": 50,
+              "mean": 0.3891,
+              "std": 0.0413,
+              "median": 0.3952,
+              "p95": 0.4488
+            }
+          },
+          "move_and_hw": {
+            "move_arrived": {
+              "k": 64,
+              "n": 64,
+              "pct": 100.0,
+              "ci95": [
+                94.34,
+                100.0
+              ]
+            },
+            "move_falls": 0,
+            "move_timed_out": 0,
+            "d_xy_m": {
+              "n": 64,
+              "mean": 0.5771,
+              "std": 0.1434,
+              "median": 0.5887,
+              "p95": 0.783
+            },
+            "T_0A_s": {
+              "n": 64,
+              "mean": 2.3744,
+              "std": 0.5465,
+              "median": 2.28,
+              "p95": 3.297
+            },
+            "T_0B_s": {
+              "n": 64,
+              "mean": 2.005,
+              "std": 0.005,
+              "median": 2.005,
+              "p95": 2.01
+            },
+            "T_pre_total_s": {
+              "n": 64,
+              "mean": 4.3794,
+              "std": 0.546,
+              "median": 4.29,
+              "p95": 5.307
+            },
+            "T_jump_s": {
+              "n": 60,
+              "mean": 0.7546,
+              "std": 0.0731,
+              "median": 0.7813,
+              "p95": 0.841
+            },
+            "handoff_pos_err_cm": {
+              "n": 64,
+              "mean": 1.6248,
+              "std": 0.2125,
+              "median": 1.6,
+              "p95": 1.971
+            },
+            "handoff_vel_mps": {
+              "n": 64,
+              "mean": 0.2617,
+              "std": 0.0049,
+              "median": 0.2615,
+              "p95": 0.267
+            },
+            "peak_base_z_m": {
+              "n": 64,
+              "mean": 0.7076,
+              "std": 0.0226,
+              "median": 0.7051,
+              "p95": 0.7441
+            },
+            "peak_racket_z_m": {
+              "n": 64,
+              "mean": 1.8297,
+              "std": 0.0552,
+              "median": 1.841,
+              "p95": 1.9272
+            },
+            "peak_sum12_tau_nm": {
+              "n": 64,
+              "mean": 181.5203,
+              "std": 15.7432,
+              "median": 172.5,
+              "p95": 224.92
+            },
+            "max_cont_gt230nm_ms": 0.0,
+            "max_body_x_move_m": 0.9152
+          }
+        }
+      },
+      "by_direction": {
+        "right": {
+          "n": 32,
+          "track_b": {
+            "AHR": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "TSR_str": {
+              "k": 26,
+              "n": 32,
+              "pct": 81.25,
+              "ci95": [
+                64.69,
+                91.11
+              ]
+            },
+            "TSR_rel": {
+              "k": 27,
+              "n": 32,
+              "pct": 84.38,
+              "ci95": [
+                68.25,
+                93.14
+              ]
+            },
+            "SRR_str": {
+              "k": 27,
+              "n": 32,
+              "pct": 84.38,
+              "ci95": [
+                68.25,
+                93.14
+              ]
+            },
+            "SRR_rel": {
+              "k": 28,
+              "n": 32,
+              "pct": 87.5,
+              "ci95": [
+                71.93,
+                95.03
+              ]
+            },
+            "CSSR_str": {
+              "k": 24,
+              "n": 32,
+              "pct": 75.0,
+              "ci95": [
+                57.89,
+                86.75
+              ]
+            },
+            "CSSR_rel": {
+              "k": 26,
+              "n": 32,
+              "pct": 81.25,
+              "ci95": [
+                64.69,
+                91.11
+              ]
+            },
+            "no_body_fall": {
+              "k": 30,
+              "n": 32,
+              "pct": 93.75,
+              "ci95": [
+                79.85,
+                98.27
+              ]
+            },
+            "bms_safe": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "robot_net_faults": 1,
+            "body_falls": 2,
+            "shuttle_net_hits": 0,
+            "loob": 3,
+            "woob": 0,
+            "frame_hits": 0,
+            "numerical_failures": 0
+          },
+          "track_a": {
+            "LRS": {
+              "k": 28,
+              "n": 32,
+              "pct": 87.5,
+              "ci95": [
+                71.93,
+                95.03
+              ]
+            },
+            "valid_hit": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "z_hit_m": {
+              "n": 32,
+              "mean": 1.8112,
+              "std": 0.0433,
+              "median": 1.8068,
+              "p95": 1.8841
+            },
+            "theta_out_deg": {
+              "n": 32,
+              "mean": -18.7966,
+              "std": 5.0333,
+              "median": -19.21,
+              "p95": -11.395
+            },
+            "v_out_mps": {
+              "n": 32,
+              "mean": 6.1021,
+              "std": 0.6235,
+              "median": 6.2295,
+              "p95": 7.1909
+            },
+            "T_opp_s": {
+              "n": 28,
+              "mean": 0.3695,
+              "std": 0.0292,
+              "median": 0.3678,
+              "p95": 0.415
+            }
+          },
+          "move_and_hw": {
+            "move_arrived": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "move_falls": 0,
+            "move_timed_out": 0,
+            "d_xy_m": {
+              "n": 32,
+              "mean": 0.55,
+              "std": 0.143,
+              "median": 0.55,
+              "p95": 0.766
+            },
+            "T_0A_s": {
+              "n": 32,
+              "mean": 2.7394,
+              "std": 0.4591,
+              "median": 2.75,
+              "p95": 3.3745
+            },
+            "T_0B_s": {
+              "n": 32,
+              "mean": 2.005,
+              "std": 0.005,
+              "median": 2.005,
+              "p95": 2.01
+            },
+            "T_pre_total_s": {
+              "n": 32,
+              "mean": 4.7444,
+              "std": 0.4591,
+              "median": 4.75,
+              "p95": 5.379
+            },
+            "T_jump_s": {
+              "n": 32,
+              "mean": 0.745,
+              "std": 0.06,
+              "median": 0.747,
+              "p95": 0.8394
+            },
+            "handoff_pos_err_cm": {
+              "n": 32,
+              "mean": 1.6078,
+              "std": 0.132,
+              "median": 1.585,
+              "p95": 1.799
+            },
+            "handoff_vel_mps": {
+              "n": 32,
+              "mean": 0.2621,
+              "std": 0.0049,
+              "median": 0.262,
+              "p95": 0.267
+            },
+            "peak_base_z_m": {
+              "n": 32,
+              "mean": 0.699,
+              "std": 0.0206,
+              "median": 0.6984,
+              "p95": 0.7348
+            },
+            "peak_racket_z_m": {
+              "n": 32,
+              "mean": 1.8355,
+              "std": 0.0404,
+              "median": 1.8334,
+              "p95": 1.884
+            },
+            "peak_sum12_tau_nm": {
+              "n": 32,
+              "mean": 176.4406,
+              "std": 12.5141,
+              "median": 171.2,
+              "p95": 198.145
+            },
+            "max_cont_gt230nm_ms": 0.0,
+            "max_body_x_move_m": 0.9119
+          }
+        },
+        "fwd_right": {
+          "n": 32,
+          "track_b": {
+            "AHR": {
+              "k": 29,
+              "n": 32,
+              "pct": 90.62,
+              "ci95": [
+                75.78,
+                96.76
+              ]
+            },
+            "TSR_str": {
+              "k": 22,
+              "n": 32,
+              "pct": 68.75,
+              "ci95": [
+                51.43,
+                82.05
+              ]
+            },
+            "TSR_rel": {
+              "k": 26,
+              "n": 32,
+              "pct": 81.25,
+              "ci95": [
+                64.69,
+                91.11
+              ]
+            },
+            "SRR_str": {
+              "k": 27,
+              "n": 32,
+              "pct": 84.38,
+              "ci95": [
+                68.25,
+                93.14
+              ]
+            },
+            "SRR_rel": {
+              "k": 27,
+              "n": 32,
+              "pct": 84.38,
+              "ci95": [
+                68.25,
+                93.14
+              ]
+            },
+            "CSSR_str": {
+              "k": 20,
+              "n": 32,
+              "pct": 62.5,
+              "ci95": [
+                45.25,
+                77.07
+              ]
+            },
+            "CSSR_rel": {
+              "k": 24,
+              "n": 32,
+              "pct": 75.0,
+              "ci95": [
+                57.89,
+                86.75
+              ]
+            },
+            "no_body_fall": {
+              "k": 29,
+              "n": 32,
+              "pct": 90.62,
+              "ci95": [
+                75.78,
+                96.76
+              ]
+            },
+            "bms_safe": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "robot_net_faults": 0,
+            "body_falls": 3,
+            "shuttle_net_hits": 0,
+            "loob": 3,
+            "woob": 0,
+            "frame_hits": 3,
+            "numerical_failures": 0
+          },
+          "track_a": {
+            "LRS": {
+              "k": 27,
+              "n": 32,
+              "pct": 84.38,
+              "ci95": [
+                68.25,
+                93.14
+              ]
+            },
+            "valid_hit": {
+              "k": 29,
+              "n": 32,
+              "pct": 90.62,
+              "ci95": [
+                75.78,
+                96.76
+              ]
+            },
+            "z_hit_m": {
+              "n": 29,
+              "mean": 1.8064,
+              "std": 0.0433,
+              "median": 1.8085,
+              "p95": 1.8801
+            },
+            "theta_out_deg": {
+              "n": 29,
+              "mean": -19.4521,
+              "std": 5.9464,
+              "median": -20.03,
+              "p95": -7.814
+            },
+            "v_out_mps": {
+              "n": 29,
+              "mean": 6.0427,
+              "std": 0.5577,
+              "median": 6.173,
+              "p95": 6.8718
+            },
+            "T_opp_s": {
+              "n": 27,
+              "mean": 0.3689,
+              "std": 0.0433,
+              "median": 0.3658,
+              "p95": 0.4495
+            }
+          },
+          "move_and_hw": {
+            "move_arrived": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "move_falls": 0,
+            "move_timed_out": 0,
+            "d_xy_m": {
+              "n": 32,
+              "mean": 0.55,
+              "std": 0.143,
+              "median": 0.55,
+              "p95": 0.766
+            },
+            "T_0A_s": {
+              "n": 32,
+              "mean": 2.3759,
+              "std": 0.3847,
+              "median": 2.365,
+              "p95": 3.0435
+            },
+            "T_0B_s": {
+              "n": 32,
+              "mean": 2.0047,
+              "std": 0.005,
+              "median": 2.0,
+              "p95": 2.01
+            },
+            "T_pre_total_s": {
+              "n": 32,
+              "mean": 4.3806,
+              "std": 0.3842,
+              "median": 4.37,
+              "p95": 5.048
+            },
+            "T_jump_s": {
+              "n": 29,
+              "mean": 0.7474,
+              "std": 0.0596,
+              "median": 0.7419,
+              "p95": 0.841
+            },
+            "handoff_pos_err_cm": {
+              "n": 32,
+              "mean": 1.6834,
+              "std": 0.1883,
+              "median": 1.65,
+              "p95": 2.0045
+            },
+            "handoff_vel_mps": {
+              "n": 32,
+              "mean": 0.262,
+              "std": 0.0049,
+              "median": 0.2655,
+              "p95": 0.267
+            },
+            "peak_base_z_m": {
+              "n": 32,
+              "mean": 0.702,
+              "std": 0.0211,
+              "median": 0.7006,
+              "p95": 0.7355
+            },
+            "peak_racket_z_m": {
+              "n": 32,
+              "mean": 1.8325,
+              "std": 0.0479,
+              "median": 1.8432,
+              "p95": 1.893
+            },
+            "peak_sum12_tau_nm": {
+              "n": 32,
+              "mean": 176.5687,
+              "std": 12.3923,
+              "median": 171.65,
+              "p95": 197.76
+            },
+            "max_cont_gt230nm_ms": 0.0,
+            "max_body_x_move_m": 0.9138
+          }
+        },
+        "fwd": {
+          "n": 32,
+          "track_b": {
+            "AHR": {
+              "k": 30,
+              "n": 32,
+              "pct": 93.75,
+              "ci95": [
+                79.85,
+                98.27
+              ]
+            },
+            "TSR_str": {
+              "k": 25,
+              "n": 32,
+              "pct": 78.12,
+              "ci95": [
+                61.25,
+                88.98
+              ]
+            },
+            "TSR_rel": {
+              "k": 26,
+              "n": 32,
+              "pct": 81.25,
+              "ci95": [
+                64.69,
+                91.11
+              ]
+            },
+            "SRR_str": {
+              "k": 26,
+              "n": 32,
+              "pct": 81.25,
+              "ci95": [
+                64.69,
+                91.11
+              ]
+            },
+            "SRR_rel": {
+              "k": 26,
+              "n": 32,
+              "pct": 81.25,
+              "ci95": [
+                64.69,
+                91.11
+              ]
+            },
+            "CSSR_str": {
+              "k": 23,
+              "n": 32,
+              "pct": 71.88,
+              "ci95": [
+                54.63,
+                84.44
+              ]
+            },
+            "CSSR_rel": {
+              "k": 23,
+              "n": 32,
+              "pct": 71.88,
+              "ci95": [
+                54.63,
+                84.44
+              ]
+            },
+            "no_body_fall": {
+              "k": 29,
+              "n": 32,
+              "pct": 90.62,
+              "ci95": [
+                75.78,
+                96.76
+              ]
+            },
+            "bms_safe": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "robot_net_faults": 0,
+            "body_falls": 3,
+            "shuttle_net_hits": 0,
+            "loob": 3,
+            "woob": 1,
+            "frame_hits": 2,
+            "numerical_failures": 0
+          },
+          "track_a": {
+            "LRS": {
+              "k": 26,
+              "n": 32,
+              "pct": 81.25,
+              "ci95": [
+                64.69,
+                91.11
+              ]
+            },
+            "valid_hit": {
+              "k": 30,
+              "n": 32,
+              "pct": 93.75,
+              "ci95": [
+                79.85,
+                98.27
+              ]
+            },
+            "z_hit_m": {
+              "n": 30,
+              "mean": 1.8111,
+              "std": 0.0471,
+              "median": 1.804,
+              "p95": 1.9013
+            },
+            "theta_out_deg": {
+              "n": 30,
+              "mean": -19.1257,
+              "std": 5.1157,
+              "median": -19.93,
+              "p95": -10.276
+            },
+            "v_out_mps": {
+              "n": 30,
+              "mean": 6.0915,
+              "std": 0.5719,
+              "median": 6.2265,
+              "p95": 6.8018
+            },
+            "T_opp_s": {
+              "n": 26,
+              "mean": 0.372,
+              "std": 0.0379,
+              "median": 0.3671,
+              "p95": 0.4331
+            }
+          },
+          "move_and_hw": {
+            "move_arrived": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "move_falls": 0,
+            "move_timed_out": 0,
+            "d_xy_m": {
+              "n": 32,
+              "mean": 0.55,
+              "std": 0.143,
+              "median": 0.55,
+              "p95": 0.766
+            },
+            "T_0A_s": {
+              "n": 32,
+              "mean": 1.7056,
+              "std": 0.1928,
+              "median": 1.73,
+              "p95": 2.0
+            },
+            "T_0B_s": {
+              "n": 32,
+              "mean": 2.0069,
+              "std": 0.0046,
+              "median": 2.01,
+              "p95": 2.01
+            },
+            "T_pre_total_s": {
+              "n": 32,
+              "mean": 3.7125,
+              "std": 0.193,
+              "median": 3.74,
+              "p95": 4.01
+            },
+            "T_jump_s": {
+              "n": 30,
+              "mean": 0.7472,
+              "std": 0.0606,
+              "median": 0.7465,
+              "p95": 0.8354
+            },
+            "handoff_pos_err_cm": {
+              "n": 32,
+              "mean": 1.8059,
+              "std": 0.1854,
+              "median": 1.825,
+              "p95": 2.095
+            },
+            "handoff_vel_mps": {
+              "n": 32,
+              "mean": 0.259,
+              "std": 0.0047,
+              "median": 0.256,
+              "p95": 0.266
+            },
+            "peak_base_z_m": {
+              "n": 32,
+              "mean": 0.7009,
+              "std": 0.0187,
+              "median": 0.7009,
+              "p95": 0.7327
+            },
+            "peak_racket_z_m": {
+              "n": 32,
+              "mean": 1.8351,
+              "std": 0.0413,
+              "median": 1.8401,
+              "p95": 1.8933
+            },
+            "peak_sum12_tau_nm": {
+              "n": 32,
+              "mean": 176.5188,
+              "std": 12.5904,
+              "median": 171.55,
+              "p95": 198.325
+            },
+            "max_cont_gt230nm_ms": 0.0,
+            "max_body_x_move_m": 0.9153
+          }
+        },
+        "fwd_left": {
+          "n": 32,
+          "track_b": {
+            "AHR": {
+              "k": 31,
+              "n": 32,
+              "pct": 96.88,
+              "ci95": [
+                84.26,
+                99.45
+              ]
+            },
+            "TSR_str": {
+              "k": 24,
+              "n": 32,
+              "pct": 75.0,
+              "ci95": [
+                57.89,
+                86.75
+              ]
+            },
+            "TSR_rel": {
+              "k": 27,
+              "n": 32,
+              "pct": 84.38,
+              "ci95": [
+                68.25,
+                93.14
+              ]
+            },
+            "SRR_str": {
+              "k": 29,
+              "n": 32,
+              "pct": 90.62,
+              "ci95": [
+                75.78,
+                96.76
+              ]
+            },
+            "SRR_rel": {
+              "k": 29,
+              "n": 32,
+              "pct": 90.62,
+              "ci95": [
+                75.78,
+                96.76
+              ]
+            },
+            "CSSR_str": {
+              "k": 22,
+              "n": 32,
+              "pct": 68.75,
+              "ci95": [
+                51.43,
+                82.05
+              ]
+            },
+            "CSSR_rel": {
+              "k": 25,
+              "n": 32,
+              "pct": 78.12,
+              "ci95": [
+                61.25,
+                88.98
+              ]
+            },
+            "no_body_fall": {
+              "k": 29,
+              "n": 32,
+              "pct": 90.62,
+              "ci95": [
+                75.78,
+                96.76
+              ]
+            },
+            "bms_safe": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "robot_net_faults": 0,
+            "body_falls": 3,
+            "shuttle_net_hits": 0,
+            "loob": 4,
+            "woob": 1,
+            "frame_hits": 1,
+            "numerical_failures": 0
+          },
+          "track_a": {
+            "LRS": {
+              "k": 29,
+              "n": 32,
+              "pct": 90.62,
+              "ci95": [
+                75.78,
+                96.76
+              ]
+            },
+            "valid_hit": {
+              "k": 31,
+              "n": 32,
+              "pct": 96.88,
+              "ci95": [
+                84.26,
+                99.45
+              ]
+            },
+            "z_hit_m": {
+              "n": 31,
+              "mean": 1.8099,
+              "std": 0.041,
+              "median": 1.8078,
+              "p95": 1.8807
+            },
+            "theta_out_deg": {
+              "n": 31,
+              "mean": -18.8655,
+              "std": 4.9364,
+              "median": -18.04,
+              "p95": -10.645
+            },
+            "v_out_mps": {
+              "n": 31,
+              "mean": 6.1047,
+              "std": 0.729,
+              "median": 6.293,
+              "p95": 7.094
+            },
+            "T_opp_s": {
+              "n": 29,
+              "mean": 0.3739,
+              "std": 0.0384,
+              "median": 0.3763,
+              "p95": 0.4322
+            }
+          },
+          "move_and_hw": {
+            "move_arrived": {
+              "k": 32,
+              "n": 32,
+              "pct": 100.0,
+              "ci95": [
+                89.28,
+                100.0
+              ]
+            },
+            "move_falls": 0,
+            "move_timed_out": 0,
+            "d_xy_m": {
+              "n": 32,
+              "mean": 0.55,
+              "std": 0.143,
+              "median": 0.55,
+              "p95": 0.766
+            },
+            "T_0A_s": {
+              "n": 32,
+              "mean": 2.4197,
+              "std": 0.4012,
+              "median": 2.385,
+              "p95": 3.0745
+            },
+            "T_0B_s": {
+              "n": 32,
+              "mean": 2.0053,
+              "std": 0.005,
+              "median": 2.01,
+              "p95": 2.01
+            },
+            "T_pre_total_s": {
+              "n": 32,
+              "mean": 4.425,
+              "std": 0.4009,
+              "median": 4.39,
+              "p95": 5.079
+            },
+            "T_jump_s": {
+              "n": 31,
+              "mean": 0.7484,
+              "std": 0.0582,
+              "median": 0.7552,
+              "p95": 0.8378
+            },
+            "handoff_pos_err_cm": {
+              "n": 32,
+              "mean": 1.4853,
+              "std": 0.1886,
+              "median": 1.495,
+              "p95": 1.8545
+            },
+            "handoff_vel_mps": {
+              "n": 32,
+              "mean": 0.2618,
+              "std": 0.0046,
+              "median": 0.258,
+              "p95": 0.267
+            },
+            "peak_base_z_m": {
+              "n": 32,
+              "mean": 0.7002,
+              "std": 0.0225,
+              "median": 0.6996,
+              "p95": 0.7384
+            },
+            "peak_racket_z_m": {
+              "n": 32,
+              "mean": 1.835,
+              "std": 0.0437,
+              "median": 1.8386,
+              "p95": 1.8878
+            },
+            "peak_sum12_tau_nm": {
+              "n": 32,
+              "mean": 176.375,
+              "std": 12.4269,
+              "median": 171.45,
+              "p95": 197.765
+            },
+            "max_cont_gt230nm_ms": 0.0,
+            "max_body_x_move_m": 0.9123
+          }
+        }
+      }
+    }
+  },
+  "by_direction_all_zones": {
+    "right": {
+      "n": 64,
+      "track_b": {
+        "AHR": {
+          "k": 61,
+          "n": 64,
+          "pct": 95.31,
+          "ci95": [
+            87.1,
+            98.39
+          ]
+        },
+        "TSR_str": {
+          "k": 50,
+          "n": 64,
+          "pct": 78.12,
+          "ci95": [
+            66.57,
+            86.5
+          ]
+        },
+        "TSR_rel": {
+          "k": 53,
+          "n": 64,
+          "pct": 82.81,
+          "ci95": [
+            71.79,
+            90.12
+          ]
+        },
+        "SRR_str": {
+          "k": 54,
+          "n": 64,
+          "pct": 84.38,
+          "ci95": [
+            73.57,
+            91.29
+          ]
+        },
+        "SRR_rel": {
+          "k": 55,
+          "n": 64,
+          "pct": 85.94,
+          "ci95": [
+            75.38,
+            92.42
+          ]
+        },
+        "CSSR_str": {
+          "k": 46,
+          "n": 64,
+          "pct": 71.88,
+          "ci95": [
+            59.87,
+            81.41
+          ]
+        },
+        "CSSR_rel": {
+          "k": 50,
+          "n": 64,
+          "pct": 78.12,
+          "ci95": [
+            66.57,
+            86.5
+          ]
+        },
+        "no_body_fall": {
+          "k": 59,
+          "n": 64,
+          "pct": 92.19,
+          "ci95": [
+            82.98,
+            96.62
+          ]
+        },
+        "bms_safe": {
+          "k": 64,
+          "n": 64,
+          "pct": 100.0,
+          "ci95": [
+            94.34,
+            100.0
+          ]
+        },
+        "robot_net_faults": 1,
+        "body_falls": 5,
+        "shuttle_net_hits": 1,
+        "loob": 5,
+        "woob": 0,
+        "frame_hits": 3,
+        "numerical_failures": 0
+      },
+      "track_a": {
+        "LRS": {
+          "k": 54,
+          "n": 64,
+          "pct": 84.38,
+          "ci95": [
+            73.57,
+            91.29
+          ]
+        },
+        "valid_hit": {
+          "k": 61,
+          "n": 64,
+          "pct": 95.31,
+          "ci95": [
+            87.1,
+            98.39
+          ]
+        },
+        "z_hit_m": {
+          "n": 61,
+          "mean": 1.8089,
+          "std": 0.0435,
+          "median": 1.8046,
+          "p95": 1.902
+        },
+        "theta_out_deg": {
+          "n": 61,
+          "mean": -19.3067,
+          "std": 5.1259,
+          "median": -20.01,
+          "p95": -11.44
+        },
+        "v_out_mps": {
+          "n": 61,
+          "mean": 6.0483,
+          "std": 0.5898,
+          "median": 6.113,
+          "p95": 6.933
+        },
+        "T_opp_s": {
+          "n": 54,
+          "mean": 0.3683,
+          "std": 0.0325,
+          "median": 0.3621,
+          "p95": 0.4174
+        }
+      },
+      "move_and_hw": {
+        "move_arrived": {
+          "k": 64,
+          "n": 64,
+          "pct": 100.0,
+          "ci95": [
+            94.34,
+            100.0
+          ]
+        },
+        "move_falls": 0,
+        "move_timed_out": 0,
+        "d_xy_m": {
+          "n": 64,
+          "mean": 0.355,
+          "std": 0.2264,
+          "median": 0.3,
+          "p95": 0.7412
+        },
+        "T_0A_s": {
+          "n": 64,
+          "mean": 2.0683,
+          "std": 0.7779,
+          "median": 1.935,
+          "p95": 3.3555
+        },
+        "T_0B_s": {
+          "n": 64,
+          "mean": 2.0045,
+          "std": 0.005,
+          "median": 2.0,
+          "p95": 2.01
+        },
+        "T_pre_total_s": {
+          "n": 64,
+          "mean": 4.0728,
+          "std": 0.7785,
+          "median": 3.94,
+          "p95": 5.364
+        },
+        "T_jump_s": {
+          "n": 61,
+          "mean": 0.7464,
+          "std": 0.0599,
+          "median": 0.7437,
+          "p95": 0.8403
+        },
+        "handoff_pos_err_cm": {
+          "n": 64,
+          "mean": 1.647,
+          "std": 0.1588,
+          "median": 1.64,
+          "p95": 1.89
+        },
+        "handoff_vel_mps": {
+          "n": 64,
+          "mean": 0.2622,
+          "std": 0.0049,
+          "median": 0.266,
+          "p95": 0.267
+        },
+        "peak_base_z_m": {
+          "n": 64,
+          "mean": 0.7008,
+          "std": 0.021,
+          "median": 0.6993,
+          "p95": 0.738
+        },
+        "peak_racket_z_m": {
+          "n": 64,
+          "mean": 1.8343,
+          "std": 0.0429,
+          "median": 1.8354,
+          "p95": 1.8885
+        },
+        "peak_sum12_tau_nm": {
+          "n": 64,
+          "mean": 176.5484,
+          "std": 12.4875,
+          "median": 171.5,
+          "p95": 202.645
+        },
+        "max_cont_gt230nm_ms": 0.0,
+        "max_body_x_move_m": 0.9131
+      }
+    },
+    "fwd_right": {
+      "n": 64,
+      "track_b": {
+        "AHR": {
+          "k": 61,
+          "n": 64,
+          "pct": 95.31,
+          "ci95": [
+            87.1,
+            98.39
+          ]
+        },
+        "TSR_str": {
+          "k": 50,
+          "n": 64,
+          "pct": 78.12,
+          "ci95": [
+            66.57,
+            86.5
+          ]
+        },
+        "TSR_rel": {
+          "k": 55,
+          "n": 64,
+          "pct": 85.94,
+          "ci95": [
+            75.38,
+            92.42
+          ]
+        },
+        "SRR_str": {
+          "k": 57,
+          "n": 64,
+          "pct": 89.06,
+          "ci95": [
+            79.1,
+            94.6
+          ]
+        },
+        "SRR_rel": {
+          "k": 57,
+          "n": 64,
+          "pct": 89.06,
+          "ci95": [
+            79.1,
+            94.6
+          ]
+        },
+        "CSSR_str": {
+          "k": 47,
+          "n": 64,
+          "pct": 73.44,
+          "ci95": [
+            61.52,
+            82.7
+          ]
+        },
+        "CSSR_rel": {
+          "k": 52,
+          "n": 64,
+          "pct": 81.25,
+          "ci95": [
+            70.03,
+            88.94
+          ]
+        },
+        "no_body_fall": {
+          "k": 59,
+          "n": 64,
+          "pct": 92.19,
+          "ci95": [
+            82.98,
+            96.62
+          ]
+        },
+        "bms_safe": {
+          "k": 64,
+          "n": 64,
+          "pct": 100.0,
+          "ci95": [
+            94.34,
+            100.0
+          ]
+        },
+        "robot_net_faults": 0,
+        "body_falls": 5,
+        "shuttle_net_hits": 0,
+        "loob": 6,
+        "woob": 0,
+        "frame_hits": 3,
+        "numerical_failures": 0
+      },
+      "track_a": {
+        "LRS": {
+          "k": 57,
+          "n": 64,
+          "pct": 89.06,
+          "ci95": [
+            79.1,
+            94.6
+          ]
+        },
+        "valid_hit": {
+          "k": 61,
+          "n": 64,
+          "pct": 95.31,
+          "ci95": [
+            87.1,
+            98.39
+          ]
+        },
+        "z_hit_m": {
+          "n": 61,
+          "mean": 1.8079,
+          "std": 0.0416,
+          "median": 1.8046,
+          "p95": 1.8971
+        },
+        "theta_out_deg": {
+          "n": 61,
+          "mean": -19.1403,
+          "std": 7.0065,
+          "median": -21.04,
+          "p95": -7.25
+        },
+        "v_out_mps": {
+          "n": 61,
+          "mean": 6.1015,
+          "std": 0.5661,
+          "median": 6.215,
+          "p95": 6.994
+        },
+        "T_opp_s": {
+          "n": 57,
+          "mean": 0.3672,
+          "std": 0.0407,
+          "median": 0.3598,
+          "p95": 0.4471
+        }
+      },
+      "move_and_hw": {
+        "move_arrived": {
+          "k": 64,
+          "n": 64,
+          "pct": 100.0,
+          "ci95": [
+            94.34,
+            100.0
+          ]
+        },
+        "move_falls": 0,
+        "move_timed_out": 0,
+        "d_xy_m": {
+          "n": 64,
+          "mean": 0.355,
+          "std": 0.2264,
+          "median": 0.3,
+          "p95": 0.7412
+        },
+        "T_0A_s": {
+          "n": 64,
+          "mean": 1.9083,
+          "std": 0.6088,
+          "median": 1.875,
+          "p95": 2.907
+        },
+        "T_0B_s": {
+          "n": 64,
+          "mean": 2.0055,
+          "std": 0.005,
+          "median": 2.01,
+          "p95": 2.01
+        },
+        "T_pre_total_s": {
+          "n": 64,
+          "mean": 3.9137,
+          "std": 0.6079,
+          "median": 3.88,
+          "p95": 4.907
+        },
+        "T_jump_s": {
+          "n": 61,
+          "mean": 0.7468,
+          "std": 0.0593,
+          "median": 0.7425,
+          "p95": 0.8416
+        },
+        "handoff_pos_err_cm": {
+          "n": 64,
+          "mean": 1.7309,
+          "std": 0.18,
+          "median": 1.735,
+          "p95": 2.01
+        },
+        "handoff_vel_mps": {
+          "n": 64,
+          "mean": 0.2612,
+          "std": 0.0048,
+          "median": 0.258,
+          "p95": 0.267
+        },
+        "peak_base_z_m": {
+          "n": 64,
+          "mean": 0.7016,
+          "std": 0.0218,
+          "median": 0.7016,
+          "p95": 0.7383
+        },
+        "peak_racket_z_m": {
+          "n": 64,
+          "mean": 1.8329,
+          "std": 0.0462,
+          "median": 1.8407,
+          "p95": 1.9019
+        },
+        "peak_sum12_tau_nm": {
+          "n": 64,
+          "mean": 176.5609,
+          "std": 12.486,
+          "median": 171.55,
+          "p95": 203.0
+        },
+        "max_cont_gt230nm_ms": 0.0,
+        "max_body_x_move_m": 0.9149
+      }
+    },
+    "fwd": {
+      "n": 64,
+      "track_b": {
+        "AHR": {
+          "k": 61,
+          "n": 64,
+          "pct": 95.31,
+          "ci95": [
+            87.1,
+            98.39
+          ]
+        },
+        "TSR_str": {
+          "k": 50,
+          "n": 64,
+          "pct": 78.12,
+          "ci95": [
+            66.57,
+            86.5
+          ]
+        },
+        "TSR_rel": {
+          "k": 53,
+          "n": 64,
+          "pct": 82.81,
+          "ci95": [
+            71.79,
+            90.12
+          ]
+        },
+        "SRR_str": {
+          "k": 54,
+          "n": 64,
+          "pct": 84.38,
+          "ci95": [
+            73.57,
+            91.29
+          ]
+        },
+        "SRR_rel": {
+          "k": 54,
+          "n": 64,
+          "pct": 84.38,
+          "ci95": [
+            73.57,
+            91.29
+          ]
+        },
+        "CSSR_str": {
+          "k": 46,
+          "n": 64,
+          "pct": 71.88,
+          "ci95": [
+            59.87,
+            81.41
+          ]
+        },
+        "CSSR_rel": {
+          "k": 48,
+          "n": 64,
+          "pct": 75.0,
+          "ci95": [
+            63.18,
+            83.99
+          ]
+        },
+        "no_body_fall": {
+          "k": 58,
+          "n": 64,
+          "pct": 90.62,
+          "ci95": [
+            81.02,
+            95.63
+          ]
+        },
+        "bms_safe": {
+          "k": 64,
+          "n": 64,
+          "pct": 100.0,
+          "ci95": [
+            94.34,
+            100.0
+          ]
+        },
+        "robot_net_faults": 0,
+        "body_falls": 6,
+        "shuttle_net_hits": 0,
+        "loob": 7,
+        "woob": 1,
+        "frame_hits": 3,
+        "numerical_failures": 0
+      },
+      "track_a": {
+        "LRS": {
+          "k": 54,
+          "n": 64,
+          "pct": 84.38,
+          "ci95": [
+            73.57,
+            91.29
+          ]
+        },
+        "valid_hit": {
+          "k": 61,
+          "n": 64,
+          "pct": 95.31,
+          "ci95": [
+            87.1,
+            98.39
+          ]
+        },
+        "z_hit_m": {
+          "n": 61,
+          "mean": 1.8092,
+          "std": 0.045,
+          "median": 1.8064,
+          "p95": 1.9069
+        },
+        "theta_out_deg": {
+          "n": 61,
+          "mean": -18.657,
+          "std": 6.8597,
+          "median": -20.15,
+          "p95": -9.71
+        },
+        "v_out_mps": {
+          "n": 61,
+          "mean": 6.1083,
+          "std": 0.6108,
+          "median": 6.191,
+          "p95": 6.942
+        },
+        "T_opp_s": {
+          "n": 54,
+          "mean": 0.37,
+          "std": 0.0374,
+          "median": 0.3639,
+          "p95": 0.4357
+        }
+      },
+      "move_and_hw": {
+        "move_arrived": {
+          "k": 64,
+          "n": 64,
+          "pct": 100.0,
+          "ci95": [
+            94.34,
+            100.0
+          ]
+        },
+        "move_falls": 0,
+        "move_timed_out": 0,
+        "d_xy_m": {
+          "n": 64,
+          "mean": 0.355,
+          "std": 0.2264,
+          "median": 0.3,
+          "p95": 0.7412
+        },
+        "T_0A_s": {
+          "n": 64,
+          "mean": 1.4222,
+          "std": 0.3489,
+          "median": 1.345,
+          "p95": 1.9685
+        },
+        "T_0B_s": {
+          "n": 64,
+          "mean": 2.0059,
+          "std": 0.0049,
+          "median": 2.01,
+          "p95": 2.01
+        },
+        "T_pre_total_s": {
+          "n": 64,
+          "mean": 3.4281,
+          "std": 0.3501,
+          "median": 3.35,
+          "p95": 3.97
+        },
+        "T_jump_s": {
+          "n": 61,
+          "mean": 0.7468,
+          "std": 0.0607,
+          "median": 0.7423,
+          "p95": 0.8398
+        },
+        "handoff_pos_err_cm": {
+          "n": 64,
+          "mean": 1.7909,
+          "std": 0.2981,
+          "median": 1.835,
+          "p95": 2.2195
+        },
+        "handoff_vel_mps": {
+          "n": 64,
+          "mean": 0.2598,
+          "std": 0.0053,
+          "median": 0.256,
+          "p95": 0.2689
+        },
+        "peak_base_z_m": {
+          "n": 64,
+          "mean": 0.7012,
+          "std": 0.0195,
+          "median": 0.6998,
+          "p95": 0.7365
+        },
+        "peak_racket_z_m": {
+          "n": 64,
+          "mean": 1.8344,
+          "std": 0.0432,
+          "median": 1.8416,
+          "p95": 1.8936
+        },
+        "peak_sum12_tau_nm": {
+          "n": 64,
+          "mean": 176.5484,
+          "std": 12.5735,
+          "median": 171.55,
+          "p95": 202.645
+        },
+        "max_cont_gt230nm_ms": 0.0,
+        "max_body_x_move_m": 0.9163
+      }
+    },
+    "fwd_left": {
+      "n": 64,
+      "track_b": {
+        "AHR": {
+          "k": 61,
+          "n": 64,
+          "pct": 95.31,
+          "ci95": [
+            87.1,
+            98.39
+          ]
+        },
+        "TSR_str": {
+          "k": 48,
+          "n": 64,
+          "pct": 75.0,
+          "ci95": [
+            63.18,
+            83.99
+          ]
+        },
+        "TSR_rel": {
+          "k": 53,
+          "n": 64,
+          "pct": 82.81,
+          "ci95": [
+            71.79,
+            90.12
+          ]
+        },
+        "SRR_str": {
+          "k": 58,
+          "n": 64,
+          "pct": 90.62,
+          "ci95": [
+            81.02,
+            95.63
+          ]
+        },
+        "SRR_rel": {
+          "k": 58,
+          "n": 64,
+          "pct": 90.62,
+          "ci95": [
+            81.02,
+            95.63
+          ]
+        },
+        "CSSR_str": {
+          "k": 45,
+          "n": 64,
+          "pct": 70.31,
+          "ci95": [
+            58.23,
+            80.09
+          ]
+        },
+        "CSSR_rel": {
+          "k": 50,
+          "n": 64,
+          "pct": 78.12,
+          "ci95": [
+            66.57,
+            86.5
+          ]
+        },
+        "no_body_fall": {
+          "k": 59,
+          "n": 64,
+          "pct": 92.19,
+          "ci95": [
+            82.98,
+            96.62
+          ]
+        },
+        "bms_safe": {
+          "k": 64,
+          "n": 64,
+          "pct": 100.0,
+          "ci95": [
+            94.34,
+            100.0
+          ]
+        },
+        "robot_net_faults": 0,
+        "body_falls": 5,
+        "shuttle_net_hits": 0,
+        "loob": 8,
+        "woob": 1,
+        "frame_hits": 3,
+        "numerical_failures": 0
+      },
+      "track_a": {
+        "LRS": {
+          "k": 58,
+          "n": 64,
+          "pct": 90.62,
+          "ci95": [
+            81.02,
+            95.63
+          ]
+        },
+        "valid_hit": {
+          "k": 61,
+          "n": 64,
+          "pct": 95.31,
+          "ci95": [
+            87.1,
+            98.39
+          ]
+        },
+        "z_hit_m": {
+          "n": 61,
+          "mean": 1.8083,
+          "std": 0.0423,
+          "median": 1.8046,
+          "p95": 1.8977
+        },
+        "theta_out_deg": {
+          "n": 61,
+          "mean": -19.3193,
+          "std": 5.3636,
+          "median": -20.15,
+          "p95": -8.68
+        },
+        "v_out_mps": {
+          "n": 61,
+          "mean": 6.1411,
+          "std": 0.6868,
+          "median": 6.183,
+          "p95": 7.199
+        },
+        "T_opp_s": {
+          "n": 58,
+          "mean": 0.37,
+          "std": 0.0413,
+          "median": 0.36,
+          "p95": 0.4462
+        }
+      },
+      "move_and_hw": {
+        "move_arrived": {
+          "k": 64,
+          "n": 64,
+          "pct": 100.0,
+          "ci95": [
+            94.34,
+            100.0
+          ]
+        },
+        "move_falls": 0,
+        "move_timed_out": 0,
+        "d_xy_m": {
+          "n": 64,
+          "mean": 0.355,
+          "std": 0.2264,
+          "median": 0.3,
+          "p95": 0.7412
+        },
+        "T_0A_s": {
+          "n": 64,
+          "mean": 1.9164,
+          "std": 0.6129,
+          "median": 1.785,
+          "p95": 3.0315
+        },
+        "T_0B_s": {
+          "n": 64,
+          "mean": 2.0055,
+          "std": 0.005,
+          "median": 2.01,
+          "p95": 2.01
+        },
+        "T_pre_total_s": {
+          "n": 64,
+          "mean": 3.9219,
+          "std": 0.6126,
+          "median": 3.79,
+          "p95": 5.04
+        },
+        "T_jump_s": {
+          "n": 61,
+          "mean": 0.7508,
+          "std": 0.0571,
+          "median": 0.7552,
+          "p95": 0.8415
+        },
+        "handoff_pos_err_cm": {
+          "n": 64,
+          "mean": 1.4737,
+          "std": 0.1882,
+          "median": 1.49,
+          "p95": 1.804
+        },
+        "handoff_vel_mps": {
+          "n": 64,
+          "mean": 0.2615,
+          "std": 0.0048,
+          "median": 0.258,
+          "p95": 0.2679
+        },
+        "peak_base_z_m": {
+          "n": 64,
+          "mean": 0.7007,
+          "std": 0.0222,
+          "median": 0.7,
+          "p95": 0.7386
+        },
+        "peak_racket_z_m": {
+          "n": 64,
+          "mean": 1.834,
+          "std": 0.0448,
+          "median": 1.8388,
+          "p95": 1.8969
+        },
+        "peak_sum12_tau_nm": {
+          "n": 64,
+          "mean": 176.3344,
+          "std": 12.4352,
+          "median": 171.35,
+          "p95": 202.445
+        },
+        "max_cont_gt230nm_ms": 0.0,
+        "max_body_x_move_m": 0.9123
+      }
+    },
+    "left": {
+      "n": 32,
+      "track_b": {
+        "AHR": {
+          "k": 31,
+          "n": 32,
+          "pct": 96.88,
+          "ci95": [
+            84.26,
+            99.45
+          ]
+        },
+        "TSR_str": {
+          "k": 22,
+          "n": 32,
+          "pct": 68.75,
+          "ci95": [
+            51.43,
+            82.05
+          ]
+        },
+        "TSR_rel": {
+          "k": 24,
+          "n": 32,
+          "pct": 75.0,
+          "ci95": [
+            57.89,
+            86.75
+          ]
+        },
+        "SRR_str": {
+          "k": 28,
+          "n": 32,
+          "pct": 87.5,
+          "ci95": [
+            71.93,
+            95.03
+          ]
+        },
+        "SRR_rel": {
+          "k": 28,
+          "n": 32,
+          "pct": 87.5,
+          "ci95": [
+            71.93,
+            95.03
+          ]
+        },
+        "CSSR_str": {
+          "k": 21,
+          "n": 32,
+          "pct": 65.62,
+          "ci95": [
+            48.31,
+            79.59
+          ]
+        },
+        "CSSR_rel": {
+          "k": 23,
+          "n": 32,
+          "pct": 71.88,
+          "ci95": [
+            54.63,
+            84.44
+          ]
+        },
+        "no_body_fall": {
+          "k": 30,
+          "n": 32,
+          "pct": 93.75,
+          "ci95": [
+            79.85,
+            98.27
+          ]
+        },
+        "bms_safe": {
+          "k": 32,
+          "n": 32,
+          "pct": 100.0,
+          "ci95": [
+            89.28,
+            100.0
+          ]
+        },
+        "robot_net_faults": 0,
+        "body_falls": 2,
+        "shuttle_net_hits": 0,
+        "loob": 6,
+        "woob": 0,
+        "frame_hits": 0,
+        "numerical_failures": 0
+      },
+      "track_a": {
+        "LRS": {
+          "k": 28,
+          "n": 32,
+          "pct": 87.5,
+          "ci95": [
+            71.93,
+            95.03
+          ]
+        },
+        "valid_hit": {
+          "k": 31,
+          "n": 32,
+          "pct": 96.88,
+          "ci95": [
+            84.26,
+            99.45
+          ]
+        },
+        "z_hit_m": {
+          "n": 31,
+          "mean": 1.8168,
+          "std": 0.0395,
+          "median": 1.809,
+          "p95": 1.8801
+        },
+        "theta_out_deg": {
+          "n": 31,
+          "mean": -19.1287,
+          "std": 5.2057,
+          "median": -20.61,
+          "p95": -9.33
+        },
+        "v_out_mps": {
+          "n": 31,
+          "mean": 6.2422,
+          "std": 0.6737,
+          "median": 6.202,
+          "p95": 7.38
+        },
+        "T_opp_s": {
+          "n": 28,
+          "mean": 0.3743,
+          "std": 0.0387,
+          "median": 0.3721,
+          "p95": 0.4448
+        }
+      },
+      "move_and_hw": {
+        "move_arrived": {
+          "k": 32,
+          "n": 32,
+          "pct": 100.0,
+          "ci95": [
+            89.28,
+            100.0
+          ]
+        },
+        "move_falls": 0,
+        "move_timed_out": 0,
+        "d_xy_m": {
+          "n": 32,
+          "mean": 0.16,
+          "std": 0.0774,
+          "median": 0.16,
+          "p95": 0.277
+        },
+        "T_0A_s": {
+          "n": 32,
+          "mean": 1.3781,
+          "std": 0.2899,
+          "median": 1.345,
+          "p95": 1.7645
+        },
+        "T_0B_s": {
+          "n": 32,
+          "mean": 2.0044,
+          "std": 0.005,
+          "median": 2.0,
+          "p95": 2.01
+        },
+        "T_pre_total_s": {
+          "n": 32,
+          "mean": 3.3825,
+          "std": 0.2905,
+          "median": 3.35,
+          "p95": 3.77
+        },
+        "T_jump_s": {
+          "n": 31,
+          "mean": 0.7477,
+          "std": 0.0586,
+          "median": 0.7526,
+          "p95": 0.8377
+        },
+        "handoff_pos_err_cm": {
+          "n": 32,
+          "mean": 1.4122,
+          "std": 0.1341,
+          "median": 1.425,
+          "p95": 1.597
+        },
+        "handoff_vel_mps": {
+          "n": 32,
+          "mean": 0.2626,
+          "std": 0.0048,
+          "median": 0.266,
+          "p95": 0.2675
+        },
+        "peak_base_z_m": {
+          "n": 32,
+          "mean": 0.6983,
+          "std": 0.0199,
+          "median": 0.6967,
+          "p95": 0.7285
+        },
+        "peak_racket_z_m": {
+          "n": 32,
+          "mean": 1.8354,
+          "std": 0.038,
+          "median": 1.8396,
+          "p95": 1.8894
+        },
+        "peak_sum12_tau_nm": {
+          "n": 32,
+          "mean": 176.4094,
+          "std": 12.485,
+          "median": 171.5,
+          "p95": 197.89
+        },
+        "max_cont_gt230nm_ms": 0.0,
+        "max_body_x_move_m": 0.9108
+      }
+    },
+    "bwd_left": {
+      "n": 32,
+      "track_b": {
+        "AHR": {
+          "k": 30,
+          "n": 32,
+          "pct": 93.75,
+          "ci95": [
+            79.85,
+            98.27
+          ]
+        },
+        "TSR_str": {
+          "k": 24,
+          "n": 32,
+          "pct": 75.0,
+          "ci95": [
+            57.89,
+            86.75
+          ]
+        },
+        "TSR_rel": {
+          "k": 26,
+          "n": 32,
+          "pct": 81.25,
+          "ci95": [
+            64.69,
+            91.11
+          ]
+        },
+        "SRR_str": {
+          "k": 29,
+          "n": 32,
+          "pct": 90.62,
+          "ci95": [
+            75.78,
+            96.76
+          ]
+        },
+        "SRR_rel": {
+          "k": 29,
+          "n": 32,
+          "pct": 90.62,
+          "ci95": [
+            75.78,
+            96.76
+          ]
+        },
+        "CSSR_str": {
+          "k": 23,
+          "n": 32,
+          "pct": 71.88,
+          "ci95": [
+            54.63,
+            84.44
+          ]
+        },
+        "CSSR_rel": {
+          "k": 25,
+          "n": 32,
+          "pct": 78.12,
+          "ci95": [
+            61.25,
+            88.98
+          ]
+        },
+        "no_body_fall": {
+          "k": 30,
+          "n": 32,
+          "pct": 93.75,
+          "ci95": [
+            79.85,
+            98.27
+          ]
+        },
+        "bms_safe": {
+          "k": 32,
+          "n": 32,
+          "pct": 100.0,
+          "ci95": [
+            89.28,
+            100.0
+          ]
+        },
+        "robot_net_faults": 0,
+        "body_falls": 2,
+        "shuttle_net_hits": 0,
+        "loob": 3,
+        "woob": 1,
+        "frame_hits": 2,
+        "numerical_failures": 0
+      },
+      "track_a": {
+        "LRS": {
+          "k": 29,
+          "n": 32,
+          "pct": 90.62,
+          "ci95": [
+            75.78,
+            96.76
+          ]
+        },
+        "valid_hit": {
+          "k": 30,
+          "n": 32,
+          "pct": 93.75,
+          "ci95": [
+            79.85,
+            98.27
+          ]
+        },
+        "z_hit_m": {
+          "n": 30,
+          "mean": 1.8092,
+          "std": 0.0427,
+          "median": 1.8047,
+          "p95": 1.8833
+        },
+        "theta_out_deg": {
+          "n": 30,
+          "mean": -20.136,
+          "std": 5.438,
+          "median": -21.26,
+          "p95": -11.034
+        },
+        "v_out_mps": {
+          "n": 30,
+          "mean": 6.2062,
+          "std": 0.6956,
+          "median": 6.3245,
+          "p95": 7.198
+        },
+        "T_opp_s": {
+          "n": 29,
+          "mean": 0.3631,
+          "std": 0.0395,
+          "median": 0.3503,
+          "p95": 0.4323
+        }
+      },
+      "move_and_hw": {
+        "move_arrived": {
+          "k": 32,
+          "n": 32,
+          "pct": 100.0,
+          "ci95": [
+            89.28,
+            100.0
+          ]
+        },
+        "move_falls": 0,
+        "move_timed_out": 0,
+        "d_xy_m": {
+          "n": 32,
+          "mean": 0.16,
+          "std": 0.0774,
+          "median": 0.16,
+          "p95": 0.277
+        },
+        "T_0A_s": {
+          "n": 32,
+          "mean": 1.2316,
+          "std": 0.222,
+          "median": 1.255,
+          "p95": 1.4845
+        },
+        "T_0B_s": {
+          "n": 32,
+          "mean": 2.0053,
+          "std": 0.005,
+          "median": 2.01,
+          "p95": 2.01
+        },
+        "T_pre_total_s": {
+          "n": 32,
+          "mean": 3.2369,
+          "std": 0.2217,
+          "median": 3.26,
+          "p95": 3.49
+        },
+        "T_jump_s": {
+          "n": 30,
+          "mean": 0.7516,
+          "std": 0.0587,
+          "median": 0.7556,
+          "p95": 0.8418
+        },
+        "handoff_pos_err_cm": {
+          "n": 32,
+          "mean": 1.4291,
+          "std": 0.1905,
+          "median": 1.415,
+          "p95": 1.7385
+        },
+        "handoff_vel_mps": {
+          "n": 32,
+          "mean": 0.2625,
+          "std": 0.005,
+          "median": 0.2595,
+          "p95": 0.269
+        },
+        "peak_base_z_m": {
+          "n": 32,
+          "mean": 0.7015,
+          "std": 0.0215,
+          "median": 0.6982,
+          "p95": 0.7378
+        },
+        "peak_racket_z_m": {
+          "n": 32,
+          "mean": 1.8351,
+          "std": 0.0449,
+          "median": 1.8434,
+          "p95": 1.8902
+        },
+        "peak_sum12_tau_nm": {
+          "n": 32,
+          "mean": 176.2875,
+          "std": 12.4811,
+          "median": 171.15,
+          "p95": 197.445
+        },
+        "max_cont_gt230nm_ms": 0.0,
+        "max_body_x_move_m": 0.9126
+      }
+    },
+    "bwd": {
+      "n": 32,
+      "track_b": {
+        "AHR": {
+          "k": 32,
+          "n": 32,
+          "pct": 100.0,
+          "ci95": [
+            89.28,
+            100.0
+          ]
+        },
+        "TSR_str": {
+          "k": 26,
+          "n": 32,
+          "pct": 81.25,
+          "ci95": [
+            64.69,
+            91.11
+          ]
+        },
+        "TSR_rel": {
+          "k": 26,
+          "n": 32,
+          "pct": 81.25,
+          "ci95": [
+            64.69,
+            91.11
+          ]
+        },
+        "SRR_str": {
+          "k": 28,
+          "n": 32,
+          "pct": 87.5,
+          "ci95": [
+            71.93,
+            95.03
+          ]
+        },
+        "SRR_rel": {
+          "k": 28,
+          "n": 32,
+          "pct": 87.5,
+          "ci95": [
+            71.93,
+            95.03
+          ]
+        },
+        "CSSR_str": {
+          "k": 24,
+          "n": 32,
+          "pct": 75.0,
+          "ci95": [
+            57.89,
+            86.75
+          ]
+        },
+        "CSSR_rel": {
+          "k": 24,
+          "n": 32,
+          "pct": 75.0,
+          "ci95": [
+            57.89,
+            86.75
+          ]
+        },
+        "no_body_fall": {
+          "k": 29,
+          "n": 32,
+          "pct": 90.62,
+          "ci95": [
+            75.78,
+            96.76
+          ]
+        },
+        "bms_safe": {
+          "k": 32,
+          "n": 32,
+          "pct": 100.0,
+          "ci95": [
+            89.28,
+            100.0
+          ]
+        },
+        "robot_net_faults": 0,
+        "body_falls": 3,
+        "shuttle_net_hits": 0,
+        "loob": 2,
+        "woob": 1,
+        "frame_hits": 0,
+        "numerical_failures": 0
+      },
+      "track_a": {
+        "LRS": {
+          "k": 28,
+          "n": 32,
+          "pct": 87.5,
+          "ci95": [
+            71.93,
+            95.03
+          ]
+        },
+        "valid_hit": {
+          "k": 32,
+          "n": 32,
+          "pct": 100.0,
+          "ci95": [
+            89.28,
+            100.0
+          ]
+        },
+        "z_hit_m": {
+          "n": 32,
+          "mean": 1.8124,
+          "std": 0.046,
+          "median": 1.8154,
+          "p95": 1.8986
+        },
+        "theta_out_deg": {
+          "n": 32,
+          "mean": -20.0938,
+          "std": 6.1494,
+          "median": -21.135,
+          "p95": -10.234
+        },
+        "v_out_mps": {
+          "n": 32,
+          "mean": 6.0379,
+          "std": 0.7838,
+          "median": 6.1575,
+          "p95": 7.093
+        },
+        "T_opp_s": {
+          "n": 28,
+          "mean": 0.3662,
+          "std": 0.0504,
+          "median": 0.3592,
+          "p95": 0.4399
+        }
+      },
+      "move_and_hw": {
+        "move_arrived": {
+          "k": 32,
+          "n": 32,
+          "pct": 100.0,
+          "ci95": [
+            89.28,
+            100.0
+          ]
+        },
+        "move_falls": 0,
+        "move_timed_out": 0,
+        "d_xy_m": {
+          "n": 32,
+          "mean": 0.16,
+          "std": 0.0774,
+          "median": 0.16,
+          "p95": 0.277
+        },
+        "T_0A_s": {
+          "n": 32,
+          "mean": 1.1262,
+          "std": 0.1995,
+          "median": 1.11,
+          "p95": 1.38
+        },
+        "T_0B_s": {
+          "n": 32,
+          "mean": 2.0056,
+          "std": 0.005,
+          "median": 2.01,
+          "p95": 2.01
+        },
+        "T_pre_total_s": {
+          "n": 32,
+          "mean": 3.1319,
+          "std": 0.2011,
+          "median": 3.11,
+          "p95": 3.39
+        },
+        "T_jump_s": {
+          "n": 32,
+          "mean": 0.7454,
+          "std": 0.0599,
+          "median": 0.7482,
+          "p95": 0.8358
+        },
+        "handoff_pos_err_cm": {
+          "n": 32,
+          "mean": 1.7722,
+          "std": 0.3963,
+          "median": 1.855,
+          "p95": 2.3005
+        },
+        "handoff_vel_mps": {
+          "n": 32,
+          "mean": 0.2602,
+          "std": 0.0053,
+          "median": 0.258,
+          "p95": 0.268
+        },
+        "peak_base_z_m": {
+          "n": 32,
+          "mean": 0.6993,
+          "std": 0.0202,
+          "median": 0.7004,
+          "p95": 0.7356
+        },
+        "peak_racket_z_m": {
+          "n": 32,
+          "mean": 1.8344,
+          "std": 0.0427,
+          "median": 1.8362,
+          "p95": 1.8897
+        },
+        "peak_sum12_tau_nm": {
+          "n": 32,
+          "mean": 176.5344,
+          "std": 12.5492,
+          "median": 171.65,
+          "p95": 198.28
+        },
+        "max_cont_gt230nm_ms": 0.0,
+        "max_body_x_move_m": 0.9175
+      }
+    },
+    "bwd_right": {
+      "n": 32,
+      "track_b": {
+        "AHR": {
+          "k": 29,
+          "n": 32,
+          "pct": 90.62,
+          "ci95": [
+            75.78,
+            96.76
+          ]
+        },
+        "TSR_str": {
+          "k": 21,
+          "n": 32,
+          "pct": 65.62,
+          "ci95": [
+            48.31,
+            79.59
+          ]
+        },
+        "TSR_rel": {
+          "k": 22,
+          "n": 32,
+          "pct": 68.75,
+          "ci95": [
+            51.43,
+            82.05
+          ]
+        },
+        "SRR_str": {
+          "k": 28,
+          "n": 32,
+          "pct": 87.5,
+          "ci95": [
+            71.93,
+            95.03
+          ]
+        },
+        "SRR_rel": {
+          "k": 28,
+          "n": 32,
+          "pct": 87.5,
+          "ci95": [
+            71.93,
+            95.03
+          ]
+        },
+        "CSSR_str": {
+          "k": 20,
+          "n": 32,
+          "pct": 62.5,
+          "ci95": [
+            45.25,
+            77.07
+          ]
+        },
+        "CSSR_rel": {
+          "k": 21,
+          "n": 32,
+          "pct": 65.62,
+          "ci95": [
+            48.31,
+            79.59
+          ]
+        },
+        "no_body_fall": {
+          "k": 30,
+          "n": 32,
+          "pct": 93.75,
+          "ci95": [
+            79.85,
+            98.27
+          ]
+        },
+        "bms_safe": {
+          "k": 32,
+          "n": 32,
+          "pct": 100.0,
+          "ci95": [
+            89.28,
+            100.0
+          ]
+        },
+        "robot_net_faults": 0,
+        "body_falls": 2,
+        "shuttle_net_hits": 2,
+        "loob": 5,
+        "woob": 1,
+        "frame_hits": 3,
+        "numerical_failures": 0
+      },
+      "track_a": {
+        "LRS": {
+          "k": 26,
+          "n": 32,
+          "pct": 81.25,
+          "ci95": [
+            64.69,
+            91.11
+          ]
+        },
+        "valid_hit": {
+          "k": 29,
+          "n": 32,
+          "pct": 90.62,
+          "ci95": [
+            75.78,
+            96.76
+          ]
+        },
+        "z_hit_m": {
+          "n": 29,
+          "mean": 1.8108,
+          "std": 0.0465,
+          "median": 1.8123,
+          "p95": 1.8894
+        },
+        "theta_out_deg": {
+          "n": 29,
+          "mean": -19.1138,
+          "std": 7.6114,
+          "median": -20.52,
+          "p95": -9.836
+        },
+        "v_out_mps": {
+          "n": 29,
+          "mean": 6.1724,
+          "std": 0.6413,
+          "median": 6.144,
+          "p95": 7.3658
+        },
+        "T_opp_s": {
+          "n": 26,
+          "mean": 0.3811,
+          "std": 0.0644,
+          "median": 0.3681,
+          "p95": 0.4427
+        }
+      },
+      "move_and_hw": {
+        "move_arrived": {
+          "k": 32,
+          "n": 32,
+          "pct": 100.0,
+          "ci95": [
+            89.28,
+            100.0
+          ]
+        },
+        "move_falls": 0,
+        "move_timed_out": 0,
+        "d_xy_m": {
+          "n": 32,
+          "mean": 0.16,
+          "std": 0.0774,
+          "median": 0.16,
+          "p95": 0.277
+        },
+        "T_0A_s": {
+          "n": 32,
+          "mean": 1.3703,
+          "std": 0.3285,
+          "median": 1.3,
+          "p95": 1.7735
+        },
+        "T_0B_s": {
+          "n": 32,
+          "mean": 2.0072,
+          "std": 0.0045,
+          "median": 2.01,
+          "p95": 2.01
+        },
+        "T_pre_total_s": {
+          "n": 32,
+          "mean": 3.3775,
+          "std": 0.3286,
+          "median": 3.31,
+          "p95": 3.779
+        },
+        "T_jump_s": {
+          "n": 29,
+          "mean": 0.7539,
+          "std": 0.0568,
+          "median": 0.7574,
+          "p95": 0.8388
+        },
+        "handoff_pos_err_cm": {
+          "n": 32,
+          "mean": 1.5894,
+          "std": 0.3191,
+          "median": 1.565,
+          "p95": 2.1525
+        },
+        "handoff_vel_mps": {
+          "n": 32,
+          "mean": 0.2599,
+          "std": 0.0044,
+          "median": 0.258,
+          "p95": 0.268
+        },
+        "peak_base_z_m": {
+          "n": 32,
+          "mean": 0.7003,
+          "std": 0.0226,
+          "median": 0.6988,
+          "p95": 0.7356
+        },
+        "peak_racket_z_m": {
+          "n": 32,
+          "mean": 1.8348,
+          "std": 0.0431,
+          "median": 1.8415,
+          "p95": 1.8815
+        },
+        "peak_sum12_tau_nm": {
+          "n": 32,
+          "mean": 176.3469,
+          "std": 12.5207,
+          "median": 171.25,
+          "p95": 197.96
+        },
+        "max_cont_gt230nm_ms": 0.0,
+        "max_body_x_move_m": 0.9156
+      }
+    }
+  }
+}

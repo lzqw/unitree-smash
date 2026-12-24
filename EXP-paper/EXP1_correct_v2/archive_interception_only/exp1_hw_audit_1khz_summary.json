@@ -1,0 +1,600 @@
+{
+  "note": "Sampled at exact 1 kHz (every 16th 16 kHz PhysX substep). Per Isaac Lab ImplicitActuator documentation, computed_torque and applied_torque represent PD drive approximation rather than full closed-loop motor/inverter current; per-joint saturation, PMSM speed-torque back-EMF derating, PiPER power/torque/vel ratios, loaded stance slip, and torso omega are therefore reported alongside total 12-leg torque.",
+  "runs": {
+    "M_ours_sim": {
+      "n_episodes": 512,
+      "real_hw_caps": true,
+      "max_hip_comp_nm": {
+        "p50": 19.04,
+        "p95": 22.823,
+        "max": 30.33
+      },
+      "max_thigh_comp_nm": {
+        "p50": 51.64,
+        "p95": 52.19,
+        "max": 53.1
+      },
+      "max_calf_comp_nm": {
+        "p50": 41.6,
+        "p95": 42.08,
+        "max": 42.62
+      },
+      "max_hip_app_nm": {
+        "p50": 19.04,
+        "p95": 22.823,
+        "max": 23.5
+      },
+      "max_thigh_app_nm": {
+        "p50": 23.5,
+        "p95": 23.5,
+        "max": 23.5
+      },
+      "max_calf_app_nm": {
+        "p50": 24.395,
+        "p95": 32.0,
+        "max": 35.0
+      },
+      "max_single_leg_nm": {
+        "p50": 50.35,
+        "p95": 58.795,
+        "max": 68.31
+      },
+      "max_sum12_comp_nm": {
+        "p50": 274.3,
+        "p95": 275.5,
+        "max": 278.5
+      },
+      "max_sum12_app_nm": {
+        "p50": 170.4,
+        "p95": 171.4,
+        "max": 176.8
+      },
+      "max_gt230_comp_ms": {
+        "p50": 31.0,
+        "p95": 31.0,
+        "max": 32.0
+      },
+      "max_ht_vel_rads": {
+        "p50": 25.765,
+        "p95": 27.12,
+        "max": 28.28
+      },
+      "max_calf_vel_rads": {
+        "p50": 15.7,
+        "p95": 15.71,
+        "max": 28.42
+      },
+      "hip_sat_pct": {
+        "p50": 0.0,
+        "p95": 0.192,
+        "max": 1.52
+      },
+      "thigh_sat_pct": {
+        "p50": 2.85,
+        "p95": 18.668,
+        "max": 54.3
+      },
+      "calf_sat_pct": {
+        "p50": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "calf_vel_sat_pct": {
+        "p50": 4.72,
+        "p95": 6.947,
+        "max": 8.96
+      },
+      "speed_torque_viol_pct": {
+        "p50": 4.76,
+        "p95": 6.835,
+        "max": 8.72
+      },
+      "max_leg_power_w": {
+        "p50": 1949.8,
+        "p95": 1980.845,
+        "max": 1990.8
+      },
+      "max_arm_power_w": {
+        "p50": 238.9,
+        "p95": 288.49,
+        "max": 338.7
+      },
+      "max_arm_tau_ratio": {
+        "p50": 1.0,
+        "p95": 1.0,
+        "max": 1.0
+      },
+      "max_arm_vel_ratio": {
+        "p50": 1.0,
+        "p95": 1.046,
+        "max": 2.822
+      },
+      "max_loaded_slip_mps": {
+        "p50": 2.045,
+        "p95": 3.342,
+        "max": 4.324
+      },
+      "max_torso_omega_rads": {
+        "p50": 2.89,
+        "p95": 3.624,
+        "max": 11.79
+      }
+    },
+    "M_ppo_scratch": {
+      "n_episodes": 512,
+      "real_hw_caps": true,
+      "max_hip_comp_nm": {
+        "p50": 19.71,
+        "p95": 37.026,
+        "max": 61.92
+      },
+      "max_thigh_comp_nm": {
+        "p50": 45.19,
+        "p95": 74.307,
+        "max": 113.6
+      },
+      "max_calf_comp_nm": {
+        "p50": 60.105,
+        "p95": 71.787,
+        "max": 79.98
+      },
+      "max_hip_app_nm": {
+        "p50": 19.71,
+        "p95": 23.5,
+        "max": 23.5
+      },
+      "max_thigh_app_nm": {
+        "p50": 23.5,
+        "p95": 23.5,
+        "max": 23.5
+      },
+      "max_calf_app_nm": {
+        "p50": 40.5,
+        "p95": 40.5,
+        "max": 40.5
+      },
+      "max_single_leg_nm": {
+        "p50": 76.72,
+        "p95": 82.607,
+        "max": 87.5
+      },
+      "max_sum12_comp_nm": {
+        "p50": 332.45,
+        "p95": 355.815,
+        "max": 556.9
+      },
+      "max_sum12_app_nm": {
+        "p50": 268.65,
+        "p95": 295.405,
+        "max": 332.3
+      },
+      "max_gt230_comp_ms": {
+        "p50": 77.0,
+        "p95": 108.0,
+        "max": 126.0
+      },
+      "max_ht_vel_rads": {
+        "p50": 29.97,
+        "p95": 30.1,
+        "max": 35.54
+      },
+      "max_calf_vel_rads": {
+        "p50": 15.825,
+        "p95": 20.683,
+        "max": 28.15
+      },
+      "hip_sat_pct": {
+        "p50": 0.0,
+        "p95": 3.91,
+        "max": 60.54
+      },
+      "thigh_sat_pct": {
+        "p50": 5.5,
+        "p95": 27.979,
+        "max": 66.87
+      },
+      "calf_sat_pct": {
+        "p50": 1.43,
+        "p95": 2.749,
+        "max": 4.2
+      },
+      "calf_vel_sat_pct": {
+        "p50": 3.72,
+        "p95": 8.247,
+        "max": 13.09
+      },
+      "speed_torque_viol_pct": {
+        "p50": 4.2,
+        "p95": 8.3,
+        "max": 13.87
+      },
+      "max_leg_power_w": {
+        "p50": 2340.9,
+        "p95": 2747.815,
+        "max": 4708.2
+      },
+      "max_arm_power_w": {
+        "p50": 214.55,
+        "p95": 264.77,
+        "max": 795.9
+      },
+      "max_arm_tau_ratio": {
+        "p50": 1.0,
+        "p95": 1.0,
+        "max": 1.0
+      },
+      "max_arm_vel_ratio": {
+        "p50": 1.0,
+        "p95": 1.261,
+        "max": 6.803
+      },
+      "max_loaded_slip_mps": {
+        "p50": 3.54,
+        "p95": 5.681,
+        "max": 29.586
+      },
+      "max_torso_omega_rads": {
+        "p50": 4.175,
+        "p95": 6.877,
+        "max": 98.28
+      }
+    },
+    "M_amp_scratch": {
+      "n_episodes": 512,
+      "real_hw_caps": true,
+      "max_hip_comp_nm": {
+        "p50": 13.205,
+        "p95": 24.186,
+        "max": 46.26
+      },
+      "max_thigh_comp_nm": {
+        "p50": 24.51,
+        "p95": 42.092,
+        "max": 66.79
+      },
+      "max_calf_comp_nm": {
+        "p50": 59.68,
+        "p95": 70.5,
+        "max": 76.69
+      },
+      "max_hip_app_nm": {
+        "p50": 13.205,
+        "p95": 23.5,
+        "max": 23.5
+      },
+      "max_thigh_app_nm": {
+        "p50": 23.5,
+        "p95": 23.5,
+        "max": 23.5
+      },
+      "max_calf_app_nm": {
+        "p50": 40.5,
+        "p95": 40.5,
+        "max": 40.5
+      },
+      "max_single_leg_nm": {
+        "p50": 66.53,
+        "p95": 76.141,
+        "max": 87.5
+      },
+      "max_sum12_comp_nm": {
+        "p50": 275.9,
+        "p95": 311.5,
+        "max": 328.0
+      },
+      "max_sum12_app_nm": {
+        "p50": 233.7,
+        "p95": 256.79,
+        "max": 265.9
+      },
+      "max_gt230_comp_ms": {
+        "p50": 32.0,
+        "p95": 68.0,
+        "max": 94.0
+      },
+      "max_ht_vel_rads": {
+        "p50": 20.395,
+        "p95": 24.494,
+        "max": 27.75
+      },
+      "max_calf_vel_rads": {
+        "p50": 15.79,
+        "p95": 17.855,
+        "max": 22.04
+      },
+      "hip_sat_pct": {
+        "p50": 0.0,
+        "p95": 0.26,
+        "max": 7.8
+      },
+      "thigh_sat_pct": {
+        "p50": 0.11,
+        "p95": 6.699,
+        "max": 59.76
+      },
+      "calf_sat_pct": {
+        "p50": 1.73,
+        "p95": 3.37,
+        "max": 5.7
+      },
+      "calf_vel_sat_pct": {
+        "p50": 3.57,
+        "p95": 4.639,
+        "max": 6.74
+      },
+      "speed_torque_viol_pct": {
+        "p50": 3.96,
+        "p95": 5.119,
+        "max": 6.96
+      },
+      "max_leg_power_w": {
+        "p50": 2505.3,
+        "p95": 2859.47,
+        "max": 2989.4
+      },
+      "max_arm_power_w": {
+        "p50": 122.25,
+        "p95": 162.99,
+        "max": 525.5
+      },
+      "max_arm_tau_ratio": {
+        "p50": 1.0,
+        "p95": 1.0,
+        "max": 1.0
+      },
+      "max_arm_vel_ratio": {
+        "p50": 1.0,
+        "p95": 1.101,
+        "max": 4.322
+      },
+      "max_loaded_slip_mps": {
+        "p50": 1.894,
+        "p95": 2.968,
+        "max": 5.108
+      },
+      "max_torso_omega_rads": {
+        "p50": 2.96,
+        "p95": 6.14,
+        "max": 15.17
+      }
+    },
+    "M0_d0_anchor": {
+      "n_episodes": 128,
+      "real_hw_caps": true,
+      "max_hip_comp_nm": {
+        "p50": 18.84,
+        "p95": 21.448,
+        "max": 23.16
+      },
+      "max_thigh_comp_nm": {
+        "p50": 51.635,
+        "p95": 52.086,
+        "max": 52.32
+      },
+      "max_calf_comp_nm": {
+        "p50": 41.62,
+        "p95": 42.04,
+        "max": 42.19
+      },
+      "max_hip_app_nm": {
+        "p50": 18.84,
+        "p95": 21.448,
+        "max": 23.16
+      },
+      "max_thigh_app_nm": {
+        "p50": 23.5,
+        "p95": 23.5,
+        "max": 23.5
+      },
+      "max_calf_app_nm": {
+        "p50": 24.05,
+        "p95": 24.905,
+        "max": 25.1
+      },
+      "max_single_leg_nm": {
+        "p50": 50.205,
+        "p95": 52.058,
+        "max": 58.8
+      },
+      "max_sum12_comp_nm": {
+        "p50": 274.4,
+        "p95": 275.165,
+        "max": 275.3
+      },
+      "max_sum12_app_nm": {
+        "p50": 170.6,
+        "p95": 171.3,
+        "max": 171.4
+      },
+      "max_gt230_comp_ms": {
+        "p50": 31.0,
+        "p95": 31.0,
+        "max": 32.0
+      },
+      "max_ht_vel_rads": {
+        "p50": 26.07,
+        "p95": 26.989,
+        "max": 27.2
+      },
+      "max_calf_vel_rads": {
+        "p50": 15.7,
+        "p95": 15.7,
+        "max": 28.24
+      },
+      "hip_sat_pct": {
+        "p50": 0.0,
+        "p95": 0.0,
+        "max": 0.65
+      },
+      "thigh_sat_pct": {
+        "p50": 2.83,
+        "p95": 16.358,
+        "max": 52.57
+      },
+      "calf_sat_pct": {
+        "p50": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "calf_vel_sat_pct": {
+        "p50": 4.72,
+        "p95": 4.96,
+        "max": 5.0
+      },
+      "speed_torque_viol_pct": {
+        "p50": 4.79,
+        "p95": 5.07,
+        "max": 5.2
+      },
+      "max_leg_power_w": {
+        "p50": 1961.85,
+        "p95": 1980.255,
+        "max": 1984.5
+      },
+      "max_arm_power_w": {
+        "p50": 248.4,
+        "p95": 291.355,
+        "max": 326.7
+      },
+      "max_arm_tau_ratio": {
+        "p50": 1.0,
+        "p95": 1.0,
+        "max": 1.0
+      },
+      "max_arm_vel_ratio": {
+        "p50": 1.001,
+        "p95": 1.045,
+        "max": 2.574
+      },
+      "max_loaded_slip_mps": {
+        "p50": 2.007,
+        "p95": 2.415,
+        "max": 2.701
+      },
+      "max_torso_omega_rads": {
+        "p50": 2.93,
+        "p95": 3.342,
+        "max": 6.94
+      }
+    },
+    "polar41_ours_sim": {
+      "n_episodes": 1504,
+      "real_hw_caps": true,
+      "max_hip_comp_nm": {
+        "p50": 19.0,
+        "p95": 22.81,
+        "max": 27.65
+      },
+      "max_thigh_comp_nm": {
+        "p50": 51.71,
+        "p95": 52.27,
+        "max": 53.35
+      },
+      "max_calf_comp_nm": {
+        "p50": 41.63,
+        "p95": 42.18,
+        "max": 42.7
+      },
+      "max_hip_app_nm": {
+        "p50": 19.0,
+        "p95": 22.81,
+        "max": 23.5
+      },
+      "max_thigh_app_nm": {
+        "p50": 23.5,
+        "p95": 23.5,
+        "max": 23.5
+      },
+      "max_calf_app_nm": {
+        "p50": 24.48,
+        "p95": 35.0,
+        "max": 35.0
+      },
+      "max_single_leg_nm": {
+        "p50": 50.41,
+        "p95": 58.49,
+        "max": 67.48
+      },
+      "max_sum12_comp_nm": {
+        "p50": 274.3,
+        "p95": 275.185,
+        "max": 277.3
+      },
+      "max_sum12_app_nm": {
+        "p50": 170.3,
+        "p95": 171.1,
+        "max": 172.1
+      },
+      "max_gt230_comp_ms": {
+        "p50": 31.0,
+        "p95": 32.0,
+        "max": 32.0
+      },
+      "max_ht_vel_rads": {
+        "p50": 25.23,
+        "p95": 27.06,
+        "max": 30.1
+      },
+      "max_calf_vel_rads": {
+        "p50": 15.7,
+        "p95": 15.71,
+        "max": 33.6
+      },
+      "hip_sat_pct": {
+        "p50": 0.0,
+        "p95": 0.217,
+        "max": 1.48
+      },
+      "thigh_sat_pct": {
+        "p50": 2.85,
+        "p95": 21.46,
+        "max": 50.52
+      },
+      "calf_sat_pct": {
+        "p50": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "calf_vel_sat_pct": {
+        "p50": 4.74,
+        "p95": 7.867,
+        "max": 18.52
+      },
+      "speed_torque_viol_pct": {
+        "p50": 4.8,
+        "p95": 7.599,
+        "max": 17.04
+      },
+      "max_leg_power_w": {
+        "p50": 1929.05,
+        "p95": 1978.585,
+        "max": 1988.4
+      },
+      "max_arm_power_w": {
+        "p50": 240.0,
+        "p95": 291.085,
+        "max": 346.0
+      },
+      "max_arm_tau_ratio": {
+        "p50": 1.0,
+        "p95": 1.0,
+        "max": 1.0
+      },
+      "max_arm_vel_ratio": {
+        "p50": 1.001,
+        "p95": 1.056,
+        "max": 3.319
+      },
+      "max_loaded_slip_mps": {
+        "p50": 2.041,
+        "p95": 3.764,
+        "max": 5.603
+      },
+      "max_torso_omega_rads": {
+        "p50": 2.88,
+        "p95": 4.094,
+        "max": 22.74
+      }
+    }
+  }
+}

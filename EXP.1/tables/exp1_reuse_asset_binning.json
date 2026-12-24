@@ -1,0 +1,365 @@
+{
+  "available": true,
+  "source_path": "/home/autodrive/LZQW/experiments/E2_clean_move_highjump_c5/step28_final_official_fixed128_move_suite/detailed_results.json",
+  "panel_sha256": "0e2c5cf34a165ec7aa6b68d73bbc2f7d27b38a98aad4b3f4b73cfc066365df0d",
+  "v33d_disk_sha256": "a4475d79bec8e51107a716fa7d217df101326a189b92864d5a94b2a561cfde6b",
+  "groups": {
+    "official_fixed128_directed_jump": {
+      "n": 128,
+      "move_arrived": 128,
+      "move_falls": 0,
+      "bg": 5,
+      "rnet": 0,
+      "str_c5": {
+        "k": 100,
+        "pct": 78.12,
+        "ci95": [
+          70.2,
+          84.41
+        ]
+      },
+      "rel_c5": {
+        "k": 106,
+        "pct": 82.81,
+        "ci95": [
+          75.35,
+          88.37
+        ]
+      },
+      "d_origin_range_m": [
+        0.0,
+        0.0
+      ],
+      "d_handoff_range_m": [
+        0.595,
+        0.595
+      ],
+      "by_d_origin": {
+        "zone_a_micro": {
+          "range": "[0.00, 0.30) m",
+          "n": 128,
+          "arrived": 128,
+          "str_c5": {
+            "k": 100,
+            "pct": 78.12,
+            "ci95": [
+              70.2,
+              84.41
+            ]
+          },
+          "rel_c5": {
+            "k": 106,
+            "pct": 82.81,
+            "ci95": [
+              75.35,
+              88.37
+            ]
+          }
+        }
+      },
+      "by_d_handoff": {
+        "zone_b_approach": {
+          "range": "[0.30, 0.80) m",
+          "n": 128,
+          "arrived": 128,
+          "str_c5": {
+            "k": 100,
+            "pct": 78.12,
+            "ci95": [
+              70.2,
+              84.41
+            ]
+          },
+          "rel_c5": {
+            "k": 106,
+            "pct": 82.81,
+            "ci95": [
+              75.35,
+              88.37
+            ]
+          }
+        }
+      }
+    },
+    "small_range_robot_f128": {
+      "n": 128,
+      "move_arrived": 127,
+      "move_falls": 0,
+      "bg": 8,
+      "rnet": 0,
+      "str_c5": {
+        "k": 105,
+        "pct": 82.03,
+        "ci95": [
+          74.48,
+          87.72
+        ]
+      },
+      "rel_c5": {
+        "k": 106,
+        "pct": 82.81,
+        "ci95": [
+          75.35,
+          88.37
+        ]
+      },
+      "d_origin_range_m": [
+        0.0,
+        0.733
+      ],
+      "d_handoff_range_m": [
+        0.295,
+        1.244
+      ],
+      "by_d_origin": {
+        "zone_a_micro": {
+          "range": "[0.00, 0.30) m",
+          "n": 43,
+          "arrived": 42,
+          "str_c5": {
+            "k": 33,
+            "pct": 76.74,
+            "ci95": [
+              62.26,
+              86.85
+            ]
+          },
+          "rel_c5": {
+            "k": 33,
+            "pct": 76.74,
+            "ci95": [
+              62.26,
+              86.85
+            ]
+          }
+        },
+        "zone_b_approach": {
+          "range": "[0.30, 0.80) m",
+          "n": 85,
+          "arrived": 85,
+          "str_c5": {
+            "k": 72,
+            "pct": 84.71,
+            "ci95": [
+              75.57,
+              90.84
+            ]
+          },
+          "rel_c5": {
+            "k": 73,
+            "pct": 85.88,
+            "ci95": [
+              76.93,
+              91.74
+            ]
+          }
+        }
+      },
+      "by_d_handoff": {
+        "zone_a_micro": {
+          "range": "[0.00, 0.30) m",
+          "n": 1,
+          "arrived": 1,
+          "str_c5": {
+            "k": 1,
+            "pct": 100.0,
+            "ci95": [
+              20.65,
+              100.0
+            ]
+          },
+          "rel_c5": {
+            "k": 1,
+            "pct": 100.0,
+            "ci95": [
+              20.65,
+              100.0
+            ]
+          }
+        },
+        "zone_b_approach": {
+          "range": "[0.30, 0.80) m",
+          "n": 70,
+          "arrived": 69,
+          "str_c5": {
+            "k": 56,
+            "pct": 80.0,
+            "ci95": [
+              69.18,
+              87.7
+            ]
+          },
+          "rel_c5": {
+            "k": 56,
+            "pct": 80.0,
+            "ci95": [
+              69.18,
+              87.7
+            ]
+          }
+        },
+        "zone_c1_extend": {
+          "range": "[0.80, 1.25] m",
+          "n": 57,
+          "arrived": 57,
+          "str_c5": {
+            "k": 48,
+            "pct": 84.21,
+            "ci95": [
+              72.64,
+              91.46
+            ]
+          },
+          "rel_c5": {
+            "k": 49,
+            "pct": 85.96,
+            "ci95": [
+              74.68,
+              92.71
+            ]
+          }
+        }
+      }
+    },
+    "perturbation_stress_f128": {
+      "n": 128,
+      "move_arrived": 126,
+      "move_falls": 0,
+      "bg": 7,
+      "rnet": 1,
+      "str_c5": {
+        "k": 102,
+        "pct": 79.69,
+        "ci95": [
+          71.9,
+          85.74
+        ]
+      },
+      "rel_c5": {
+        "k": 103,
+        "pct": 80.47,
+        "ci95": [
+          72.76,
+          86.41
+        ]
+      },
+      "d_origin_range_m": [
+        0.0,
+        0.605
+      ],
+      "d_handoff_range_m": [
+        0.278,
+        1.117
+      ],
+      "by_d_origin": {
+        "zone_a_micro": {
+          "range": "[0.00, 0.30) m",
+          "n": 43,
+          "arrived": 42,
+          "str_c5": {
+            "k": 35,
+            "pct": 81.4,
+            "ci95": [
+              67.38,
+              90.26
+            ]
+          },
+          "rel_c5": {
+            "k": 35,
+            "pct": 81.4,
+            "ci95": [
+              67.38,
+              90.26
+            ]
+          }
+        },
+        "zone_b_approach": {
+          "range": "[0.30, 0.80) m",
+          "n": 85,
+          "arrived": 84,
+          "str_c5": {
+            "k": 67,
+            "pct": 78.82,
+            "ci95": [
+              68.99,
+              86.16
+            ]
+          },
+          "rel_c5": {
+            "k": 68,
+            "pct": 80.0,
+            "ci95": [
+              70.28,
+              87.12
+            ]
+          }
+        }
+      },
+      "by_d_handoff": {
+        "zone_a_micro": {
+          "range": "[0.00, 0.30) m",
+          "n": 4,
+          "arrived": 4,
+          "str_c5": {
+            "k": 4,
+            "pct": 100.0,
+            "ci95": [
+              51.01,
+              100.0
+            ]
+          },
+          "rel_c5": {
+            "k": 4,
+            "pct": 100.0,
+            "ci95": [
+              51.01,
+              100.0
+            ]
+          }
+        },
+        "zone_b_approach": {
+          "range": "[0.30, 0.80) m",
+          "n": 82,
+          "arrived": 81,
+          "str_c5": {
+            "k": 63,
+            "pct": 76.83,
+            "ci95": [
+              66.62,
+              84.63
+            ]
+          },
+          "rel_c5": {
+            "k": 63,
+            "pct": 76.83,
+            "ci95": [
+              66.62,
+              84.63
+            ]
+          }
+        },
+        "zone_c1_extend": {
+          "range": "[0.80, 1.25] m",
+          "n": 42,
+          "arrived": 41,
+          "str_c5": {
+            "k": 35,
+            "pct": 83.33,
+            "ci95": [
+              69.4,
+              91.68
+            ]
+          },
+          "rel_c5": {
+            "k": 36,
+            "pct": 85.71,
+            "ci95": [
+              72.16,
+              93.28
+            ]
+          }
+        }
+      }
+    }
+  }
+}

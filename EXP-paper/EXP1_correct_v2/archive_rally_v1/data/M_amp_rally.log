@@ -1,0 +1,82 @@
+[INFO][AppLauncher]: Using device: cuda:0
+[INFO][AppLauncher]: Loading experience file: /home/autodrive/Isaac/IsaacLab/apps/isaaclab.python.headless.kit
+Loading user config located at: '/home/autodrive/Isaac/env_isaaclab/lib/python3.11/site-packages/isaacsim/kit/data/Kit/Isaac-Sim/5.1/user.config.json'
+[Info] [carb] Logging to file: /home/autodrive/Isaac/env_isaaclab/lib/python3.11/site-packages/isaacsim/kit/logs/Kit/Isaac-Sim/5.1/kit_20261224_150853.log
+2026-12-24T07:08:53Z [58ms] [Warning] [omni.usd_config.extension] Enable omni.materialx.libs extension to use MaterialX
+2026-12-24T07:08:54Z [316ms] [Warning] [carb] Acquiring non optional plugin interface which is not listed as dependency: [omni::physx::IPhysxBenchmarks v1.0] (plugin: <default plugin>), by client: omni.physics.physx.plugin. Add it to CARB_PLUGIN_IMPL_DEPS() macro of a client.
+2026-12-24T07:08:54Z [432ms] [Warning] [omni.isaac.dynamic_control] omni.isaac.dynamic_control is deprecated as of Isaac Sim 4.5. No action is needed from end-users.
+
+|---------------------------------------------------------------------------------------------|
+| Driver Version: 595.99.02     | Graphics API: Vulkan
+|=============================================================================================|
+| GPU | Name                             | Active | LDA | GPU Memory | Vendor-ID | LUID       |
+|     |                                  |        |     |            | Device-ID | UUID       |
+|     |                                  |        |     |            | Bus-ID    |            |
+|---------------------------------------------------------------------------------------------|
+| 0   | NVIDIA GeForce RTX 5080          | Yes: 0 |     | 16303   MB | 10de      | 0          |
+|     |                                  |        |     |            | 2c02      | ac315b09.. |
+|     |                                  |        |     |            | 1         |            |
+|=============================================================================================|
+| OS: 24.04.4 LTS (Noble Numbat) ubuntu, Version: 24.04.4, Kernel: 7.0.0-43-generic
+| XServer Vendor: The X.Org Foundation, XServer Version: 12302006 (1.23.2.6)
+| Processor: Intel(R) Core(TM) i9-14900KF
+| Bare Metal Cores: 24 | Bare Metal Logical Cores: 48
+| Available Cores:  32 
+|---------------------------------------------------------------------------------------------|
+| Total Memory (MB): 64065 | Free Memory: 40789
+| Total Page/Swap (MB): 8191 | Free Page/Swap: 0
+|---------------------------------------------------------------------------------------------|
+2026-12-24T07:08:56Z [2,265ms] [Warning] [gpu.foundation.plugin] CPU performance profile is set to powersave. This profile sets the CPU to the lowest frequency reducing performance.
+2026-12-24T07:08:56Z [2,275ms] [Warning] [gpu.foundation.plugin] IOMMU is enabled.
+Setting seed: 882072
+[INFO]: Base environment:
+	Environment device    : cuda:0
+	Environment seed      : 882072
+	Physics step-size     : 6.25e-05
+	Rendering step-size   : 0.01
+	Environment step-size : 0.01
+[INFO]: Time taken for scene creation : 5.833926 seconds
+[INFO]: Scene manager:  <class InteractiveScene>
+	Number of environments: 512
+	Environment spacing   : 0.0
+	Source prim name      : /World/envs/env_0
+	Global prim paths     : ['/World/Ground']
+	Replicate physics     : True
+[INFO]: Starting the simulation. This may take a few seconds. Please wait...
+[INFO]: Time taken for simulation start : 1.274794 seconds
+[INFO]: Completed setting up the environment...
+  [HW CAPS] ht_vel=30.1 calf_vel=15.7 piper_real_caps=True | arm_joints=['joint1', 'joint2', 'joint3', 'joint4', 'joint5', 'joint6']
+[AMP] random initialization, 260 updates, default posture tensor([ 0.1000, -0.1000,  0.1000, -0.1000,  0.8000,  0.8000,  1.0000,  1.0000,
+        -1.5000, -1.5000, -1.5000, -1.5000,  0.0787,  1.2010, -2.5854, -0.1565,
+        -1.0569,  0.1353], device='cuda:0')
+[AMP] batch 1/1 tick=0/460 wall=0.1s
+2026-12-24T07:09:04Z [10,844ms] [Warning] [isaaclab.assets.rigid_object.rigid_object] The external wrench frame has been changed from False to True. This may lead to unexpected behavior.
+[AMP] batch 1/1 tick=25/460 wall=32.4s
+[AMP] batch 1/1 tick=50/460 wall=66.1s
+[AMP] batch 1/1 tick=75/460 wall=122.2s
+[AMP] batch 1/1 tick=100/460 wall=204.7s
+[AMP] batch 1/1 tick=125/460 wall=246.2s
+[AMP] batch 1/1 tick=150/460 wall=310.6s
+[AMP] batch 1/1 tick=175/460 wall=349.1s
+[AMP] batch 1/1 tick=200/460 wall=388.2s
+[AMP] batch 1/1 tick=225/460 wall=425.6s
+[AMP] batch 1/1 tick=250/460 wall=474.2s
+[AMP] batch 1/1 tick=275/460 wall=538.7s
+[AMP] batch 1/1 tick=300/460 wall=579.1s
+[AMP] batch 1/1 tick=325/460 wall=674.3s
+[AMP] batch 1/1 tick=350/460 wall=768.7s
+[AMP] batch 1/1 tick=375/460 wall=863.3s
+[AMP] batch 1/1 tick=400/460 wall=957.8s
+[AMP] batch 1/1 tick=425/460 wall=1052.9s
+[AMP] batch 1/1 tick=450/460 wall=1146.9s
+  [batch 1/1] n=512 wall=1186.1s
+
+================ [M_amp_rally | zone_main | fixed128 | 16 kHz | wall=1186.1s] ================
+  zone_a_micro    : AHR= 0.00% TSR= 0.00% SRR= 0.00% CSSR= 0.00% (str= 0.00%) BMS=100.0% | GNI=75.46 | L:0% R:0% N:0% R:0%
+  zone_b_approach : AHR= 3.12% TSR= 0.00% SRR= 0.00% CSSR= 0.00% (str= 0.00%) BMS=100.0% | GNI=64.85 | L:0% R:0% N:0% R:0%
+  zone_c1_extend  : AHR= 9.38% TSR= 0.00% SRR= 0.00% CSSR= 0.00% (str= 0.00%) BMS=100.0% | GNI=60.83 | L:0% R:0% N:0% R:0%
+  zone_c2_outer   : AHR= 0.00% TSR= 0.00% SRR= 0.00% CSSR= 0.00% (str= 0.00%) BMS=100.0% | GNI=64.69 | L:0% R:0% N:0% R:0%
+  Fall stages: {'jump_pre_rel': 3, 'loco': 22}
+  OVERALL         : CSSR= 0.00% [0.0, 0.99] | SRR= 0.00% | BMS=100.0%
+  GNI TOTAL       : 63.94 / 100  (Loco=40.07 | Smooth=81.32 | Settle=30.49 | LandRec=88.46)
+  1kHz HW AUDIT   : real_caps=True | comp_pk(H/T/C)=28.2/48.6/59.0Nm | 1leg_pk=76.8Nm | sum12_comp=234.0Nm (gt230=2ms) | vel(HT/C)=18.7/23.9rad/s | sat%(H/T/C/Cv/ST)=0.03/1.13/0.34/1.07/1.16 | PiPER(tauR=1.00, velR=3.03, P=264.2W) | slip_p95=2.66m/s | w_p95=3.3rad/s

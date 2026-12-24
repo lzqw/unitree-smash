@@ -1,0 +1,33 @@
+{
+  "source": "/home/autodrive/LZQW/EXP-paper/EXP1_correct_v2/data",
+  "paired_on": "trial_global_idx (verified case_id, zone_key, start_xy_m, d_xy_m, flight_time_s)",
+  "scope": "A+B+C1",
+  "main_vs_ours": {
+    "M_ppo": {
+      "CSSR_rel": {
+        "n_pairs": 384,
+        "pair_mismatch": 0,
+        "b_ours_only": 118,
+        "c_base_only": 8,
+        "delta_pp": 28.65,
+        "p": 3.1633163266191123e-26
+      },
+      "CSSR_str": {
+        "n_pairs": 384,
+        "pair_mismatch": 0,
+        "b_ours_only": 113,
+        "c_base_only": 15,
+        "delta_pp": 25.52,
+        "p": 8.930153081103962e-20
+      },
+      "LRS": {
+        "n_pairs": 384,
+        "pair_mismatch": 0,
+        "b_ours_only": 131,
+        "c_base_only": 11,
+        "delta_pp": 31.25,
+        "p": 3.1168274129579283e-27
+      }
+    }
+  }
+}

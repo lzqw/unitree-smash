@@ -1,0 +1,58 @@
+[INFO][AppLauncher]: Using device: cuda:0
+[INFO][AppLauncher]: Loading experience file: /home/autodrive/Isaac/IsaacLab/apps/isaaclab.python.headless.kit
+Loading user config located at: '/home/autodrive/Isaac/env_isaaclab/lib/python3.11/site-packages/isaacsim/kit/data/Kit/Isaac-Sim/5.1/user.config.json'
+[Info] [carb] Logging to file: /home/autodrive/Isaac/env_isaaclab/lib/python3.11/site-packages/isaacsim/kit/logs/Kit/Isaac-Sim/5.1/kit_20261214_031942.log
+2026-12-13T19:19:42Z [73ms] [Warning] [omni.usd_config.extension] Enable omni.materialx.libs extension to use MaterialX
+2026-12-13T19:19:42Z [334ms] [Warning] [carb] Acquiring non optional plugin interface which is not listed as dependency: [omni::physx::IPhysxBenchmarks v1.0] (plugin: <default plugin>), by client: omni.physics.physx.plugin. Add it to CARB_PLUGIN_IMPL_DEPS() macro of a client.
+2026-12-13T19:19:42Z [450ms] [Warning] [omni.isaac.dynamic_control] omni.isaac.dynamic_control is deprecated as of Isaac Sim 4.5. No action is needed from end-users.
+
+|---------------------------------------------------------------------------------------------|
+| Driver Version: 595.99.02     | Graphics API: Vulkan
+|=============================================================================================|
+| GPU | Name                             | Active | LDA | GPU Memory | Vendor-ID | LUID       |
+|     |                                  |        |     |            | Device-ID | UUID       |
+|     |                                  |        |     |            | Bus-ID    |            |
+|---------------------------------------------------------------------------------------------|
+| 0   | NVIDIA GeForce RTX 5080          | Yes: 0 |     | 16303   MB | 10de      | 0          |
+|     |                                  |        |     |            | 2c02      | ac315b09.. |
+|     |                                  |        |     |            | 1         |            |
+|=============================================================================================|
+| OS: 24.04.4 LTS (Noble Numbat) ubuntu, Version: 24.04.4, Kernel: 7.0.0-43-generic
+| XServer Vendor: The X.Org Foundation, XServer Version: 12302006 (1.23.2.6)
+| Processor: Intel(R) Core(TM) i9-14900KF
+| Bare Metal Cores: 24 | Bare Metal Logical Cores: 48
+| Available Cores:  32 
+|---------------------------------------------------------------------------------------------|
+| Total Memory (MB): 64065 | Free Memory: 46701
+| Total Page/Swap (MB): 8191 | Free Page/Swap: 0
+|---------------------------------------------------------------------------------------------|
+2026-12-13T19:19:44Z [2,330ms] [Warning] [gpu.foundation.plugin] CPU performance profile is set to powersave. This profile sets the CPU to the lowest frequency reducing performance.
+2026-12-13T19:19:44Z [2,340ms] [Warning] [gpu.foundation.plugin] IOMMU is enabled.
+[Real-Shuttle 16kHz L=4.10m k=0.243902/m] mode=zone_main method=ours_sim serve=fixed128 trials=512 blocked=0 anchor=(0.7864,0.0098) pitch=-0.0080rad T_ho=0.788/0.788s
+Setting seed: 882072
+[INFO]: Base environment:
+	Environment device    : cuda:0
+	Environment seed      : 882072
+	Physics step-size     : 6.25e-05
+	Rendering step-size   : 0.01
+	Environment step-size : 0.01
+[INFO]: Time taken for scene creation : 6.178665 seconds
+[INFO]: Scene manager:  <class InteractiveScene>
+	Number of environments: 512
+	Environment spacing   : 0.0
+	Source prim name      : /World/envs/env_0
+	Global prim paths     : ['/World/Ground']
+	Replicate physics     : True
+[INFO]: Starting the simulation. This may take a few seconds. Please wait...
+[INFO]: Time taken for simulation start : 1.404489 seconds
+[INFO]: Completed setting up the environment...
+2026-12-13T19:19:54Z [11,613ms] [Warning] [isaaclab.assets.rigid_object.rigid_object] The external wrench frame has been changed from False to True. This may lead to unexpected behavior.
+  [PHYSICS AUDIT] Empirical PhysX free-flight drag k_meas=0.24382 m^-1 (target k=0.24390, L=4.10 m)
+  [batch 1/1] n=512 AHR=433/512 (84.6%) LRS=385/512 (75.2%) DSR=385/512 (75.2%) CSSR_rel=382/512 (74.6%) wall=704.7s
+
+=== [DONE REAL-SHUTTLE L=4.1m zone_main / ours_sim] wall=704.7s ===
+  zone_a_micro     (N=128): AHR=100.00% | CSSR_rel=92.97% (119) | LRS=93.75% | DSR=93.75% | z=1.8268m th=-21.57deg v=7.485m/s xland=3.456m Topp=0.4204s | bg=1 sn=7 rn=0 ab=0
+  zone_b_approach  (N=128): AHR=99.22% | CSSR_rel=89.06% (114) | LRS=87.50% | DSR=87.50% | z=1.823m th=-22.38deg v=7.451m/s xland=3.428m Topp=0.4146s | bg=3 sn=11 rn=1 ab=0
+  zone_c1_extend   (N=128): AHR=95.31% | CSSR_rel=85.94% (110) | LRS=86.72% | DSR=86.72% | z=1.8248m th=-21.92deg v=7.451m/s xland=3.436m Topp=0.4199s | bg=3 sn=9 rn=0 ab=0
+  zone_c2_outer    (N=128): AHR=43.75% | CSSR_rel=30.47% ( 39) | LRS=32.81% | DSR=32.81% | z=1.8398m th=-21.88deg v=7.505m/s xland=3.528m Topp=0.4385s | bg=33 sn=11 rn=1 ab=27
+  OVERALL A+B+C1   (N=384): AHR=98.18% | CSSR_rel=89.32% [85.84, 92.03] | LRS=89.32% | DSR=89.32% | BMS=100.0%

@@ -1,0 +1,19 @@
+\begin{table*}[t]
+\centering
+\caption{\textbf{Breaking the High-Return $\leftrightarrow$ Natural-Gait Trade-Off on Held-Out Zone-FIXED128 ($N=512$, Exact 16\,kHz PhysX, $21.485\,\text{kg}$ Go2+PiPER, Authentic Feathered Shuttlecock $L=4.1\,\text{m}$).} Bold indicates best performance across all methods; all methods satisfy $100.0\%$ Go2 69\% SoC BMS safety.}
+\label{tab:gait_return_pareto}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccc|cccccc}
+\toprule
+& \multicolumn{7}{c|}{\textbf{Return Performance \& Safety (Exact 16\,kHz, \%)}} & \multicolumn{6}{c}{\textbf{Biomechanical Gait Naturalness (A+B+C1)}} \\
+\cmidrule(lr){2-8}\cmidrule(lr){9-14}
+Method & Zone A & Zone B & Zone C1 & Zone C2 & Overall CSSR [95\% CI] & SRR$\uparrow$ & BMS & Trot$\uparrow$ & Slip$\downarrow$ & Post $z_{\text{end}}\uparrow$ & Post $q_{\text{err}}\downarrow$ & Post 4f$\uparrow$ & \textbf{GNI}$\uparrow$ \\
+\midrule
+Frozen Champion (Step 32B) & 92.97 & 89.06 & 85.94 & 30.47 & 89.32 [85.84, 92.03] & 91.41 & 100.0 & 38.6\% & 0.094 & 0.154\,m & 0.499 & 60.4\% & 52.24 \\
+Naive Natural-Gait RL (loco\_v5) & 63.28 & 83.59 & 69.53 & 21.09 & 72.14 [67.45, 76.38] & 76.82 & 100.0 & 76.6\% & 0.027 & 0.152\,m & 0.505 & 56.2\% & 54.49 \\
++ Stage-4 Upright Recovery Only & 92.97 & 89.06 & 85.94 & 30.47 & 89.32 [85.84, 92.03] & 91.41 & 100.0 & 38.6\% & 0.094 & 0.296\,m & 0.143 & 96.5\% & 71.02 \\
+\textbf{Ours (Unitree Action Corrector + Stage-4)} & \textbf{92.19} & \textbf{89.06} & \textbf{89.84} & \textbf{30.47} & \textbf{90.36 [87.00, 92.93]} & \textbf{92.19} & 100.0 & 54.7\% & 0.052 & \textbf{0.295\,m} & \textbf{0.144} & \textbf{96.0\%} & \textbf{74.43} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}

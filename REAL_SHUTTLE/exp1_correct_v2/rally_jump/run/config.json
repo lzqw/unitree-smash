@@ -1,0 +1,27 @@
+{
+  "initialization": "random",
+  "seed": 42741,
+  "iterations": 260,
+  "lanes_per_method": 1024,
+  "control_dt": 0.02,
+  "physics_dt": 0.002,
+  "contact_dt": 0.00025,
+  "final_contact_dt": 6.25e-05,
+  "actions": 72,
+  "passive_steps": 36,
+  "train_task": "PhysX racket-shuttle collisions, release velocity, net, target landing and recovery",
+  "train": "TRAIN128",
+  "validation": "VAL128",
+  "selection": "matched validation score every 20 updates",
+  "style_weight_amp": 0.24,
+  "handoff_sha256": "34c063d6d9e734e5d7234769a3c9e0e72cefb8a6e6dad7b5b7032e883051b56c",
+  "protocol": "rally-v1",
+  "sources": {
+    "rally_jump/train.py": "bc9abc160e1576e6b57b3ee3e746300992821c21d09aab8d2b7931decfbb2c21",
+    "rally_jump/learner.py": "4f9e7fe7645bc578df1c911ce985eb0e4b8bebf2d46b3d37db457752eff364f9",
+    "rally_jump/court.py": "483fe2ba2bccfbddd50a4e29a0e1d8a8663cc665658b1e0453eaf5d9d682f86c",
+    "scratch_jump/policy.py": "ee8d9b79568563a519ddd222867ebb7c57f69b9e49c1730555d07328e10595f2",
+    "scratch_jump/controller.py": "e5ac59d9df76b71ef5ca5139e68f86a7a5b52765fe7a0f45ae44528349d3d013",
+    "scratch_jump/gait.py": "841dd68c19e112a7c578e9ac817715898c01ff2c63befa8ae05da2b846269b7e"
+  }
+}

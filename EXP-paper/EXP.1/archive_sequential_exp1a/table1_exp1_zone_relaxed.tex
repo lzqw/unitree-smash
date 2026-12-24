@@ -1,0 +1,30 @@
+% Required packages in preamble (for exact reference visual style):
+% \usepackage{booktabs, multirow, xcolor, array, graphicx}
+% \usepackage[labelfont={sf,bf}, textfont=rm, labelsep=quad]{caption}
+% \definecolor{ZoneBlue}{RGB}{15,92,145}
+% \definecolor{SummaryAmber}{RGB}{196,106,0}
+\begin{table*}[t]
+\centering
+\caption{\textbf{\textsf{Comparison across spatial offset zones on Zone-FIXED128 (Relaxed Complete-5, \%).}}\quad\textbf{\textsf{Bold}} numbers indicate the best performance across the $N{=}384$ \texttt{Zone-FIXED128} benchmark (exact $16\,\mathrm{kHz}$, $21.47\,\mathrm{kg}$).}
+\label{tab:exp1_zone_relaxed}
+\setlength{\tabcolsep}{3.6pt}
+\renewcommand{\arraystretch}{1.16}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccccccccccccccc@{}}
+\toprule
+\multirow{2}{*}{\rule{0pt}{2.4ex}Method} & \multicolumn{4}{c}{\textcolor{ZoneBlue}{\textsf{\textbf{Zone A ($[0,\,0.30)\,\mathrm{m}$)}}}} & \multicolumn{4}{c}{\textcolor{ZoneBlue}{\textsf{\textbf{Zone B ($[0.30,\,0.80)\,\mathrm{m}$)}}}} & \multicolumn{4}{c}{\textcolor{ZoneBlue}{\textsf{\textbf{Zone C1 ($[0.80,\,1.25]\,\mathrm{m}$)}}}} & \multicolumn{5}{c}{\textcolor{SummaryAmber}{\textsf{\textbf{Overall ($N=384$)}}}} \\
+\cmidrule(lr){2-5} \cmidrule(lr){6-9} \cmidrule(lr){10-13} \cmidrule(lr){14-18}
+& AHR$\uparrow$ & TSR$\uparrow$ & SRR$\uparrow$ & CSSR$\uparrow$ & AHR$\uparrow$ & TSR$\uparrow$ & SRR$\uparrow$ & CSSR$\uparrow$ & AHR$\uparrow$ & TSR$\uparrow$ & SRR$\uparrow$ & CSSR$\uparrow$ & AHR$\uparrow$ & TSR$\uparrow$ & SRR$\uparrow$ & CSSR$\uparrow$ & 95\% CI \\
+\midrule
+Walk-Stop Direct (t=2\,s) & 14.84 & 3.12 & 0.00 & 0.00 & 10.16 & 2.34 & 0.00 & 0.00 & 8.59 & 0.78 & 0.00 & 0.00 & 11.20 & 2.08 & 0.00 & 0.00 & [0.00, 0.99] \\
+Walk-Stop Origin (t=0\,s) & 12.50 & 6.25 & 10.16 & 6.25 & 7.81 & 6.25 & 7.03 & 6.25 & 6.25 & 3.91 & 3.91 & 3.91 & 8.85 & 5.47 & 7.03 & 5.47 & [3.60, 8.22] \\
+15\,kg Vendor Walk + Bridge & 37.50 & 33.59 & 28.91 & 28.12 & 7.03 & 4.69 & 1.56 & 1.56 & 0.00 & 0.00 & 0.00 & 0.00 & 14.84 & 12.76 & 10.16 & 9.90 & [7.29, 13.29] \\
+Static Jump (No-Move) & 79.69 & 50.00 & 64.84 & 46.88 & 31.25 & 7.03 & 9.38 & 3.12 & 7.03 & 1.56 & 0.00 & 0.00 & 39.32 & 19.53 & 24.74 & 16.67 & [13.27, 20.72] \\
+Prior Policy (26J) + Bridge & \textbf{99.22} & 87.50 & 84.38 & 78.12 & \textbf{98.44} & 84.38 & 85.94 & 78.12 & \textbf{99.22} & 80.47 & 85.16 & 75.78 & \textbf{98.96} & 84.11 & 85.16 & 77.34 & [72.90, 81.25] \\
+\textbf{Ours} & 97.66 & \textbf{89.84} & \textbf{90.62} & \textbf{85.94} & 96.09 & \textbf{89.06} & \textbf{90.62} & \textbf{85.94} & 96.09 & \textbf{87.50} & \textbf{89.84} & \textbf{85.16} & 96.61 & \textbf{88.80} & \textbf{90.36} & \textbf{85.68} & \textbf{[81.82, 88.83]} \\
+\midrule
+\textit{Native Anchor ($d{=}0$, $N{=}128$)} & --- & --- & --- & --- & --- & --- & --- & --- & --- & --- & --- & --- & \textit{96.88} & \textit{86.72} & \textit{93.75} & \textit{84.38} & \textit{[77.10, 89.65]} \\
+\textit{0.60\,m Bridge Anchor ($d{=}0$, $N{=}128$)} & --- & --- & --- & --- & --- & --- & --- & --- & --- & --- & --- & --- & \textit{97.66} & \textit{89.06} & \textit{89.84} & \textit{82.81} & \textit{[75.35, 88.37]} \\
+\bottomrule
+\end{tabular}}
+\end{table*}
