@@ -796,13 +796,26 @@ def _trim_shot_impacts(
         if apex_i >= 8:
             end_idx = min(end_idx, apex_i + 1)
 
-    # 2. Trim floor bounce or stationary tail
-    for i in range(6, min(end_idx - 1, len(vz))):
+    # 2. Trim floor / table / obstacle bounce or stationary tail during descent
+    # Use 3-frame smoothed vertical velocity so single-frame marker jitter never triggers a false trim,
+    # while any real impact bounce (even on an ~0.80 m table/bench!) is cleanly cut right at the local z-min.
+    vz_smooth = np.convolve(vz, np.ones(3, dtype=np.float64) / 3.0, mode="same") if len(vz) >= 3 else vz
+    has_fallen = False
+    for i in range(5, min(end_idx - 1, len(vz))):
+        if vz_smooth[i] < -1.5:
+            has_fallen = True
+        if has_fallen and i + 1 < len(vz_smooth) and vz_smooth[i] > -0.1 and vz_smooth[i + 1] > -0.1:
+            j0 = max(5, i - 6)
+            j_min = j0 + int(np.argmin(p[j0 : min(end_idx, i + 2), 2]))
+            flags["floor_bounce_trimmed"] = True
+            end_idx = min(end_idx, max(8, j_min))
+            break
         if p[i, 2] < 0.70 and vz[i - 1] < -1.2 and vz[i] > 0.3:
             flags["floor_bounce_trimmed"] = True
             end_idx = min(end_idx, i + 1)
             break
         if p[i, 2] < 0.65 and vh[i] < 0.5 and abs(vz[i]) < 0.5:
+            flags["floor_bounce_trimmed"] = True
             end_idx = min(end_idx, i + 1)
             break
 
