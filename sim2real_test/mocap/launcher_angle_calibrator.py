@@ -528,7 +528,11 @@ class OnlineShuttleShotDetector:
         self,
         *,
         static_mask_pts: np.ndarray | None = None,
+        net_mask_pts: np.ndarray | None = None,
+        net_cord_segment: tuple[np.ndarray, np.ndarray] | None = None,
         static_radius_m: float = 0.09,
+        net_radius_m: float = 0.16,
+        net_cord_radius_m: float = 0.12,
         min_airborne_z_m: float = 0.45,
         ceiling_m: float = DEFAULT_CEILING_M,
         max_gap_s: float = 0.32,
@@ -541,7 +545,20 @@ class OnlineShuttleShotDetector:
         if static_mask_pts is not None and len(static_mask_pts) > 0:
             for pt in np.asarray(static_mask_pts, dtype=np.float64).reshape(-1, 3):
                 self.static_pts.append(pt.copy())
+        self.net_pts: list[np.ndarray] = []
+        if net_mask_pts is not None and len(net_mask_pts) > 0:
+            for pt in np.asarray(net_mask_pts, dtype=np.float64).reshape(-1, 3):
+                self.net_pts.append(pt.copy())
+        self.net_cord_segment: tuple[np.ndarray, np.ndarray] | None = None
+        if net_cord_segment is not None:
+            a, b = net_cord_segment
+            self.net_cord_segment = (
+                np.asarray(a, dtype=np.float64).reshape(3).copy(),
+                np.asarray(b, dtype=np.float64).reshape(3).copy(),
+            )
         self.static_radius_m = float(static_radius_m)
+        self.net_radius_m = float(net_radius_m)
+        self.net_cord_radius_m = float(net_cord_radius_m)
         self.min_airborne_z_m = float(min_airborne_z_m)
         # Never clip high shots prematurely so over-ceiling arcs remain visible & measurable
         self.max_airborne_z_m = float(ceiling_m) + 2.50
@@ -561,7 +578,24 @@ class OnlineShuttleShotDetector:
         self._frame_count = 0
         self._recent_points: deque[tuple[float, np.ndarray]] = deque(maxlen=6)
 
+    def _is_net_masked(self, pt: np.ndarray) -> bool:
+        if self.net_pts:
+            arr = np.asarray(self.net_pts, dtype=np.float64)
+            if float(np.min(np.linalg.norm(arr - pt[None, :], axis=1))) <= self.net_radius_m:
+                return True
+        if self.net_cord_segment is not None:
+            a, b = self.net_cord_segment
+            ab = b - a
+            ab2 = float(np.dot(ab, ab))
+            if ab2 > 1e-6:
+                u = float(np.clip(np.dot(pt - a, ab) / ab2, 0.0, 1.0))
+                if float(np.linalg.norm(pt - (a + u * ab))) <= self.net_cord_radius_m:
+                    return True
+        return False
+
     def _is_static(self, pt: np.ndarray) -> bool:
+        if self._is_net_masked(pt):
+            return True
         if not self.static_pts:
             return False
         arr = np.asarray(self.static_pts, dtype=np.float64)
@@ -692,10 +726,179 @@ class OnlineShuttleShotDetector:
         return self._finalize_track()
 
 
+def load_net_calib(net_mask_json: Path | None) -> dict[str, Any] | None:
+    """Load calibrated badminton net geometry & sway-tolerant mask JSON if present."""
+    if net_mask_json is None or not net_mask_json.exists():
+        return None
+    try:
+        data = json.loads(net_mask_json.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and data.get("net_markers_zup_m"):
+            return data
+    except Exception:
+        return None
+    return None
+
+
+def _net_calib_mask_args(net_calib: dict[str, Any] | None) -> dict[str, Any]:
+    if not net_calib:
+        return {}
+    pts = np.asarray(net_calib.get("net_markers_zup_m", []), dtype=np.float64).reshape(-1, 3)
+    ep = net_calib.get("net_cord_endpoints_m")
+    seg = None
+    if isinstance(ep, list) and len(ep) == 2:
+        seg = (np.asarray(ep[0], dtype=np.float64), np.asarray(ep[1], dtype=np.float64))
+    return {
+        "net_mask_pts": pts if len(pts) > 0 else None,
+        "net_cord_segment": seg,
+        "net_radius_m": float(net_calib.get("mask_radius_m", 0.16)),
+    }
+
+
+def calibrate_net_from_records(
+    records: Iterable[dict[str, Any]],
+    *,
+    static_bg_pts: np.ndarray | None = None,
+    z_min_m: float = 1.05,
+    z_max_m: float = 1.90,
+    min_presence_ratio: float = 0.35,
+    mask_radius_m: float = 0.16,
+) -> dict[str, Any]:
+    """Identify reflective markers mounted on the badminton net top cord & fit the 3D net plane.
+
+    Excludes pre-existing room background markers (`static_bg_pts`) and floor/L-square markers
+    (`z < z_min_m`), clusters persistent stationary markers in `[z_min_m, z_max_m]`, fits the
+    horizontal net cord line, and checks pairwise marker spacing (`>= 0.35 m`) so net markers
+    can NEVER collide with Go2/PiPER's 15-marker topology!
+    """
+    rec_list = list(records)
+    if not rec_list:
+        raise ValueError("No FZMotion frames provided for net calibration")
+
+    bg_arr = (
+        np.asarray(static_bg_pts, dtype=np.float64).reshape(-1, 3)
+        if static_bg_pts is not None and len(static_bg_pts) > 0
+        else np.zeros((0, 3), dtype=np.float64)
+    )
+
+    # Accumulate points in 0.12 m voxels within net height band
+    voxels: dict[tuple[int, int, int], list[np.ndarray]] = {}
+    for idx, rec in enumerate(rec_list):
+        _, pts = parse_fzm_jsonl_record(rec, frame_idx_fallback=idx)
+        for pt in pts:
+            if not (z_min_m <= pt[2] <= z_max_m):
+                continue
+            if len(bg_arr) > 0 and float(np.min(np.linalg.norm(bg_arr - pt[None, :], axis=1))) < 0.12:
+                continue
+            key = (int(round(pt[0] / 0.12)), int(round(pt[1] / 0.12)), int(round(pt[2] / 0.12)))
+            voxels.setdefault(key, []).append(pt.copy())
+
+    min_frames = max(10, int(round(len(rec_list) * min_presence_ratio)))
+    raw_means: list[np.ndarray] = []
+    raw_stds_mm: list[float] = []
+    for samples in voxels.values():
+        if len(samples) >= min_frames:
+            arr = np.asarray(samples, dtype=np.float64)
+            raw_means.append(np.mean(arr, axis=0))
+            raw_stds_mm.append(float(np.linalg.norm(np.std(arr, axis=0)) * 1000.0))
+
+    if not raw_means:
+        raise ValueError(
+            f"No persistent net markers found in z=[{z_min_m:.2f}, {z_max_m:.2f}] m "
+            f"(checked {len(rec_list)} frames, min_frames={min_frames})"
+        )
+
+    # Merge any split voxel neighbors within 0.15 m
+    merged = cluster_nearby_markers(np.asarray(raw_means, dtype=np.float64), radius_m=0.15)
+    # Sort markers along their primary horizontal axis (PCA in XY)
+    xy = merged[:, :2]
+    xy_mean = np.mean(xy, axis=0)
+    if len(merged) >= 2:
+        centered = xy - xy_mean[None, :]
+        _, _, vt = np.linalg.svd(centered, full_matrices=False)
+        dir_xy = vt[0] / max(1e-9, float(np.linalg.norm(vt[0])))
+        proj = centered @ dir_xy
+        order = np.argsort(proj)
+        merged = merged[order]
+        p_left = merged[0]
+        p_right = merged[-1]
+        net_width_m = float(np.linalg.norm(p_right[:2] - p_left[:2]))
+        normal_xy = np.array([-dir_xy[1], dir_xy[0]], dtype=np.float64)
+        # Compute minimum pairwise spacing to verify zero collision with Go2/PiPER topology (< 0.30 m)
+        dmat = np.linalg.norm(merged[:, None, :] - merged[None, :, :], axis=2)
+        np.fill_diagonal(dmat, float("inf"))
+        min_spacing_m = float(np.min(dmat))
+    else:
+        p_left = merged[0]
+        p_right = merged[0]
+        net_width_m = 0.0
+        normal_xy = np.array([1.0, 0.0], dtype=np.float64)
+        min_spacing_m = float("inf")
+
+    net_height_m = float(np.median(merged[:, 2]))
+    p_mid = 0.5 * (p_left + p_right)
+    p_mid[2] = net_height_m
+
+    return {
+        "schema": "quadsmash-net-calib-v1",
+        "timestamp": time.strftime("%Y%m%d_%H%M%S"),
+        "frames_analyzed": len(rec_list),
+        "num_net_markers": int(len(merged)),
+        "net_markers_zup_m": [[round(float(v), 4) for v in pt] for pt in merged],
+        "net_cord_endpoints_m": [
+            [round(float(v), 4) for v in p_left],
+            [round(float(v), 4) for v in p_right],
+        ],
+        "net_mid_zup_m": [round(float(v), 4) for v in p_mid],
+        "net_height_m": round(net_height_m, 3),
+        "net_width_m": round(net_width_m, 3),
+        "net_plane_origin_xy_m": [round(float(p_mid[0]), 4), round(float(p_mid[1]), 4)],
+        "net_plane_normal_xy": [round(float(normal_xy[0]), 5), round(float(normal_xy[1]), 5)],
+        "mask_radius_m": round(float(mask_radius_m), 3),
+        "marker_jitter_mm_median": round(float(np.median(raw_stds_mm)), 2),
+        "min_pairwise_spacing_m": None if not math.isfinite(min_spacing_m) else round(min_spacing_m, 3),
+        "robot_topology_safe": bool(min_spacing_m >= 0.35),
+    }
+
+
+def evaluate_net_crossing_3d(
+    p0_ref: np.ndarray,
+    v0_ref: np.ndarray,
+    drag_k: float,
+    net_calib: dict[str, Any],
+    *,
+    dt_s: float = 0.004,
+    max_time_s: float = 3.0,
+) -> tuple[float | None, float | None]:
+    """Propagate 3D RK4 flight and return `(z_at_net_m, net_clearance_m)` at the calibrated net plane."""
+    orig_xy = np.asarray(net_calib["net_plane_origin_xy_m"], dtype=np.float64)
+    n_xy = np.asarray(net_calib["net_plane_normal_xy"], dtype=np.float64)
+    n_xy = n_xy / max(1e-9, float(np.linalg.norm(n_xy)))
+    net_h = float(net_calib["net_height_m"])
+
+    p = np.asarray(p0_ref, dtype=np.float64).copy()
+    v = np.asarray(v0_ref, dtype=np.float64).copy()
+    s_prev = float(np.dot(p[:2] - orig_xy, n_xy))
+    n_steps = int(math.ceil(max_time_s / dt_s))
+    for _ in range(n_steps):
+        p_prev = p
+        p, v = rk4_step_shuttle(p, v, dt_s, drag_k=drag_k)
+        s_cur = float(np.dot(p[:2] - orig_xy, n_xy))
+        if (s_prev <= 0.0 <= s_cur) or (s_prev >= 0.0 >= s_cur):
+            denom = s_cur - s_prev
+            alpha = 0.0 if abs(denom) < 1e-9 else (-s_prev / denom)
+            z_cross = float(p_prev[2] + alpha * (p[2] - p_prev[2]))
+            return round(z_cross, 3), round(z_cross - net_h, 3)
+        s_prev = s_cur
+        if p[2] <= 0.0:
+            break
+    return None, None
+
+
 def extract_shuttle_shots_from_records(
     records: Iterable[dict[str, Any]],
     *,
     static_mask_pts: np.ndarray | None = None,
+    net_calib: dict[str, Any] | None = None,
     ceiling_m: float = DEFAULT_CEILING_M,
     min_airborne_z_m: float = 0.45,
 ) -> list[dict[str, Any]]:
@@ -731,6 +934,7 @@ def extract_shuttle_shots_from_records(
         static_mask_pts=mask_arr,
         min_airborne_z_m=min_airborne_z_m,
         ceiling_m=ceiling_m,
+        **_net_calib_mask_args(net_calib),
     )
 
     shots: list[dict[str, Any]] = []
@@ -833,10 +1037,18 @@ def analyze_launcher_shot(
     muzzle_height_m: float | None = None,
     fixed_drag_k: float | None = None,
     net_dist_m: float | None = None,
+    net_calib: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Fit aerodynamics & measure launch angle, muzzle speed, apex height, and strike point."""
+    """Fit aerodynamics, audit mocap tracking quality, and compute net/strike metrics."""
     t_clean, p_clean, flags = _trim_shot_impacts(t_s, p_m, ceiling_m=ceiling_m)
     fit = fit_shuttle_arc_rk4(t_clean, p_clean, fixed_drag_k=fixed_drag_k)
+
+    # Mocap tracking quality audit (crucial for evaluating wrapped-cork new shuttlecocks!)
+    span_s = max(1e-4, float(t_clean[-1] - t_clean[0]))
+    expected_frames_120hz = max(1.0, span_s * 120.0 + 1.0)
+    track_coverage_pct = min(100.0, float(len(t_clean)) / expected_frames_120hz * 100.0)
+    dts = np.diff(t_clean)
+    max_dropout_ms = float(np.max(dts) * 1000.0) if len(dts) > 0 else 0.0
 
     p0_obs = np.asarray(fit["p0_m"], dtype=np.float64)
     v0_obs = np.asarray(fit["v0_m_s"], dtype=np.float64)
@@ -868,10 +1080,56 @@ def analyze_launcher_shot(
         net_dist_m=net_dist_m,
     )
 
+    # Exact 3D net-plane crossing when calibrated net geometry is available
+    z_at_net_m = arc.get("z_at_net_m")
+    net_clearance_m: float | None = None
+    if net_calib is not None:
+        z_net_3d, clr_3d = evaluate_net_crossing_3d(p0_ref, v0_ref, dk, net_calib)
+        if z_net_3d is not None:
+            z_at_net_m = z_net_3d
+            net_clearance_m = clr_3d
+
     hit_xyz_w: list[float] | None = None
     if arc["x_hit_m"] is not None:
         hit_xy = p0_ref[:2] + float(arc["x_hit_m"]) * e_horiz
         hit_xyz_w = [round(float(hit_xy[0]), 3), round(float(hit_xy[1]), 3), round(float(target_hit_z_m), 3)]
+
+    # Early 0.18 s ascending-lock accuracy check (verifies blind-gap pre-lock precision!)
+    early_lock: dict[str, Any] | None = None
+    t_rel_c = t_clean - float(t_clean[0])
+    early_mask = t_rel_c <= 0.185
+    if int(np.sum(early_mask)) >= 8 and arc["x_hit_m"] is not None and arc["t_hit_s"] is not None:
+        try:
+            efit = fit_shuttle_arc_rk4(t_clean[early_mask], p_clean[early_mask], fixed_drag_k=dk)
+            ep0 = np.asarray(efit["p0_m"], dtype=np.float64)
+            ev0 = np.asarray(efit["v0_m_s"], dtype=np.float64)
+            ev_spd = float(np.linalg.norm(ev0))
+            ev_h = float(math.hypot(ev0[0], ev0[1]))
+            e_pitch = float(math.degrees(math.atan2(ev0[2], max(1e-6, ev_h))))
+            e_yaw = float(math.degrees(math.atan2(ev0[1], ev0[0])))
+            e_arc = simulate_launcher_arc_2d(
+                v0_mps=ev_spd,
+                pitch_deg=e_pitch,
+                z0_m=float(ep0[2]),
+                drag_k=dk,
+                target_hit_z_m=target_hit_z_m,
+            )
+            if e_arc["x_hit_m"] is not None and e_arc["t_hit_s"] is not None and hit_xyz_w is not None:
+                e_dir = np.array([math.cos(math.radians(e_yaw)), math.sin(math.radians(e_yaw))], dtype=np.float64)
+                e_hit_xy = ep0[:2] + float(e_arc["x_hit_m"]) * e_dir
+                full_hit_xy = np.asarray(hit_xyz_w[:2], dtype=np.float64)
+                err_xy_mm = float(np.linalg.norm(e_hit_xy - full_hit_xy) * 1000.0)
+                # Adjust for any muzzle back-time so both times are relative to t_clean[0]
+                t_full_obs = float(arc["t_hit_s"]) - t_back_s
+                dt_ms = (float(e_arc["t_hit_s"]) - t_full_obs) * 1000.0
+                early_lock = {
+                    "frames": int(np.sum(early_mask)),
+                    "err_xy_mm": round(err_xy_mm, 1),
+                    "dt_err_ms": round(dt_ms, 1),
+                    "lead_remaining_s": round(max(0.0, float(e_arc["t_hit_s"]) - 0.18), 3),
+                }
+        except Exception:
+            early_lock = None
 
     z_safe_limit = ceiling_m - ceiling_margin_m
     z_max_pred = float(arc["z_max_m"])
@@ -885,6 +1143,8 @@ def analyze_launcher_shot(
         "shot_id": int(shot_id),
         "samples_used": int(len(t_clean)),
         "duration_s": float(fit["duration_s"]),
+        "track_coverage_pct": round(track_coverage_pct, 1),
+        "max_dropout_ms": round(max_dropout_ms, 1),
         "fit_rmse_mm": float(fit["rmse_mm"]),
         "fit_max_err_mm": float(fit["max_err_mm"]),
         "drag_k": float(fit["drag_k"]),
@@ -908,7 +1168,90 @@ def analyze_launcher_shot(
         "robot_stand_dist_m": arc["robot_stand_dist_m"],
         "speed_hit_mps": arc["speed_hit_mps"],
         "descent_angle_deg": arc["descent_angle_deg"],
-        "z_at_net_m": arc.get("z_at_net_m"),
+        "z_at_net_m": z_at_net_m,
+        "net_clearance_m": net_clearance_m,
+        "early_lock_0p18s": early_lock,
+    }
+
+
+def evaluate_manual_feed_shot(
+    shot_res: dict[str, Any],
+    *,
+    go2_xy_w: tuple[float, float],
+    go2_yaw_deg: float,
+    fov_z_max_m: float = 2.25,
+    min_flight_time_s: float = DEFAULT_JUMP_MIN_FLIGHT_S,
+    strike_x_range: tuple[float, float] = (0.12, 0.54),
+    strike_y_range: tuple[float, float] = (-0.24, 0.24),
+    sweet_x_m: float = ROBOT_SWEETSPOT_AHEAD_M,
+) -> dict[str, Any]:
+    """Evaluate a manual toss / serve in Go2's `launch_origin` frame and generate coaching tips."""
+    hit_w = shot_res.get("hit_xyz_w")
+    go2_hit_xy: list[float] | None = None
+    in_box = False
+    tips: list[str] = []
+
+    if hit_w is not None:
+        dx_w = float(hit_w[0]) - float(go2_xy_w[0])
+        dy_w = float(hit_w[1]) - float(go2_xy_w[1])
+        yaw = math.radians(float(go2_yaw_deg))
+        c, s = math.cos(yaw), math.sin(yaw)
+        # Rotate world delta into Go2 launch_origin frame (+X forward toward feeder/net, +Y left)
+        x_rob = c * dx_w + s * dy_w
+        y_rob = -s * dx_w + c * dy_w
+        go2_hit_xy = [round(x_rob, 3), round(y_rob, 3)]
+        in_box = bool(
+            strike_x_range[0] <= x_rob <= strike_x_range[1]
+            and strike_y_range[0] <= y_rob <= strike_y_range[1]
+        )
+        err_x_cm = (x_rob - sweet_x_m) * 100.0  # >0 means ball landed too short (closer to feeder)
+        err_y_cm = y_rob * 100.0                # >0 means ball landed to Go2's left
+        if abs(err_x_cm) > 12.0:
+            if err_x_cm > 0:
+                tips.append(f"偏短 {err_x_cm:.0f}cm(再往前多送一点)")
+            else:
+                tips.append(f"偏深 {abs(err_x_cm):.0f}cm(稍微收一点力)")
+        if abs(err_y_cm) > 12.0:
+            if err_y_cm > 0:
+                tips.append(f"偏狗左侧 {err_y_cm:.0f}cm(往狗右侧偏一点)")
+            else:
+                tips.append(f"偏狗右侧 {abs(err_y_cm):.0f}cm(往狗左侧偏一点)")
+    else:
+        tips.append("未下降穿过目标击球高度(抛高一点)")
+
+    z_max = float(shot_res["pred_z_max_m"])
+    t_hit = shot_res.get("t_hit_s")
+    net_clr = shot_res.get("net_clearance_m")
+
+    net_ok = True if net_clr is None else bool(net_clr >= 0.08)
+    time_ok = bool(t_hit is not None and float(t_hit) >= min_flight_time_s)
+    ceil_ok = shot_res["ceiling_status"] == "OK"
+    fov_zero_blind = z_max <= fov_z_max_m
+
+    if not net_ok and net_clr is not None:
+        tips.append(f"过网余量不足({net_clr:+.2f}m，起手略抬高)")
+    if not time_ok:
+        tips.append(f"飞行偏短(T={t_hit}s < {min_flight_time_s:.2f}s，弧线再高一点)")
+    if not ceil_ok:
+        tips.append(f"接近4m顶棚(z_max={z_max:.2f}m，压低弧度)")
+
+    smash_ready = bool(in_box and net_ok and time_ok and ceil_ok)
+    if smash_ready:
+        verdict = "★完美跳扣球(零盲区!)" if fov_zero_blind else "★可跳扣球(前0.18s早锁)"
+        if not tips:
+            tips.append("落点正中甜区，保持此手感!")
+    else:
+        verdict = "需微调"
+
+    return {
+        "smash_ready": smash_ready,
+        "in_strike_box": in_box,
+        "net_ok": net_ok,
+        "time_ok": time_ok,
+        "fov_zero_blind": fov_zero_blind,
+        "go2_hit_xy_m": go2_hit_xy,
+        "verdict_zh": verdict,
+        "coaching_zh": "；".join(tips),
     }
 
 
@@ -1321,6 +1664,7 @@ def _add_common_physics_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--fixed-drag-k", type=float, default=None, help="Optional fixed drag_k (m^-1); if omitted, fits real drag_k from each shot")
     parser.add_argument("--net-dist-m", type=float, default=None, help="Optional horizontal distance from launcher to net (m)")
     parser.add_argument("--net-height-m", type=float, default=1.55, help="Net height (m) when --net-dist-m is set (default 1.55)")
+    parser.add_argument("--net-mask-json", type=Path, default=None, help="Optional calibrated net JSON from `calibrate-net` (masks net markers & computes 3D net clearance)")
     parser.add_argument("--desired-range-m", type=float, default=None, help="Optional desired horizontal launcher-to-strike distance (m)")
     parser.add_argument(
         "--calib-json",
@@ -1333,6 +1677,7 @@ def _add_common_physics_args(parser: argparse.ArgumentParser) -> None:
 
 def cmd_analyze_jsonl(args: argparse.Namespace) -> int:
     static_mask = load_static_mask_points(args.calib_json)
+    net_calib = load_net_calib(args.net_mask_json)
     all_shot_results: list[dict[str, Any]] = []
     shot_counter = 0
 
@@ -1350,6 +1695,7 @@ def cmd_analyze_jsonl(args: argparse.Namespace) -> int:
         raw_shots = extract_shuttle_shots_from_records(
             records,
             static_mask_pts=static_mask,
+            net_calib=net_calib,
             ceiling_m=args.ceiling_m,
         )
         print(f"[analyze-jsonl] {path}: {len(records)} 帧 -> 检测到 {len(raw_shots)} 个有效飞行球")
@@ -1365,13 +1711,17 @@ def cmd_analyze_jsonl(args: argparse.Namespace) -> int:
                 muzzle_height_m=args.muzzle_height_m,
                 fixed_drag_k=args.fixed_drag_k,
                 net_dist_m=args.net_dist_m,
+                net_calib=net_calib,
             )
             all_shot_results.append(res)
+            net_str = "" if res["net_clearance_m"] is None else f", net_clr={res['net_clearance_m']:+.2f}m"
             print(
                 f"  Shot #{shot_counter:02d}: pitch={res['pitch_meas_deg']:5.1f}°, "
                 f"v0={res['v0_speed_mps']:5.2f} m/s, z_max={res['pred_z_max_m']:.2f}m "
-                f"[{res['ceiling_status']}], T_hit={res['t_hit_s']}s, x_hit={res['x_hit_m']}m, "
-                f"v_term={res['v_terminal_mps']:.2f} m/s, rmse={res['fit_rmse_mm']:.1f}mm"
+                f"(obs {res['obs_z_max_m']:.2f}m) [{res['ceiling_status']}], T_hit={res['t_hit_s']}s, "
+                f"x_hit={res['x_hit_m']}m, v_term={res['v_terminal_mps']:.2f}, "
+                f"cov={res['track_coverage_pct']:.0f}%, max_drop={res['max_dropout_ms']:.0f}ms, "
+                f"rmse={res['fit_rmse_mm']:.1f}mm{net_str}"
             )
 
     if not all_shot_results:
@@ -1399,9 +1749,11 @@ def cmd_analyze_jsonl(args: argparse.Namespace) -> int:
 
 def cmd_live_stdin(args: argparse.Namespace) -> int:
     static_mask = load_static_mask_points(args.calib_json)
+    net_calib = load_net_calib(args.net_mask_json)
     detector = OnlineShuttleShotDetector(
         static_mask_pts=static_mask,
         ceiling_m=args.ceiling_m,
+        **_net_calib_mask_args(net_calib),
     )
     shot_results: list[dict[str, Any]] = []
     save_fh = None
@@ -1412,7 +1764,8 @@ def cmd_live_stdin(args: argparse.Namespace) -> int:
     print(
         f"[live-stdin] 监听 FZMotion 120 Hz JSONL 流... 目标采集 {args.shots} 球 "
         f"(限高 {args.ceiling_m:.2f}m, 安全上限 {args.ceiling_m - args.ceiling_margin_m:.2f}m, "
-        f"目标击球高 {args.target_hit_z:.2f}m)。请静置 1 秒完成背景学习后开始发球 (Ctrl+C 可提前汇总)!",
+        f"目标击球高 {args.target_hit_z:.2f}m"
+        f"{', 已载入球网掩码' if net_calib else ''})。请静置 1 秒完成背景学习后开始发球 (Ctrl+C 可提前汇总)!",
         flush=True,
     )
     frame_idx = 0
@@ -1443,13 +1796,16 @@ def cmd_live_stdin(args: argparse.Namespace) -> int:
                         muzzle_height_m=args.muzzle_height_m,
                         fixed_drag_k=args.fixed_drag_k,
                         net_dist_m=args.net_dist_m,
+                        net_calib=net_calib,
                     )
                     shot_results.append(res)
+                    net_str = "" if res["net_clearance_m"] is None else f" | 过网={res['net_clearance_m']:+.2f}m"
                     print(
                         f"  [Shot #{sid:02d}/{args.shots}] 仰角={res['pitch_meas_deg']:5.1f}° | "
-                        f"v0={res['v0_speed_mps']:5.2f} m/s | 最高={res['pred_z_max_m']:.2f}m "
-                        f"[{res['ceiling_status']}] | T_hit={res['t_hit_s']}s | "
-                        f"x_hit={res['x_hit_m']}m | rmse={res['fit_rmse_mm']:.1f}mm",
+                        f"v0={res['v0_speed_mps']:5.2f} m/s | 最高={res['pred_z_max_m']:.2f}m"
+                        f"(实测{res['obs_z_max_m']:.2f}m) [{res['ceiling_status']}] | "
+                        f"T_hit={res['t_hit_s']}s | cov={res['track_coverage_pct']:.0f}% "
+                        f"drop={res['max_dropout_ms']:.0f}ms | rmse={res['fit_rmse_mm']:.1f}mm{net_str}",
                         flush=True,
                     )
                 except Exception as exc:
@@ -1474,6 +1830,7 @@ def cmd_live_stdin(args: argparse.Namespace) -> int:
                         muzzle_height_m=args.muzzle_height_m,
                         fixed_drag_k=args.fixed_drag_k,
                         net_dist_m=args.net_dist_m,
+                        net_calib=net_calib,
                     )
                 )
             except Exception:
@@ -1501,6 +1858,216 @@ def cmd_live_stdin(args: argparse.Namespace) -> int:
         args.out_json.parent.mkdir(parents=True, exist_ok=True)
         args.out_json.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
         print(f"[saved] JSON 报告已写入: {args.out_json}")
+    return 0
+
+
+def cmd_calibrate_net(args: argparse.Namespace) -> int:
+    static_bg = load_static_mask_points(args.calib_json)
+    records: list[dict[str, Any]] = []
+    if args.inputs:
+        for path in args.inputs:
+            with Path(path).open("r", encoding="utf-8") as fh:
+                for line in fh:
+                    s = line.strip()
+                    if not s:
+                        continue
+                    try:
+                        records.append(json.loads(s))
+                    except json.JSONDecodeError:
+                        continue
+    else:
+        max_frames = max(60, int(round(float(args.seconds) * 120.0)))
+        print(
+            f"[calibrate-net] 正在从 stdin 采集 {args.seconds:.1f}s ({max_frames} 帧) 静止球网反光球 "
+            f"(高度带 z=[{args.z_min:.2f}, {args.z_max:.2f}] m，请确保场地无狗无飞球)...",
+            flush=True,
+        )
+        for line in sys.stdin:
+            s = line.strip()
+            if not s:
+                continue
+            try:
+                records.append(json.loads(s))
+            except json.JSONDecodeError:
+                continue
+            if len(records) >= max_frames:
+                break
+
+    net_calib = calibrate_net_from_records(
+        records,
+        static_bg_pts=static_bg,
+        z_min_m=float(args.z_min),
+        z_max_m=float(args.z_max),
+        mask_radius_m=float(args.mask_radius_m),
+    )
+    print("\n" + "=" * 78)
+    print("  FZMotion 球网反光球标定与防晃动掩码报告 (quadsmash-net-calib-v1)")
+    print("=" * 78)
+    print(f"识别网球数   : {net_calib['num_net_markers']} 颗 (分析 {net_calib['frames_analyzed']} 帧)")
+    print(f"实测球网高度 : z_net = {net_calib['net_height_m']:.3f} m  |  跨度宽度 = {net_calib['net_width_m']:.2f} m")
+    print(f"网面中心 XY  : ({net_calib['net_mid_zup_m'][0]:+.3f}, {net_calib['net_mid_zup_m'][1]:+.3f}) m  "
+          f"| 静态抖动中位 = {net_calib['marker_jitter_mm_median']:.2f} mm")
+    print(f"网球最小间距 : {net_calib['min_pairwise_spacing_m']} m  "
+          f"({'安全: 不会与Go2/PiPER 15球拓扑冲突' if net_calib['robot_topology_safe'] else '警告: 网球间距 < 0.35m，建议拉大网球间距!'})")
+    print(f"防晃屏蔽半径 : {net_calib['mask_radius_m']:.2f} m (后续 track-stdin & calibrator 自动屏蔽)")
+    print("=" * 78 + "\n")
+
+    if args.out_json is not None:
+        args.out_json.parent.mkdir(parents=True, exist_ok=True)
+        args.out_json.write_text(json.dumps(net_calib, indent=2, ensure_ascii=False), encoding="utf-8")
+        print(f"[saved] 球网掩码已写入: {args.out_json}")
+    return 0
+
+
+def cmd_manual_coach(args: argparse.Namespace) -> int:
+    if args.go2_xy is not None:
+        parts = [float(x.strip()) for x in str(args.go2_xy).split(",")]
+        if len(parts) != 2:
+            raise ValueError(f"--go2-xy must be 'x,y', got {args.go2_xy!r}")
+        go2_xy = (parts[0], parts[1])
+    else:
+        go2_xy = (float(args.go2_x), float(args.go2_y))
+    static_mask = load_static_mask_points(args.calib_json)
+    net_calib = load_net_calib(args.net_mask_json)
+    shot_rows: list[dict[str, Any]] = []
+
+    def _handle_raw_shot(rs: dict[str, Any], sid: int) -> None:
+        res = analyze_launcher_shot(
+            rs["t_s"],
+            rs["p_m"],
+            shot_id=sid,
+            ceiling_m=args.ceiling_m,
+            ceiling_margin_m=args.ceiling_margin_m,
+            target_hit_z_m=args.target_hit_z,
+            fixed_drag_k=args.fixed_drag_k,
+            net_dist_m=args.net_dist_m,
+            net_calib=net_calib,
+        )
+        coach = evaluate_manual_feed_shot(
+            res,
+            go2_xy_w=go2_xy,
+            go2_yaw_deg=float(args.go2_yaw_deg),
+            fov_z_max_m=float(args.fov_z_max),
+            min_flight_time_s=float(args.min_flight_time),
+        )
+        res["manual_coach"] = coach
+        shot_rows.append(res)
+        gxy = coach["go2_hit_xy_m"]
+        gxy_str = f"({gxy[0]:+.2f},{gxy[1]:+.2f})m" if gxy is not None else "N/A"
+        net_str = "" if res["net_clearance_m"] is None else f" | 过网{res['net_clearance_m']:+.2f}m"
+        early = res.get("early_lock_0p18s")
+        early_str = "" if not early else f" | 0.18s误差:{early['err_xy_mm']:.0f}mm/{early['dt_err_ms']:+.0f}ms"
+        print(
+            f"  [手抛 #{sid:02d}] {coach['verdict_zh']} | 狗前落点={gxy_str} | "
+            f"z_max={res['pred_z_max_m']:.2f}m(实测{res['obs_z_max_m']:.2f}m) | T={res['t_hit_s']}s | "
+            f"v_term={res['v_terminal_mps']:.2f} | cov={res['track_coverage_pct']:.0f}% "
+            f"drop={res['max_dropout_ms']:.0f}ms{net_str}{early_str}\n"
+            f"             -> 建议: {coach['coaching_zh']}",
+            flush=True,
+        )
+
+    if args.inputs:
+        for path in args.inputs:
+            records = []
+            with Path(path).open("r", encoding="utf-8") as fh:
+                for line in fh:
+                    s = line.strip()
+                    if s:
+                        try:
+                            records.append(json.loads(s))
+                        except json.JSONDecodeError:
+                            pass
+            for rs in extract_shuttle_shots_from_records(
+                records, static_mask_pts=static_mask, net_calib=net_calib, ceiling_m=args.ceiling_m
+            ):
+                _handle_raw_shot(rs, len(shot_rows) + 1)
+    else:
+        detector = OnlineShuttleShotDetector(
+            static_mask_pts=static_mask,
+            ceiling_m=args.ceiling_m,
+            **_net_calib_mask_args(net_calib),
+        )
+        save_fh = None
+        if args.save_jsonl is not None:
+            args.save_jsonl.parent.mkdir(parents=True, exist_ok=True)
+            save_fh = args.save_jsonl.open("w", encoding="utf-8")
+        print(
+            f"[manual-coach] 手动发球实时教练启动! Go2预设站位 XY=({go2_xy[0]:+.2f},{go2_xy[1]:+.2f})m "
+            f"Yaw={args.go2_yaw_deg:+.1f}° | 目标高 {args.target_hit_z:.2f}m | "
+            f"推荐零盲区弧高 <= {args.fov_z_max:.2f}m。静置 1 秒后开始手抛/手发 (共 {args.shots} 球, Ctrl+C 结束)!",
+            flush=True,
+        )
+        frame_idx = 0
+        try:
+            for line in sys.stdin:
+                s = line.strip()
+                if not s:
+                    continue
+                if save_fh is not None:
+                    save_fh.write(s + "\n")
+                try:
+                    rec = json.loads(s)
+                except json.JSONDecodeError:
+                    continue
+                t_s, pts = parse_fzm_jsonl_record(rec, frame_idx_fallback=frame_idx)
+                frame_idx += 1
+                done = detector.feed_frame(t_s, pts)
+                if done is not None:
+                    try:
+                        _handle_raw_shot(done, len(shot_rows) + 1)
+                    except Exception as exc:
+                        print(f"  [warn] 跳过异常球轨: {exc}", flush=True)
+                    if len(shot_rows) >= args.shots:
+                        break
+        except KeyboardInterrupt:
+            print("\n[manual-coach] 收到 Ctrl+C，汇总手动发球结果...", flush=True)
+        finally:
+            tail = detector.flush()
+            if tail is not None and len(shot_rows) < args.shots:
+                try:
+                    _handle_raw_shot(tail, len(shot_rows) + 1)
+                except Exception:
+                    pass
+            if save_fh is not None:
+                save_fh.close()
+
+    if not shot_rows:
+        print("[ERROR] 未采集到有效手动发球轨迹。", file=sys.stderr)
+        return 2
+
+    n_ready = sum(1 for r in shot_rows if r["manual_coach"]["smash_ready"])
+    n_zero_blind = sum(1 for r in shot_rows if r["manual_coach"]["fov_zero_blind"])
+    vterm_med = float(np.median([r["v_terminal_mps"] for r in shot_rows]))
+    cov_med = float(np.median([r["track_coverage_pct"] for r in shot_rows]))
+    drop_med = float(np.median([r["max_dropout_ms"] for r in shot_rows]))
+    z_obs_max = float(np.max([r["obs_z_max_m"] for r in shot_rows]))
+    summary = {
+        "schema": "quadsmash-manual-coach-v1",
+        "timestamp": time.strftime("%Y%m%d_%H%M%S"),
+        "go2_xy_w": list(go2_xy),
+        "go2_yaw_deg": float(args.go2_yaw_deg),
+        "shots_total": len(shot_rows),
+        "smash_ready_count": n_ready,
+        "smash_ready_rate_pct": round(100.0 * n_ready / len(shot_rows), 1),
+        "fov_zero_blind_count": n_zero_blind,
+        "v_terminal_mps_median": round(vterm_med, 3),
+        "track_coverage_pct_median": round(cov_med, 1),
+        "max_dropout_ms_median": round(drop_med, 1),
+        "obs_z_max_peak_m": round(z_obs_max, 3),
+        "shots": shot_rows,
+    }
+    print("\n" + "=" * 78)
+    print(f"  手动发球 & 新反光球动捕体检汇总 ({n_ready}/{len(shot_rows)} 球可直接给 Go2 跳扣!)")
+    print("=" * 78)
+    print(f"新球动捕质量 : 覆盖率中位 = {cov_med:.1f}% | 最大丢帧中位 = {drop_med:.0f} ms | 实测最高可见 z = {z_obs_max:.2f} m")
+    print(f"新球气动参数 : 终端速度中位 v_term = {vterm_med:.2f} m/s  (实机拦截参数: --drag-vterm {vterm_med:.2f})")
+    print(f"零盲区比例   : {n_zero_blind}/{len(shot_rows)} 球全程压在视场 <= {args.fov_z_max:.2f}m 内")
+    print("=" * 78 + "\n")
+
+    if args.out_json is not None:
+        args.out_json.parent.mkdir(parents=True, exist_ok=True)
+        args.out_json.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+        print(f"[saved] 手动发球报告已写入: {args.out_json}")
     return 0
 
 
@@ -1563,6 +2130,28 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p_tab.add_argument("--current-pitch", type=float, default=None, help="Optional current pitch angle (deg) to compute delta")
     _add_common_physics_args(p_tab)
     p_tab.set_defaults(func=cmd_angle_table)
+
+    p_net = sub.add_parser("calibrate-net", help="Calibrate static reflective markers mounted on the badminton net & save sway-tolerant mask JSON")
+    p_net.add_argument("--inputs", type=Path, nargs="*", default=[], help="Optional recorded idle JSONL file(s); omit to capture live from stdin")
+    p_net.add_argument("--seconds", type=float, default=2.5, help="Live capture duration (s) when reading from stdin (default 2.5)")
+    p_net.add_argument("--z-min", type=float, default=1.05, help="Min Z height (m) for net markers (default 1.05)")
+    p_net.add_argument("--z-max", type=float, default=1.90, help="Max Z height (m) for net markers (default 1.90)")
+    p_net.add_argument("--mask-radius-m", type=float, default=0.16, help="Sway-tolerant masking sphere radius around each net marker (m, default 0.16)")
+    p_net.add_argument("--calib-json", type=Path, default=DEFAULT_WHOLEBODY_CALIB_JSON)
+    p_net.add_argument("--out-json", type=Path, default=_REPO_ROOT / "sim2real_test" / "weights" / "net_mask_v1.json")
+    p_net.set_defaults(func=cmd_calibrate_net)
+
+    p_man = sub.add_parser("manual-coach", help="Real-time manual-feeding coach: scores each hand toss in Go2 coordinates & audits wrapped-ball tracking")
+    p_man.add_argument("--inputs", type=Path, nargs="*", default=[], help="Optional recorded JSONL file(s); omit for live stdin")
+    p_man.add_argument("--shots", type=int, default=10, help="Number of manual feeds to evaluate in live mode (default 10)")
+    p_man.add_argument("--save-jsonl", type=Path, default=None, help="Optional path to save raw FZMotion JSONL stream")
+    p_man.add_argument("--go2-x", type=float, default=-2.12, help="Go2 floor standing center X (m) in FZMotion Z-up world (default -2.12)")
+    p_man.add_argument("--go2-y", type=float, default=0.13, help="Go2 floor standing center Y (m) in FZMotion Z-up world (default 0.13)")
+    p_man.add_argument("--go2-xy", type=str, default=None, help="Optional shorthand '--go2-xy=-2.12,0.13' overriding --go2-x/--go2-y")
+    p_man.add_argument("--go2-yaw-deg", type=float, default=3.0, help="Go2 facing yaw toward net/feeder in FZMotion Z-up world (deg, default 3.0)")
+    p_man.add_argument("--fov-z-max", type=float, default=2.25, help="Camera FOV zero-blind-zone upper Z height (m, default 2.25)")
+    _add_common_physics_args(p_man)
+    p_man.set_defaults(func=cmd_manual_coach)
 
     return p
 

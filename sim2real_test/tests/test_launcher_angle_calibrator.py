@@ -374,3 +374,104 @@ def test_round2_fov_blind_gap_intercept_scheduler_and_online_extractor() -> None
     # Verify calibrated FK was preserved on the live arm_plan (not legacy fallback!)
     assert sched.state.arm_plan is not None and sched.state.arm_plan.feasible
 
+
+def test_net_calibration_sway_mask_and_manual_coach_e2e(tmp_path: Path) -> None:
+    """Verify 2026-12-25 features: calibrate-net, sway-tolerant net mask, speed gate, & manual-coach."""
+    from sim2real_test.fzmotion_wholebody_calibrator import OnlineShuttleExtractor
+    from sim2real_test.mocap.launcher_angle_calibrator import (
+        calibrate_net_from_records,
+        evaluate_manual_feed_shot,
+        evaluate_net_crossing_3d,
+    )
+
+    rng = np.random.default_rng(1225)
+    # 1. Synthesize idle frames with 3 net markers along X=0.50 m, Z=1.55 m (spacing 1.5 m -> safe!)
+    net_pts_true = [
+        np.array([0.50, -1.50, 1.55]),
+        np.array([0.50, 0.00, 1.54]),
+        np.array([0.50, +1.50, 1.56]),
+    ]
+    idle_recs = []
+    for fid in range(1, 80):
+        mks = []
+        for idx, pt in enumerate(net_pts_true):
+            noisy = pt + rng.normal(0.0, 0.002, size=3)
+            fx, fy, fz = _zup_m_to_fzm_mm(noisy)
+            mks.append({"Id": 200 + idx, "X": fx, "Y": fy, "Z": fz})
+        idle_recs.append({"FrameId": fid, "uCameraSyncTime": fid * 8333, "markers": mks})
+
+    net_calib = calibrate_net_from_records(idle_recs)
+    assert net_calib["num_net_markers"] == 3
+    assert abs(net_calib["net_height_m"] - 1.55) < 0.02
+    assert net_calib["robot_topology_safe"] is True
+    assert net_calib["min_pairwise_spacing_m"] >= 1.4
+
+    net_json = tmp_path / "net_mask_v1.json"
+    net_json.write_text(json.dumps(net_calib), encoding="utf-8")
+
+    # 2. OnlineShuttleExtractor must reject swaying net markers (±5 cm) AND slow hand-held ball (< 2.2 m/s)
+    net_arr = np.asarray(net_calib["net_markers_zup_m"], dtype=np.float64)
+    ep = net_calib["net_cord_endpoints_m"]
+    ext = OnlineShuttleExtractor(
+        net_mask_pts=net_arr,
+        net_cord_segment=(np.asarray(ep[0]), np.asarray(ep[1])),
+        min_ball_speed_mps=2.2,
+    )
+    # Swaying net marker by 5 cm + net cord center reflection -> must return None!
+    swaying_net = np.array([[0.0, 0.0, 0.3], [0.54, 0.02, 1.57], [0.50, 0.60, 1.55]])
+    assert ext.extract(swaying_net, {"ok": True, "unassigned_indices": [1, 2]}, 1.00) is None
+    # Slow hand-held shuttle moving at 0.8 m/s -> suppressed by min_ball_speed_mps=2.2!
+    assert ext.extract(np.array([[0.0, 0.0, 0.3], [3.00, 0.0, 1.20]]), {"ok": True, "unassigned_indices": [1]}, 1.10) is None
+    assert ext.extract(np.array([[0.0, 0.0, 0.3], [2.993, 0.0, 1.20]]), {"ok": True, "unassigned_indices": [1]}, 1.1083) is None
+    # Real fast throw at ~10 m/s -> passes gate immediately!
+    out_fast = ext.extract(np.array([[0.0, 0.0, 0.3], [2.91, 0.0, 1.24]]), {"ok": True, "unassigned_indices": [1]}, 1.1166)
+    assert out_fast is not None
+
+    # 3. Synthesize a golden zero-blind-zone manual feed over the net (z_max ~ 2.20 m, hits Go2 sweetspot!)
+    # Feeder at X=+2.80, Y=0.13, Z=1.10 throws toward Go2 at (-2.12, 0.13), sweetspot at (-1.82, 0.13, 1.24)
+    specs = [{"x0": 2.80, "y0": 0.13, "z0": 1.10, "v0": 10.6, "pitch_deg": 35.0, "yaw_deg": 180.0, "drag_k": 0.175}]
+    shot_recs = _make_synthetic_fzm_jsonl(specs, noise_mm=1.2, split_markers=False, seed=1225)
+    # Inject swaying net markers into every shot frame to confirm net masking works during flight!
+    for idx, r in enumerate(shot_recs):
+        sway = 0.03 * math.sin(idx * 0.2)
+        for j, pt in enumerate(net_pts_true):
+            fx, fy, fz = _zup_m_to_fzm_mm(pt + np.array([sway, 0.0, 0.0]))
+            r["markers"].append({"Id": 500 + j, "X": fx, "Y": fy, "Z": fz})
+
+    jsonl_path = tmp_path / "manual_feed.jsonl"
+    jsonl_path.write_text("\n".join(json.dumps(r) for r in shot_recs) + "\n", encoding="utf-8")
+
+    # Verify CLI `manual-coach` + 3D net clearance + tracking quality audit
+    coach_json = tmp_path / "manual_coach_report.json"
+    rc = calibrator_main(
+        [
+            "manual-coach",
+            "--inputs",
+            str(jsonl_path),
+            "--go2-x",
+            "-2.12",
+            "--go2-y",
+            "0.13",
+            "--go2-yaw-deg",
+            "0.0",
+            "--net-mask-json",
+            str(net_json),
+            "--out-json",
+            str(coach_json),
+        ]
+    )
+    assert rc == 0
+    rep = json.loads(coach_json.read_text(encoding="utf-8"))
+    assert rep["schema"] == "quadsmash-manual-coach-v1"
+    assert rep["shots_total"] == 1
+    s0 = rep["shots"][0]
+    assert s0["track_coverage_pct"] >= 95.0
+    assert s0["max_dropout_ms"] <= 20.0
+    assert s0["z_at_net_m"] is not None and s0["net_clearance_m"] is not None
+    assert s0["net_clearance_m"] > 0.25
+    assert s0["early_lock_0p18s"] is not None
+    assert s0["early_lock_0p18s"]["err_xy_mm"] < 150.0
+    assert s0["manual_coach"]["net_ok"] is True
+    assert s0["manual_coach"]["time_ok"] is True
+
+
