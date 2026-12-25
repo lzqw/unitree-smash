@@ -1,0 +1,138 @@
+{
+  "n": 384,
+  "HR_n": 382,
+  "HR_pct": 99.48,
+  "LRS_n": 267,
+  "LRS_pct": 69.53,
+  "DSR_n": 0,
+  "DSR_pct": 0.0,
+  "in_target_n": 101,
+  "in_target_pct": 26.3,
+  "bms_safe_n": 384,
+  "grounded_at_hit_n": 295,
+  "outcome_counts": {
+    "legal_outside_target": 166,
+    "net_or_short_fault": 115,
+    "in_target": 101,
+    "no_hit": 2
+  },
+  "eval_subset_label": "in_target",
+  "z_hit_m": {
+    "n": 101,
+    "mean": 1.2011,
+    "std": 0.0191,
+    "median": 1.2012
+  },
+  "d_net_hit_m": {
+    "n": 101,
+    "mean": 1.1901,
+    "std": 0.0886,
+    "median": 1.2089
+  },
+  "T_pre_ms": {
+    "n": 101,
+    "mean": 1310.09,
+    "std": 46.75,
+    "median": 1315.57
+  },
+  "theta_out_deg": {
+    "n": 101,
+    "mean": 35.11,
+    "std": 5.27,
+    "median": 34.56
+  },
+  "v_out_mps": {
+    "n": 101,
+    "mean": 6.95,
+    "std": 0.434,
+    "median": 6.908
+  },
+  "T_flight_ms": {
+    "n": 101,
+    "mean": 993.39,
+    "std": 72.84,
+    "median": 987.64
+  },
+  "T_total_ms": {
+    "n": 101,
+    "mean": 2303.49,
+    "std": 88.26,
+    "median": 2299.71
+  },
+  "T_net_ms": {
+    "n": 101,
+    "mean": 739.72,
+    "std": 67.79,
+    "median": 735.37
+  },
+  "x_land_m": {
+    "n": 101,
+    "mean": 3.68,
+    "std": 0.178,
+    "median": 3.666
+  },
+  "y_land_m": {
+    "n": 101,
+    "mean": 0.051,
+    "std": 0.215,
+    "median": 0.048
+  },
+  "d_land_m": {
+    "n": 101,
+    "mean": 2.18,
+    "std": 0.178,
+    "median": 2.166
+  },
+  "LRS_x_land_m": {
+    "n": 267,
+    "mean": 3.359,
+    "std": 0.372,
+    "median": 3.308
+  },
+  "LRS_y_land_m": {
+    "n": 267,
+    "mean": 0.066,
+    "std": 0.244,
+    "median": 0.066
+  },
+  "LRS_d_land_m": {
+    "n": 267,
+    "mean": 1.859,
+    "std": 0.372,
+    "median": 1.808
+  },
+  "LRS_T_flight_ms": {
+    "n": 267,
+    "mean": 972.69,
+    "std": 70.29,
+    "median": 961.78
+  },
+  "tag": "grounded_PanelB",
+  "method": "Grounded Whole-Body Hit",
+  "serve_spec": "/home/autodrive/LZQW/EXP-paper/REAL_MATCH_SMASH/real_match_smash128_spec.json",
+  "ckpt": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/champion_physx_real_L41/champion_physx_real_L41.pt",
+  "aim_xy_m": [
+    4.5,
+    0.0
+  ],
+  "goal_id": 1,
+  "z_range_m": [
+    0.78,
+    1.34
+  ],
+  "z_sweet_m": 1.25,
+  "net_margin_m": 0.3,
+  "target_box": {
+    "x_min": 3.4,
+    "x_max": 4.0,
+    "y_min": -0.6,
+    "y_max": 0.6
+  },
+  "aero_length_m": 4.1,
+  "drag_k_per_m": 0.24390243902439027,
+  "physics_dt_s": 6.25e-05,
+  "physx_mass_kg": 21.485,
+  "real_hw_caps": true,
+  "mocap_latency_steps": 1,
+  "wall_s": 460.7
+}

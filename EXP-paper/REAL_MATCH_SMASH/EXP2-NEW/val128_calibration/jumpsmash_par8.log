@@ -1,0 +1,29 @@
+[INFO][AppLauncher]: Using device: cuda:0
+[INFO][AppLauncher]: Loading experience file: /home/autodrive/Isaac/IsaacLab/apps/isaaclab.python.headless.kit
+[Parallel RMS Jump-Smash Sweep 16kHz L=4.1m] K=8 x 64 = 512 envs
+Setting seed: 882072
+[INFO]: Base environment:
+	Environment device    : cuda:0
+	Environment seed      : 882072
+	Physics step-size     : 6.25e-05
+	Rendering step-size   : 0.01
+	Environment step-size : 0.01
+[INFO]: Time taken for scene creation : 6.294497 seconds
+[INFO]: Scene manager:  <class InteractiveScene>
+	Number of environments: 512
+	Environment spacing   : 0.0
+	Source prim name      : /World/envs/env_0
+	Global prim paths     : ['/World/Ground']
+	Replicate physics     : True
+[INFO]: Starting the simulation. This may take a few seconds. Please wait...
+[INFO]: Time taken for simulation start : 1.330289 seconds
+[INFO]: Completed setting up the environment...
+  [js_p_plus006    ] AHR=100.0% LRS= 98.4% DSR= 98.4% | d=1.964±0.128m (x=3.464) y=0.52±0.185m | th=-8.06deg v=7.31m/s T_fl=618.16ms T_tot=1786.98ms
+  [js_p_000        ] AHR=100.0% LRS= 98.4% DSR= 98.4% | d=2.017±0.109m (x=3.517) y=0.484±0.202m | th=-7.82deg v=7.444m/s T_fl=619.86ms T_tot=1787.68ms
+  [js_p_m008       ] AHR=100.0% LRS= 81.2% DSR= 81.2% | d=1.792±0.117m (x=3.292) y=0.215±0.212m | th=-9.02deg v=6.741m/s T_fl=608.8ms T_tot=1775.8ms
+  [js_p_m016       ] AHR= 96.9% LRS= 15.6% DSR= 14.1% | d=1.803±0.268m (x=3.303) y=-0.149±0.165m | th=-4.42deg v=6.204m/s T_fl=652.3ms T_tot=1804.69ms
+  [js_p_m024       ] AHR= 81.2% LRS= 76.6% DSR= 31.2% | d=2.076±0.266m (x=3.576) y=0.232±0.254m | th=0.37deg v=6.692m/s T_fl=697.57ms T_tot=1879.99ms
+  [js_p_m032       ] AHR=100.0% LRS= 96.9% DSR= 73.4% | d=2.076±0.242m (x=3.576) y=0.482±0.295m | th=-1.49deg v=7.008m/s T_fl=678.39ms T_tot=1858.32ms
+  [js_p_000_jyaw   ] AHR=100.0% LRS= 96.9% DSR= 96.9% | d=2.006±0.156m (x=3.506) y=0.478±0.182m | th=-7.57deg v=7.377m/s T_fl=622.06ms T_tot=1789.81ms
+  [js_p_000_ym10   ] AHR= 98.4% LRS= 98.4% DSR= 98.4% | d=2.086±0.138m (x=3.586) y=0.31±0.21m | th=-7.38deg v=7.513m/s T_fl=626.28ms T_tot=1794.05ms
+DONE parallel Jump-Smash sweep in 635.7s

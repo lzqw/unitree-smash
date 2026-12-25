@@ -1,0 +1,29 @@
+[INFO][AppLauncher]: Using device: cuda:0
+[INFO][AppLauncher]: Loading experience file: /home/autodrive/Isaac/IsaacLab/apps/isaaclab.python.headless.kit
+[Parallel RMS Grounded Sweep 16kHz L=4.1m] ckpt=eth_normal_hit_real_L41_champion.pt K=8 x 64 = 512 envs, aim_x=[2.6, 3.0, 3.5, 4.0, 4.5, 5.0, 5.6, 6.2], margin=0.3
+Setting seed: 882072
+[INFO]: Base environment:
+	Environment device    : cuda:0
+	Environment seed      : 882072
+	Physics step-size     : 6.25e-05
+	Rendering step-size   : 0.01
+	Environment step-size : 0.01
+[INFO]: Time taken for scene creation : 6.370335 seconds
+[INFO]: Scene manager:  <class InteractiveScene>
+	Number of environments: 512
+	Environment spacing   : 16.0
+	Source prim name      : /World/envs/env_0
+	Global prim paths     : ['/World/Ground']
+	Replicate physics     : True
+[INFO]: Starting the simulation. This may take a few seconds. Please wait...
+[INFO]: Time taken for simulation start : 1.328483 seconds
+[INFO]: Completed setting up the environment...
+  [aim_x2.60_y+0.00  ] HR=100.0% LRS= 98.4% | d=1.556±0.29m (x=3.056) y=-0.016±0.229m | th=43.9deg v=5.804m/s T_fl=1020.24ms T_tot=2315.41ms
+  [aim_x3.00_y+0.00  ] HR=100.0% LRS= 98.4% | d=1.642±0.284m (x=3.142) y=0.064±0.232m | th=44.68deg v=6.043m/s T_fl=1043.73ms T_tot=2341.84ms
+  [aim_x3.50_y+0.00  ] HR=100.0% LRS= 98.4% | d=1.74±0.311m (x=3.24) y=0.167±0.265m | th=41.92deg v=6.147m/s T_fl=1024.11ms T_tot=2323.0ms
+  [aim_x4.00_y+0.00  ] HR=100.0% LRS= 90.6% | d=1.813±0.348m (x=3.313) y=0.107±0.263m | th=39.63deg v=6.216m/s T_fl=1004.78ms T_tot=2302.12ms
+  [aim_x4.50_y+0.00  ] HR=100.0% LRS= 87.5% | d=1.899±0.361m (x=3.399) y=0.077±0.239m | th=40.12deg v=6.394m/s T_fl=1022.59ms T_tot=2321.99ms
+  [aim_x5.00_y+0.00  ] HR= 98.4% LRS= 78.1% | d=1.972±0.407m (x=3.472) y=0.105±0.351m | th=37.64deg v=6.528m/s T_fl=1002.02ms T_tot=2294.19ms
+  [aim_x5.60_y+0.00  ] HR=100.0% LRS= 76.6% | d=1.869±0.319m (x=3.369) y=0.015±0.239m | th=35.29deg v=6.177m/s T_fl=955.11ms T_tot=2251.49ms
+  [aim_x6.20_y+0.00  ] HR=100.0% LRS= 82.8% | d=1.977±0.378m (x=3.477) y=-0.067±0.323m | th=35.1deg v=6.448m/s T_fl=970.33ms T_tot=2267.11ms
+DONE parallel Grounded sweep in 736.7s

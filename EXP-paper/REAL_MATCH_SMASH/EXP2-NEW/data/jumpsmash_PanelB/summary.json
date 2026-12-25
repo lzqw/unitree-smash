@@ -1,0 +1,137 @@
+{
+  "n": 384,
+  "HR_n": 353,
+  "HR_pct": 91.93,
+  "AHR_n": 353,
+  "AHR_pct": 91.93,
+  "LRS_n": 292,
+  "LRS_pct": 76.04,
+  "DSR_n": 286,
+  "DSR_pct": 74.48,
+  "in_target_n": 197,
+  "in_target_pct": 51.3,
+  "bms_safe_n": 384,
+  "outcome_counts": {
+    "legal_outside_target": 95,
+    "in_target": 197,
+    "no_hit": 31,
+    "net_or_short_fault": 54,
+    "robot_safety_fault": 7
+  },
+  "eval_subset_label": "in_target",
+  "z_hit_m": {
+    "n": 197,
+    "mean": 1.8823,
+    "std": 0.012,
+    "median": 1.8817
+  },
+  "d_net_hit_m": {
+    "n": 197,
+    "mean": 0.9197,
+    "std": 0.0576,
+    "median": 0.9206
+  },
+  "T_pre_ms": {
+    "n": 197,
+    "mean": 1170.5,
+    "std": 51.63,
+    "median": 1175.08
+  },
+  "theta_out_deg": {
+    "n": 197,
+    "mean": -6.89,
+    "std": 2.87,
+    "median": -7.14
+  },
+  "v_out_mps": {
+    "n": 197,
+    "mean": 7.578,
+    "std": 0.353,
+    "median": 7.619
+  },
+  "T_flight_ms": {
+    "n": 197,
+    "mean": 632.35,
+    "std": 32.28,
+    "median": 627.84
+  },
+  "T_total_ms": {
+    "n": 197,
+    "mean": 1802.84,
+    "std": 53.25,
+    "median": 1803.05
+  },
+  "T_net_ms": {
+    "n": 197,
+    "mean": 494.15,
+    "std": 32.98,
+    "median": 491.27
+  },
+  "x_land_m": {
+    "n": 197,
+    "mean": 3.639,
+    "std": 0.137,
+    "median": 3.629
+  },
+  "y_land_m": {
+    "n": 197,
+    "mean": 0.27,
+    "std": 0.187,
+    "median": 0.267
+  },
+  "d_land_m": {
+    "n": 197,
+    "mean": 2.139,
+    "std": 0.137,
+    "median": 2.129
+  },
+  "LRS_x_land_m": {
+    "n": 292,
+    "mean": 3.574,
+    "std": 0.185,
+    "median": 3.59
+  },
+  "LRS_y_land_m": {
+    "n": 292,
+    "mean": 0.34,
+    "std": 0.243,
+    "median": 0.35
+  },
+  "LRS_d_land_m": {
+    "n": 292,
+    "mean": 2.074,
+    "std": 0.185,
+    "median": 2.09
+  },
+  "LRS_T_flight_ms": {
+    "n": 292,
+    "mean": 629.45,
+    "std": 37.24,
+    "median": 626.28
+  },
+  "tag": "jumpsmash_PanelB",
+  "method": "Ours \u2014 Jump-Smash",
+  "serve_spec": "/home/autodrive/LZQW/EXP-paper/REAL_MATCH_SMASH/real_match_smash128_spec.json",
+  "mode": "zone_abc1",
+  "actor_ckpt": "/home/autodrive/LZQW/REAL_SHUTTLE/real_match_smash/step32d_real_match_16khz/step32d_real_match_best.pt",
+  "pitch_shift_rad": 0.0,
+  "fixed_pitch_override": null,
+  "use_joint_yaw": false,
+  "yaw_bias_rad": -0.1,
+  "rc_event_residual_s": 0.024,
+  "target_box": {
+    "x_min": 3.4,
+    "x_max": 4.0,
+    "y_min": -0.6,
+    "y_max": 0.6
+  },
+  "aero_length_m": 4.1,
+  "drag_k_per_m": 0.24390243902439027,
+  "physics_dt_s": 6.25e-05,
+  "physx_mass_kg": 21.485,
+  "real_hw_caps": true,
+  "d_abort_m": 0.16,
+  "mocap_latency_steps": 1,
+  "obs_delay_s": 0.04,
+  "wall_s": 763.6
+}
