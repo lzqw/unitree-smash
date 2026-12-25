@@ -1,0 +1,26 @@
+\begin{tabular}{ll ccccccccccc}
+\toprule
+Spatial Regime & Modality & HR$\uparrow$ (\%) & LRS$\uparrow$ (\%) & $z_{\mathrm{hit}}\uparrow$ (m) & $d_{\mathrm{net}}\downarrow$ (m) & $t_{\mathrm{int}}\downarrow$ (s) & $\theta_{\mathrm{out}}\downarrow$ ($^\circ$) & $v_{\mathrm{out}}\uparrow$ (m/s) & $d_{\mathrm{land}}\downarrow$ (m) & $T_{\mathrm{opp}}\downarrow$ (s) & DSR$\uparrow$ (\%) & DSR 95\% CI \\
+\midrule
+\multirow{3}{*}{Ready Anchor ($d=0$, $N=128$)} & Ground Hit (Nominal) & 99.22 & 96.09 & 1.251 & 1.163 & 1.294 & +44.4 & 5.85 & 1.61 & 0.694 & 0.00 & [0.00, 2.91] \\
+ & Ground Hit (Optimal) & 99.22 & 84.38 & 1.248 & 1.163 & 1.294 & +37.5 & 5.95 & 1.87 & 0.711 & 0.00 & [0.00, 2.91] \\
+\rowcolor{RowHi}  & \textbf{Ours (Jump-Smash)} & \textbf{100.00} & \textbf{98.44} & \textbf{1.870} & \textbf{0.928} & \textbf{1.166} & \textbf{-7.2} & \textbf{7.34} & \textbf{2.02} & \textbf{0.482} & \textbf{98.44} & \textbf{[94.48, 99.57]} \\
+\midrule
+\multirow{3}{*}{Zone A ($[0,0.08)$ m, $N=128$)} & Ground Hit (Nominal) & 97.66 & 95.31 & 1.249 & 1.163 & 1.294 & +43.6 & 6.04 & 1.70 & 0.710 & 0.00 & [0.00, 2.91] \\
+ & Ground Hit (Optimal) & 98.44 & 89.06 & 1.246 & 1.165 & 1.295 & +37.9 & 5.95 & 1.81 & 0.701 & 0.00 & [0.00, 2.91] \\
+\rowcolor{RowHi}  & \textbf{Ours (Jump-Smash)} & \textbf{100.00} & \textbf{95.31} & \textbf{1.870} & \textbf{0.928} & \textbf{1.166} & \textbf{-7.5} & \textbf{7.43} & \textbf{2.06} & \textbf{0.484} & \textbf{94.53} & \textbf{[89.14, 97.33]} \\
+\midrule
+\multirow{3}{*}{Zone B ($[0.08,0.20)$ m, $N=128$)} & Ground Hit (Nominal) & 100.00 & 97.66 & 1.252 & 1.161 & 1.293 & +43.8 & 5.87 & 1.61 & 0.694 & 0.00 & [0.00, 2.91] \\
+ & Ground Hit (Optimal) & 100.00 & 90.62 & 1.248 & 1.164 & 1.294 & +38.4 & 5.98 & 1.81 & 0.700 & 0.00 & [0.00, 2.91] \\
+\rowcolor{RowHi}  & \textbf{Ours (Jump-Smash)} & \textbf{97.66} & \textbf{85.94} & \textbf{1.873} & \textbf{0.927} & \textbf{1.165} & \textbf{-9.2} & \textbf{7.29} & \textbf{2.02} & \textbf{0.476} & \textbf{83.59} & \textbf{[76.22, 89.01]} \\
+\midrule
+\multirow{3}{*}{Zone C1 ($[0.20,0.30]$ m, $N=128$)} & Ground Hit (Nominal) & 100.00 & 98.44 & 1.248 & 1.162 & 1.294 & +44.2 & 6.05 & 1.68 & 0.714 & 0.00 & [0.00, 2.91] \\
+ & Ground Hit (Optimal) & 100.00 & 87.50 & 1.246 & 1.165 & 1.294 & +37.0 & 5.92 & 1.85 & 0.703 & 0.00 & [0.00, 2.91] \\
+\rowcolor{RowHi}  & \textbf{Ours (Jump-Smash)} & \textbf{89.06} & \textbf{58.59} & \textbf{1.873} & \textbf{0.930} & \textbf{1.171} & \textbf{-10.0} & \textbf{6.99} & \textbf{2.07} & \textbf{0.498} & \textbf{55.47} & \textbf{[46.82, 63.79]} \\
+\midrule
+\multirow{3}{*}{Overall A+B+C1 ($N=384$)} & Ground Hit (Nominal) & 99.22 & 97.14 & 1.250 & 1.162 & 1.293 & +43.9 & 5.99 & 1.66 & 0.706 & 0.00 & [0.00, 0.99] \\
+ & Ground Hit (Optimal) & 99.48 & 89.06 & 1.247 & 1.164 & 1.294 & +37.8 & 5.95 & 1.83 & 0.701 & 0.00 & [0.00, 0.99] \\
+\rowcolor{RowHi}  & \textbf{Ours (Jump-Smash)} & \textbf{95.57} & \textbf{79.95} & \textbf{1.872} & \textbf{0.928} & \textbf{1.167} & \textbf{-8.8} & \textbf{7.25} & \textbf{2.05} & \textbf{0.485} & \textbf{77.86} & \textbf{[73.45, 81.73]} \\
+\bottomrule
+\multicolumn{13}{l}{\footnotesize Exact 16 kHz PhysX, held-out RealMatchSmash128 ($L=4.1$ m, 4 real-match archetypes), bit-identical initial robot poses and trajectories. DSR = legal return with $\theta_{\mathrm{out}} < 0^\circ$.}
+\end{tabular}

@@ -1,0 +1,21 @@
+\begin{tabular}{l cccc cccc cccc cccc ccccc}
+\toprule
+\multirow{2}{*}{Method}
+  & \multicolumn{4}{c}{\textcolor{ZoneBlue}{\textbf{Zone A ($[0,0.08)$ m)}}}
+  & \multicolumn{4}{c}{\textcolor{ZoneBlue}{\textbf{Zone B ($[0.08,0.20)$ m)}}}
+  & \multicolumn{4}{c}{\textcolor{ZoneBlue}{\textbf{Zone C1 ($[0.20,0.30]$ m)}}}
+  & \multicolumn{4}{c}{\textcolor{ZoneBlue}{\textbf{Zone C2 ($(0.30,0.65]$ m)}}}
+  & \multicolumn{5}{c}{\textcolor{ZoneOrange}{\textbf{Overall A+B+C1 ($N=384$)}}} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}\cmidrule(lr){10-13}\cmidrule(lr){14-17}\cmidrule(lr){18-22}
+  & AHR$\uparrow$ & TSR$\uparrow$ & SRR$\uparrow$ & CSSR$\uparrow$  & AHR$\uparrow$ & TSR$\uparrow$ & SRR$\uparrow$ & CSSR$\uparrow$  & AHR$\uparrow$ & TSR$\uparrow$ & SRR$\uparrow$ & CSSR$\uparrow$  & AHR$\uparrow$ & TSR$\uparrow$ & SRR$\uparrow$ & CSSR$\uparrow$  & AHR$\uparrow$ & TSR$\uparrow$ & SRR$\uparrow$ & CSSR$\uparrow$ & 95\% CI \\
+\midrule
+Static Jump (No-Move) & \textbf{100.00} & 95.31 & 96.09 & 95.31 & 88.28 & 37.50 & 44.53 & 32.81 & 34.38 & 14.06 & 22.66 & 11.72 & 1.56 & 0.00 & 0.00 & 0.00 & 74.22 & 48.96 & 54.43 & 46.61 & [41.68, 51.61] \\
+Ours w/o Joint Planner (Fixed Plane) & 76.56 & 29.69 & 24.22 & 21.88 & 66.41 & 21.88 & 20.31 & 17.19 & 57.81 & 23.44 & 24.22 & 20.31 & 4.69 & 0.00 & 0.00 & 0.00 & 66.93 & 25.00 & 22.92 & 19.79 & [16.11, 24.07] \\
+Step 32C (Legacy $d_{\mathrm{net}}$=0.40 m) + Joint Plan & 99.22 & 37.50 & 37.50 & 37.50 & \textbf{100.00} & 47.66 & 43.75 & 42.97 & \textbf{93.75} & 42.19 & 37.50 & 35.16 & \textbf{6.25} & 3.12 & 3.12 & 3.12 & \textbf{97.66} & 42.45 & 39.58 & 38.54 & [33.81, 43.50] \\
+\rowcolor{RowHi} \textbf{Ours (Step 32D + Online Joint Plan)} & \textbf{100.00} & \textbf{96.88} & \textbf{96.88} & \textbf{96.88} & 97.66 & \textbf{85.16} & \textbf{87.50} & \textbf{85.16} & 89.06 & \textbf{64.06} & \textbf{60.16} & \textbf{60.16} & \textbf{6.25} & \textbf{3.91} & \textbf{4.69} & \textbf{3.91} & 95.57 & \textbf{82.03} & \textbf{81.51} & \textbf{80.73} & \textbf{[76.49, 84.36]} \\
+\midrule
+\textit{Ours Joint Anchor ($d=0$, $N=128$)} & --- & --- & --- & --- & --- & --- & --- & --- & --- & --- & --- & --- & --- & --- & --- & --- & \textit{100.00} & \textit{100.00} & \textit{100.00} & \textit{100.00} & \textit{[97.09, 100.00]} \\
+\bottomrule
+\multicolumn{22}{l}{\footnotesize Exact 16 kHz PhysX ($\Delta t=62.5\,\mu$s), real feathered shuttlecock ($m=5.2$ g, $L=4.1$ m), held-out RealMatchSmash128 ($d_{\mathrm{net}}^*\approx 0.93$ m, 4 match archetypes),}\\
+\multicolumn{22}{l}{\footnotesize strict official Go2+PiPER \texttt{--real-hw-caps}, unrelaxed $d_{\mathrm{abort}}=0.16$ m, 100\% BMS safe, $t=0$ simultaneous launch \& move (Relaxed Complete-5, \%).}
+\end{tabular}

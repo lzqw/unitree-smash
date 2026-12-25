@@ -1,0 +1,875 @@
+{
+  "exp1": {
+    "relaxed": {
+      "rows": [
+        {
+          "id": "M_abl_static_jump",
+          "label": "Static Jump (No-Move)",
+          "zones": {
+            "zone_a_micro": {
+              "n": 128,
+              "AHR": 100.0,
+              "TSR": 95.31,
+              "SRR": 96.09,
+              "CSSR": 95.31
+            },
+            "zone_b_approach": {
+              "n": 128,
+              "AHR": 88.28,
+              "TSR": 37.5,
+              "SRR": 44.53,
+              "CSSR": 32.81
+            },
+            "zone_c1_extend": {
+              "n": 128,
+              "AHR": 34.38,
+              "TSR": 14.06,
+              "SRR": 22.66,
+              "CSSR": 11.72
+            },
+            "zone_c2_outer": {
+              "n": 128,
+              "AHR": 1.56,
+              "TSR": 0.0,
+              "SRR": 0.0,
+              "CSSR": 0.0
+            }
+          },
+          "overall": {
+            "n": 384,
+            "AHR": 74.22,
+            "TSR": 48.96,
+            "SRR": 54.43,
+            "CSSR": 46.61,
+            "ci95": [
+              41.68,
+              51.61
+            ]
+          }
+        },
+        {
+          "id": "M_abl_no_joint_plan",
+          "label": "Ours w/o Joint Planner (Fixed Plane)",
+          "zones": {
+            "zone_a_micro": {
+              "n": 128,
+              "AHR": 76.56,
+              "TSR": 29.69,
+              "SRR": 24.22,
+              "CSSR": 21.88
+            },
+            "zone_b_approach": {
+              "n": 128,
+              "AHR": 66.41,
+              "TSR": 21.88,
+              "SRR": 20.31,
+              "CSSR": 17.19
+            },
+            "zone_c1_extend": {
+              "n": 128,
+              "AHR": 57.81,
+              "TSR": 23.44,
+              "SRR": 24.22,
+              "CSSR": 20.31
+            },
+            "zone_c2_outer": {
+              "n": 128,
+              "AHR": 4.69,
+              "TSR": 0.0,
+              "SRR": 0.0,
+              "CSSR": 0.0
+            }
+          },
+          "overall": {
+            "n": 384,
+            "AHR": 66.93,
+            "TSR": 25.0,
+            "SRR": 22.92,
+            "CSSR": 19.79,
+            "ci95": [
+              16.11,
+              24.07
+            ]
+          }
+        },
+        {
+          "id": "M_abl_step32c_unadapted",
+          "label": "Step 32C (Legacy $d_{\\mathrm{net}}$=0.40 m) + Joint Plan",
+          "zones": {
+            "zone_a_micro": {
+              "n": 128,
+              "AHR": 99.22,
+              "TSR": 37.5,
+              "SRR": 37.5,
+              "CSSR": 37.5
+            },
+            "zone_b_approach": {
+              "n": 128,
+              "AHR": 100.0,
+              "TSR": 47.66,
+              "SRR": 43.75,
+              "CSSR": 42.97
+            },
+            "zone_c1_extend": {
+              "n": 128,
+              "AHR": 93.75,
+              "TSR": 42.19,
+              "SRR": 37.5,
+              "CSSR": 35.16
+            },
+            "zone_c2_outer": {
+              "n": 128,
+              "AHR": 6.25,
+              "TSR": 3.12,
+              "SRR": 3.12,
+              "CSSR": 3.12
+            }
+          },
+          "overall": {
+            "n": 384,
+            "AHR": 97.66,
+            "TSR": 42.45,
+            "SRR": 39.58,
+            "CSSR": 38.54,
+            "ci95": [
+              33.81,
+              43.5
+            ]
+          }
+        },
+        {
+          "id": "M_ours_zone",
+          "label": "\\textbf{Ours (Step 32D + Online Joint Plan)}",
+          "zones": {
+            "zone_a_micro": {
+              "n": 128,
+              "AHR": 100.0,
+              "TSR": 96.88,
+              "SRR": 96.88,
+              "CSSR": 96.88
+            },
+            "zone_b_approach": {
+              "n": 128,
+              "AHR": 97.66,
+              "TSR": 85.16,
+              "SRR": 87.5,
+              "CSSR": 85.16
+            },
+            "zone_c1_extend": {
+              "n": 128,
+              "AHR": 89.06,
+              "TSR": 64.06,
+              "SRR": 60.16,
+              "CSSR": 60.16
+            },
+            "zone_c2_outer": {
+              "n": 128,
+              "AHR": 6.25,
+              "TSR": 3.91,
+              "SRR": 4.69,
+              "CSSR": 3.91
+            }
+          },
+          "overall": {
+            "n": 384,
+            "AHR": 95.57,
+            "TSR": 82.03,
+            "SRR": 81.51,
+            "CSSR": 80.73,
+            "ci95": [
+              76.49,
+              84.36
+            ]
+          }
+        }
+      ],
+      "d0_anchor": {
+        "n": 128,
+        "AHR": 100.0,
+        "TSR": 100.0,
+        "SRR": 100.0,
+        "CSSR": 100.0,
+        "ci95": [
+          97.09,
+          100.0
+        ]
+      }
+    },
+    "strict": {
+      "rows": [
+        {
+          "id": "M_abl_static_jump",
+          "label": "Static Jump (No-Move)",
+          "zones": {
+            "zone_a_micro": {
+              "n": 128,
+              "AHR": 100.0,
+              "TSR": 39.06,
+              "SRR": 95.31,
+              "CSSR": 38.28
+            },
+            "zone_b_approach": {
+              "n": 128,
+              "AHR": 88.28,
+              "TSR": 20.31,
+              "SRR": 34.38,
+              "CSSR": 17.19
+            },
+            "zone_c1_extend": {
+              "n": 128,
+              "AHR": 34.38,
+              "TSR": 9.38,
+              "SRR": 20.31,
+              "CSSR": 8.59
+            },
+            "zone_c2_outer": {
+              "n": 128,
+              "AHR": 1.56,
+              "TSR": 0.0,
+              "SRR": 0.0,
+              "CSSR": 0.0
+            }
+          },
+          "overall": {
+            "n": 384,
+            "AHR": 74.22,
+            "TSR": 22.92,
+            "SRR": 50.0,
+            "CSSR": 21.35,
+            "ci95": [
+              17.55,
+              25.73
+            ]
+          }
+        },
+        {
+          "id": "M_abl_no_joint_plan",
+          "label": "Ours w/o Joint Planner (Fixed Plane)",
+          "zones": {
+            "zone_a_micro": {
+              "n": 128,
+              "AHR": 76.56,
+              "TSR": 12.5,
+              "SRR": 21.09,
+              "CSSR": 10.16
+            },
+            "zone_b_approach": {
+              "n": 128,
+              "AHR": 66.41,
+              "TSR": 13.28,
+              "SRR": 17.19,
+              "CSSR": 10.16
+            },
+            "zone_c1_extend": {
+              "n": 128,
+              "AHR": 57.81,
+              "TSR": 10.94,
+              "SRR": 22.66,
+              "CSSR": 8.59
+            },
+            "zone_c2_outer": {
+              "n": 128,
+              "AHR": 4.69,
+              "TSR": 0.0,
+              "SRR": 0.0,
+              "CSSR": 0.0
+            }
+          },
+          "overall": {
+            "n": 384,
+            "AHR": 66.93,
+            "TSR": 12.24,
+            "SRR": 20.31,
+            "CSSR": 9.64,
+            "ci95": [
+              7.07,
+              13.0
+            ]
+          }
+        },
+        {
+          "id": "M_abl_step32c_unadapted",
+          "label": "Step 32C (Legacy $d_{\\mathrm{net}}$=0.40 m) + Joint Plan",
+          "zones": {
+            "zone_a_micro": {
+              "n": 128,
+              "AHR": 99.22,
+              "TSR": 3.12,
+              "SRR": 31.25,
+              "CSSR": 1.56
+            },
+            "zone_b_approach": {
+              "n": 128,
+              "AHR": 100.0,
+              "TSR": 10.16,
+              "SRR": 39.06,
+              "CSSR": 10.16
+            },
+            "zone_c1_extend": {
+              "n": 128,
+              "AHR": 93.75,
+              "TSR": 7.03,
+              "SRR": 31.25,
+              "CSSR": 6.25
+            },
+            "zone_c2_outer": {
+              "n": 128,
+              "AHR": 6.25,
+              "TSR": 0.78,
+              "SRR": 2.34,
+              "CSSR": 0.0
+            }
+          },
+          "overall": {
+            "n": 384,
+            "AHR": 97.66,
+            "TSR": 6.77,
+            "SRR": 33.85,
+            "CSSR": 5.99,
+            "ci95": [
+              4.02,
+              8.83
+            ]
+          }
+        },
+        {
+          "id": "M_ours_zone",
+          "label": "\\textbf{Ours (Step 32D + Online Joint Plan)}",
+          "zones": {
+            "zone_a_micro": {
+              "n": 128,
+              "AHR": 100.0,
+              "TSR": 41.41,
+              "SRR": 96.09,
+              "CSSR": 41.41
+            },
+            "zone_b_approach": {
+              "n": 128,
+              "AHR": 97.66,
+              "TSR": 48.44,
+              "SRR": 82.81,
+              "CSSR": 47.66
+            },
+            "zone_c1_extend": {
+              "n": 128,
+              "AHR": 89.06,
+              "TSR": 22.66,
+              "SRR": 48.44,
+              "CSSR": 21.09
+            },
+            "zone_c2_outer": {
+              "n": 128,
+              "AHR": 6.25,
+              "TSR": 0.78,
+              "SRR": 3.12,
+              "CSSR": 0.78
+            }
+          },
+          "overall": {
+            "n": 384,
+            "AHR": 95.57,
+            "TSR": 37.5,
+            "SRR": 75.78,
+            "CSSR": 36.72,
+            "ci95": [
+              32.05,
+              41.65
+            ]
+          }
+        }
+      ],
+      "d0_anchor": {
+        "n": 128,
+        "AHR": 100.0,
+        "TSR": 37.5,
+        "SRR": 98.44,
+        "CSSR": 37.5,
+        "ci95": [
+          29.59,
+          46.14
+        ]
+      }
+    },
+    "mcnemar": {
+      "ours_vs_M_abl_static_jump": {
+        "n_pairs": 384,
+        "a_only": 135,
+        "b_only": 4,
+        "p_value": 4.402176408278431e-35
+      },
+      "ours_vs_M_abl_no_joint_plan": {
+        "n_pairs": 384,
+        "a_only": 240,
+        "b_only": 6,
+        "p_value": 5.249884160128741e-63
+      },
+      "ours_vs_M_abl_step32c_unadapted": {
+        "n_pairs": 384,
+        "a_only": 172,
+        "b_only": 10,
+        "p_value": 2.957410515079597e-39
+      }
+    }
+  },
+  "exp2": {
+    "by_slice": {
+      "d0": {
+        "ours_js": {
+          "n": 128,
+          "HR": 100.0,
+          "LRS": 98.44,
+          "DSR": 98.44,
+          "DSR_ci95": [
+            94.48,
+            99.57
+          ],
+          "z_hit_m": 1.87,
+          "d_net_m": 0.928,
+          "t_int_s": 1.166,
+          "theta_out_deg": -7.24,
+          "v_out_mps": 7.34,
+          "d_land_m": 2.02,
+          "T_opp_s": 0.482
+        },
+        "gh_opt": {
+          "n": 128,
+          "HR": 99.22,
+          "LRS": 84.38,
+          "DSR": 0.0,
+          "DSR_ci95": [
+            0.0,
+            2.91
+          ],
+          "z_hit_m": 1.248,
+          "d_net_m": 1.163,
+          "t_int_s": 1.294,
+          "theta_out_deg": 37.5,
+          "v_out_mps": 5.95,
+          "d_land_m": 1.87,
+          "T_opp_s": 0.711
+        },
+        "gh_nom": {
+          "n": 128,
+          "HR": 99.22,
+          "LRS": 96.09,
+          "DSR": 0.0,
+          "DSR_ci95": [
+            0.0,
+            2.91
+          ],
+          "z_hit_m": 1.251,
+          "d_net_m": 1.163,
+          "t_int_s": 1.294,
+          "theta_out_deg": 44.39,
+          "v_out_mps": 5.85,
+          "d_land_m": 1.61,
+          "T_opp_s": 0.694
+        }
+      },
+      "za": {
+        "ours_js": {
+          "n": 128,
+          "HR": 100.0,
+          "LRS": 95.31,
+          "DSR": 94.53,
+          "DSR_ci95": [
+            89.14,
+            97.33
+          ],
+          "z_hit_m": 1.87,
+          "d_net_m": 0.928,
+          "t_int_s": 1.166,
+          "theta_out_deg": -7.46,
+          "v_out_mps": 7.43,
+          "d_land_m": 2.06,
+          "T_opp_s": 0.484
+        },
+        "gh_opt": {
+          "n": 128,
+          "HR": 98.44,
+          "LRS": 89.06,
+          "DSR": 0.0,
+          "DSR_ci95": [
+            0.0,
+            2.91
+          ],
+          "z_hit_m": 1.246,
+          "d_net_m": 1.165,
+          "t_int_s": 1.295,
+          "theta_out_deg": 37.88,
+          "v_out_mps": 5.95,
+          "d_land_m": 1.81,
+          "T_opp_s": 0.701
+        },
+        "gh_nom": {
+          "n": 128,
+          "HR": 97.66,
+          "LRS": 95.31,
+          "DSR": 0.0,
+          "DSR_ci95": [
+            0.0,
+            2.91
+          ],
+          "z_hit_m": 1.249,
+          "d_net_m": 1.163,
+          "t_int_s": 1.294,
+          "theta_out_deg": 43.62,
+          "v_out_mps": 6.04,
+          "d_land_m": 1.7,
+          "T_opp_s": 0.71
+        }
+      },
+      "zb": {
+        "ours_js": {
+          "n": 128,
+          "HR": 97.66,
+          "LRS": 85.94,
+          "DSR": 83.59,
+          "DSR_ci95": [
+            76.22,
+            89.01
+          ],
+          "z_hit_m": 1.873,
+          "d_net_m": 0.927,
+          "t_int_s": 1.165,
+          "theta_out_deg": -9.19,
+          "v_out_mps": 7.29,
+          "d_land_m": 2.02,
+          "T_opp_s": 0.476
+        },
+        "gh_opt": {
+          "n": 128,
+          "HR": 100.0,
+          "LRS": 90.62,
+          "DSR": 0.0,
+          "DSR_ci95": [
+            0.0,
+            2.91
+          ],
+          "z_hit_m": 1.248,
+          "d_net_m": 1.164,
+          "t_int_s": 1.294,
+          "theta_out_deg": 38.37,
+          "v_out_mps": 5.98,
+          "d_land_m": 1.81,
+          "T_opp_s": 0.7
+        },
+        "gh_nom": {
+          "n": 128,
+          "HR": 100.0,
+          "LRS": 97.66,
+          "DSR": 0.0,
+          "DSR_ci95": [
+            0.0,
+            2.91
+          ],
+          "z_hit_m": 1.252,
+          "d_net_m": 1.161,
+          "t_int_s": 1.293,
+          "theta_out_deg": 43.79,
+          "v_out_mps": 5.87,
+          "d_land_m": 1.61,
+          "T_opp_s": 0.694
+        }
+      },
+      "zc1": {
+        "ours_js": {
+          "n": 128,
+          "HR": 89.06,
+          "LRS": 58.59,
+          "DSR": 55.47,
+          "DSR_ci95": [
+            46.82,
+            63.79
+          ],
+          "z_hit_m": 1.873,
+          "d_net_m": 0.93,
+          "t_int_s": 1.171,
+          "theta_out_deg": -10.03,
+          "v_out_mps": 6.99,
+          "d_land_m": 2.07,
+          "T_opp_s": 0.498
+        },
+        "gh_opt": {
+          "n": 128,
+          "HR": 100.0,
+          "LRS": 87.5,
+          "DSR": 0.0,
+          "DSR_ci95": [
+            0.0,
+            2.91
+          ],
+          "z_hit_m": 1.246,
+          "d_net_m": 1.165,
+          "t_int_s": 1.294,
+          "theta_out_deg": 37.03,
+          "v_out_mps": 5.92,
+          "d_land_m": 1.85,
+          "T_opp_s": 0.703
+        },
+        "gh_nom": {
+          "n": 128,
+          "HR": 100.0,
+          "LRS": 98.44,
+          "DSR": 0.0,
+          "DSR_ci95": [
+            0.0,
+            2.91
+          ],
+          "z_hit_m": 1.248,
+          "d_net_m": 1.162,
+          "t_int_s": 1.294,
+          "theta_out_deg": 44.17,
+          "v_out_mps": 6.05,
+          "d_land_m": 1.68,
+          "T_opp_s": 0.714
+        }
+      },
+      "abc1": {
+        "ours_js": {
+          "n": 384,
+          "HR": 95.57,
+          "LRS": 79.95,
+          "DSR": 77.86,
+          "DSR_ci95": [
+            73.45,
+            81.73
+          ],
+          "z_hit_m": 1.872,
+          "d_net_m": 0.928,
+          "t_int_s": 1.167,
+          "theta_out_deg": -8.85,
+          "v_out_mps": 7.25,
+          "d_land_m": 2.05,
+          "T_opp_s": 0.485
+        },
+        "gh_opt": {
+          "n": 384,
+          "HR": 99.48,
+          "LRS": 89.06,
+          "DSR": 0.0,
+          "DSR_ci95": [
+            0.0,
+            0.99
+          ],
+          "z_hit_m": 1.247,
+          "d_net_m": 1.164,
+          "t_int_s": 1.294,
+          "theta_out_deg": 37.76,
+          "v_out_mps": 5.95,
+          "d_land_m": 1.83,
+          "T_opp_s": 0.701
+        },
+        "gh_nom": {
+          "n": 384,
+          "HR": 99.22,
+          "LRS": 97.14,
+          "DSR": 0.0,
+          "DSR_ci95": [
+            0.0,
+            0.99
+          ],
+          "z_hit_m": 1.25,
+          "d_net_m": 1.162,
+          "t_int_s": 1.293,
+          "theta_out_deg": 43.86,
+          "v_out_mps": 5.99,
+          "d_land_m": 1.66,
+          "T_opp_s": 0.706
+        }
+      }
+    },
+    "paired_stats": {
+      "d0": {
+        "mcnemar_DSR": {
+          "n_pairs": 128,
+          "a_only": 126,
+          "b_only": 0,
+          "p_value": 2.350988701644575e-38
+        },
+        "mcnemar_LRS": {
+          "n_pairs": 128,
+          "a_only": 20,
+          "b_only": 2,
+          "p_value": 0.00012111663818359375
+        },
+        "wilcoxon_T_opp": {
+          "n_pairs": 106,
+          "mean_diff": -0.2325,
+          "median_diff": -0.2225,
+          "p_value": 3.9921703595194623e-19
+        },
+        "wilcoxon_theta_out": {
+          "n_pairs": 127,
+          "mean_diff": -44.7565,
+          "median_diff": -44.99,
+          "p_value": 1.3892573062275576e-22
+        },
+        "wilcoxon_v_out": {
+          "n_pairs": 127,
+          "mean_diff": 1.3937,
+          "median_diff": 1.334,
+          "p_value": 2.770492874251407e-19
+        },
+        "wilcoxon_t_int": {
+          "n_pairs": 127,
+          "mean_diff": -0.1281,
+          "median_diff": -0.1283,
+          "p_value": 1.3884319503901524e-22
+        }
+      },
+      "za": {
+        "mcnemar_DSR": {
+          "n_pairs": 128,
+          "a_only": 121,
+          "b_only": 0,
+          "p_value": 7.52316384526264e-37
+        },
+        "mcnemar_LRS": {
+          "n_pairs": 128,
+          "a_only": 12,
+          "b_only": 4,
+          "p_value": 0.076812744140625
+        },
+        "wilcoxon_T_opp": {
+          "n_pairs": 110,
+          "mean_diff": -0.2191,
+          "median_diff": -0.2038,
+          "p_value": 8.74847894344336e-20
+        },
+        "wilcoxon_theta_out": {
+          "n_pairs": 126,
+          "mean_diff": -45.3895,
+          "median_diff": -46.62,
+          "p_value": 2.0293233543726906e-22
+        },
+        "wilcoxon_v_out": {
+          "n_pairs": 126,
+          "mean_diff": 1.4761,
+          "median_diff": 1.4305,
+          "p_value": 1.034057129913743e-20
+        },
+        "wilcoxon_t_int": {
+          "n_pairs": 126,
+          "mean_diff": -0.1285,
+          "median_diff": -0.1291,
+          "p_value": 2.027522361186724e-22
+        }
+      },
+      "zb": {
+        "mcnemar_DSR": {
+          "n_pairs": 128,
+          "a_only": 107,
+          "b_only": 0,
+          "p_value": 1.232595164407831e-32
+        },
+        "mcnemar_LRS": {
+          "n_pairs": 128,
+          "a_only": 10,
+          "b_only": 16,
+          "p_value": 0.32693958282470703
+        },
+        "wilcoxon_T_opp": {
+          "n_pairs": 100,
+          "mean_diff": -0.2301,
+          "median_diff": -0.2256,
+          "p_value": 3.896340037647931e-18
+        },
+        "wilcoxon_theta_out": {
+          "n_pairs": 125,
+          "mean_diff": -47.7616,
+          "median_diff": -47.34,
+          "p_value": 2.9641660116896497e-22
+        },
+        "wilcoxon_v_out": {
+          "n_pairs": 125,
+          "mean_diff": 1.2861,
+          "median_diff": 1.269,
+          "p_value": 8.989383581431008e-20
+        },
+        "wilcoxon_t_int": {
+          "n_pairs": 125,
+          "mean_diff": -0.1288,
+          "median_diff": -0.1287,
+          "p_value": 2.963417356377477e-22
+        }
+      },
+      "zc1": {
+        "mcnemar_DSR": {
+          "n_pairs": 128,
+          "a_only": 71,
+          "b_only": 0,
+          "p_value": 8.470329472543003e-22
+        },
+        "mcnemar_LRS": {
+          "n_pairs": 128,
+          "a_only": 8,
+          "b_only": 45,
+          "p_value": 2.3683513772354559e-07
+        },
+        "wilcoxon_T_opp": {
+          "n_pairs": 67,
+          "mean_diff": -0.2086,
+          "median_diff": -0.1911,
+          "p_value": 1.119700309921998e-12
+        },
+        "wilcoxon_theta_out": {
+          "n_pairs": 114,
+          "mean_diff": -47.0121,
+          "median_diff": -47.045,
+          "p_value": 1.9182724304447195e-20
+        },
+        "wilcoxon_v_out": {
+          "n_pairs": 114,
+          "mean_diff": 1.0561,
+          "median_diff": 0.896,
+          "p_value": 2.530046679318569e-13
+        },
+        "wilcoxon_t_int": {
+          "n_pairs": 114,
+          "mean_diff": -0.1285,
+          "median_diff": -0.1293,
+          "p_value": 1.9168578203657788e-20
+        }
+      },
+      "abc1": {
+        "mcnemar_DSR": {
+          "n_pairs": 384,
+          "a_only": 299,
+          "b_only": 0,
+          "p_value": 1.9636373861190906e-90
+        },
+        "mcnemar_LRS": {
+          "n_pairs": 384,
+          "a_only": 30,
+          "b_only": 65,
+          "p_value": 0.0004247927288947456
+        },
+        "wilcoxon_T_opp": {
+          "n_pairs": 277,
+          "mean_diff": -0.2205,
+          "median_diff": -0.209,
+          "p_value": 3.524364948641888e-47
+        },
+        "wilcoxon_theta_out": {
+          "n_pairs": 365,
+          "mean_diff": -46.7087,
+          "median_diff": -47.01,
+          "p_value": 1.4321691684027483e-61
+        },
+        "wilcoxon_v_out": {
+          "n_pairs": 365,
+          "mean_diff": 1.2799,
+          "median_diff": 1.262,
+          "p_value": 8.579987488883077e-51
+        },
+        "wilcoxon_t_int": {
+          "n_pairs": 365,
+          "mean_diff": -0.1286,
+          "median_diff": -0.1291,
+          "p_value": 1.4310620395548572e-61
+        }
+      }
+    }
+  }
+}
