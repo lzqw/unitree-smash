@@ -303,8 +303,17 @@ def identify_scene_markers(pts_zup_m: np.ndarray) -> dict[str, Any]:
     }
 
 
-def solve_wholebody_pose(pts_zup_m: np.ndarray, ids_map: dict[str, Any]) -> dict[str, Any]:
-    """Solve Go2 6-DoF base pose, PiPER 6-DoF joint angles, and calibrated link6->Racket tool frame."""
+def solve_wholebody_pose(
+    pts_zup_m: np.ndarray,
+    ids_map: dict[str, Any],
+    *,
+    solve_arm_ik: bool = True,
+) -> dict[str, Any]:
+    """Solve Go2 6-DoF base pose, racket sweetspot/normal, and (optionally) PiPER 6-DoF joint angles.
+
+    Set `solve_arm_ik=False` in 120 Hz real-time `track-stdin` streaming to skip the ~1s numerical
+    1D search while preserving exact closed-form Go2 base pose and 3-marker racket sweetspot/normal!
+    """
     pts = np.asarray(pts_zup_m, dtype=np.float64)
     j2_L, j2_R = pts[ids_map["J2_L"]], pts[ids_map["J2_R"]]
     j3_L, j3_R = pts[ids_map["J3_L"]], pts[ids_map["J3_R"]]
@@ -354,10 +363,12 @@ def solve_wholebody_pose(pts_zup_m: np.ndarray, ids_map: dict[str, Any]) -> dict
             step = (2.0 * step) / 12.0
         return x
 
-    q1 = math.atan2(-float(ax2_b[0]), float(ax2_b[1]))
-    q2 = _opt1d(lambda v: float(np.linalg.norm(fk_calibrated_chain_body([q1, v, 0, 0, 0, 0])[4][0] - j3_b)), -0.3, 3.2)
-    q3 = _opt1d(lambda v: float(np.linalg.norm(fk_calibrated_chain_body([q1, q2, v, 0, 0, 0])[6][0] - j5_b)), -3.1, 0.1)
-    q4 = _opt1d(lambda v: float(np.linalg.norm(fk_calibrated_chain_body([q1, q2, q3, v, 0, 0])[6][1][:, 2] - ax5_b)), -math.pi, math.pi)
+    q1, q2, q3, q4 = 0.0, 0.0, 0.0, 0.0
+    if solve_arm_ik:
+        q1 = math.atan2(-float(ax2_b[0]), float(ax2_b[1]))
+        q2 = _opt1d(lambda v: float(np.linalg.norm(fk_calibrated_chain_body([q1, v, 0, 0, 0, 0])[4][0] - j3_b)), -0.3, 3.2)
+        q3 = _opt1d(lambda v: float(np.linalg.norm(fk_calibrated_chain_body([q1, q2, v, 0, 0, 0])[6][0] - j5_b)), -3.1, 0.1)
+        q4 = _opt1d(lambda v: float(np.linalg.norm(fk_calibrated_chain_body([q1, q2, q3, v, 0, 0])[6][1][:, 2] - ax5_b)), -math.pi, math.pi)
 
     res: dict[str, Any] = {
         "base_pos_zup_m": [round(float(x), 5) for x in base_pos_w],
@@ -386,51 +397,56 @@ def solve_wholebody_pose(pts_zup_m: np.ndarray, ids_map: dict[str, Any]) -> dict
         ew_b = ew_b - float(np.dot(ew_b, es_b)) * es_b
         ew_b /= max(1e-9, float(np.linalg.norm(ew_b)))
         en_b = np.cross(ew_b, es_b)
-
-        v_j5_rt = rt_b - j5_b
-        perp_j5_shaft = v_j5_rt - float(np.dot(v_j5_rt, es_b)) * es_b
-        d_j5_shaft_mm = float(np.linalg.norm(perp_j5_shaft)) * 1000.0
-        u_tube = perp_j5_shaft / max(1e-9, float(np.linalg.norm(perp_j5_shaft)))
-
-        q5 = _opt1d(lambda v: float(np.linalg.norm(fk_calibrated_chain_body([q1, q2, q3, q4, v, 0])[7][1][:, 2] - u_tube)), -math.pi, math.pi)
-        q6 = _opt1d(lambda v: float(np.linalg.norm(fk_calibrated_chain_body([q1, q2, q3, q4, q5, v])[7][1][:, 0] - es_b)), -math.pi, math.pi)
-
-        fb = fk_calibrated_chain_body([q1, q2, q3, q4, q5, q6])
-        p6_b, R6_b = fb[7]
-        def _in6(p_b: np.ndarray) -> np.ndarray:
-            return (R6_b.T @ (p_b - p6_b)) * 1000.0
-
-        rt_6, rl_6, rr_6 = _in6(rt_b), _in6(rl_b), _in6(rr_b)
-        es_6 = R6_b.T @ es_b
-        sweet_6 = rt_6 - (RACKET_TOP_BALL_TO_SWEETSPOT_M * 1000.0) * es_6
-        sweet_w = pts[rkt["R_top"]] - RACKET_TOP_BALL_TO_SWEETSPOT_M * (R_wb @ es_b)
-
-        res["piper_joints_model_deg"] = [round(math.degrees(x), 2) for x in (q1, q2, q3, q4, q5, q6)]
-        res["piper_joints_sdk_deg"] = [
-            round(math.degrees(q1), 2),
-            round(math.degrees(q2) - 2.0, 2),
-            round(math.degrees(q3) + 2.0, 2),
-            round(math.degrees(q4), 2),
-            round(math.degrees(q5), 2),
-            round(math.degrees(q6), 2),
-        ]
-        res["fk_residuals_mm"] = {
-            "J3_center": round(float(np.linalg.norm(fb[4][0] - j3_b) * 1000.0), 2),
-            "J5_center": round(float(np.linalg.norm(fb[6][0] - j5_b) * 1000.0), 2),
-        }
-        res["racket_in_link6_mm"] = {
-            "R_top_12h": [round(float(x), 2) for x in rt_6],
-            "R_left_9h": [round(float(x), 2) for x in rl_6],
-            "R_right_3h": [round(float(x), 2) for x in rr_6],
-            "true_sweetspot": [round(float(x), 2) for x in sweet_6],
-            "j5_to_shaft_standoff_mm": round(d_j5_shaft_mm, 2),
-            "racket_head_width_mm": round(float(np.linalg.norm(rr_b - rl_b) * 1000.0), 2),
-        }
+        es_w = R_wb @ es_b
+        en_w = R_wb @ en_b
+        sweet_w = pts[rkt["R_top"]] - RACKET_TOP_BALL_TO_SWEETSPOT_M * es_w
         res["sweetspot_zup_m"] = [round(float(x), 4) for x in sweet_w]
-        if ids_map.get("Clamp") is not None:
-            cl_b = to_b(pts[ids_map["Clamp"]])
-            res["racket_in_link6_mm"]["Clamp_J6_Top"] = [round(float(x), 2) for x in _in6(cl_b)]
-            res["link_lengths_mm"]["J5_to_Clamp"] = round(float(np.linalg.norm(pts[ids_map["Clamp"]] - j5) * 1000.0), 2)
+        res["racket_shaft_zup"] = [round(float(x), 5) for x in es_w]
+        res["racket_normal_zup"] = [round(float(x), 5) for x in en_w]
+
+        if solve_arm_ik:
+            v_j5_rt = rt_b - j5_b
+            perp_j5_shaft = v_j5_rt - float(np.dot(v_j5_rt, es_b)) * es_b
+            d_j5_shaft_mm = float(np.linalg.norm(perp_j5_shaft)) * 1000.0
+            u_tube = perp_j5_shaft / max(1e-9, float(np.linalg.norm(perp_j5_shaft)))
+
+            q5 = _opt1d(lambda v: float(np.linalg.norm(fk_calibrated_chain_body([q1, q2, q3, q4, v, 0])[7][1][:, 2] - u_tube)), -math.pi, math.pi)
+            q6 = _opt1d(lambda v: float(np.linalg.norm(fk_calibrated_chain_body([q1, q2, q3, q4, q5, v])[7][1][:, 0] - es_b)), -math.pi, math.pi)
+
+            fb = fk_calibrated_chain_body([q1, q2, q3, q4, q5, q6])
+            p6_b, R6_b = fb[7]
+            def _in6(p_b: np.ndarray) -> np.ndarray:
+                return (R6_b.T @ (p_b - p6_b)) * 1000.0
+
+            rt_6, rl_6, rr_6 = _in6(rt_b), _in6(rl_b), _in6(rr_b)
+            es_6 = R6_b.T @ es_b
+            sweet_6 = rt_6 - (RACKET_TOP_BALL_TO_SWEETSPOT_M * 1000.0) * es_6
+
+            res["piper_joints_model_deg"] = [round(math.degrees(x), 2) for x in (q1, q2, q3, q4, q5, q6)]
+            res["piper_joints_sdk_deg"] = [
+                round(math.degrees(q1), 2),
+                round(math.degrees(q2) - 2.0, 2),
+                round(math.degrees(q3) + 2.0, 2),
+                round(math.degrees(q4), 2),
+                round(math.degrees(q5), 2),
+                round(math.degrees(q6), 2),
+            ]
+            res["fk_residuals_mm"] = {
+                "J3_center": round(float(np.linalg.norm(fb[4][0] - j3_b) * 1000.0), 2),
+                "J5_center": round(float(np.linalg.norm(fb[6][0] - j5_b) * 1000.0), 2),
+            }
+            res["racket_in_link6_mm"] = {
+                "R_top_12h": [round(float(x), 2) for x in rt_6],
+                "R_left_9h": [round(float(x), 2) for x in rl_6],
+                "R_right_3h": [round(float(x), 2) for x in rr_6],
+                "true_sweetspot": [round(float(x), 2) for x in sweet_6],
+                "j5_to_shaft_standoff_mm": round(d_j5_shaft_mm, 2),
+                "racket_head_width_mm": round(float(np.linalg.norm(rr_b - rl_b) * 1000.0), 2),
+            }
+            if ids_map.get("Clamp") is not None:
+                cl_b = to_b(pts[ids_map["Clamp"]])
+                res["racket_in_link6_mm"]["Clamp_J6_Top"] = [round(float(x), 2) for x in _in6(cl_b)]
+                res["link_lengths_mm"]["J5_to_Clamp"] = round(float(np.linalg.norm(pts[ids_map["Clamp"]] - j5) * 1000.0), 2)
     return res
 
 
@@ -902,7 +918,7 @@ def run_track_stdin(
             ids_map = identify_scene_markers(pts_zup)
             now = time.monotonic()
             cap_lat_s = _extract_fzm_capture_latency_s(r, default_latency_s=default_capture_latency_s)
-            sol = solve_wholebody_pose(pts_zup, ids_map) if ids_map.get("ok") else None
+            sol = solve_wholebody_pose(pts_zup, ids_map, solve_arm_ik=False) if ids_map.get("ok") else None
 
             if sol is not None and (origin_xy is None or origin_yaw_rad is None):
                 bp0 = sol["base_pos_zup_m"]
@@ -1005,11 +1021,25 @@ def run_track_stdin(
                         origin_yaw_rad=eff_yaw,
                         home_xy_m=home_xy,
                     )
+                    sw_str = (
+                        f"({rkt_pos_out[0]:+.3f},{rkt_pos_out[1]:+.3f},{rkt_pos_out[2]:+.3f})m"
+                        if (mocap_pub is not None and rkt_pos_out is not None)
+                        else (
+                            str(np.round(
+                                transform_fzm_world_to_target_frame(
+                                    np.asarray(sol["sweetspot_zup_m"], dtype=np.float64),
+                                    origin_xy_m=eff_ox_oy,
+                                    origin_yaw_rad=eff_yaw,
+                                    home_xy_m=home_xy,
+                                ), 3
+                            ).tolist()) if "sweetspot_zup_m" in sol else "None"
+                        )
+                    )
                     print(
                         f"[FZM-LIVE:{frame_mode}] fid={r.get('FrameId')} lat={cap_lat_s*1000:.1f}ms | "
                         f"Go2=({bp[0]:+.3f},{bp[1]:+.3f},{bp[2]:+.3f})m "
                         f"yaw={math.degrees(math.radians(float(sol['base_yaw_deg'])) - eff_yaw):+.1f}deg | "
-                        f"PiPER_sdk={sol.get('piper_joints_sdk_deg')} | "
+                        f"sweet={sw_str} | "
                         f"ball={np.round(ball_pt_out,3).tolist() if ball_pt_out is not None else None}",
                         flush=True,
                     )

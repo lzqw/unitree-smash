@@ -1,0 +1,62 @@
+{
+  "schema": "quadsmash-real-robot-live-telemetry-v3",
+  "timestamp": "20261225_110042",
+  "stage": "stage10a_adv_highz_smash",
+  "outcome": "estop_or_error",
+  "error_reason": "E-STOP at t=1.83s: state_timeout:0.104s",
+  "samples": 584,
+  "wall_duration_s": 5.831,
+  "max_tilt_deg": 12.98,
+  "max_leg_tracking_err_deg": 91.73,
+  "motor_temp_start_max_c": 28.0,
+  "motor_temp_peak_c": 28.0,
+  "motor_temp_end_max_c": 28.0,
+  "npz_file": "/home/lzqw/quadsmash_real_test/live_logs/20261225_110042_stage10a_adv_highz_smash.npz",
+  "git_commit": "6e09cde705a4",
+  "peak_bms_power_proxy_w": 1746.3,
+  "min_bms_v_bus_v": 29.55,
+  "dt_ctrl_ms_mean_p99": [
+    9.986,
+    10.605
+  ],
+  "max_go2_tau_est_nm": 51.07,
+  "foot_force_sum_min_max": [
+    8.0,
+    696.0
+  ],
+  "controller_track": "track_b_calib",
+  "policy_sha256": "",
+  "zone_id": "",
+  "trial_id": "",
+  "calib_params": null,
+  "joint_calib": {
+    "mountplate_rpy_offset_deg": [
+      0.56,
+      -3.56,
+      2.51
+    ],
+    "piper_zero_offset_model_minus_sdk_deg": [
+      0.0,
+      3.0,
+      -0.56,
+      -1.37,
+      0.53,
+      0.27
+    ],
+    "racket_tool_offset_calibrated_m": [
+      0.4474,
+      0.00897,
+      0.03955
+    ],
+    "racket_tool_rot_corr_deg": [
+      -0.15,
+      -1.05,
+      0.2
+    ],
+    "go2_imu_bias_deg": [
+      0.0,
+      0.0
+    ],
+    "source_path": "sim2real_test/weights/fzmotion_joint_calib_v1.json"
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "schema": "quadsmash-real-robot-live-telemetry-v3",
+  "timestamp": "20261225_114414",
+  "stage": "stage10a_adv_highz_smash_intercept",
+  "outcome": "estop_or_error",
+  "error_reason": "E-STOP during shot 1 at t=1.74s: excessive_tilt:55.0deg>55deg",
+  "samples": 4671,
+  "wall_duration_s": 47.141,
+  "max_tilt_deg": 55.04,
+  "max_leg_tracking_err_deg": 86.78,
+  "motor_temp_start_max_c": 37.0,
+  "motor_temp_peak_c": 37.0,
+  "motor_temp_end_max_c": 37.0,
+  "npz_file": "/home/lzqw/quadsmash_real_test/live_logs/20261225_114414_stage10a_adv_highz_smash_intercept.npz",
+  "git_commit": "6e09cde705a4",
+  "peak_bms_power_proxy_w": 1892.9,
+  "min_bms_v_bus_v": 32.0,
+  "dt_ctrl_ms_mean_p99": [
+    10.092,
+    10.618
+  ],
+  "max_go2_tau_est_nm": 49.6,
+  "foot_force_sum_min_max": [
+    19.0,
+    565.0
+  ],
+  "mode": "intercept",
+  "controller_track": "track_b_calib",
+  "policy_sha256": "",
+  "zone_id": "",
+  "trial_id": "",
+  "calib_params": null,
+  "joint_calib": {
+    "mountplate_rpy_offset_deg": [
+      0.56,
+      -3.56,
+      2.51
+    ],
+    "piper_zero_offset_model_minus_sdk_deg": [
+      0.0,
+      3.0,
+      -0.56,
+      -1.37,
+      0.53,
+      0.27
+    ],
+    "racket_tool_offset_calibrated_m": [
+      0.4474,
+      0.00897,
+      0.03955
+    ],
+    "racket_tool_rot_corr_deg": [
+      -0.15,
+      -1.05,
+      0.2
+    ],
+    "go2_imu_bias_deg": [
+      0.0,
+      0.0
+    ],
+    "source_path": "sim2real_test/weights/fzmotion_joint_calib_v1.json"
+  },
+  "max_ball_age_ms": 90.0,
+  "clock_sync_residual_ms": 2.881,
+  "clock_sync_ok": false,
+  "udp_port": 15555,
+  "lead_time_s": 0.72,
+  "drag_vterm": 6.45,
+  "default_target_xyz": [
+    0.52,
+    0.0,
+    1.48
+  ],
+  "shots_executed": []
+}

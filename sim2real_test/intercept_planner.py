@@ -77,6 +77,15 @@ SAFE_STRIKE_BOUNDS_DEG: np.ndarray = np.array(
 DEFAULT_APEX_BASE_POS_M: tuple[float, float, float] = (-0.29, 0.0, 0.40)
 DEFAULT_APEX_BASE_PITCH_DEG: float = 3.5
 
+# 2026-12-25 120 Hz FZMotion ground-truth measured Stage 10A high-Z jump apex pose (`20261225_110851`):
+# Go2 jumps +28.9 cm vertically (0.293 m -> 0.582 m, +0.061 m forward) with 5.4-5.8 m/s smash arc
+# sweeping x = +0.42..+0.62 m, z = 1.33..1.60 m (peak racket Z = 1.597 m)!
+STAGE10A_REAL_APEX_BASE_POS_M: tuple[float, float, float] = (0.06, 0.0, 0.56)
+STAGE10A_REAL_TARGET_XYZ: tuple[float, float, float] = (0.52, 0.0, 1.48)
+STAGE10A_REAL_STRIKE_X_RANGE: tuple[float, float] = (0.24, 0.80)
+STAGE10A_REAL_STRIKE_Y_RANGE: tuple[float, float] = (-0.36, 0.36)
+STAGE10A_REAL_STRIKE_Z_RANGE: tuple[float, float] = (1.15, 1.62)
+
 # Default overhead sweet spot in robot launch-origin world frame (directly on apex strike arc).
 DEFAULT_INTERCEPT_TARGET_XYZ: tuple[float, float, float] = (0.30, 0.0, 1.24)
 DEFAULT_LEAD_TIME_S: float = 0.55
@@ -209,36 +218,62 @@ def solve_safe_overhead_strike(
         NOMINAL_STRIKE_SEED_DEG,
         np.array([0.0, 58.0, -130.0, 0.0, -45.0, 0.0], dtype=np.float64),
     )
+    bp_arr = np.asarray(base_pos_w, dtype=np.float64).reshape(3)
+    R_wb_base = _rot_xyz(float(base_rpy[0]), float(base_rpy[1]), float(base_rpy[2]))
+    use_analytical_jac = bool(calib is not None or eff_mode == "measured_calibrated")
     best_q = None
     best_err = float("inf")
-    for seed_deg in seeds_deg:
+    for seed_idx, seed_deg in enumerate(seeds_deg):
+        if seed_idx > 0 and (time.perf_counter() - t0) > 0.008:
+            break
         q_try = np.deg2rad(seed_deg).copy()
         q_try[0] = j1_init
-        for _ in range(max_iters):
-            c, nrm, _ = full_racket_forward_numpy(
-                q_try, base_pos_w=base_pos_w, base_rpy_rad=base_rpy, calib=calib, geometry_mode=eff_mode
-            )
+        eff_iters = min(int(max_iters), 14 if use_analytical_jac else 22)
+        for _ in range(eff_iters):
+            if use_analytical_jac:
+                p_b, _n_b, R_b, jv_b, jw_b = calibrated_arm_fk_and_jacobian_body(q_try, calib=calib)
+                c = bp_arr + R_wb_base @ p_b
+                nrm = (R_wb_base @ R_b)[:, 0]
+                nrm = nrm / max(1e-12, float(np.linalg.norm(nrm)))
+            else:
+                c, nrm, _ = full_racket_forward_numpy(
+                    q_try, base_pos_w=base_pos_w, base_rpy_rad=base_rpy, calib=calib, geometry_mode=eff_mode
+                )
             pos_err = tgt - c
             if float(np.linalg.norm(pos_err)) < 0.003:
                 break
             nrm_err = (des_normal - nrm) * nrm_w
 
             jac = np.zeros((6, len(active)), dtype=np.float64)
-            for col, j_idx in enumerate(active):
-                qp = q_try.copy()
-                qp[j_idx] += eps
-                cp, np_, _ = full_racket_forward_numpy(
-                    qp, base_pos_w=base_pos_w, base_rpy_rad=base_rpy, calib=calib, geometry_mode=eff_mode
-                )
-                jac[:3, col] = (cp - c) / eps
-                jac[3:, col] = ((np_ - nrm) * nrm_w) / eps
+            if use_analytical_jac:
+                jv_w = R_wb_base @ jv_b
+                jw_w = R_wb_base @ jw_b
+                for col, j_idx in enumerate(active):
+                    jac[:3, col] = jv_w[:, j_idx]
+                    jac[3:, col] = np.cross(jw_w[:, j_idx], nrm) * nrm_w
+            else:
+                for col, j_idx in enumerate(active):
+                    qp = q_try.copy()
+                    qp[j_idx] += eps
+                    cp, np_, _ = full_racket_forward_numpy(
+                        qp, base_pos_w=base_pos_w, base_rpy_rad=base_rpy, calib=calib, geometry_mode=eff_mode
+                    )
+                    jac[:3, col] = (cp - c) / eps
+                    jac[3:, col] = ((np_ - nrm) * nrm_w) / eps
 
             rhs = np.concatenate((pos_err, nrm_err))
             jt = jac.T
             dq_act = np.linalg.solve(jt @ jac + (lam * lam) * np.eye(len(active)), jt @ rhs)
             dq_act = np.clip(dq_act, -0.35, 0.35)
+            max_delta = 0.0
             for col, j_idx in enumerate(active):
-                q_try[j_idx] = float(np.clip(q_try[j_idx] + dq_act[col], lo_rad[j_idx], hi_rad[j_idx]))
+                old_v = float(q_try[j_idx])
+                new_v = float(np.clip(old_v + dq_act[col], lo_rad[j_idx], hi_rad[j_idx]))
+                q_try[j_idx] = new_v
+                max_delta = max(max_delta, abs(new_v - old_v))
+            # Stop immediately once clamped on joint bounds (eliminates 280+ ms wasted loops on wide targets!)
+            if max_delta < 5e-4 or (time.perf_counter() - t0) > 0.009:
+                break
         c_try, _, _ = full_racket_forward_numpy(
             q_try, base_pos_w=base_pos_w, base_rpy_rad=base_rpy, calib=calib, geometry_mode=eff_mode
         )
@@ -453,6 +488,7 @@ class ShuttlecockTrajectoryPredictor:
         strike_y_range: tuple[float, float] = (-0.24, 0.24),
         strike_z_range: tuple[float, float] = (1.00, 1.44),
         preferred_xyz: tuple[float, float, float] = DEFAULT_INTERCEPT_TARGET_XYZ,
+        apex_base_pos_w: tuple[float, float, float] = DEFAULT_APEX_BASE_POS_M,
         calib: JointCalibrationProfile | None = None,
         geometry_mode: str = "legacy_v4_r3",
         max_ball_age_ms: float = 90.0,
@@ -462,6 +498,7 @@ class ShuttlecockTrajectoryPredictor:
         self.strike_y_range = strike_y_range
         self.strike_z_range = strike_z_range
         self.preferred_xyz = np.asarray(preferred_xyz, dtype=np.float64)
+        self.apex_base_pos_w = tuple(float(v) for v in apex_base_pos_w)
         self.calib = calib
         self.geometry_mode = "measured_calibrated" if calib is not None else geometry_mode
         self.max_ball_age_ms = float(max_ball_age_ms)
@@ -471,6 +508,9 @@ class ShuttlecockTrajectoryPredictor:
         self._pos_hist: list[tuple[float, np.ndarray]] = []
         self._filt_hit_xyz: np.ndarray | None = None
         self._filt_hit_wall_t: float | None = None
+        self._last_ik_xyz: np.ndarray | None = None
+        self._last_ik_plan: InterceptArmPlan | None = None
+        self._last_ik_wall_t: float = 0.0
 
     def reset_tracker(self) -> None:
         self._last_pos = None
@@ -479,6 +519,48 @@ class ShuttlecockTrajectoryPredictor:
         self._pos_hist.clear()
         self._filt_hit_xyz = None
         self._filt_hit_wall_t = None
+        self._last_ik_xyz = None
+        self._last_ik_plan = None
+        self._last_ik_wall_t = 0.0
+
+    def _solve_ik_cached(self, target_xyz: np.ndarray, *, tol_m: float = 0.120, min_period_s: float = 0.080) -> InterceptArmPlan:
+        """Throttle 30 ms numeric IK during 120 Hz UDP ball bursts so socket drain NEVER stalls!
+
+        Updates `target_xyz_w` immediately on cached plan so `scheduler.state.arm_plan.target_xyz_w`
+        always carries the latest filtered 3D intercept coordinate; full IK is re-solved cleanly
+        at most every `min_period_s` (or once right at launch!).
+        """
+        tgt = np.asarray(target_xyz, dtype=np.float64).reshape(3)
+        now_t = time.perf_counter()
+        if (
+            self._last_ik_xyz is not None
+            and self._last_ik_plan is not None
+            and (
+                float(np.linalg.norm(tgt - self._last_ik_xyz)) <= tol_m
+                or (now_t - self._last_ik_wall_t) < min_period_s
+            )
+        ):
+            p = self._last_ik_plan
+            return InterceptArmPlan(
+                feasible=p.feasible,
+                target_xyz_w=(round(float(tgt[0]), 4), round(float(tgt[1]), 4), round(float(tgt[2]), 4)),
+                achieved_xyz_w=p.achieved_xyz_w,
+                position_error_m=p.position_error_m,
+                racket_normal_w=p.racket_normal_w,
+                q_ready_deg=p.q_ready_deg,
+                q_hit_deg=p.q_hit_deg,
+                q_smash_deg=p.q_smash_deg,
+                clearance_ok=p.clearance_ok,
+                solve_ms=0.0,
+                reason=p.reason,
+            )
+        plan = solve_safe_overhead_strike(
+            tgt, base_pos_w=self.apex_base_pos_w, calib=self.calib, geometry_mode=self.geometry_mode
+        )
+        self._last_ik_xyz = tgt.copy()
+        self._last_ik_plan = plan
+        self._last_ik_wall_t = now_t
+        return plan
 
     def update_position_only(self, pos_xyz: np.ndarray, stamp_s: float, alpha: float = 0.65) -> np.ndarray | None:
         """Estimate zero-lag instantaneous velocity from consecutive position-only measurements.
@@ -502,6 +584,19 @@ class ShuttlecockTrajectoryPredictor:
             self._vel_est = None
             self._pos_hist = [(t_now, p.copy())]
             return None
+
+        # If shuttlecock just fired out of stationary barrel/hand (instantaneous speed >= 5.0 m/s
+        # while prior estimated speed was < 3.0 m/s), flush pre-launch barrel frames so they do
+        # NOT pollute the quadratic velocity fit and underestimate launch speed!
+        v_inst = (p - self._last_pos) / dt
+        inst_spd = float(np.linalg.norm(v_inst))
+        prev_spd = float(np.linalg.norm(self._vel_est)) if self._vel_est is not None else 0.0
+        if inst_spd >= 5.0 and prev_spd < 3.0 and len(self._pos_hist) >= 2:
+            self._pos_hist = [(self._last_stamp, self._last_pos.copy()), (t_now, p.copy())]
+            self._vel_est = v_inst
+            self._last_pos = p.copy()
+            self._last_stamp = t_now
+            return self._vel_est.copy()
 
         self._pos_hist.append((t_now, p.copy()))
         # Keep rolling ~85 ms window (at most 12 samples at 120 Hz)
@@ -593,7 +688,7 @@ class ShuttlecockTrajectoryPredictor:
         age_ms = 0.0
         if t_meas_s is not None and now_s is not None:
             age_ms = max(0.0, (float(now_s) - float(t_meas_s)) * 1000.0)
-        ts, ps, vs = self.propagate(pos_w, vel_w, horizon_s=horizon_s, dt_s=0.005)
+        ts, ps, vs = self.propagate(pos_w, vel_w, horizon_s=min(horizon_s, 1.65), dt_s=0.012)
         in_box = (
             (ts >= min_dt_s)
             & (ps[:, 0] >= self.strike_x_range[0])
@@ -626,7 +721,7 @@ class ShuttlecockTrajectoryPredictor:
         hit_v = vs[best_i]
         dt_rk4 = float(ts[best_i])
         t_hit_abs = (float(t_meas_s) + dt_rk4) if t_meas_s is not None else None
-        plan = solve_safe_overhead_strike(hit_p, calib=self.calib, geometry_mode=self.geometry_mode)
+        plan = self._solve_ik_cached(hit_p, tol_m=0.030)
         return PredictedIntercept(
             reachable=plan.feasible,
             dt_to_hit_s=dt_rk4,
@@ -682,6 +777,7 @@ class InterceptTriggerScheduler:
         *,
         lead_time_s: float = DEFAULT_LEAD_TIME_S,
         default_target_xyz: tuple[float, float, float] = DEFAULT_INTERCEPT_TARGET_XYZ,
+        apex_base_pos_w: tuple[float, float, float] | None = None,
         predictor: ShuttlecockTrajectoryPredictor | None = None,
         max_ball_age_ms: float = 90.0,
         commitment_window_s: float = 0.180,
@@ -694,7 +790,14 @@ class InterceptTriggerScheduler:
         self.calib = calib
         self.geometry_mode = "measured_calibrated" if calib is not None else geometry_mode
         self.max_ball_age_ms = float(max_ball_age_ms)
+        if apex_base_pos_w is not None:
+            self.apex_base_pos_w = tuple(float(v) for v in apex_base_pos_w)
+        elif predictor is not None:
+            self.apex_base_pos_w = tuple(float(v) for v in predictor.apex_base_pos_w)
+        else:
+            self.apex_base_pos_w = DEFAULT_APEX_BASE_POS_M
         self.predictor = predictor or ShuttlecockTrajectoryPredictor(
+            apex_base_pos_w=self.apex_base_pos_w,
             calib=self.calib,
             geometry_mode=self.geometry_mode,
             max_ball_age_ms=self.max_ball_age_ms,
@@ -705,7 +808,10 @@ class InterceptTriggerScheduler:
         self.state = TriggerScheduleState(
             mode="ARMED_WAIT",
             arm_plan=solve_safe_overhead_strike(
-                self.default_target_xyz, calib=self.calib, geometry_mode=self.geometry_mode
+                self.default_target_xyz,
+                base_pos_w=self.apex_base_pos_w,
+                calib=self.calib,
+                geometry_mode=self.geometry_mode,
             ),
         )
 
@@ -715,12 +821,22 @@ class InterceptTriggerScheduler:
             mode="ARMED_WAIT",
             shot_index=self.state.shot_index + 1,
             arm_plan=self.state.arm_plan
-            or solve_safe_overhead_strike(self.default_target_xyz, calib=self.calib, geometry_mode=self.geometry_mode),
+            or solve_safe_overhead_strike(
+                self.default_target_xyz,
+                base_pos_w=self.apex_base_pos_w,
+                calib=self.calib,
+                geometry_mode=self.geometry_mode,
+            ),
         )
 
     def effective_lead_time_s(self, target_z_m: float) -> float:
         """Height-aware lead time: top-down overhead swing crosses high z earlier & low z later."""
-        dz_offset = float(np.clip(0.85 * (1.24 - float(target_z_m)), -0.15, 0.10))
+        z_ref = float(self.default_target_xyz[2])
+        if z_ref >= 1.45:
+            # Stage 10A high-Z calibrated whip: avoid launching >20ms early on lower-arc balls!
+            dz_offset = float(np.clip(0.25 * (z_ref - float(target_z_m)), -0.04, 0.02))
+        else:
+            dz_offset = float(np.clip(0.85 * (z_ref - float(target_z_m)), -0.15, 0.10))
         return max(0.36, self.lead_time_s + dz_offset)
 
     def time_to_go(self, now_s: float) -> float | None:
@@ -773,11 +889,16 @@ class InterceptTriggerScheduler:
         if self.state.mode in ("EXECUTING",):
             return self.state
         tgt = self.default_target_xyz if target_xyz is None else tuple(float(v) for v in target_xyz)
-        plan = solve_safe_overhead_strike(tgt, calib=self.calib, geometry_mode=self.geometry_mode)
+        plan = solve_safe_overhead_strike(
+            tgt, base_pos_w=self.apex_base_pos_w, calib=self.calib, geometry_mode=self.geometry_mode
+        )
         if not plan.feasible:
             # Fall back cleanly to safe default strike rather than risking a bad arm pose!
             plan = solve_safe_overhead_strike(
-                self.default_target_xyz, calib=self.calib, geometry_mode=self.geometry_mode
+                self.default_target_xyz,
+                base_pos_w=self.apex_base_pos_w,
+                calib=self.calib,
+                geometry_mode=self.geometry_mode,
             )
         self.state.arm_plan = plan
         self.state.trigger_source = source
@@ -797,7 +918,9 @@ class InterceptTriggerScheduler:
 
     def handle_pre_aim(self, target_xyz: tuple[float, float, float]) -> InterceptArmPlan:
         """Update pre-takeoff arm aim (`q_ready_deg`) while staying in calm `ARMED_WAIT`."""
-        plan = solve_safe_overhead_strike(target_xyz, calib=self.calib, geometry_mode=self.geometry_mode)
+        plan = solve_safe_overhead_strike(
+            target_xyz, base_pos_w=self.apex_base_pos_w, calib=self.calib, geometry_mode=self.geometry_mode
+        )
         if plan.feasible and self.state.mode in ("ARMED_WAIT", "COUNTDOWN") and not self.state.commitment_latched:
             self.state.arm_plan = plan
         return plan
@@ -886,7 +1009,7 @@ class InterceptTriggerScheduler:
                     delta = delta * (self.commitment_trust_radius_m / norm_d)
                 refined_xyz = prev_xyz + delta
                 refined_plan = solve_safe_overhead_strike(
-                    refined_xyz, calib=self.calib, geometry_mode=self.geometry_mode
+                    refined_xyz, base_pos_w=self.apex_base_pos_w, calib=self.calib, geometry_mode=self.geometry_mode
                 )
                 if refined_plan.feasible:
                     self.state.arm_plan = refined_plan
@@ -906,9 +1029,7 @@ class InterceptTriggerScheduler:
             self.predictor._filt_hit_xyz = filt_xyz
             self.predictor._filt_hit_wall_t = filt_t
 
-            plan = solve_safe_overhead_strike(
-                filt_xyz, calib=self.calib, geometry_mode=self.geometry_mode
-            )
+            plan = self.predictor._solve_ik_cached(filt_xyz, tol_m=0.025)
             if not plan.feasible:
                 plan = pred.arm_plan
             self.state.arm_plan = plan

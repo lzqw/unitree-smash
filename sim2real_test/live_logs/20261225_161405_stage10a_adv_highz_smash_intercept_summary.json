@@ -1,0 +1,226 @@
+{
+  "schema": "quadsmash-real-robot-live-telemetry-v3",
+  "timestamp": "20261225_161405",
+  "stage": "stage10a_adv_highz_smash_intercept",
+  "outcome": "completed_clean",
+  "error_reason": null,
+  "samples": 25506,
+  "wall_duration_s": 257.474,
+  "max_tilt_deg": 33.07,
+  "max_leg_tracking_err_deg": 93.04,
+  "motor_temp_start_max_c": 33.0,
+  "motor_temp_peak_c": 37.0,
+  "motor_temp_end_max_c": 37.0,
+  "npz_file": "/home/lzqw/quadsmash_real_test/live_logs/20261225_161405_stage10a_adv_highz_smash_intercept.npz",
+  "git_commit": "d9a4c82dbee2",
+  "peak_bms_power_proxy_w": 1472.1,
+  "min_bms_v_bus_v": 30.25,
+  "dt_ctrl_ms_mean_p99": [
+    10.095,
+    16.877
+  ],
+  "max_go2_tau_est_nm": 51.78,
+  "foot_force_sum_min_max": [
+    19.0,
+    723.0
+  ],
+  "mode": "intercept",
+  "controller_track": "track_b_calib",
+  "policy_sha256": "",
+  "zone_id": "",
+  "trial_id": "",
+  "calib_params": null,
+  "joint_calib": {
+    "mountplate_rpy_offset_deg": [
+      0.56,
+      -3.56,
+      2.51
+    ],
+    "piper_zero_offset_model_minus_sdk_deg": [
+      0.0,
+      3.0,
+      -0.56,
+      -1.37,
+      0.53,
+      0.27
+    ],
+    "racket_tool_offset_calibrated_m": [
+      0.4474,
+      0.00897,
+      0.03955
+    ],
+    "racket_tool_rot_corr_deg": [
+      -0.15,
+      -1.05,
+      0.2
+    ],
+    "go2_imu_bias_deg": [
+      0.0,
+      0.0
+    ],
+    "source_path": "sim2real_test/weights/fzmotion_joint_calib_v1.json"
+  },
+  "max_ball_age_ms": 90.0,
+  "clock_sync_residual_ms": 0.872,
+  "clock_sync_ok": true,
+  "udp_port": 15555,
+  "lead_time_s": 0.63,
+  "drag_vterm": 6.35,
+  "default_target_xyz": [
+    0.52,
+    0.0,
+    1.48
+  ],
+  "shots_executed": [
+    {
+      "shot_index": 1,
+      "trigger_source": "mocap_world_ball",
+      "arm_plan": {
+        "feasible": true,
+        "target_xyz_w": [
+          0.3648,
+          0.2674,
+          1.5828
+        ],
+        "achieved_xyz_w": [
+          0.4038,
+          0.2044,
+          1.5819
+        ],
+        "position_error_m": 0.0741,
+        "racket_normal_w": [
+          -0.2129,
+          -0.1413,
+          0.9668
+        ],
+        "q_ready_deg": [
+          0.0,
+          52.0,
+          -143.14,
+          0.0,
+          -48.0,
+          0.0
+        ],
+        "q_hit_deg": [
+          28.0,
+          70.65,
+          -135.14,
+          0.0,
+          -35.96,
+          0.0
+        ],
+        "q_smash_deg": [
+          38.0,
+          80.69,
+          -118.0,
+          0.0,
+          -27.96,
+          0.0
+        ],
+        "clearance_ok": true,
+        "solve_ms": 565.555,
+        "reason": "ok"
+      }
+    },
+    {
+      "shot_index": 2,
+      "trigger_source": "mocap_world_ball",
+      "arm_plan": {
+        "feasible": true,
+        "target_xyz_w": [
+          0.5776,
+          0.0803,
+          1.43
+        ],
+        "achieved_xyz_w": [
+          0.5768,
+          0.0802,
+          1.4297
+        ],
+        "position_error_m": 0.0009,
+        "racket_normal_w": [
+          0.0366,
+          -0.0103,
+          0.9993
+        ],
+        "q_ready_deg": [
+          0.0,
+          52.0,
+          -138.0,
+          0.0,
+          -48.0,
+          0.0
+        ],
+        "q_hit_deg": [
+          6.16,
+          70.97,
+          -119.38,
+          0.0,
+          -35.52,
+          0.0
+        ],
+        "q_smash_deg": [
+          11.21,
+          81.18,
+          -109.36,
+          0.0,
+          -27.52,
+          0.0
+        ],
+        "clearance_ok": true,
+        "solve_ms": 21.758,
+        "reason": "ok"
+      }
+    },
+    {
+      "shot_index": 3,
+      "trigger_source": "mocap_world_ball",
+      "arm_plan": {
+        "feasible": true,
+        "target_xyz_w": [
+          0.3474,
+          0.2212,
+          1.5917
+        ],
+        "achieved_xyz_w": [
+          0.3703,
+          0.1845,
+          1.5911
+        ],
+        "position_error_m": 0.0433,
+        "racket_normal_w": [
+          -0.234,
+          -0.1536,
+          0.96
+        ],
+        "q_ready_deg": [
+          0.0,
+          52.0,
+          -143.06,
+          0.0,
+          -48.0,
+          0.0
+        ],
+        "q_hit_deg": [
+          28.0,
+          67.03,
+          -135.06,
+          0.0,
+          -33.87,
+          0.0
+        ],
+        "q_smash_deg": [
+          38.0,
+          77.03,
+          -118.0,
+          0.0,
+          -25.87,
+          0.0
+        ],
+        "clearance_ok": true,
+        "solve_ms": 363.126,
+        "reason": "ok"
+      }
+    }
+  ]
+}

@@ -535,7 +535,7 @@ class OnlineShuttleShotDetector:
         net_cord_radius_m: float = 0.12,
         min_airborne_z_m: float = 0.45,
         ceiling_m: float = DEFAULT_CEILING_M,
-        max_gap_s: float = 0.32,
+        max_gap_s: float = 0.68,
         min_shot_samples: int = 12,
         min_shot_duration_s: float = 0.16,
         min_horizontal_travel_m: float = 0.85,
@@ -689,9 +689,21 @@ class OnlineShuttleShotDetector:
             return completed_shot
 
         p_prev = self._track_p[-1]
+        v_pred = self._last_vel.copy()
         if len(self._track_t) >= 2:
-            p_pred = p_prev + self._last_vel * dt + np.array([0.0, 0.0, -0.5 * GRAVITY_MPS2 * dt * dt])
-            gate_m = min(0.85, max(0.35, 22.0 * dt))
+            if dt > 0.10:
+                # Bridge upper-FOV apex blind gap (0.10..0.68 s) using dragged RK4 shuttlecock propagation!
+                p_sim, v_sim = p_prev.copy(), self._last_vel.copy()
+                n_sub = max(4, int(math.ceil(dt / 0.02)))
+                dt_sub = dt / n_sub
+                for _ in range(n_sub):
+                    p_sim, v_sim = rk4_step_shuttle(p_sim, v_sim, dt_sub, drag_k=DEFAULT_DRAG_K)
+                p_pred = p_sim
+                v_pred = v_sim
+                gate_m = min(1.60, max(0.55, 3.2 * dt))
+            else:
+                p_pred = p_prev + self._last_vel * dt + np.array([0.0, 0.0, -0.5 * GRAVITY_MPS2 * dt * dt])
+                gate_m = min(0.85, max(0.35, 22.0 * dt))
         else:
             p_pred = p_prev
             gate_m = min(0.95, max(0.42, 30.0 * dt))
@@ -705,7 +717,11 @@ class OnlineShuttleShotDetector:
             # Sanity-check instantaneous speed <= 40 m/s
             inst_vel = (chosen - p_prev) / dt
             if float(np.linalg.norm(inst_vel)) <= 40.0:
-                if len(self._track_t) >= 2:
+                if dt > 0.10 and len(self._track_t) >= 2:
+                    # After bridging an apex blind gap, average velocity across the gap is not the
+                    # current descending velocity — use dragged RK4 predicted velocity instead!
+                    self._last_vel = v_pred
+                elif len(self._track_t) >= 2:
                     self._last_vel = 0.65 * inst_vel + 0.35 * self._last_vel
                 else:
                     self._last_vel = inst_vel
@@ -977,6 +993,25 @@ def _trim_shot_impacts(
         return t, p, flags
 
     dt = np.maximum(1e-4, np.diff(t))
+    spd_raw = np.linalg.norm(np.diff(p, axis=0), axis=1) / dt
+
+    # 0. Strip leading pre-launch stationary / barrel-loading / hand-holding frames (speed < 3.5 m/s)
+    # Bright wrapped balls are already visible inside the launcher barrel or feeder hand BEFORE release!
+    start_idx = 0
+    if len(spd_raw) > 12 and float(np.min(spd_raw[: min(6, len(spd_raw))])) < 2.2:
+        fast_idxs = np.where(spd_raw >= 3.5)[0]
+        if len(fast_idxs) > 0:
+            cand_start = int(fast_idxs[0])
+            # Skip 1 barrel/hand release-acceleration frame if speed is still jumping sharply
+            if cand_start + 1 < len(spd_raw) and spd_raw[cand_start + 1] > spd_raw[cand_start] * 1.15:
+                cand_start += 1
+            if n - cand_start >= 10:
+                start_idx = cand_start
+                t = t[start_idx:]
+                p = p[start_idx:]
+                n = len(t)
+                dt = np.maximum(1e-4, np.diff(t))
+
     vz = np.diff(p[:, 2]) / dt
     vh = np.linalg.norm(np.diff(p[:, :2], axis=0), axis=1) / dt
 
@@ -1018,7 +1053,7 @@ def _trim_shot_impacts(
             flags["floor_bounce_trimmed"] = True
             end_idx = min(end_idx, i + 1)
             break
-        if p[i, 2] < 0.65 and vh[i] < 0.5 and abs(vz[i]) < 0.5:
+        if has_fallen and p[i, 2] < 0.65 and vh[i] < 0.5 and abs(vz[i]) < 0.5:
             flags["floor_bounce_trimmed"] = True
             end_idx = min(end_idx, i + 1)
             break

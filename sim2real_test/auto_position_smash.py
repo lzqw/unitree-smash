@@ -35,7 +35,7 @@ from .small_area_walk_controller import _wrap_angle
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_LAUNCHER_CALIB_DIR = _REPO_ROOT / "sim2real_test" / "live_logs" / "launcher_calib"
-WALK_CARRY_ARM_DEG: tuple[float, ...] = (0.0, 70.0, -142.0, 0.0, -54.0, 0.0)
+WALK_CARRY_ARM_DEG: tuple[float, ...] = (0.0, 58.0, -140.0, 0.0, -50.0, 0.0)
 
 
 @dataclass(frozen=True)
@@ -189,21 +189,21 @@ def world_ball_to_settled_launch_origin(
 class MocapAutoPosConfig:
     """Conservative, real-robot-safe closed-loop walking gains & arrival gates for 20.71 kg Go2+PiPER."""
 
-    pos_kp_xy: float = 0.85
+    pos_kp_xy: float = 1.00
     yaw_kp: float = 1.15
-    vx_max_mps: float = 0.30
-    vx_min_mps: float = -0.22
-    vy_max_mps: float = 0.16
-    wz_max_rad_s: float = 0.35
-    xy_tol_m: float = 0.08
-    yaw_tol_deg: float = 5.5
-    settle_hold_s: float = 0.35
+    vx_max_mps: float = 0.24
+    vx_min_mps: float = -0.18
+    vy_max_mps: float = 0.10
+    wz_max_rad_s: float = 0.28
+    xy_tol_m: float = 0.13
+    yaw_tol_deg: float = 7.0
+    settle_hold_s: float = 0.25
     mocap_stale_brake_s: float = 0.35
     max_walk_s: float = 18.0
     max_walk_dist_m: float = 2.20
     # After a jump, re-walk only if Go2 drifted past these thresholds
-    reposition_trigger_xy_m: float = 0.14
-    reposition_trigger_yaw_deg: float = 9.0
+    reposition_trigger_xy_m: float = 0.18
+    reposition_trigger_yaw_deg: float = 10.0
 
 
 class MocapClosedLoopWalkSupervisor:
@@ -328,12 +328,21 @@ class MocapClosedLoopWalkSupervisor:
         vy = float(np.clip(self.cfg.pos_kp_xy * ey_b * trans_scale, -self.cfg.vy_max_mps, self.cfg.vy_max_mps))
         wz = float(np.clip(self.cfg.yaw_kp * eyaw, -self.cfg.wz_max_rad_s, self.cfg.wz_max_rad_s))
 
-        # Apply small deadzones to prevent tiny jitter oscillation right outside the tolerance circle
-        if abs(ex_b) < 0.03:
+        # If already inside XY tolerance and only correcting yaw, turn cleanly in place without translating!
+        # Otherwise use smooth single-dominant-axis motion (avoids diagonal cpg_ik slip on rubber mat).
+        if xy_err <= self.cfg.xy_tol_m:
             vx = 0.0
-        if abs(ey_b) < 0.03:
             vy = 0.0
-        if eyaw_deg < 2.5:
+        else:
+            if abs(ex_b) >= abs(ey_b):
+                vy = 0.0
+                if abs(ex_b) < 0.04:
+                    vx = 0.0
+            else:
+                vx = 0.0
+                if abs(ey_b) < 0.04:
+                    vy = 0.0
+        if eyaw_deg < 3.0:
             wz = 0.0
 
         self.last_cmd = (vx, vy, wz)

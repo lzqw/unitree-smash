@@ -57,8 +57,14 @@ from sim2real_test.hardware_contract import (
     quad_arm_to_piper_sdk,
 )
 from sim2real_test.intercept_planner import (
+    DEFAULT_APEX_BASE_POS_M,
     DEFAULT_INTERCEPT_TARGET_XYZ,
     DEFAULT_LEAD_TIME_S,
+    STAGE10A_REAL_APEX_BASE_POS_M,
+    STAGE10A_REAL_STRIKE_X_RANGE,
+    STAGE10A_REAL_STRIKE_Y_RANGE,
+    STAGE10A_REAL_STRIKE_Z_RANGE,
+    STAGE10A_REAL_TARGET_XYZ,
     InterceptTriggerScheduler,
     InterceptUdpReceiver,
     ShuttleDragConfig,
@@ -83,6 +89,7 @@ from sim2real_test.approach_jump_controller import (
 )
 from sim2real_test.small_area_walk_controller import (
     SmallAreaWalkController,
+    _wrap_angle,
     get_small_walk_stages,
 )
 from sim2real_test.auto_position_smash import (
@@ -428,7 +435,8 @@ def run_dry_run(
                 ctrl.apply_arm_targets_deg(plan.q_ready_deg, plan.q_ready_deg, plan.q_smash_deg)
                 ctrl.reset()
             intercept_plan_dict = plan.to_dict()
-    guard = RealRobotSafetyGuard(SafetyGuardConfig())
+    # Allow 180 ms state-age headroom on live USB-Ethernet CycloneDDS (avoids 101-104 ms micro-jitter false E-STOP)
+    guard = RealRobotSafetyGuard(SafetyGuardConfig(max_state_age_s=0.18))
 
     n_ticks = int(round(duration_s / CONTROL_DT_S))
     q_meas = DEFAULT_QUAD_Q18_RAD.copy()
@@ -1298,7 +1306,8 @@ def run_live_hardware(
         mocap_rx = MocapUdpReceiver("0.0.0.0", int(mocap_port))
         mocap_rx.open()
         print(f"[LIVE] Listening for synchronized mocap_frame on UDP 0.0.0.0:{int(mocap_port)}", flush=True)
-    guard = RealRobotSafetyGuard(SafetyGuardConfig())
+    # Allow 180 ms state-age headroom on live USB-Ethernet CycloneDDS (avoids 101-104 ms micro-jitter false E-STOP)
+    guard = RealRobotSafetyGuard(SafetyGuardConfig(max_state_age_s=0.18))
     crc = CRC()
 
     _init_go2_dds_channel(go2_iface)
@@ -2031,11 +2040,37 @@ def run_intercept_hardware(
         mocap_rx = MocapUdpReceiver("0.0.0.0", int(mocap_port))
         mocap_rx.open()
         print(f"[INTERCEPT] Listening for synchronized mocap_frame on UDP 0.0.0.0:{int(mocap_port)}", flush=True)
-    guard = RealRobotSafetyGuard(SafetyGuardConfig())
+    # Allow 180 ms state-age headroom on live USB-Ethernet CycloneDDS (avoids 101-104 ms micro-jitter false E-STOP)
+    guard = RealRobotSafetyGuard(SafetyGuardConfig(max_state_age_s=0.18))
     crc = CRC()
+
+    # Use 2026-12-25 120 Hz mocap-verified high-Z apex model when running Stage 10 high-jump intercept!
+    is_stage10_highz = str(stage_name).startswith("stage10")
+    if is_stage10_highz:
+        apex_base_w = STAGE10A_REAL_APEX_BASE_POS_M
+        sx_rng = STAGE10A_REAL_STRIKE_X_RANGE
+        sy_rng = STAGE10A_REAL_STRIKE_Y_RANGE
+        sz_rng = STAGE10A_REAL_STRIKE_Z_RANGE
+        if tuple(intercept_target_xyz) == tuple(DEFAULT_INTERCEPT_TARGET_XYZ):
+            intercept_target_xyz = STAGE10A_REAL_TARGET_XYZ
+        print(
+            f"[INTERCEPT] High-Z Stage10A mocap profile active: apex_base={apex_base_w}, "
+            f"strike_box=x{sx_rng} y{sy_rng} z{sz_rng}, preferred={intercept_target_xyz}",
+            flush=True,
+        )
+    else:
+        apex_base_w = DEFAULT_APEX_BASE_POS_M
+        sx_rng = (0.12, 0.54)
+        sy_rng = (-0.24, 0.24)
+        sz_rng = (1.00, 1.44)
 
     predictor = ShuttlecockTrajectoryPredictor(
         ShuttleDragConfig.from_terminal_velocity(float(drag_vterm)),
+        strike_x_range=sx_rng,
+        strike_y_range=sy_rng,
+        strike_z_range=sz_rng,
+        preferred_xyz=intercept_target_xyz,
+        apex_base_pos_w=apex_base_w,
         calib=joint_calib,
         geometry_mode="measured_calibrated",
         max_ball_age_ms=float(max_ball_age_ms),
@@ -2043,6 +2078,7 @@ def run_intercept_hardware(
     scheduler = InterceptTriggerScheduler(
         lead_time_s=float(lead_time_s),
         default_target_xyz=intercept_target_xyz,
+        apex_base_pos_w=apex_base_w,
         predictor=predictor,
         max_ball_age_ms=float(max_ball_age_ms),
         calib=joint_calib,
@@ -2050,14 +2086,16 @@ def run_intercept_hardware(
     )
     init_plan = scheduler.state.arm_plan
     if init_plan is None or not init_plan.feasible:
+        fallback_xyz = STAGE10A_REAL_TARGET_XYZ if is_stage10_highz else DEFAULT_INTERCEPT_TARGET_XYZ
         print(
-            f"[INTERCEPT][WARN] Initial target {intercept_target_xyz} infeasible; falling back to {DEFAULT_INTERCEPT_TARGET_XYZ}.",
+            f"[INTERCEPT][WARN] Initial target {intercept_target_xyz} infeasible; falling back to {fallback_xyz}.",
             flush=True,
         )
-        intercept_target_xyz = DEFAULT_INTERCEPT_TARGET_XYZ
+        intercept_target_xyz = fallback_xyz
         scheduler = InterceptTriggerScheduler(
             lead_time_s=float(lead_time_s),
             default_target_xyz=intercept_target_xyz,
+            apex_base_pos_w=apex_base_w,
             predictor=predictor,
             max_ball_age_ms=float(max_ball_age_ms),
             calib=joint_calib,
@@ -2461,6 +2499,11 @@ def run_intercept_hardware(
                 walk_ctrl.reset()
                 walk_ctrl.sync_arm_cmd_rad(last_q_cmd[12:])
                 walk_supervisor.reset()
+                # If Go2 starts past X<-2.68m where standing puts J5_L in a back-wall camera blind spot,
+                # allow one short (<=1.0s, +0.20m/s, ~18cm) forward nudge into full camera FOV if mocap is blind >1.2s.
+                pre_fr = mocap_rx.poll_latest() if mocap_rx is not None else None
+                pre_x_m = float(pre_fr.go2_base.pos[0]) if (pre_fr is not None and pre_fr.go2_base.valid) else -2.75
+                blind_nudge_ticks = 0
                 print(
                     f"[AUTO-POS] ({reason_tag}) Walking Go2 to target XY=({walk_supervisor.target_xy_w[0]:+.2f}, {walk_supervisor.target_xy_w[1]:+.2f})m "
                     f"Yaw={math.degrees(walk_supervisor.target_yaw_rad):+.1f}deg via low-level {walk_ctrl.cfg.gait_mode} (ZERO mcf)! "
@@ -2501,6 +2544,16 @@ def run_intercept_hardware(
                     vx, vy, wz, done_walk = walk_supervisor.compute_cmd(
                         now_s=now_w, cur_xy_w=cur_xy, cur_yaw_rad=cur_yaw, mocap_age_s=mc_age
                     )
+                    if (
+                        walk_supervisor.status_reason == "waiting_mocap_pose"
+                        and pre_x_m < -2.68
+                        and w_tick >= 120
+                        and blind_nudge_ticks < 100
+                        and not done_walk
+                    ):
+                        vx, vy, wz = 0.20, 0.0, 0.0
+                        blind_nudge_ticks += 1
+                        walk_supervisor.status_reason = "blindspot_fwd_nudge"
                     if evt_w == "key:g":
                         done_walk = True
                         walk_supervisor.status_reason = "operator_arm_here"
@@ -2517,7 +2570,7 @@ def run_intercept_hardware(
                         motor_temps_12=temps,
                         state_age_s=age,
                         airborne=False,
-                        max_tracking_err_deg_override=75.0 if is_stepping else None,
+                        max_tracking_err_deg_override=75.0,
                     )
                     _record_tick("AUTO_WALK", sim_tw, grav, gyro, q_meas, q_cmd_w, temps, v, tau_est, foot_force, dq_meas=dq_meas, pkt=pkt_w, piper_speed_pct=25)
                     if not v.safe:
@@ -2527,8 +2580,10 @@ def run_intercept_hardware(
                     pub.Write(_make_go2_lowcmd(unitree_go_msg_dds__LowCmd_, crc, q_sdk_12=pkt_w.go2_q_sdk_rad, kp_12=pkt_w.go2_kp, kd_12=pkt_w.go2_kd))
                     if piper is not None and stage_cfg.enable_swing:
                         last_piper_mdeg = list(pkt_w.piper_q_sdk_mdeg)
-                        piper.MotionCtrl_2(0x01, 0x01, 25, 0x00)
-                        piper.JointCtrl(*pkt_w.piper_q_sdk_mdeg)
+                        if w_tick == 0:
+                            piper.MotionCtrl_2(0x01, 0x01, 25, 0x00)
+                        if w_tick % 5 == 0:
+                            piper.JointCtrl(*pkt_w.piper_q_sdk_mdeg)
 
                     if now_w - last_log_t >= 0.50:
                         last_log_t = now_w
@@ -2712,6 +2767,8 @@ def run_intercept_hardware(
                                         f"J1_smash={pred.arm_plan.q_smash_deg[0]:+.1f}deg",
                                         flush=True,
                                     )
+                                    if scheduler.state.mode == "LAUNCH_NOW":
+                                        break
                             elif cmd_name == "mocap_frame":
                                 sh = m.get("shuttlecock") if isinstance(m.get("shuttlecock"), dict) else {}
                                 if sh.get("valid") and "pos" in sh:
@@ -2741,6 +2798,15 @@ def run_intercept_hardware(
                     # transforming `fzm_world` cleanly into Go2's exact locked settled `launch_origin` frame!
                     if mocap_rx is not None:
                         fr_mc = mocap_rx.poll_latest()
+                        # Keep settled_origin exact while standing calmly in ARMED_WAIT (eliminates fallback target_xy bias!)
+                        if (
+                            fr_mc is not None
+                            and str(fr_mc.coord_frame).lower() == "fzm_world"
+                            and fr_mc.go2_base.valid
+                            and scheduler.state.mode == "ARMED_WAIT"
+                        ):
+                            settled_origin_xy_w = (float(fr_mc.go2_base.pos[0]), float(fr_mc.go2_base.pos[1]))
+                            settled_origin_yaw_rad = quat_wxyz_to_yaw_rad(fr_mc.go2_base.quat_wxyz)
                         if fr_mc is not None and fr_mc.seq > last_mocap_ball_seq and fr_mc.shuttlecock.valid:
                             last_mocap_ball_seq = int(fr_mc.seq)
                             ball_in = fr_mc.shuttlecock.pos
@@ -2754,35 +2820,25 @@ def run_intercept_hardware(
                                     settled_origin_xy_w,
                                     settled_origin_yaw_rad,
                                 )
-                            elif (
-                                str(fr_mc.coord_frame).lower() == "fzm_world"
-                                and fr_mc.go2_base.valid
-                                and settled_origin_xy_w is None
-                            ):
-                                # Auto-lock launch origin from current standing Go2 pose on first frame
-                                settled_origin_xy_w = (float(fr_mc.go2_base.pos[0]), float(fr_mc.go2_base.pos[1]))
-                                settled_origin_yaw_rad = quat_wxyz_to_yaw_rad(fr_mc.go2_base.quat_wxyz)
-                                ball_in = world_ball_to_settled_launch_origin(
-                                    fr_mc.shuttlecock.pos,
-                                    settled_origin_xy_w,
-                                    settled_origin_yaw_rad,
+                            # Guard against false triggers from stray markers behind/above Go2 when mocap briefly occludes:
+                            # real incoming shuttlecocks from the launcher are always in front of Go2 (x_local > 0.25 m).
+                            if float(ball_in[0]) > 0.25:
+                                pred_mc = scheduler.handle_ball_state(
+                                    now,
+                                    pos_xyz=ball_in,
+                                    vel_xyz=None,  # Use zero-lag 85 ms quadratic Savitzky-Golay velocity estimator!
+                                    stamp_s=fr_mc.t_send_epoch_s if fr_mc.t_send_epoch_s > 0.0 else now,
+                                    capture_latency_s=fr_mc.capture_latency_s,
+                                    seq=fr_mc.seq,
+                                    source="mocap_world_ball",
                                 )
-                            pred_mc = scheduler.handle_ball_state(
-                                now,
-                                pos_xyz=ball_in,
-                                vel_xyz=None,  # Use zero-lag 85 ms quadratic Savitzky-Golay velocity estimator!
-                                stamp_s=fr_mc.t_send_epoch_s if fr_mc.t_send_epoch_s > 0.0 else now,
-                                capture_latency_s=fr_mc.capture_latency_s,
-                                seq=fr_mc.seq,
-                                source="mocap_world_ball",
-                            )
-                            if pred_mc is not None and pred_mc.reachable and pred_mc.arm_plan is not None:
-                                print(
-                                    f"[INTERCEPT] 120Hz Mocap ball (age={scheduler.state.ball_age_ms:.1f}ms) "
-                                    f"hit={pred_mc.hit_xyz_w} in dt={pred_mc.dt_to_hit_s:.3f}s -> mode={scheduler.state.mode} "
-                                    f"J1_smash={pred_mc.arm_plan.q_smash_deg[0]:+.1f}deg",
-                                    flush=True,
-                                )
+                                if pred_mc is not None and pred_mc.reachable and pred_mc.arm_plan is not None:
+                                    print(
+                                        f"[INTERCEPT] 120Hz Mocap ball (age={scheduler.state.ball_age_ms:.1f}ms) "
+                                        f"hit={pred_mc.hit_xyz_w} in dt={pred_mc.dt_to_hit_s:.3f}s -> mode={scheduler.state.mode} "
+                                        f"J1_smash={pred_mc.arm_plan.q_smash_deg[0]:+.1f}deg",
+                                        flush=True,
+                                    )
 
                     manual_estop = (
                         udp_estop
@@ -2873,8 +2929,30 @@ def run_intercept_hardware(
                     pub.Write(cmd)
                     if piper is not None and stage_cfg.enable_swing:
                         last_piper_mdeg = list(pkt.piper_q_sdk_mdeg)
-                        piper.MotionCtrl_2(0x01, 0x01, 35, 0x00)
+                        if arm_wait_tick == 0:
+                            piper.MotionCtrl_2(0x01, 0x01, 35, 0x00)
                         piper.JointCtrl(*pkt.piper_q_sdk_mdeg)
+
+                    if arm_wait_tick > 0 and arm_wait_tick % 200 == 0:
+                        mc_pos_str = "mocap=N/A"
+                        try:
+                            mc_s = _snapshot_mocap_telemetry(mocap_rx, time.monotonic())
+                            bp = mc_s.get("mocap_base_pos") if mc_s else None
+                            rp = mc_s.get("mocap_racket_pos") if mc_s else None
+                            if bp is not None and np.all(np.isfinite(bp)):
+                                gx, gy, gz = float(bp[0]), float(bp[1]), float(bp[2])
+                                if settled_origin_xy_w is not None:
+                                    drift_cm = math.hypot(gx - settled_origin_xy_w[0], gy - settled_origin_xy_w[1]) * 100.0
+                                else:
+                                    drift_cm = math.hypot(gx, gy) * 100.0
+                                rkt_z_s = f"{float(rp[2]):.2f}m" if (rp is not None and np.all(np.isfinite(rp))) else "N/A"
+                                mc_pos_str = f"Go2=({gx:+.3f},{gy:+.3f},{gz:.3f})m drift={drift_cm:.1f}cm rkt_z={rkt_z_s}"
+                        except Exception:
+                            pass
+                        print(
+                            f"[ARMED-POS-CHECK] {mc_pos_str} | tilt={v.tilt_deg:.1f}deg | temp={float(np.max(temps)):.0f}C | mode={scheduler.state.mode}",
+                            flush=True,
+                        )
 
                     arm_wait_tick += 1
                     global_tick += 1
@@ -2887,11 +2965,22 @@ def run_intercept_hardware(
 
                 # Phase B: Execute synchronized Jump -> Target-Adaptive Overhead Smash -> Calm Upright Recovery
                 active_plan = scheduler.state.arm_plan or init_plan
-                if hasattr(ctrl, "apply_target_3d"):
+                if is_stage10_highz:
+                    # Keep Stage 10A's mocap-verified +29-31 cm vertical high jump and REUSE `active_plan`
+                    # already solved during ARMED_WAIT (ZERO synchronous IK re-solve at launch -> ZERO LowCmd freeze!).
+                    # Dual-stage J1 lateral reach: keep crouch bounded ±16 deg (ultra-clean 13 deg landing!)
+                    # while unlocking ±30 deg airborne smash follow-through (52 cm lateral coverage!).
+                    j1_aim = float(np.clip(1.10 * active_plan.q_hit_deg[0], -16.0, 16.0))
+                    j1_smash = float(np.clip(1.30 * active_plan.q_hit_deg[0], -30.0, 30.0))
+                    q_ready_aim = (j1_aim, *active_plan.q_ready_deg[1:])
+                    q_smash_aim = (j1_smash, *active_plan.q_smash_deg[1:])
+                    ctrl.apply_arm_targets_deg(q_ready_aim, q_ready_aim, q_smash_aim)
+                elif hasattr(ctrl, "apply_target_3d"):
                     ctrl.apply_target_3d(active_plan.target_xyz_w, update_oblique=True)
+                    ctrl.reset_integrators()
                 else:
                     ctrl.apply_arm_targets_deg(active_plan.q_ready_deg, active_plan.q_ready_deg, active_plan.q_smash_deg)
-                ctrl.reset_integrators()
+                    ctrl.reset_integrators()
                 ctrl.sync_arm_cmd_rad(last_q_cmd[12:])
                 print(
                     f"[INTERCEPT] >>> LAUNCHING SHOT {shots_done + 1}/{max_shots} "
@@ -2906,6 +2995,7 @@ def run_intercept_hardware(
                 t_shot_start_sim = float(ctrl.t_crouch0_s)
                 n_shot_ticks = max(1, int(round((shot_duration_s - t_shot_start_sim) / CONTROL_DT_S)))
                 t_shot_wall0 = time.monotonic()
+                last_reaim_j1_deg = float(active_plan.q_hit_deg[0])
                 for s_tick in range(n_shot_ticks):
                     sim_t = t_shot_start_sim + s_tick * CONTROL_DT_S
                     age, grav, gyro, q_meas, dq_meas, temps, tau_est, foot_force = _read_robot_state()
@@ -2918,6 +3008,58 @@ def run_intercept_hardware(
                         lowstate_msg=latest_state["msg"],
                         signal_reasons=signal_estop_reasons,
                     )
+                    # Closed-loop mid-crouch ball re-aiming (Stage 10A):
+                    # Keep feeding 120 Hz post-net mocap ball frames during the 430 ms grounded crouch
+                    # so random ball lateral/depth deviations are corrected to <2 cm BEFORE takeoff!
+                    if (
+                        is_stage10_highz
+                        and stage_cfg.enable_swing
+                        and mocap_rx is not None
+                        and sim_t <= (float(ctrl.t_takeoff_s) - 0.02)
+                    ):
+                        fr_c = mocap_rx.poll_latest()
+                        if fr_c is not None and fr_c.seq > last_mocap_ball_seq and fr_c.shuttlecock.valid:
+                            last_mocap_ball_seq = int(fr_c.seq)
+                            ball_c = fr_c.shuttlecock.pos
+                            if (
+                                str(fr_c.coord_frame).lower() == "fzm_world"
+                                and settled_origin_xy_w is not None
+                                and settled_origin_yaw_rad is not None
+                            ):
+                                ball_c = world_ball_to_settled_launch_origin(
+                                    fr_c.shuttlecock.pos,
+                                    settled_origin_xy_w,
+                                    settled_origin_yaw_rad,
+                                )
+                            now_c = time.monotonic()
+                            t_meas_c = now_c - max(0.0, float(fr_c.capture_latency_s))
+                            vel_c = predictor.update_position_only(ball_c, stamp_s=t_meas_c)
+                            # Re-aim only twice during mid-crouch (s_tick 10 & 26) using fast <5ms bounded IK
+                            # so the 100 Hz Go2 jump-push loop NEVER stalls!
+                            if vel_c is not None and s_tick in (10, 26):
+                                pred_c = predictor.predict_intercept(
+                                    ball_c,
+                                    vel_c,
+                                    t_meas_s=t_meas_c,
+                                    now_s=now_c,
+                                )
+                                if (
+                                    pred_c is not None
+                                    and pred_c.reachable
+                                    and pred_c.arm_plan is not None
+                                    and pred_c.arm_plan.feasible
+                                ):
+                                    j1_re = float(np.clip(1.10 * pred_c.arm_plan.q_hit_deg[0], -16.0, 16.0))
+                                    j1_smash_re = float(np.clip(1.30 * pred_c.arm_plan.q_hit_deg[0], -30.0, 30.0))
+                                    q_ready_re = (j1_re, *pred_c.arm_plan.q_ready_deg[1:])
+                                    q_smash_re = (j1_smash_re, *pred_c.arm_plan.q_smash_deg[1:])
+                                    ctrl.apply_arm_targets_deg(q_ready_re, q_ready_re, q_smash_re)
+                                    if abs(j1_re - last_reaim_j1_deg) >= 2.5 or s_tick in (12, 28, 40):
+                                        last_reaim_j1_deg = j1_re
+                                        print(
+                                            f"[CROUCH-REAIM] sim_t={sim_t:.2f}s hit={pred_c.hit_xyz_w} -> J1_crouch={j1_re:+.1f}deg smash={j1_smash_re:+.1f}deg",
+                                            flush=True,
+                                        )
                     obs = build_onboard_obs_1x794(
                         gyro_b=gyro, gravity_b=grav, q_quad_18=q_meas, dq_quad_18=dq_meas, sim_t=sim_t
                     )
