@@ -85,6 +85,15 @@ from sim2real_test.small_area_walk_controller import (
     SmallAreaWalkController,
     get_small_walk_stages,
 )
+from sim2real_test.auto_position_smash import (
+    WALK_CARRY_ARM_DEG,
+    BallReportTargetSpec,
+    MocapAutoPosConfig,
+    MocapClosedLoopWalkSupervisor,
+    load_ball_intercept_target_from_report,
+    quat_wxyz_to_yaw_rad,
+    world_ball_to_settled_launch_origin,
+)
 from sim2real_test.safe_motion_controller import (
     DEFAULT_QUAD_LIMITS_18X2,
     DEFAULT_QUAD_Q18_RAD,
@@ -1979,6 +1988,12 @@ def run_intercept_hardware(
     piper_high_follow: bool = False,
     zone_id: str = "",
     trial_id: str = "",
+    auto_position: bool = False,
+    auto_reposition: bool = False,
+    ball_report_spec: BallReportTargetSpec | None = None,
+    target_go2_xy_w: tuple[float, float] | None = None,
+    target_go2_yaw_deg: float | None = None,
+    walk_gait_mode: str | None = None,
 ) -> None:
     """Route B1: 100 Hz Externally-Triggered & 3D Target-Adaptive Overhead Interception Runner.
 
@@ -2302,20 +2317,38 @@ def run_intercept_hardware(
 
     try:
         with TerminalEstopListener() as kbd:
-            # Step 1: Smooth stand-up ramp into pre-aimed ready pose
+            # Step 1: Smooth stand-up ramp into pre-aimed ready pose (or low-CG carry pose when --auto-position)
             age, grav, gyro, q0, dq0, temps, tau_est, foot_force = _read_robot_state()
             q_target_init = DEFAULT_QUAD_Q18_RAD.copy()
-            if stage_cfg.enable_swing:
+            use_auto_pos = bool(auto_position and (target_go2_xy_w is not None))
+            walk_ctrl: SmallAreaWalkController | None = None
+            walk_supervisor: MocapClosedLoopWalkSupervisor | None = None
+            if use_auto_pos:
+                if mocap_rx is None:
+                    raise RuntimeError("--auto-position requires --mocap-port (e.g. --mocap-port 15556) receiving fzm_world frames!")
+                from dataclasses import replace as _dc_replace
+
+                base_wcfg = get_small_walk_stages()["stage8b_walk_omni_maneuver"]
+                eff_gait = str(walk_gait_mode or "cpg_ik").lower()
+                walk_cfg = _dc_replace(base_wcfg, gait_mode=eff_gait, arm_ready_deg=WALK_CARRY_ARM_DEG)
+                walk_ctrl = SmallAreaWalkController(walk_cfg, start_from_ready_arm=True)
+                assert target_go2_xy_w is not None
+                eff_yaw_deg = 0.0 if target_go2_yaw_deg is None else float(target_go2_yaw_deg)
+                walk_supervisor = MocapClosedLoopWalkSupervisor(target_go2_xy_w, eff_yaw_deg)
+                q_target_init[12:] = np.deg2rad(WALK_CARRY_ARM_DEG) if stage_cfg.enable_swing else q0[12:].copy()
+            elif stage_cfg.enable_swing:
                 q_target_init[12:] = np.deg2rad(init_plan.q_ready_deg)
             else:
                 q_target_init[12:] = q0[12:].copy()
 
             target_kp = float(stage_cfg.leg_kp)
             target_kd = float(stage_cfg.leg_kd)
+            pre_end_kp = float(walk_ctrl.cfg.stand_leg_kp) if walk_ctrl is not None else target_kp
+            pre_end_kd = float(walk_ctrl.cfg.stand_leg_kd) if walk_ctrl is not None else target_kd
             print(
                 f"[INTERCEPT] Stage={stage_name} | Smoothly standing Go2"
-                f"{' (+PiPER pre-aimed)' if (piper is not None and stage_cfg.enable_swing) else ''} "
-                f"over {pre_move_s:.1f}s (Kp 60->{target_kp:.0f}, Kd 3.0->{target_kd:.1f})...",
+                f"{' (+PiPER low-CG carry for RL auto-walk)' if (use_auto_pos and piper is not None) else (' (+PiPER pre-aimed)' if (piper is not None and stage_cfg.enable_swing) else '')} "
+                f"over {pre_move_s:.1f}s (Kp 60->{pre_end_kp:.0f}, Kd 3.0->{pre_end_kd:.1f})...",
                 flush=True,
             )
             n_pre = max(1, int(round(pre_move_s / CONTROL_DT_S)))
@@ -2351,8 +2384,8 @@ def run_intercept_hardware(
 
                 taper = max(0.0, min(1.0, (frac - 0.75) / 0.25))
                 taper = taper * taper * (3.0 - 2.0 * taper)
-                kp_stand = 60.0 + (target_kp - 60.0) * taper
-                kd_stand = 3.0 + (target_kd - 3.0) * taper
+                kp_stand = 60.0 + (pre_end_kp - 60.0) * taper
+                kd_stand = 3.0 + (pre_end_kd - 3.0) * taper
 
                 pkt = build_hardware_packet(
                     k, k * CONTROL_DT_S, q_interp, joint_limits_18x2=DEFAULT_QUAD_LIMITS_18X2, phase_name="PRE_STAND"
@@ -2373,16 +2406,245 @@ def run_intercept_hardware(
                 if rem > 0:
                     time.sleep(rem)
 
-            # Step 2: Armed Trigger Loop -> Synchronized Target-Adaptive Jump+Swing -> Recovery
+            # Step 2: Optional In-Session Closed-Loop Auto-Position -> Armed Trigger Loop -> RL Smash -> Recovery
             shot_duration_s = max(float(duration_s), 4.2)
             swing_speed_pct = int(getattr(stage_cfg, "piper_swing_speed_pct", 100))
             prev_q = q_target_init.copy()
             last_q_cmd = q_target_init.copy()
-            pre_aim_arm_rad = q_target_init[12:].copy()
+            pre_aim_arm_rad = np.deg2rad(init_plan.q_ready_deg) if stage_cfg.enable_swing else q_target_init[12:].copy()
             pre_aim_max_step_rad = 1.20 * CONTROL_DT_S  # gentle <=1.2 rad/s pre-aiming while standing
             global_tick = 0
             shots_done = 0
             abort_to_sit = False
+            settled_origin_xy_w: tuple[float, float] | None = None
+            settled_origin_yaw_rad: float | None = None
+            last_mocap_ball_seq: int = 0
+
+            def _run_auto_position_to_ready(reason_tag: str, fold_arm_first: bool) -> None:
+                nonlocal prev_q, last_q_cmd, pre_aim_arm_rad, global_tick, settled_origin_xy_w, settled_origin_yaw_rad, last_piper_mdeg
+                if walk_ctrl is None or walk_supervisor is None or mocap_rx is None:
+                    return
+                q_carry_arm = np.deg2rad(WALK_CARRY_ARM_DEG)
+                # 1. If arm is raised (e.g. post-shot reposition), fold smoothly to safe low-CG carry pose first
+                if fold_arm_first and stage_cfg.enable_swing:
+                    q_fold_start = last_q_cmd.copy()
+                    q_fold_end = DEFAULT_QUAD_Q18_RAD.copy()
+                    q_fold_end[12:] = q_carry_arm
+                    n_fold = 80  # 0.80 s gentle arm fold
+                    t_f0 = time.monotonic()
+                    for fk in range(n_fold):
+                        u = (fk + 1) / n_fold
+                        u = u * u * (3.0 - 2.0 * u)
+                        qf = q_fold_start + u * (q_fold_end - q_fold_start)
+                        age, grav, gyro, q_meas, _, temps, tau_est, foot_force = _read_robot_state()
+                        manual_estop = _poll_manual_estop(kbd=kbd, lowstate_msg=latest_state["msg"], signal_reasons=signal_estop_reasons)
+                        v = guard.check(gravity_b=grav, q_meas_18=q_meas, q_cmd_18=qf, motor_temps_12=temps, state_age_s=age, airborne=False, external_estop_reason=manual_estop)
+                        _record_tick("FOLD_FOR_WALK", 0.0, grav, gyro, q_meas, qf, temps, v, tau_est, foot_force)
+                        if not v.safe:
+                            raise RuntimeError(f"E-STOP during arm fold: {v.reason}")
+                        prev_q = qf.copy()
+                        last_q_cmd = qf.copy()
+                        pkt = build_hardware_packet(global_tick, 0.0, qf, joint_limits_18x2=DEFAULT_QUAD_LIMITS_18X2, phase_name="FOLD_FOR_WALK")
+                        kp_f = target_kp + u * (float(walk_ctrl.cfg.stand_leg_kp) - target_kp)
+                        kd_f = target_kd + u * (float(walk_ctrl.cfg.stand_leg_kd) - target_kd)
+                        pub.Write(_make_go2_lowcmd(unitree_go_msg_dds__LowCmd_, crc, q_sdk_12=pkt.go2_q_sdk_rad, kp_12=[kp_f]*12, kd_12=[kd_f]*12))
+                        if piper is not None:
+                            last_piper_mdeg = list(pkt.piper_q_sdk_mdeg)
+                            piper.MotionCtrl_2(0x01, 0x01, 30, 0x00)
+                            piper.JointCtrl(*pkt.piper_q_sdk_mdeg)
+                        global_tick += 1
+                        rem = (t_f0 + (fk + 1) * CONTROL_DT_S) - time.monotonic()
+                        if rem > 0:
+                            time.sleep(rem)
+
+                # 2. Closed-loop 100 Hz FZMotion-guided low-level walk to target standing mark
+                walk_ctrl.reset()
+                walk_ctrl.sync_arm_cmd_rad(last_q_cmd[12:])
+                walk_supervisor.reset()
+                print(
+                    f"[AUTO-POS] ({reason_tag}) Walking Go2 to target XY=({walk_supervisor.target_xy_w[0]:+.2f}, {walk_supervisor.target_xy_w[1]:+.2f})m "
+                    f"Yaw={math.degrees(walk_supervisor.target_yaw_rad):+.1f}deg via low-level {walk_ctrl.cfg.gait_mode} (ZERO mcf)! "
+                    "Press [g] to arm immediately here.",
+                    flush=True,
+                )
+                t_w0 = time.monotonic()
+                w_tick = 0
+                last_log_t = 0.0
+                while True:
+                    now_w = time.monotonic()
+                    sim_tw = w_tick * CONTROL_DT_S
+                    age, grav, gyro, q_meas, dq_meas, temps, tau_est, foot_force = _read_robot_state()
+                    evt_w = kbd.poll_key_event()
+                    kbd_estop = evt_w if (evt_w is not None and evt_w.startswith("keyboard_estop:")) else None
+                    udp_estop = None
+                    for m in udp.poll_messages():
+                        if str(m.get("cmd") or m.get("type") or "").strip().lower() == "estop":
+                            udp_estop = f"udp_estop:{m.get('reason', 'remote')}"
+                    manual_estop = (
+                        udp_estop
+                        or (signal_estop_reasons[0] if signal_estop_reasons else None)
+                        or kbd_estop
+                        or check_go2_wireless_remote_estop(getattr(latest_state["msg"], "wireless_remote", None))
+                    )
+                    if manual_estop:
+                        raise RuntimeError(f"E-STOP during AUTO_POSITION: {manual_estop}")
+
+                    fr_w = mocap_rx.poll_latest()
+                    cur_xy = None
+                    cur_yaw = None
+                    mc_age = float("inf")
+                    if fr_w is not None and fr_w.go2_base.valid:
+                        cur_xy = fr_w.go2_base.pos[:2]
+                        cur_yaw = quat_wxyz_to_yaw_rad(fr_w.go2_base.quat_wxyz)
+                        mc_age = max(0.0, now_w - fr_w.t_aligned_mono_s)
+
+                    vx, vy, wz, done_walk = walk_supervisor.compute_cmd(
+                        now_s=now_w, cur_xy_w=cur_xy, cur_yaw_rad=cur_yaw, mocap_age_s=mc_age
+                    )
+                    if evt_w == "key:g":
+                        done_walk = True
+                        walk_supervisor.status_reason = "operator_arm_here"
+                        vx, vy, wz = 0.0, 0.0, 0.0
+
+                    walk_ctrl.set_external_velocity_cmd(vx, vy, wz)
+                    obs_w = build_onboard_obs_1x794(gyro_b=gyro, gravity_b=grav, q_quad_18=q_meas, dq_quad_18=dq_meas, sim_t=sim_tw)
+                    pkt_w, q_cmd_w = walk_ctrl.step_hardware_packet(global_tick, sim_tw, obs_w, prev_target_q_18=prev_q, foot_force_4=foot_force)
+                    is_stepping = (abs(vx) + abs(vy) + abs(wz) > 0.01) or (walk_ctrl._gait_amp > 0.05)
+                    v = guard.check(
+                        gravity_b=grav,
+                        q_meas_18=q_meas,
+                        q_cmd_18=q_cmd_w,
+                        motor_temps_12=temps,
+                        state_age_s=age,
+                        airborne=False,
+                        max_tracking_err_deg_override=75.0 if is_stepping else None,
+                    )
+                    _record_tick("AUTO_WALK", sim_tw, grav, gyro, q_meas, q_cmd_w, temps, v, tau_est, foot_force, dq_meas=dq_meas, pkt=pkt_w, piper_speed_pct=25)
+                    if not v.safe:
+                        raise RuntimeError(f"E-STOP during AUTO_WALK: {v.reason}")
+                    prev_q = q_cmd_w.copy()
+                    last_q_cmd = q_cmd_w.copy()
+                    pub.Write(_make_go2_lowcmd(unitree_go_msg_dds__LowCmd_, crc, q_sdk_12=pkt_w.go2_q_sdk_rad, kp_12=pkt_w.go2_kp, kd_12=pkt_w.go2_kd))
+                    if piper is not None and stage_cfg.enable_swing:
+                        last_piper_mdeg = list(pkt_w.piper_q_sdk_mdeg)
+                        piper.MotionCtrl_2(0x01, 0x01, 25, 0x00)
+                        piper.JointCtrl(*pkt_w.piper_q_sdk_mdeg)
+
+                    if now_w - last_log_t >= 0.50:
+                        last_log_t = now_w
+                        print(
+                            f"  [AUTO-POS] status={walk_supervisor.status_reason} | "
+                            f"xy_err={walk_supervisor.last_xy_err_m:.2f}m yaw_err={walk_supervisor.last_yaw_err_deg:.1f}deg | "
+                            f"cmd=({vx:+.2f},{vy:+.2f},{wz:+.2f}) | mc_age={mc_age*1000:.0f}ms",
+                            flush=True,
+                        )
+                    w_tick += 1
+                    global_tick += 1
+                    rem = (t_w0 + w_tick * CONTROL_DT_S) - time.monotonic()
+                    if rem > 0:
+                        time.sleep(rem)
+                    if done_walk:
+                        break
+
+                # 3. DECEL_HALT (0.35 s) so all 4 feet plant cleanly with zero shear slip
+                t_d0 = time.monotonic()
+                for dk in range(35):
+                    sim_tw = (w_tick + dk) * CONTROL_DT_S
+                    age, grav, gyro, q_meas, dq_meas, temps, tau_est, foot_force = _read_robot_state()
+                    walk_ctrl.set_external_velocity_cmd(0.0, 0.0, 0.0)
+                    obs_w = build_onboard_obs_1x794(gyro_b=gyro, gravity_b=grav, q_quad_18=q_meas, dq_quad_18=dq_meas, sim_t=sim_tw)
+                    pkt_w, q_cmd_w = walk_ctrl.step_hardware_packet(global_tick, sim_tw, obs_w, prev_target_q_18=prev_q, foot_force_4=foot_force)
+                    v = guard.check(gravity_b=grav, q_meas_18=q_meas, q_cmd_18=q_cmd_w, motor_temps_12=temps, state_age_s=age, airborne=False, max_tracking_err_deg_override=60.0)
+                    _record_tick("DECEL_HALT", sim_tw, grav, gyro, q_meas, q_cmd_w, temps, v, tau_est, foot_force, dq_meas=dq_meas, pkt=pkt_w)
+                    if not v.safe:
+                        raise RuntimeError(f"E-STOP during DECEL_HALT: {v.reason}")
+                    prev_q = q_cmd_w.copy()
+                    last_q_cmd = q_cmd_w.copy()
+                    pub.Write(_make_go2_lowcmd(unitree_go_msg_dds__LowCmd_, crc, q_sdk_12=pkt_w.go2_q_sdk_rad, kp_12=pkt_w.go2_kp, kd_12=pkt_w.go2_kd))
+                    global_tick += 1
+                    rem = (t_d0 + (dk + 1) * CONTROL_DT_S) - time.monotonic()
+                    if rem > 0:
+                        time.sleep(rem)
+
+                # 4. PLANT_AND_RAISE_ARM (0.95 s): smoothly morph stance to DEFAULT_QUAD_Q18_RAD & raise PiPER to q_ready
+                q_p0 = last_q_cmd.copy()
+                q_p1 = DEFAULT_QUAD_Q18_RAD.copy()
+                q_p1[12:] = np.deg2rad(init_plan.q_ready_deg) if stage_cfg.enable_swing else q_p0[12:].copy()
+                kp_start, kd_start = walk_ctrl.current_leg_gains()
+                n_plant = 95
+                t_p0 = time.monotonic()
+                settled_xys: list[np.ndarray] = []
+                settled_yaws: list[float] = []
+                for pk in range(n_plant):
+                    u = (pk + 1) / n_plant
+                    u = u * u * (3.0 - 2.0 * u)
+                    qp = q_p0 + u * (q_p1 - q_p0)
+                    kp_p = kp_start + u * (target_kp - kp_start)
+                    kd_p = kd_start + u * (target_kd - kd_start)
+                    age, grav, gyro, q_meas, _, temps, tau_est, foot_force = _read_robot_state()
+                    manual_estop = _poll_manual_estop(kbd=kbd, lowstate_msg=latest_state["msg"], signal_reasons=signal_estop_reasons)
+                    v = guard.check(gravity_b=grav, q_meas_18=q_meas, q_cmd_18=qp, motor_temps_12=temps, state_age_s=age, airborne=False, external_estop_reason=manual_estop)
+                    _record_tick("PLANT_RAISE_ARM", 0.70, grav, gyro, q_meas, qp, temps, v, tau_est, foot_force)
+                    if not v.safe:
+                        raise RuntimeError(f"E-STOP during PLANT_RAISE_ARM: {v.reason}")
+                    prev_q = qp.copy()
+                    last_q_cmd = qp.copy()
+                    pkt = build_hardware_packet(global_tick, 0.70, qp, joint_limits_18x2=DEFAULT_QUAD_LIMITS_18X2, phase_name="PLANT_RAISE_ARM")
+                    pub.Write(_make_go2_lowcmd(unitree_go_msg_dds__LowCmd_, crc, q_sdk_12=pkt.go2_q_sdk_rad, kp_12=[kp_p]*12, kd_12=[kd_p]*12))
+                    if piper is not None and stage_cfg.enable_swing:
+                        last_piper_mdeg = list(pkt.piper_q_sdk_mdeg)
+                        piper.MotionCtrl_2(0x01, 0x01, 30, 0x00)
+                        piper.JointCtrl(*pkt.piper_q_sdk_mdeg)
+                    if pk >= n_plant - 15:
+                        fr_s = mocap_rx.poll_latest()
+                        if fr_s is not None and fr_s.go2_base.valid:
+                            settled_xys.append(fr_s.go2_base.pos[:2].copy())
+                            settled_yaws.append(quat_wxyz_to_yaw_rad(fr_s.go2_base.quat_wxyz))
+                    global_tick += 1
+                    rem = (t_p0 + (pk + 1) * CONTROL_DT_S) - time.monotonic()
+                    if rem > 0:
+                        time.sleep(rem)
+
+                pre_aim_arm_rad = last_q_cmd[12:].copy()
+                ctrl.reset_integrators()
+                ctrl.sync_arm_cmd_rad(pre_aim_arm_rad)
+                if settled_xys:
+                    m_xy = np.mean(np.asarray(settled_xys, dtype=np.float64), axis=0)
+                    # Circular mean for yaw
+                    m_yaw = math.atan2(
+                        float(np.mean([math.sin(a) for a in settled_yaws])),
+                        float(np.mean([math.cos(a) for a in settled_yaws])),
+                    )
+                    settled_origin_xy_w = (float(m_xy[0]), float(m_xy[1]))
+                    settled_origin_yaw_rad = float(m_yaw)
+                    err_xy_cm = float(np.linalg.norm(m_xy - walk_supervisor.target_xy_w) * 100.0)
+                    err_yaw_deg = math.degrees(_wrap_angle(m_yaw - walk_supervisor.target_yaw_rad))
+                else:
+                    settled_origin_xy_w = (float(walk_supervisor.target_xy_w[0]), float(walk_supervisor.target_xy_w[1]))
+                    settled_origin_yaw_rad = float(walk_supervisor.target_yaw_rad)
+                    err_xy_cm = float("nan")
+                    err_yaw_deg = float("nan")
+
+                print("\a" + "=" * 78, flush=True)
+                print(f"[READY] Go2 已自动移动到位并举拍待命 ({walk_supervisor.status_reason})！请开始发球！", flush=True)
+                print(
+                    f"  目标站位 : XY=({walk_supervisor.target_xy_w[0]:+.2f}, {walk_supervisor.target_xy_w[1]:+.2f}) m, "
+                    f"Yaw={math.degrees(walk_supervisor.target_yaw_rad):+.1f}°",
+                    flush=True,
+                )
+                print(
+                    f"  实测锁定 : XY=({settled_origin_xy_w[0]:+.2f}, {settled_origin_xy_w[1]:+.2f}) m, "
+                    f"Yaw={math.degrees(settled_origin_yaw_rad):+.1f}°  (误差 {err_xy_cm:.1f} cm / {err_yaw_deg:+.1f}°)",
+                    flush=True,
+                )
+                print(
+                    f"  扣杀策略 : stage={stage_name} ({track}) | drag_vterm={drag_vterm:.2f} m/s | lead={lead_time_s:.2f}s",
+                    flush=True,
+                )
+                print("=" * 78, flush=True)
+
+            if use_auto_pos:
+                _run_auto_position_to_ready("initial_approach", fold_arm_first=False)
 
             while shots_done < max(1, int(max_shots)) and not abort_to_sit:
                 stand_sim_t = 0.70
@@ -2474,6 +2736,53 @@ def run_intercept_hardware(
                                         )
                         except Exception as parse_exc:
                             print(f"[INTERCEPT][WARN] Ignored malformed UDP packet {m!r}: {parse_exc}", flush=True)
+
+                    # Also ingest live 120 Hz shuttlecock from synchronized `mocap_rx` (`--mocap-port 15556`),
+                    # transforming `fzm_world` cleanly into Go2's exact locked settled `launch_origin` frame!
+                    if mocap_rx is not None:
+                        fr_mc = mocap_rx.poll_latest()
+                        if fr_mc is not None and fr_mc.seq > last_mocap_ball_seq and fr_mc.shuttlecock.valid:
+                            last_mocap_ball_seq = int(fr_mc.seq)
+                            ball_in = fr_mc.shuttlecock.pos
+                            if (
+                                str(fr_mc.coord_frame).lower() == "fzm_world"
+                                and settled_origin_xy_w is not None
+                                and settled_origin_yaw_rad is not None
+                            ):
+                                ball_in = world_ball_to_settled_launch_origin(
+                                    fr_mc.shuttlecock.pos,
+                                    settled_origin_xy_w,
+                                    settled_origin_yaw_rad,
+                                )
+                            elif (
+                                str(fr_mc.coord_frame).lower() == "fzm_world"
+                                and fr_mc.go2_base.valid
+                                and settled_origin_xy_w is None
+                            ):
+                                # Auto-lock launch origin from current standing Go2 pose on first frame
+                                settled_origin_xy_w = (float(fr_mc.go2_base.pos[0]), float(fr_mc.go2_base.pos[1]))
+                                settled_origin_yaw_rad = quat_wxyz_to_yaw_rad(fr_mc.go2_base.quat_wxyz)
+                                ball_in = world_ball_to_settled_launch_origin(
+                                    fr_mc.shuttlecock.pos,
+                                    settled_origin_xy_w,
+                                    settled_origin_yaw_rad,
+                                )
+                            pred_mc = scheduler.handle_ball_state(
+                                now,
+                                pos_xyz=ball_in,
+                                vel_xyz=None,  # Use zero-lag 85 ms quadratic Savitzky-Golay velocity estimator!
+                                stamp_s=fr_mc.t_send_epoch_s if fr_mc.t_send_epoch_s > 0.0 else now,
+                                capture_latency_s=fr_mc.capture_latency_s,
+                                seq=fr_mc.seq,
+                                source="mocap_world_ball",
+                            )
+                            if pred_mc is not None and pred_mc.reachable and pred_mc.arm_plan is not None:
+                                print(
+                                    f"[INTERCEPT] 120Hz Mocap ball (age={scheduler.state.ball_age_ms:.1f}ms) "
+                                    f"hit={pred_mc.hit_xyz_w} in dt={pred_mc.dt_to_hit_s:.3f}s -> mode={scheduler.state.mode} "
+                                    f"J1_smash={pred_mc.arm_plan.q_smash_deg[0]:+.1f}deg",
+                                    flush=True,
+                                )
 
                     manual_estop = (
                         udp_estop
@@ -2758,6 +3067,22 @@ def run_intercept_hardware(
                             time.sleep(rem)
                     ctrl.reset_integrators()
                     ctrl.sync_arm_cmd_rad(last_q_cmd[12:])
+                    if auto_reposition and use_auto_pos and walk_supervisor is not None and mocap_rx is not None:
+                        fr_post = mocap_rx.poll_latest()
+                        if fr_post is not None and fr_post.go2_base.valid:
+                            post_xy = fr_post.go2_base.pos[:2]
+                            post_yaw = quat_wxyz_to_yaw_rad(fr_post.go2_base.quat_wxyz)
+                            if walk_supervisor.needs_reposition(post_xy, post_yaw):
+                                print(
+                                    f"[AUTO-POS] Post-shot drift detected at ({post_xy[0]:+.2f},{post_xy[1]:+.2f})m -> "
+                                    "auto-repositioning back to cross mark before next shot!",
+                                    flush=True,
+                                )
+                                _run_auto_position_to_ready(f"post_shot_{shots_done}_reposition", fold_arm_first=True)
+                            else:
+                                settled_origin_xy_w = (float(post_xy[0]), float(post_xy[1]))
+                                settled_origin_yaw_rad = float(post_yaw)
+                                print("\a[READY] 落地偏移很小，已原地就绪！请发下一球！", flush=True)
 
             # Step 3: Post-session calm upright hold until ENTER / L2+A
             if (not abort_to_sit) and hold_after_motion and kbd.enabled:
@@ -3071,12 +3396,50 @@ def main() -> None:
     parser.add_argument("--zone-id", type=str, default="", help="Experiment zone tag for telemetry metadata (e.g. zone_a, zone_b, zone_c1).")
     parser.add_argument("--trial-id", type=str, default="", help="Trial identifier for telemetry metadata (e.g. s1_a1_t01).")
     parser.add_argument(
+        "--ball-report-json",
+        type=str,
+        default=None,
+        help="Optional mocap ball report JSON (or 'auto' for newest in live_logs/launcher_calib/) to auto-load target Go2 stand XY/Yaw & drag_vterm.",
+    )
+    parser.add_argument(
+        "--auto-position",
+        action="store_true",
+        help="In --mode intercept: automatically walk Go2 in low-level (ZERO mcf!) to target stand XY/Yaw using 120 Hz mocap, raise PiPER, lock origin & print [READY].",
+    )
+    parser.add_argument(
+        "--auto-reposition",
+        action="store_true",
+        help="With --auto-position: automatically walk back onto the target mark after each jump landing if Go2 drifted >14cm/9deg.",
+    )
+    parser.add_argument("--target-go2-x", type=float, default=None, help="Override target Go2 standing X (m) in fzm_world.")
+    parser.add_argument("--target-go2-y", type=float, default=None, help="Override target Go2 standing Y (m) in fzm_world.")
+    parser.add_argument("--target-go2-yaw-deg", type=float, default=None, help="Override target Go2 facing Yaw (deg) in fzm_world.")
+    # Quick CLI residual fine-tuning overrides for LowDimRealCalibConfig (avoids hand-editing JSON between shots!)
+    parser.add_argument("--dt-swing-ms", type=float, default=None, help="Low-dim residual: swing timing trim (ms, clamped ±20 ms).")
+    parser.add_argument("--dx-hit-mm", type=float, default=None, help="Low-dim residual: strike X trim (mm, clamped ±8 mm).")
+    parser.add_argument("--dz-hit-mm", type=float, default=None, help="Low-dim residual: strike Z trim (mm, clamped ±8 mm).")
+    parser.add_argument("--dpitch-deg", type=float, default=None, help="Low-dim residual: wrist J5 pitch trim (deg, clamped ±1.5 deg).")
+    parser.add_argument("--dyaw-deg", type=float, default=None, help="Low-dim residual: wrist J6/J1 yaw trim (deg, clamped ±1.5 deg).")
+    parser.add_argument(
         "--i-understand-hardware-risk",
         action="store_true",
         help="Required confirmation flag to allow --mode live / intercept / piper-test physical robot actuation.",
     )
     args = parser.parse_args()
     calib_cfg = LowDimRealCalibConfig.load_json(args.calib_json) if args.calib_json is not None else None
+    if any(v is not None for v in (args.dt_swing_ms, args.dx_hit_mm, args.dz_hit_mm, args.dpitch_deg, args.dyaw_deg)):
+        if calib_cfg is None:
+            calib_cfg = LowDimRealCalibConfig()
+        if args.dt_swing_ms is not None:
+            calib_cfg.dt_swing_s = float(args.dt_swing_ms) * 1e-3
+        if args.dx_hit_mm is not None:
+            calib_cfg.dx_hit_m = float(args.dx_hit_mm) * 1e-3
+        if args.dz_hit_mm is not None:
+            calib_cfg.dz_hit_m = float(args.dz_hit_mm) * 1e-3
+        if args.dpitch_deg is not None:
+            calib_cfg.dtheta_pitch_deg = float(args.dpitch_deg)
+        if args.dyaw_deg is not None:
+            calib_cfg.dtheta_yaw_deg = float(args.dyaw_deg)
     joint_calib = JointCalibrationProfile.from_json(args.joint_calib_json) if args.joint_calib_json is not None else None
 
     if args.mode == "dry-run":
@@ -3153,6 +3516,28 @@ def main() -> None:
                 "First run --mode dry-run --stage stage4_triggered_intercept and attach the overhead safety tether."
             )
         stage_for_intercept = "stage4_triggered_intercept" if args.stage == "stage3_full_motion" else args.stage
+        ball_spec = (
+            load_ball_intercept_target_from_report(args.ball_report_json)
+            if args.ball_report_json is not None
+            else None
+        )
+        eff_drag_vterm = float(args.drag_vterm)
+        eff_go2_xy: tuple[float, float] | None = None
+        eff_go2_yaw: float | None = args.target_go2_yaw_deg
+        if ball_spec is not None:
+            print(
+                f"[INTERCEPT] Loaded mocap ball report: {ball_spec.source_report}\n"
+                f"  target_go2_xy_w={ball_spec.target_go2_xy_w}, yaw={ball_spec.target_go2_yaw_deg:+.1f}deg, "
+                f"drag_vterm={ball_spec.drag_vterm_mps:.2f}m/s ({ball_spec.notes})",
+                flush=True,
+            )
+            eff_go2_xy = ball_spec.target_go2_xy_w
+            if eff_go2_yaw is None:
+                eff_go2_yaw = ball_spec.target_go2_yaw_deg
+            if abs(eff_drag_vterm - 6.8) < 1e-6:
+                eff_drag_vterm = float(ball_spec.drag_vterm_mps)
+        if args.target_go2_x is not None and args.target_go2_y is not None:
+            eff_go2_xy = (float(args.target_go2_x), float(args.target_go2_y))
         run_intercept_hardware(
             stage_for_intercept,
             go2_iface=args.go2_iface,
@@ -3168,7 +3553,7 @@ def main() -> None:
             lead_time_s=float(args.lead_time_s),
             auto_trigger_s=args.auto_trigger_s,
             max_shots=int(args.max_shots),
-            drag_vterm=float(args.drag_vterm),
+            drag_vterm=eff_drag_vterm,
             track=args.track,
             policy_ckpt=args.policy_ckpt,
             calib_cfg=calib_cfg,
@@ -3179,6 +3564,12 @@ def main() -> None:
             piper_high_follow=bool(args.piper_high_follow),
             zone_id=args.zone_id,
             trial_id=args.trial_id,
+            auto_position=bool(args.auto_position),
+            auto_reposition=bool(args.auto_reposition),
+            ball_report_spec=ball_spec,
+            target_go2_xy_w=eff_go2_xy,
+            target_go2_yaw_deg=eff_go2_yaw,
+            walk_gait_mode=args.walk_gait_mode,
         )
         return
 
