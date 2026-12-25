@@ -76,7 +76,9 @@ from sim2real_test.rl_hybrid_controller import (
     get_rl_hybrid_stages,
 )
 from sim2real_test.normal_hit_controller import (
+    BADMINTON_READY_ARM_DEG,
     NormalHitPolicyController,
+    build_stage11_live_mocap_state,
     get_normal_hit_stages,
 )
 from sim2real_test.advanced_jump_smash_controller import (
@@ -116,9 +118,11 @@ from sim2real_test.obs_packer import (
 )
 from sim2real_test.calibrated_kinematics import JointCalibrationProfile
 from sim2real_test.dual_track_controller import (
+    DEFAULT_TRACK_A_NUMPY_WEIGHTS,
     LowDimRealCalibConfig,
     RouteB1CalibratedController,
     Step28OnlineDeployController,
+    TrackANumpyDeployController,
 )
 from sim2real_test.mocap.mocap_datalink import MocapUdpReceiver
 
@@ -265,12 +269,27 @@ def _create_stage_controller(
     walk_gait_mode: str | None = None,
     track: str = "track_b",
     policy_ckpt: Path | None = None,
+    policy_npz: Path | None = None,
+    rl_residual_scale: float = 0.50,
     calib_cfg: LowDimRealCalibConfig | None = None,
     joint_calib: JointCalibrationProfile | None = None,
     piper_lead_s: float = 0.20,
     piper_high_follow: bool = False,
 ) -> tuple[Any, Any]:
-    """Instantiate Track-A (Step 28/29 online actor) or Track-B (Stage 0..10C / Route B1 calibrated)."""
+    """Instantiate Track-A (PyTorch or zero-PyTorch NumPy online RL actor) or Track-B (Stage 0..11)."""
+    if track == "track_a_numpy":
+        adv_stages = get_adv_jump_smash_stages()
+        base_name = stage_name if stage_name in adv_stages else "stage10a_adv_highz_smash"
+        ctrl = TrackANumpyDeployController(
+            policy_npz=(policy_npz or DEFAULT_TRACK_A_NUMPY_WEIGHTS),
+            base_stage_name=base_name,
+            piper_lead_s=float(piper_lead_s),
+            piper_high_follow=bool(piper_high_follow),
+            rl_residual_scale=float(rl_residual_scale),
+            calib=calib_cfg,
+            start_from_ready_arm=start_from_ready_arm,
+        )
+        return ctrl.stage, ctrl
     if track == "track_a":
         if policy_ckpt is None:
             raise ValueError("--track track_a requires --policy-ckpt pointing to a Step 28/29 .pt checkpoint")
@@ -402,6 +421,8 @@ def run_dry_run(
     walk_gait_mode: str | None = None,
     track: str = "track_b",
     policy_ckpt: Path | None = None,
+    policy_npz: Path | None = None,
+    rl_residual_scale: float = 0.50,
     calib_cfg: LowDimRealCalibConfig | None = None,
     joint_calib: JointCalibrationProfile | None = None,
     piper_lead_s: float = 0.20,
@@ -414,6 +435,8 @@ def run_dry_run(
         walk_gait_mode=walk_gait_mode,
         track=track,
         policy_ckpt=policy_ckpt,
+        policy_npz=policy_npz,
+        rl_residual_scale=rl_residual_scale,
         calib_cfg=calib_cfg,
         joint_calib=joint_calib,
         piper_lead_s=piper_lead_s,
@@ -1258,6 +1281,8 @@ def run_live_hardware(
     walk_gait_mode: str | None = None,
     track: str = "track_b",
     policy_ckpt: Path | None = None,
+    policy_npz: Path | None = None,
+    rl_residual_scale: float = 0.50,
     calib_cfg: LowDimRealCalibConfig | None = None,
     joint_calib: JointCalibrationProfile | None = None,
     mocap_port: int = 0,
@@ -1295,6 +1320,8 @@ def run_live_hardware(
         walk_gait_mode=walk_gait_mode,
         track=track,
         policy_ckpt=policy_ckpt,
+        policy_npz=policy_npz,
+        rl_residual_scale=rl_residual_scale,
         calib_cfg=calib_cfg,
         joint_calib=joint_calib,
         piper_lead_s=piper_lead_s,
@@ -1989,6 +2016,8 @@ def run_intercept_hardware(
     drag_vterm: float = 6.8,
     track: str = "track_b",
     policy_ckpt: Path | None = None,
+    policy_npz: Path | None = None,
+    rl_residual_scale: float = 0.50,
     calib_cfg: LowDimRealCalibConfig | None = None,
     joint_calib: JointCalibrationProfile | None = None,
     max_ball_age_ms: float = 90.0,
@@ -2029,6 +2058,8 @@ def run_intercept_hardware(
         start_from_ready_arm=True,
         track=track,
         policy_ckpt=policy_ckpt,
+        policy_npz=policy_npz,
+        rl_residual_scale=rl_residual_scale,
         calib_cfg=calib_cfg,
         joint_calib=joint_calib,
         piper_lead_s=piper_lead_s,
@@ -2044,8 +2075,10 @@ def run_intercept_hardware(
     guard = RealRobotSafetyGuard(SafetyGuardConfig(max_state_age_s=0.18))
     crc = CRC()
 
-    # Use 2026-12-25 120 Hz mocap-verified high-Z apex model when running Stage 10 high-jump intercept!
+    # Use 2026-12-25 120 Hz mocap-verified high-Z apex model for Stage 10, OR wide stepping envelope for Stage 11 RL!
     is_stage10_highz = str(stage_name).startswith("stage10")
+    is_stage11_normal = str(stage_name).startswith("stage11")
+    eff_lead_time_s = float(lead_time_s)
     if is_stage10_highz:
         apex_base_w = STAGE10A_REAL_APEX_BASE_POS_M
         sx_rng = STAGE10A_REAL_STRIKE_X_RANGE
@@ -2056,6 +2089,19 @@ def run_intercept_hardware(
         print(
             f"[INTERCEPT] High-Z Stage10A mocap profile active: apex_base={apex_base_w}, "
             f"strike_box=x{sx_rng} y{sy_rng} z{sz_rng}, preferred={intercept_target_xyz}",
+            flush=True,
+        )
+    elif is_stage11_normal:
+        apex_base_w = (0.0, 0.0, 0.315)
+        sx_rng = (-0.35, 0.95)
+        sy_rng = (-0.55, 0.55)
+        sz_rng = (0.78, 1.48)
+        eff_lead_time_s = max(eff_lead_time_s, 0.85)
+        if tuple(intercept_target_xyz) == tuple(DEFAULT_INTERCEPT_TARGET_XYZ):
+            intercept_target_xyz = (0.25, 0.0, 1.15)
+        print(
+            f"[INTERCEPT] Stage 11 18-DoF Neural RL wide stepping intercept active: "
+            f"strike_box=x{sx_rng} y{sy_rng} z{sz_rng}, lead_time={eff_lead_time_s:.2f}s",
             flush=True,
         )
     else:
@@ -2074,9 +2120,10 @@ def run_intercept_hardware(
         calib=joint_calib,
         geometry_mode="measured_calibrated",
         max_ball_age_ms=float(max_ball_age_ms),
+        skip_arm_ik=is_stage11_normal,
     )
     scheduler = InterceptTriggerScheduler(
-        lead_time_s=float(lead_time_s),
+        lead_time_s=eff_lead_time_s,
         default_target_xyz=intercept_target_xyz,
         apex_base_pos_w=apex_base_w,
         predictor=predictor,
@@ -2084,24 +2131,31 @@ def run_intercept_hardware(
         calib=joint_calib,
         geometry_mode="measured_calibrated",
     )
-    init_plan = scheduler.state.arm_plan
-    if init_plan is None or not init_plan.feasible:
-        fallback_xyz = STAGE10A_REAL_TARGET_XYZ if is_stage10_highz else DEFAULT_INTERCEPT_TARGET_XYZ
-        print(
-            f"[INTERCEPT][WARN] Initial target {intercept_target_xyz} infeasible; falling back to {fallback_xyz}.",
-            flush=True,
-        )
-        intercept_target_xyz = fallback_xyz
-        scheduler = InterceptTriggerScheduler(
-            lead_time_s=float(lead_time_s),
-            default_target_xyz=intercept_target_xyz,
-            apex_base_pos_w=apex_base_w,
-            predictor=predictor,
-            max_ball_age_ms=float(max_ball_age_ms),
-            calib=joint_calib,
-            geometry_mode="measured_calibrated",
-        )
+    if is_stage11_normal:
+        init_plan = predictor._solve_ik_cached(np.asarray(intercept_target_xyz, dtype=np.float64))
+        scheduler.state.arm_plan = init_plan
+        # Disable baked virtual shots in intercept mode so Stage 11 reacts strictly to live 120 Hz mocap balls!
+        if hasattr(ctrl, "_build_shot_table"):
+            ctrl._build_shot_table([])
+    else:
         init_plan = scheduler.state.arm_plan
+        if init_plan is None or not init_plan.feasible:
+            fallback_xyz = STAGE10A_REAL_TARGET_XYZ if is_stage10_highz else DEFAULT_INTERCEPT_TARGET_XYZ
+            print(
+                f"[INTERCEPT][WARN] Initial target {intercept_target_xyz} infeasible; falling back to {fallback_xyz}.",
+                flush=True,
+            )
+            intercept_target_xyz = fallback_xyz
+            scheduler = InterceptTriggerScheduler(
+                lead_time_s=eff_lead_time_s,
+                default_target_xyz=intercept_target_xyz,
+                apex_base_pos_w=apex_base_w,
+                predictor=predictor,
+                max_ball_age_ms=float(max_ball_age_ms),
+                calib=joint_calib,
+                geometry_mode="measured_calibrated",
+            )
+            init_plan = scheduler.state.arm_plan
     assert init_plan is not None
     ctrl.apply_arm_targets_deg(init_plan.q_ready_deg, init_plan.q_ready_deg, init_plan.q_smash_deg)
     ctrl.reset()
@@ -2966,8 +3020,15 @@ def run_intercept_hardware(
                 # Phase B: Execute synchronized Jump -> Target-Adaptive Overhead Smash -> Calm Upright Recovery
                 active_plan = scheduler.state.arm_plan or init_plan
                 if is_stage10_highz:
-                    # Keep Stage 10A's mocap-verified +29-31 cm vertical high jump and REUSE `active_plan`
-                    # already solved during ARMED_WAIT (ZERO synchronous IK re-solve at launch -> ZERO LowCmd freeze!).
+                    # Keep Stage 10A's mocap-verified +29-31 cm high jump AND restore zero-stall (<0.01 ms)
+                    # Dec-03 verified 10A/10B/10C oblique vectoring without re-running numeric IK at launch!
+                    if hasattr(ctrl, "set_oblique_target_fast"):
+                        ob_info = ctrl.set_oblique_target_fast(
+                            active_plan.target_xyz_w,
+                            nominal_xy=(STAGE10A_REAL_TARGET_XYZ[0], STAGE10A_REAL_TARGET_XYZ[1]),
+                            nominal_z=STAGE10A_REAL_TARGET_XYZ[2],
+                        )
+                        print(f"[INTERCEPT] Zero-stall oblique vectoring: {ob_info}", flush=True)
                     # Dual-stage J1 lateral reach: keep crouch bounded ±16 deg (ultra-clean 13 deg landing!)
                     # while unlocking ±30 deg airborne smash follow-through (52 cm lateral coverage!).
                     j1_aim = float(np.clip(1.10 * active_plan.q_hit_deg[0], -16.0, 16.0))
@@ -2992,10 +3053,20 @@ def run_intercept_hardware(
                 if piper is not None and stage_cfg.enable_swing:
                     piper.MotionCtrl_2(0x01, 0x01, swing_speed_pct, 0x00)
 
-                t_shot_start_sim = float(ctrl.t_crouch0_s)
-                n_shot_ticks = max(1, int(round((shot_duration_s - t_shot_start_sim) / CONTROL_DT_S)))
+                t_shot_start_sim = 0.0 if is_stage11_normal else float(ctrl.t_crouch0_s)
+                eff_shot_dur = max(2.2, eff_lead_time_s + 1.05) if is_stage11_normal else shot_duration_s
+                n_shot_ticks = max(1, int(round((eff_shot_dur - t_shot_start_sim) / CONTROL_DT_S)))
                 t_shot_wall0 = time.monotonic()
+                s11_hit_abs_t = scheduler.state.t_hit_abs_s if scheduler.state.t_hit_abs_s is not None else (t_shot_wall0 + eff_lead_time_s)
+                s11_cmd_pos_local = np.asarray(active_plan.target_xyz_w, dtype=np.float64).copy()
+                s11_cmd_vel_in_local = np.array([-4.6, 0.0, -3.6], dtype=np.float64)
+                s11_prev_go2_pos_local: np.ndarray | None = None
+                s11_prev_go2_t: float | None = None
+                s11_go2_vel_local = np.zeros(3, dtype=np.float64)
                 last_reaim_j1_deg = float(active_plan.q_hit_deg[0])
+                airborne_reaim_count = 0
+                post_gap_fresh_frames = 0
+                last_airborne_reaim_t = -1.0
                 for s_tick in range(n_shot_ticks):
                     sim_t = t_shot_start_sim + s_tick * CONTROL_DT_S
                     age, grav, gyro, q_meas, dq_meas, temps, tau_est, foot_force = _read_robot_state()
@@ -3008,14 +3079,67 @@ def run_intercept_hardware(
                         lowstate_msg=latest_state["msg"],
                         signal_reasons=signal_estop_reasons,
                     )
-                    # Closed-loop mid-crouch ball re-aiming (Stage 10A):
-                    # Keep feeding 120 Hz post-net mocap ball frames during the 430 ms grounded crouch
-                    # so random ball lateral/depth deviations are corrected to <2 cm BEFORE takeoff!
+                    # Stage 11 End-to-End 18-DoF Neural RL live mocap feed (steps & swings at 100 Hz!)
+                    s11_mc_state: dict[str, Any] | None = None
+                    if is_stage11_normal:
+                        now_s11 = time.monotonic()
+                        go2_pos_loc = np.array([0.0, 0.0, 0.315], dtype=np.float64)
+                        go2_quat_loc = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64)
+                        ball_pos_loc: np.ndarray | None = None
+                        ball_vel_loc: np.ndarray | None = None
+                        if mocap_rx is not None:
+                            fr11 = mocap_rx.poll_latest()
+                            if fr11 is not None and fr11.go2_base.valid and settled_origin_xy_w is not None and settled_origin_yaw_rad is not None:
+                                go2_pos_loc = world_ball_to_settled_launch_origin(
+                                    fr11.go2_base.pos, settled_origin_xy_w, settled_origin_yaw_rad
+                                )
+                                yaw_rel = _wrap_angle(quat_wxyz_to_yaw_rad(fr11.go2_base.quat_wxyz) - settled_origin_yaw_rad)
+                                go2_quat_loc = np.array([math.cos(0.5 * yaw_rel), 0.0, 0.0, math.sin(0.5 * yaw_rel)], dtype=np.float64)
+                                if s11_prev_go2_pos_local is not None and s11_prev_go2_t is not None and (now_s11 - s11_prev_go2_t) > 1e-3:
+                                    raw_gv = (go2_pos_loc - s11_prev_go2_pos_local) / (now_s11 - s11_prev_go2_t)
+                                    s11_go2_vel_local = 0.55 * s11_go2_vel_local + 0.45 * np.clip(raw_gv, -2.5, 2.5)
+                                s11_prev_go2_pos_local = go2_pos_loc.copy()
+                                s11_prev_go2_t = now_s11
+                            if fr11 is not None and fr11.seq > last_mocap_ball_seq and fr11.shuttlecock.valid:
+                                last_mocap_ball_seq = int(fr11.seq)
+                                b11 = fr11.shuttlecock.pos
+                                if str(fr11.coord_frame).lower() == "fzm_world" and settled_origin_xy_w is not None and settled_origin_yaw_rad is not None:
+                                    b11 = world_ball_to_settled_launch_origin(b11, settled_origin_xy_w, settled_origin_yaw_rad)
+                                t_meas11 = now_s11 - max(0.0, float(fr11.capture_latency_s))
+                                v11 = predictor.update_position_only(b11, stamp_s=t_meas11)
+                                ball_pos_loc = b11
+                                ball_vel_loc = v11 if v11 is not None else np.zeros(3, dtype=np.float64)
+                                if v11 is not None and (s11_hit_abs_t - now_s11) > 0.08:
+                                    p11 = predictor.predict_intercept(b11, v11, min_dt_s=0.05, t_meas_s=t_meas11, now_s=now_s11)
+                                    if p11 is not None and p11.reachable and p11.t_hit_abs_s is not None:
+                                        s11_cmd_pos_local = 0.65 * s11_cmd_pos_local + 0.35 * np.asarray(p11.hit_xyz_w, dtype=np.float64)
+                                        s11_cmd_vel_in_local = np.asarray(p11.hit_vel_w, dtype=np.float64)
+                                        s11_hit_abs_t = 0.65 * s11_hit_abs_t + 0.35 * float(p11.t_hit_abs_s)
+                        if ball_pos_loc is None:
+                            ext_pv = scheduler.extrapolate_ball_at(now_s11)
+                            if ext_pv is not None:
+                                ball_pos_loc, ball_vel_loc = ext_pv
+                        t_rem_11 = float(s11_hit_abs_t - now_s11)
+                        s11_mc_state = build_stage11_live_mocap_state(
+                            go2_pos_local=go2_pos_loc,
+                            go2_quat_local_wxyz=go2_quat_loc,
+                            go2_vel_local=s11_go2_vel_local,
+                            ball_pos_local=ball_pos_loc,
+                            ball_vel_local=ball_vel_loc,
+                            cmd_pos_local=s11_cmd_pos_local,
+                            cmd_vel_in_local=s11_cmd_vel_in_local,
+                            t_rem_s=t_rem_11,
+                            target_valid=(t_rem_11 >= -0.45),
+                        )
+                    # Closed-loop mid-crouch + early-airborne ball re-aiming (Stage 10A):
+                    # Continues reading 120 Hz post-net mocap frames across BOTH crouch AND the early
+                    # airborne window (up to t_takeoff + 0.14 s) so balls emerging from the z > 2.24 m
+                    # apex blind gap at t+0.39..0.47 s still receive ~200 ms of 0xAD PiPER mid-air trim!
                     if (
                         is_stage10_highz
                         and stage_cfg.enable_swing
                         and mocap_rx is not None
-                        and sim_t <= (float(ctrl.t_takeoff_s) - 0.02)
+                        and sim_t <= (float(ctrl.t_takeoff_s) + 0.14)
                     ):
                         fr_c = mocap_rx.poll_latest()
                         if fr_c is not None and fr_c.seq > last_mocap_ball_seq and fr_c.shuttlecock.valid:
@@ -3034,12 +3158,22 @@ def run_intercept_hardware(
                             now_c = time.monotonic()
                             t_meas_c = now_c - max(0.0, float(fr_c.capture_latency_s))
                             vel_c = predictor.update_position_only(ball_c, stamp_s=t_meas_c)
-                            # Re-aim only twice during mid-crouch (s_tick 10 & 26) using fast <5ms bounded IK
-                            # so the 100 Hz Go2 jump-push loop NEVER stalls!
-                            if vel_c is not None and s_tick in (10, 26):
+                            in_crouch_win = sim_t <= (float(ctrl.t_takeoff_s) - 0.02)
+                            if not in_crouch_win and ball_c[0] < 2.2:
+                                post_gap_fresh_frames += 1
+                            do_crouch_reaim = in_crouch_win and vel_c is not None and s_tick in (10, 26)
+                            do_airborne_reaim = (
+                                (not in_crouch_win)
+                                and vel_c is not None
+                                and post_gap_fresh_frames >= 3
+                                and airborne_reaim_count < 2
+                                and (sim_t - last_airborne_reaim_t) >= 0.05
+                            )
+                            if do_crouch_reaim or do_airborne_reaim:
                                 pred_c = predictor.predict_intercept(
                                     ball_c,
                                     vel_c,
+                                    min_dt_s=0.06 if do_airborne_reaim else 0.10,
                                     t_meas_s=t_meas_c,
                                     now_s=now_c,
                                 )
@@ -3049,12 +3183,26 @@ def run_intercept_hardware(
                                     and pred_c.arm_plan is not None
                                     and pred_c.arm_plan.feasible
                                 ):
+                                    if do_crouch_reaim and hasattr(ctrl, "set_oblique_target_fast"):
+                                        ctrl.set_oblique_target_fast(
+                                            pred_c.arm_plan.target_xyz_w,
+                                            nominal_xy=(STAGE10A_REAL_TARGET_XYZ[0], STAGE10A_REAL_TARGET_XYZ[1]),
+                                            nominal_z=STAGE10A_REAL_TARGET_XYZ[2],
+                                        )
                                     j1_re = float(np.clip(1.10 * pred_c.arm_plan.q_hit_deg[0], -16.0, 16.0))
                                     j1_smash_re = float(np.clip(1.30 * pred_c.arm_plan.q_hit_deg[0], -30.0, 30.0))
                                     q_ready_re = (j1_re, *pred_c.arm_plan.q_ready_deg[1:])
                                     q_smash_re = (j1_smash_re, *pred_c.arm_plan.q_smash_deg[1:])
                                     ctrl.apply_arm_targets_deg(q_ready_re, q_ready_re, q_smash_re)
-                                    if abs(j1_re - last_reaim_j1_deg) >= 2.5 or s_tick in (12, 28, 40):
+                                    if do_airborne_reaim:
+                                        airborne_reaim_count += 1
+                                        last_airborne_reaim_t = sim_t
+                                        print(
+                                            f"[AIRBORNE-REAIM #{airborne_reaim_count}] sim_t={sim_t:.2f}s hit={pred_c.hit_xyz_w} "
+                                            f"-> J1_smash={j1_smash_re:+.1f}deg J2_smash={q_smash_re[1]:.1f}deg",
+                                            flush=True,
+                                        )
+                                    elif abs(j1_re - last_reaim_j1_deg) >= 2.5 or s_tick in (12, 28, 40):
                                         last_reaim_j1_deg = j1_re
                                         print(
                                             f"[CROUCH-REAIM] sim_t={sim_t:.2f}s hit={pred_c.hit_xyz_w} -> J1_crouch={j1_re:+.1f}deg smash={j1_smash_re:+.1f}deg",
@@ -3063,7 +3211,51 @@ def run_intercept_hardware(
                     obs = build_onboard_obs_1x794(
                         gyro_b=gyro, gravity_b=grav, q_quad_18=q_meas, dq_quad_18=dq_meas, sim_t=sim_t
                     )
-                    if hasattr(ctrl, "foot_force_tuck_gate_n") or hasattr(ctrl, "accepts_foot_force_4"):
+                    if is_stage11_normal:
+                        pkt, q_cmd = ctrl.step_hardware_packet(
+                            global_tick,
+                            sim_t,
+                            obs,
+                            prev_target_q_18=prev_q,
+                            tau_est_12=tau_est,
+                            foot_force_4=foot_force,
+                            mocap_state=s11_mc_state,
+                        )
+                    elif getattr(ctrl, "accepts_mocap_state", False):
+                        rl_mc_state: dict[str, Any] | None = None
+                        now_rl = time.monotonic()
+                        ext_rl = scheduler.extrapolate_ball_at(now_rl)
+                        fr_rl = mocap_rx.poll_latest() if mocap_rx is not None else None
+                        if ext_rl is not None or fr_rl is not None:
+                            g_pos_rl = np.array([0.0, 0.0, 0.30], dtype=np.float64)
+                            g_quat_rl = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64)
+                            b_pos_rl = None if ext_rl is None else np.asarray(ext_rl[0], dtype=np.float64)
+                            b_vel_rl = None if ext_rl is None else np.asarray(ext_rl[1], dtype=np.float64)
+                            if fr_rl is not None and fr_rl.go2_base.valid and settled_origin_xy_w is not None and settled_origin_yaw_rad is not None:
+                                g_pos_rl = world_ball_to_settled_launch_origin(fr_rl.go2_base.pos, settled_origin_xy_w, settled_origin_yaw_rad)
+                                g_quat_rl = _quat_yaw_align_local(fr_rl.go2_base.quat_wxyz, settled_origin_yaw_rad)
+                            if fr_rl is not None and fr_rl.shuttlecock.valid and settled_origin_xy_w is not None and settled_origin_yaw_rad is not None:
+                                b_pos_rl = world_ball_to_settled_launch_origin(fr_rl.shuttlecock.pos, settled_origin_xy_w, settled_origin_yaw_rad)
+                            rl_mc_state = {
+                                "root_pos_w": g_pos_rl,
+                                "root_quat_wxyz": g_quat_rl,
+                                "ball_pos_w": b_pos_rl,
+                                "ball_vel_w": b_vel_rl,
+                                "ball_present": bool(b_pos_rl is not None and b_vel_rl is not None),
+                                "goal_pos_w": np.asarray(cur_target_xyz, dtype=np.float64),
+                                "goal_t_go_s": max(0.0, float(ctrl.t_takeoff_s + 0.25 - sim_t)),
+                                "goal_valid": True,
+                            }
+                        pkt, q_cmd = ctrl.step_hardware_packet(
+                            global_tick,
+                            sim_t,
+                            obs,
+                            prev_target_q_18=prev_q,
+                            tau_est_12=tau_est,
+                            foot_force_4=foot_force,
+                            mocap_state=rl_mc_state,
+                        )
+                    elif hasattr(ctrl, "foot_force_tuck_gate_n") or hasattr(ctrl, "accepts_foot_force_4"):
                         pkt, q_cmd = ctrl.step_hardware_packet(
                             global_tick, sim_t, obs, prev_target_q_18=prev_q, tau_est_12=tau_est, foot_force_4=foot_force
                         )
@@ -3088,6 +3280,7 @@ def run_intercept_hardware(
                         state_age_s=age,
                         airborne=airborne,
                         check_tracking_err=(not in_dynamic_jump),
+                        max_tracking_err_deg_override=75.0 if is_stage11_normal else None,
                         external_estop_reason=manual_estop,
                     )
                     _record_tick(
@@ -3505,11 +3698,23 @@ def main() -> None:
     )
     parser.add_argument(
         "--track",
-        choices=("track_b", "track_b_calib", "track_a"),
+        choices=("track_b", "track_b_calib", "track_a", "track_a_numpy"),
         default="track_b",
-        help="Controller track: track_b (verified Stage 0-10C), track_b_calib (Route B1 + 210ms PiPER lead + low-dim calib), or track_a (Step 28/29 online 794D actor).",
+        help="Controller track: track_b (verified Stage 0-11), track_b_calib (Route B1 + PiPER lead + low-dim calib), track_a (PyTorch Step 28/29 .pt), or track_a_numpy (zero-PyTorch 100 Hz online Sim2Real RL .npz).",
     )
     parser.add_argument("--policy-ckpt", type=Path, default=None, help="Step 28/29 .pt checkpoint path (required for --track track_a).")
+    parser.add_argument(
+        "--policy-npz",
+        type=Path,
+        default=None,
+        help="Exported pure-NumPy 4-regime Track-A RL .npz weights (defaults to weights/sim2real_arena_rl_smash_v1.npz for --track track_a_numpy).",
+    )
+    parser.add_argument(
+        "--rl-residual-scale",
+        type=float,
+        default=0.50,
+        help="Commissioning authority [0.0..1.0] for --track track_a_numpy online RL residual over verified jump base (default 0.50).",
+    )
     parser.add_argument("--calib-json", type=Path, default=None, help="Optional LowDimRealCalibConfig JSON path (3-5D physical residuals).")
     parser.add_argument(
         "--joint-calib-json",
@@ -3594,6 +3799,8 @@ def main() -> None:
             walk_gait_mode=args.walk_gait_mode,
             track=args.track,
             policy_ckpt=args.policy_ckpt,
+            policy_npz=args.policy_npz,
+            rl_residual_scale=float(args.rl_residual_scale),
             calib_cfg=calib_cfg,
             joint_calib=joint_calib,
             piper_lead_s=float(args.piper_lead_s),
@@ -3698,6 +3905,8 @@ def main() -> None:
             drag_vterm=eff_drag_vterm,
             track=args.track,
             policy_ckpt=args.policy_ckpt,
+            policy_npz=args.policy_npz,
+            rl_residual_scale=float(args.rl_residual_scale),
             calib_cfg=calib_cfg,
             joint_calib=joint_calib,
             max_ball_age_ms=float(args.max_ball_age_ms),
@@ -3733,6 +3942,8 @@ def main() -> None:
         walk_gait_mode=args.walk_gait_mode,
         track=args.track,
         policy_ckpt=args.policy_ckpt,
+        policy_npz=args.policy_npz,
+        rl_residual_scale=float(args.rl_residual_scale),
         calib_cfg=calib_cfg,
         joint_calib=joint_calib,
         mocap_port=int(args.mocap_port),

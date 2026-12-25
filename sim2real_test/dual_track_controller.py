@@ -266,6 +266,24 @@ class RouteB1CalibratedController:
         self.provenance["low_dim_calib"] = self.calib.to_dict()
         return dict(self._active_xi)
 
+    def set_oblique_target_fast(
+        self,
+        target_xyz: tuple[float, float, float],
+        *,
+        nominal_xy: tuple[float, float] = (0.52, 0.0),
+        nominal_z: float = 1.48,
+        t_go_s: float | None = None,
+    ) -> dict[str, float]:
+        """Zero-IK (<0.01 ms) oblique jump vectoring + LowDimRealCalibConfig residual update."""
+        xi = self.calib.evaluate(z_hit_m=float(target_xyz[2]), t_go_s=t_go_s)
+        self._active_xi = xi
+        shifted = (
+            float(target_xyz[0]) + xi["dx_hit_m"],
+            float(target_xyz[1]),
+            float(target_xyz[2]) + xi["dz_hit_m"],
+        )
+        return self.ctrl.set_oblique_target_fast(shifted, nominal_xy=nominal_xy, nominal_z=nominal_z)
+
     def apply_target_3d(
         self,
         target_xyz: tuple[float, float, float],
@@ -755,6 +773,472 @@ class Step28OnlineDeployController:
         )
         pkt.go2_kp = [float(x) for x in quad_legs_to_go2_sdk(self._last_kp_12)]
         pkt.go2_kd = [float(x) for x in quad_legs_to_go2_sdk(self._last_kd_12)]
+        pkt.go2_tau_ff_nm = [0.0] * 12
+        return pkt, q_target
+
+    @property
+    def last_raw_action_18(self) -> np.ndarray:
+        return self._last_a_raw.copy()
+
+
+def _elu_np(x: np.ndarray) -> np.ndarray:
+    return np.where(x > 0.0, x, np.expm1(np.minimum(x, 0.0))).astype(np.float32, copy=False)
+
+
+def _mlp_elu_np(x: np.ndarray, layers: list[tuple[np.ndarray, np.ndarray]]) -> np.ndarray:
+    h = x.astype(np.float32, copy=False)
+    last = len(layers) - 1
+    for i, (w, b) in enumerate(layers):
+        h = h @ w.T + b
+        if i < last:
+            h = _elu_np(h)
+    return h
+
+
+class _SingleRegimeTrackANumpyActor:
+    """Bit-accurate pure-NumPy replica of `ResidualPPOInitializedActor._gated_distribution`."""
+
+    def __init__(self, weights: dict[str, np.ndarray], prefix: str, meta: dict[str, Any]):
+        p = f"{prefix}__"
+        self.mean = weights[f"{p}norm_mean"].astype(np.float32).reshape(1, OBSERVATION_SIZE)
+        self.std = weights[f"{p}norm_std"].astype(np.float32).reshape(1, OBSERVATION_SIZE)
+        self.norm_eps = float(meta.get("normalizer_eps", 0.01))
+        self.inv_std = (1.0 / (self.std + self.norm_eps)).astype(np.float32)
+
+        self.base = [
+            (weights[f"{p}base_0_w"].astype(np.float32), weights[f"{p}base_0_b"].astype(np.float32)),
+            (weights[f"{p}base_2_w"].astype(np.float32), weights[f"{p}base_2_b"].astype(np.float32)),
+            (weights[f"{p}base_4_w"].astype(np.float32), weights[f"{p}base_4_b"].astype(np.float32)),
+            (weights[f"{p}base_6_w"].astype(np.float32), weights[f"{p}base_6_b"].astype(np.float32)),
+        ]
+        self.recovery = [
+            (weights[f"{p}recovery_0_w"].astype(np.float32), weights[f"{p}recovery_0_b"].astype(np.float32)),
+            (weights[f"{p}recovery_2_w"].astype(np.float32), weights[f"{p}recovery_2_b"].astype(np.float32)),
+            (weights[f"{p}recovery_4_w"].astype(np.float32), weights[f"{p}recovery_4_b"].astype(np.float32)),
+        ]
+        self.approach = [
+            (weights[f"{p}approach_0_w"].astype(np.float32), weights[f"{p}approach_0_b"].astype(np.float32)),
+            (weights[f"{p}approach_2_w"].astype(np.float32), weights[f"{p}approach_2_b"].astype(np.float32)),
+            (weights[f"{p}approach_4_w"].astype(np.float32), weights[f"{p}approach_4_b"].astype(np.float32)),
+        ]
+        if f"{p}relref_0_w" in weights:
+            self.release_arm_ref: list[tuple[np.ndarray, np.ndarray]] | None = [
+                (weights[f"{p}relref_0_w"].astype(np.float32), weights[f"{p}relref_0_b"].astype(np.float32)),
+                (weights[f"{p}relref_2_w"].astype(np.float32), weights[f"{p}relref_2_b"].astype(np.float32)),
+                (weights[f"{p}relref_4_w"].astype(np.float32), weights[f"{p}relref_4_b"].astype(np.float32)),
+            ]
+        else:
+            self.release_arm_ref = None
+
+        self.recovery_scale = float(meta.get("recovery_scale", 1.0))
+        self.approach_scale = float(meta.get("approach_scale", 1.0))
+        self.core_distance_m = float(meta.get("core_distance_m", 0.2))
+        self.decay_length_m = float(meta.get("decay_length_m", 0.9))
+        self.history_frames = int(meta.get("history_frames", 6))
+        prep = meta.get("arm_preparation_seconds", None)
+        self.preparation_seconds = None if (prep is None or float(prep) <= 0.0) else float(prep)
+
+    def _public_aerial_gate(self, raw: np.ndarray) -> np.ndarray:
+        history = raw[:, :759].reshape(-1, 11, 69)[:, : self.history_frames]
+        valid = np.clip(history[:, :, 68], 0.0, 1.0)
+        supported = np.clip(np.max(history[:, :, 57:61], axis=2), 0.0, 1.0)
+        aerial = np.sum((1.0 - supported) * valid, axis=1, keepdims=True) / np.maximum(
+            np.sum(valid, axis=1, keepdims=True), 1.0
+        )
+        distance = np.linalg.norm(raw[:, 61:64] - raw[:, 45:48], axis=1, keepdims=True)
+        separation = np.maximum((distance - self.core_distance_m) / self.decay_length_m, 0.0)
+        proximity = np.exp(-(separation * separation))
+        return (aerial * proximity * np.clip(raw[:, 67:68], 0.0, 1.0)).astype(np.float32)
+
+    def _approach_action_gate(self, raw: np.ndarray) -> np.ndarray:
+        legacy = self._public_aerial_gate(raw)
+        if self.preparation_seconds is None:
+            return legacy
+        displacement = raw[:, 61:64] - raw[:, 45:48]
+        relative = raw[:, 64:67] - raw[:, 51:54]
+        closing = -np.sum(displacement * relative, axis=-1, keepdims=True)
+        rel_sq = np.maximum(np.sum(relative * relative, axis=-1, keepdims=True), 1e-6)
+        closest_time = closing / rel_sq
+        closest = displacement + np.clip(closest_time, 0.0, self.preparation_seconds) * relative
+        ramp = np.clip((self.preparation_seconds - closest_time) / 0.05, 0.0, 1.0)
+        ramp = ramp * ramp * (3.0 - 2.0 * ramp)
+        closest_norm = np.linalg.norm(closest, axis=-1, keepdims=True)
+        proximity = np.exp(-((closest_norm / 0.6) ** 2))
+        post_hit = (raw[:, 773:774] > 0.5) | (raw[:, 774:775] > 0.5)
+        early = (
+            ramp
+            * proximity
+            * (closing > 0.0).astype(np.float32)
+            * np.clip(raw[:, 67:68], 0.0, 1.0)
+            * (~post_hit).astype(np.float32)
+        ).astype(np.float32)
+        leg_g = np.broadcast_to(legacy, (raw.shape[0], 12))
+        arm_g = np.broadcast_to(np.maximum(legacy, early), (raw.shape[0], 6))
+        return np.concatenate((leg_g, arm_g), axis=-1)
+
+    def forward_loc(
+        self,
+        obs_2d: np.ndarray,
+        recovery_gate_val: float,
+        release_time_s: float,
+    ) -> np.ndarray:
+        raw = np.asarray(obs_2d, dtype=np.float32).reshape(-1, OBSERVATION_SIZE)
+        norm = (raw - self.mean) / (self.std + np.float32(self.norm_eps))
+        rec = _mlp_elu_np(norm, self.recovery)
+        if self.release_arm_ref is not None:
+            ready = (raw[:, 775:776] - float(release_time_s)) >= 0.04
+            ref_arm = _mlp_elu_np(norm, self.release_arm_ref)[:, 12:]
+            rec = np.concatenate((rec[:, :12], np.where(ready, rec[:, 12:], ref_arm)), axis=-1)
+        base_out = _mlp_elu_np(norm, self.base)
+        app_out = _mlp_elu_np(norm, self.approach)
+        app_gate = self._approach_action_gate(raw)
+        mean = (
+            base_out
+            + np.float32(recovery_gate_val) * rec * np.float32(self.recovery_scale)
+            + app_gate * app_out * np.float32(self.approach_scale)
+        )
+        return mean
+
+
+class FourRegimeTrackANumpyModel:
+    """Zero-PyTorch 4-regime (`nom`, `lf`, `hz`, `ext`) online 794D->18D RL actor loader."""
+
+    def __init__(self, npz_path: Path):
+        self.npz_path = Path(npz_path).resolve()
+        if not self.npz_path.is_file():
+            raise FileNotFoundError(f"Track-A NumPy policy not found: {self.npz_path}")
+        self.sha256 = _sha256_file(self.npz_path)
+        with np.load(self.npz_path, allow_pickle=False) as zf:
+            weights = {k: zf[k] for k in zf.files if k != "meta_json"}
+            self.meta: dict[str, Any] = json.loads(str(zf["meta_json"].item()))
+
+        self.actor_nom = _SingleRegimeTrackANumpyActor(weights, "nom", self.meta)
+        self.actor_lf = _SingleRegimeTrackANumpyActor(weights, "lf", self.meta) if "lf__norm_mean" in weights else None
+        self.actor_hz = _SingleRegimeTrackANumpyActor(weights, "hz", self.meta) if "hz__norm_mean" in weights else None
+        self.actor_ext = _SingleRegimeTrackANumpyActor(weights, "ext", self.meta) if "ext__norm_mean" in weights else None
+
+        self.dz_gate_lo = float(self.meta.get("dz_gate_lo", -0.008))
+        self.dz_gate_span = float(self.meta.get("dz_gate_span", 0.014))
+        self.dz_ext_lo = float(self.meta.get("dz_ext_lo", 0.014))
+        self.dz_ext_span = float(self.meta.get("dz_ext_span", 0.014))
+        self.dy_lf_lo = float(self.meta.get("dy_lf_lo", 0.068))
+        self.dy_lf_span = float(self.meta.get("dy_lf_span", 0.022))
+        self.fast_lf_hi = float(self.meta.get("fast_lf_hi", 2.715))
+        self.fast_lf_span = float(self.meta.get("fast_lf_span", 0.035))
+        scales = self.meta.get("residual_joint_scale_rad", [0.40] * 18)
+        self.residual_scale_18 = np.asarray(scales, dtype=np.float64).reshape(18)
+
+    def regime_weights(self, dz_m: float, dy_m: float, ev_t: float) -> tuple[float, float, float]:
+        w_hz = float(np.clip((dz_m - self.dz_gate_lo) / max(self.dz_gate_span, 1e-4), 0.0, 1.0)) if self.actor_hz is not None else 0.0
+        w_ext = float(np.clip((dz_m - self.dz_ext_lo) / max(self.dz_ext_span, 1e-4), 0.0, 1.0)) if self.actor_ext is not None else 0.0
+        if self.actor_lf is not None:
+            w_left = float(np.clip((dy_m - self.dy_lf_lo) / max(self.dy_lf_span, 1e-4), 0.0, 1.0))
+            w_fast = float(np.clip((self.fast_lf_hi - ev_t) / max(self.fast_lf_span, 1e-4), 0.0, 1.0))
+            w_lf = max(w_left, w_fast)
+        else:
+            w_lf = 0.0
+        return w_hz, w_ext, w_lf
+
+    def infer_raw_action(
+        self,
+        obs_794: np.ndarray,
+        *,
+        recovery_gate_val: float = 0.0,
+        release_time_s: float = 0.0,
+        target_offset_world: tuple[float, float, float] = (0.0, 0.0, 0.0),
+        event_time_s: float = 2.75,
+    ) -> np.ndarray:
+        obs_2d = np.asarray(obs_794, dtype=np.float32).reshape(1, OBSERVATION_SIZE)
+        w_hz, w_ext, w_lf = self.regime_weights(
+            float(target_offset_world[2]), float(target_offset_world[1]), float(event_time_s)
+        )
+        loc = self.actor_nom.forward_loc(obs_2d, recovery_gate_val, release_time_s)
+        if self.actor_lf is not None and w_lf > 0.0:
+            loc_lf = self.actor_lf.forward_loc(obs_2d, recovery_gate_val, release_time_s)
+            loc = (1.0 - w_lf) * loc + w_lf * loc_lf
+        if self.actor_hz is not None and w_hz > 0.0:
+            loc_hz = self.actor_hz.forward_loc(obs_2d, recovery_gate_val, release_time_s)
+            if self.actor_ext is not None and w_ext > 0.0:
+                loc_ext = self.actor_ext.forward_loc(obs_2d, recovery_gate_val, release_time_s)
+                loc_hz = (1.0 - w_ext) * loc_hz + w_ext * loc_ext
+            loc = (1.0 - w_hz) * loc + w_hz * loc_hz
+        return np.clip(loc[0], -1.0, 1.0).astype(np.float64)
+
+
+DEFAULT_TRACK_A_NUMPY_WEIGHTS = Path(__file__).resolve().parent / "weights" / "sim2real_arena_rl_smash_v1.npz"
+
+
+class TrackANumpyDeployController:
+    """Zero-PyTorch 100 Hz Online Sim2Real RL Jump-Smash Controller (`--track track_a_numpy`).
+
+    Combines:
+      1. The Dec-25 real-robot-verified 21.47 kg Go2 + PiPER Tri-Band jump-smash base
+         (`RouteB1CalibratedController`, proven +28.9..+31.1 cm upright jump & zero-stall
+         oblique vectoring on the real robot), AND
+      2. The hardware-calibrated Sim2Real-finetuned 4-regime 794D->18D online Neural RL Actor
+         (`FourRegimeTrackANumpyModel`, < 0.6 ms/tick in pure NumPy) reading live 120 Hz mocap
+         Go2 pose + shuttlecock trajectory + Butterworth PiPER velocity + IMU + foot forces to
+         output closed-loop aerial approach, wrist/arm strike, and landing-recovery residuals!
+
+    `rl_residual_scale` provides a safe hardware commissioning knob (`0.0` = pure verified base,
+    `0.5` = recommended first live test, `1.0` = full Sim2Real RL authority).
+    """
+
+    track_name: str = "track_a_numpy_online_rl"
+    accepts_foot_force_4: bool = True
+    accepts_mocap_state: bool = True
+
+    def __init__(
+        self,
+        policy_npz: Path | None = None,
+        *,
+        base_stage_name: str = "stage10a_adv_highz_smash",
+        piper_lead_s: float = 0.04,
+        piper_high_follow: bool = True,
+        rl_residual_scale: float = 0.50,
+        rl_leg_scale: float | None = None,
+        rl_arm_scale: float | None = None,
+        calib: LowDimRealCalibConfig | None = None,
+        obs_packer_cfg: ObsPackerConfig | None = None,
+        start_from_ready_arm: bool = False,
+    ):
+        self.policy_npz = Path(policy_npz or DEFAULT_TRACK_A_NUMPY_WEIGHTS).resolve()
+        self.model = FourRegimeTrackANumpyModel(self.policy_npz)
+        self.base_ctrl = RouteB1CalibratedController(
+            base_stage_name,
+            piper_lead_s=float(piper_lead_s),
+            piper_high_follow=bool(piper_high_follow),
+            calib=calib,
+            start_from_ready_arm=start_from_ready_arm,
+        )
+        self.stage = self.base_ctrl.stage
+        self.bms_guard = self.base_ctrl.bms_guard
+        self.t_crouch0_s = self.base_ctrl.t_crouch0_s
+        self.t_takeoff_s = self.base_ctrl.t_takeoff_s
+        self.t_rec_s = self.base_ctrl.t_rec_s
+        self._np_arm_lo = self.base_ctrl._np_arm_lo
+        self._np_arm_hi = self.base_ctrl._np_arm_hi
+        self._limits_18 = DEFAULT_QUAD_LIMITS_18X2.copy()
+        self._default_q18 = DEFAULT_QUAD_Q18_RAD.copy()
+
+        base_sc = float(np.clip(rl_residual_scale, 0.0, 1.0))
+        self.rl_leg_scale = float(np.clip(base_sc if rl_leg_scale is None else rl_leg_scale, 0.0, 1.0))
+        self.rl_arm_scale = float(np.clip(base_sc if rl_arm_scale is None else rl_arm_scale, 0.0, 1.0))
+        # Bound per-joint RL residual authority safely around the real-verified base trajectory
+        self._max_leg_res_rad = 0.22
+        self._max_arm_res_rad = 0.35
+
+        self.obs_packer = Sim2RealObsPacker794(self._default_q18, cfg=obs_packer_cfg)
+        self._target_xyz_w: tuple[float, float, float] = DEFAULT_INTERCEPT_TARGET_XYZ
+        self._predicted_ev_t: float = 2.75
+        self._recovery_latched: bool = False
+        self._release_time_s: float = 0.0
+        self._last_a_raw: np.ndarray = np.zeros(18, dtype=np.float64)
+        self._last_q_cmd: np.ndarray = self._default_q18.copy()
+        self._last_kp_12: np.ndarray = np.full(12, float(self.stage.leg_kp), dtype=np.float64)
+        self._last_kd_12: np.ndarray = np.full(12, float(self.stage.leg_kd), dtype=np.float64)
+
+        self.provenance: dict[str, Any] = {
+            **self.base_ctrl.provenance,
+            "schema": "quadsmash-track-a-numpy-deploy-v1",
+            "track": self.track_name,
+            "policy_npz": str(self.policy_npz),
+            "policy_npz_sha256": self.model.sha256,
+            "policy_meta": {
+                k: self.model.meta.get(k)
+                for k in ("schema", "aero_length_m", "drag_k_per_m", "arm_preparation_seconds", "source_ckpt_sha256")
+            },
+            "rl_leg_scale": self.rl_leg_scale,
+            "rl_arm_scale": self.rl_arm_scale,
+            "has_4regime": bool(
+                self.model.actor_hz is not None
+                and self.model.actor_ext is not None
+                and self.model.actor_lf is not None
+            ),
+        }
+
+    def reset(self) -> None:
+        self.base_ctrl.reset()
+        self.obs_packer.reset()
+        self._recovery_latched = False
+        self._release_time_s = 0.0
+        self._last_a_raw = np.zeros(18, dtype=np.float64)
+        self._last_q_cmd = self._default_q18.copy()
+
+    def reset_integrators(self) -> None:
+        self.base_ctrl.reset_integrators()
+        self._recovery_latched = False
+
+    def sync_arm_cmd_rad(self, q_arm_6_rad: np.ndarray | list[float]) -> None:
+        self.base_ctrl.sync_arm_cmd_rad(q_arm_6_rad)
+        self._last_q_cmd[12:] = np.clip(np.asarray(q_arm_6_rad, dtype=np.float64).reshape(6), self._np_arm_lo, self._np_arm_hi)
+
+    def apply_arm_targets_deg(self, arm_ready_deg, arm_peak_deg, arm_smash_deg) -> None:
+        self.base_ctrl.apply_arm_targets_deg(arm_ready_deg, arm_peak_deg, arm_smash_deg)
+
+    def set_oblique_target_fast(
+        self,
+        target_xyz: tuple[float, float, float],
+        *,
+        nominal_xy: tuple[float, float] = (0.50, 0.0),
+        nominal_z: float = 1.56,
+    ) -> None:
+        self._target_xyz_w = tuple(float(x) for x in target_xyz)
+        self.base_ctrl.set_oblique_target_fast(
+            self._target_xyz_w,
+            nominal_xy=nominal_xy,
+            nominal_z=nominal_z,
+        )
+
+    def apply_target_3d(
+        self,
+        target_xyz: tuple[float, float, float],
+        *,
+        update_oblique: bool = True,
+        event_time_s: float = 2.75,
+    ) -> dict[str, Any]:
+        self._target_xyz_w = tuple(float(x) for x in target_xyz)
+        self._predicted_ev_t = float(event_time_s)
+        return self.base_ctrl.apply_target_3d(target_xyz, update_oblique=update_oblique)
+
+    def in_piper_high_follow_window(self, sim_t: float) -> bool:
+        return self.base_ctrl.in_piper_high_follow_window(sim_t)
+
+    def phase_at_time(self, sim_t: float) -> tuple[str, str]:
+        en, zh = self.base_ctrl.phase_at_time(sim_t)
+        return f"RL_{en}", f"在线RL+{zh}"
+
+    def step_hardware_packet(
+        self,
+        tick: int,
+        sim_t: float,
+        obs_1x794: Any,
+        *,
+        prev_target_q_18: np.ndarray | None = None,
+        tau_est_12: np.ndarray | list[float] | None = None,
+        foot_force_4: np.ndarray | list[float] | None = None,
+        mocap_state: dict[str, Any] | None = None,
+    ) -> tuple[RealRobotCommandPacket, np.ndarray]:
+        if hasattr(obs_1x794, "detach"):
+            obs_raw = obs_1x794.detach().cpu().numpy().reshape(OBSERVATION_SIZE)
+        else:
+            obs_raw = np.asarray(obs_1x794, dtype=np.float32).reshape(OBSERVATION_SIZE)
+
+        # 1. Step real-verified base trajectory (already handles BMS guard, oblique jump, 0xAD lead)
+        pkt_base, q_base = self.base_ctrl.step_hardware_packet(
+            tick,
+            sim_t,
+            obs_raw,
+            prev_target_q_18=prev_target_q_18,
+            tau_est_12=tau_est_12,
+            foot_force_4=foot_force_4,
+        )
+
+        # 2. Assemble live 794D observation (upgraded with live 120 Hz mocap pose & shuttle when available)
+        if mocap_state is not None:
+            q_meas_18 = self._default_q18 + obs_raw[9:27].astype(np.float64)
+            dq_leg_12 = obs_raw[27:39].astype(np.float64)
+            gyro_b = obs_raw[3:6].astype(np.float64)
+            gravity_b = obs_raw[6:9].astype(np.float64)
+            # Map runner local sim_t onto Sim2Real jump clock (crouch starts at j_clock ~ 2.00 s)
+            j_clock_s = 2.00 + max(0.0, float(sim_t) - float(self.t_crouch0_s))
+            obs_live = self.obs_packer.pack(
+                tick=tick,
+                elapsed_s=j_clock_s,
+                q_quad_18=q_meas_18,
+                dq_leg_12=dq_leg_12,
+                gyro_b=gyro_b,
+                gravity_b=gravity_b,
+                root_quat_wxyz=mocap_state.get("root_quat_wxyz"),
+                root_pos_w=mocap_state.get("root_pos_w"),
+                root_lin_vel_w=mocap_state.get("root_lin_vel_w"),
+                foot_force_quad_4=(None if foot_force_4 is None else np.asarray(foot_force_4, dtype=np.float64)),
+                ball_pos_w=mocap_state.get("ball_pos_w"),
+                ball_vel_w=mocap_state.get("ball_vel_w"),
+                ball_present=bool(mocap_state.get("ball_present", False)),
+                goal_t_go_s=mocap_state.get("goal_t_go_s"),
+                goal_pos_w=mocap_state.get("goal_pos_w"),
+                goal_valid=bool(mocap_state.get("goal_valid", False)),
+            )
+        else:
+            obs_live = obs_raw
+
+        if (not self._recovery_latched) and (
+            sim_t >= self.t_rec_s or float(obs_live[773]) > 0.5 or float(obs_live[774]) > 0.5
+        ):
+            self._recovery_latched = True
+            self._release_time_s = float(obs_live[775])
+
+        # 3. 100 Hz Pure-NumPy 4-Regime Online RL inference (< 0.6 ms)
+        dz_off = (
+            self._target_xyz_w[0] - DEFAULT_INTERCEPT_TARGET_XYZ[0],
+            self._target_xyz_w[1] - DEFAULT_INTERCEPT_TARGET_XYZ[1],
+            self._target_xyz_w[2] - DEFAULT_INTERCEPT_TARGET_XYZ[2],
+        )
+        a_raw = self.model.infer_raw_action(
+            obs_live,
+            recovery_gate_val=(1.0 if self._recovery_latched else 0.0),
+            release_time_s=self._release_time_s,
+            target_offset_world=dz_off,
+            event_time_s=self._predicted_ev_t,
+        )
+        self._last_a_raw = a_raw.copy()
+
+        # 4. Smoothly blend bounded RL residual onto verified base during active jump/aerial/recovery
+        #    (strictly 0.0 during pre-launch ARMED_WAIT so standing stays rock-solid quiet!)
+        w_active = _smoothstep((float(sim_t) - float(self.t_crouch0_s)) / 0.12)
+        if float(sim_t) > float(self.t_rec_s) + 1.20:
+            # Smoothly taper RL residual back to 0 during post-landing quiet hold
+            w_active *= 1.0 - _smoothstep((float(sim_t) - (float(self.t_rec_s) + 1.20)) / 0.35)
+
+        d_leg = np.clip(
+            a_raw[:12] * self.model.residual_scale_18[:12] * self.rl_leg_scale * w_active,
+            -self._max_leg_res_rad,
+            self._max_leg_res_rad,
+        )
+        d_arm = np.clip(
+            a_raw[12:] * self.model.residual_scale_18[12:] * self.rl_arm_scale * w_active,
+            -self._max_arm_res_rad,
+            self._max_arm_res_rad,
+        )
+        q_target = q_base.copy()
+        q_target[:12] = np.clip(
+            q_base[:12] + d_leg,
+            self._limits_18[:12, 0] + 0.04,
+            self._limits_18[:12, 1] - 0.04,
+        )
+        raw_arm_target = np.clip(
+            q_base[12:] + d_arm,
+            self._np_arm_lo,
+            self._np_arm_hi,
+        )
+        prev_arm = (
+            np.asarray(prev_target_q_18, dtype=np.float64).reshape(18)[12:]
+            if prev_target_q_18 is not None
+            else self._last_q_cmd[12:]
+        )
+        max_arm_step = float(self.stage.arm_max_speed_rad_s) * CONTROL_DT_S
+        q_target[12:] = np.clip(
+            prev_arm + np.clip(raw_arm_target - prev_arm, -max_arm_step, max_arm_step),
+            self._np_arm_lo,
+            self._np_arm_hi,
+        )
+        self.obs_packer.record_action(a_raw, q_cmd_clipped_18=q_target)
+        self._last_q_cmd = q_target.copy()
+
+        phase_en, _ = self.phase_at_time(sim_t)
+        pkt = build_hardware_packet(
+            tick=tick,
+            time_s=sim_t,
+            target_q_18=q_target,
+            joint_limits_18x2=self._limits_18,
+            prev_target_q_18=prev_target_q_18,
+            phase_name=phase_en,
+            recovery_gate_active=self._recovery_latched,
+            arm_max_slew_rad_s=float(self.stage.arm_max_speed_rad_s),
+        )
+        pkt.go2_kp = list(pkt_base.go2_kp)
+        pkt.go2_kd = list(pkt_base.go2_kd)
         pkt.go2_tau_ff_nm = [0.0] * 12
         return pkt, q_target
 

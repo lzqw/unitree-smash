@@ -892,6 +892,15 @@ class NormalHitPolicyController:
         qa = np.clip(np.asarray(q_arm_6_rad, dtype=np.float64).reshape(6), self._arm_lo, self._arm_hi)
         self._prev_q_cmd[12:] = qa
 
+    def apply_arm_targets_deg(
+        self,
+        arm_ready_deg: tuple[float, ...] | list[float],
+        arm_peak_deg: tuple[float, ...] | list[float] | None = None,
+        arm_smash_deg: tuple[float, ...] | list[float] | None = None,
+    ) -> None:
+        """Compatibility hook for `run_intercept_hardware`; Stage 11 neural RL drives all 6 arm joints end-to-end."""
+        _ = (arm_ready_deg, arm_peak_deg, arm_smash_deg)
+
     def current_leg_gains_12(self, sim_t: float | None = None) -> tuple[np.ndarray, np.ndarray]:
         return self._last_kp_12.copy(), self._last_kd_12.copy()
 
@@ -1052,11 +1061,34 @@ class NormalHitPolicyController:
 
         self._prev_ee_pos_w = ee_pos_court.copy()
 
-        # Query active virtual shuttlecock & ballistic return strike target
-        sh, ball_p, ball_v, ball_pres, t_rem, vis = self._active_shot_state(sim_t)
-        cmd_p = sh["p_hit"] if sh is not None else np.zeros(3)
-        cmd_n = sh["n_cmd"] if sh is not None else np.array([1.0, 0.0, 0.0])
-        cmd_v = sh["v_cmd"] if sh is not None else np.zeros(3)
+        # Query active shuttlecock & ballistic return strike target:
+        # Supports BOTH live real-ball mocap override (`mocap_state["live_target_valid"]`)
+        # and deterministic onboard virtual shot table (`self._active_shot_state(sim_t)`).
+        if mocap_state is not None and ("live_target_valid" in mocap_state or "live_ball_present" in mocap_state):
+            sh = None
+            ball_pres = bool(mocap_state.get("live_ball_present", False))
+            ball_p = np.asarray(mocap_state.get("live_ball_pos_court", np.zeros(3)), dtype=np.float64).reshape(3)
+            ball_v = np.asarray(mocap_state.get("live_ball_vel_court", np.zeros(3)), dtype=np.float64).reshape(3)
+            vis = bool(mocap_state.get("live_target_valid", False))
+            t_rem = float(mocap_state.get("live_t_rem_s", 0.0)) - self.arm_lead_s
+            if vis and "live_cmd_pos_court" in mocap_state:
+                cmd_p = np.asarray(mocap_state["live_cmd_pos_court"], dtype=np.float64).reshape(3)
+                v_in_c = np.asarray(
+                    mocap_state.get("live_cmd_vel_in_court", np.array([-4.6, 0.0, -3.6])),
+                    dtype=np.float64,
+                ).reshape(3)
+                zone_id = int(mocap_state.get("live_tactical_zone_id", 1))
+                aim_xy = TACTICAL_ZONES.get(zone_id, TACTICAL_ZONES[1])["center"]
+                cmd_n, cmd_v = solve_ballistic_return_command_np(cmd_p, v_in_c, aim_xy)
+            else:
+                cmd_p = np.zeros(3, dtype=np.float64)
+                cmd_n = np.array([1.0, 0.0, 0.0], dtype=np.float64)
+                cmd_v = np.zeros(3, dtype=np.float64)
+        else:
+            sh, ball_p, ball_v, ball_pres, t_rem, vis = self._active_shot_state(sim_t)
+            cmd_p = sh["p_hit"] if sh is not None else np.zeros(3)
+            cmd_n = sh["n_cmd"] if sh is not None else np.array([1.0, 0.0, 0.0])
+            cmd_v = sh["v_cmd"] if sh is not None else np.zeros(3)
 
         self._last_ball_pos = ball_p
         self._last_ball_vel = ball_v
@@ -1220,6 +1252,65 @@ class NormalHitPolicyController:
         pkt.go2_kd = [float(x) for x in quad_legs_to_go2_sdk(kd_12)]
         pkt.go2_tau_ff_nm = [0.0] * 12  # Strictly 0.0 Nm -> BMS safe
         return pkt, q18
+
+
+def build_stage11_live_mocap_state(
+    *,
+    go2_pos_local: np.ndarray | list[float],
+    go2_quat_local_wxyz: np.ndarray | list[float],
+    go2_vel_local: np.ndarray | list[float],
+    ball_pos_local: np.ndarray | list[float] | None,
+    ball_vel_local: np.ndarray | list[float] | None,
+    cmd_pos_local: np.ndarray | list[float] | None,
+    cmd_vel_in_local: np.ndarray | list[float] | None,
+    t_rem_s: float,
+    target_valid: bool,
+    home_xy_m: tuple[float, float] = COURT_HOME_XY,
+) -> dict[str, Any]:
+    """Map settled `launch_origin` local robot/ball states into Stage 11 `court` coordinates."""
+    hx, hy = float(home_xy_m[0]), float(home_xy_m[1])
+    gp = np.asarray(go2_pos_local, dtype=np.float64).reshape(3)
+    gq = np.asarray(go2_quat_local_wxyz, dtype=np.float64).reshape(4)
+    gv = np.asarray(go2_vel_local, dtype=np.float64).reshape(3)
+
+    state: dict[str, Any] = {
+        "base_pos_court": np.array([hx + gp[0], hy + gp[1], gp[2]], dtype=np.float64),
+        "base_quat_wxyz": gq / max(1e-12, float(np.linalg.norm(gq))),
+        "base_lin_vel_w": gv,
+        "live_ball_present": bool(ball_pos_local is not None),
+        "live_ball_pos_court": (
+            np.array([hx + float(ball_pos_local[0]), hy + float(ball_pos_local[1]), float(ball_pos_local[2])], dtype=np.float64)
+            if ball_pos_local is not None
+            else np.zeros(3, dtype=np.float64)
+        ),
+        "live_ball_vel_court": (
+            np.asarray(ball_vel_local, dtype=np.float64).reshape(3)
+            if ball_vel_local is not None
+            else np.zeros(3, dtype=np.float64)
+        ),
+        "live_target_valid": bool(target_valid and cmd_pos_local is not None),
+        "live_t_rem_s": float(t_rem_s),
+    }
+    if cmd_pos_local is not None:
+        cx = float(np.clip(hx + float(cmd_pos_local[0]), -2.05, 0.95))
+        cy = float(np.clip(hy + float(cmd_pos_local[1]), -1.80, 1.80))
+        cz = float(np.clip(float(cmd_pos_local[2]), 0.78, 1.48))
+        state["live_cmd_pos_court"] = np.array([cx, cy, cz], dtype=np.float64)
+        state["live_cmd_vel_in_court"] = (
+            np.asarray(cmd_vel_in_local, dtype=np.float64).reshape(3)
+            if cmd_vel_in_local is not None
+            else np.array([-4.6, 0.0, -3.6], dtype=np.float64)
+        )
+        if cx >= 0.05:
+            gid = 3  # front_drop
+        elif cy > 0.25:
+            gid = 0  # deep_left
+        elif cy < -0.25:
+            gid = 2  # deep_right
+        else:
+            gid = 1  # deep_center
+        state["live_tactical_zone_id"] = gid
+    return state
 
 
 def benchmark_normal_hit_latency(

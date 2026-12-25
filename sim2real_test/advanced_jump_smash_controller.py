@@ -363,6 +363,7 @@ class AdvancedJumpSmashController:
         self._target_dx_m = float(self.cfg.target_dx_m)
         self._target_dy_m = float(self.cfg.target_dy_m)
         self._target_dz_m = float(self.cfg.target_dz_m)
+        self._oblique_enabled = bool(self.cfg.directed_oblique_enabled)
         self._rl_leg_traj = self._blend_triband_traj(self._target_dz_m)
 
         # Embed real-robot-verified zero-fall landing catch & upright recovery controller
@@ -463,7 +464,7 @@ class AdvancedJumpSmashController:
         return (1.0 - w_hz) * self._band_nom_12 + w_hz * hz_blend
 
     def _oblique_weights(self) -> tuple[float, float]:
-        if not self.cfg.directed_oblique_enabled:
+        if not self._oblique_enabled:
             return 0.0, 0.0
         w_back_z = max(
             0.0, min(1.0, (self._target_dz_m - float(self.cfg.back_dz_thr_m)) / max(float(self.cfg.back_dz_span_m), 1e-4))
@@ -476,6 +477,37 @@ class AdvancedJumpSmashController:
         )
         w_lat = math.copysign(mag_lat, self._target_dy_m) if abs(self._target_dy_m) > 1e-6 else 0.0
         return float(w_back), float(w_lat)
+
+    def set_oblique_target_fast(
+        self,
+        target_xyz: tuple[float, float, float],
+        *,
+        nominal_xy: tuple[float, float] = (0.52, 0.0),
+        nominal_z: float = 1.48,
+        max_dx_m: float = 0.12,
+        max_dy_m: float = 0.18,
+        max_dz_m: float = 0.10,
+    ) -> dict[str, float]:
+        """Zero-IK (<0.01 ms) Tri-Band height + Directed Oblique jump vectoring update at launch.
+
+        Restores Dec-03 verified 10A/10B/10C oblique vectoring (left/right & back-step jump reach)
+        without re-solving numeric IK on the launch tick (0.0 ms LowCmd stall!).
+        """
+        tx, ty, tz = float(target_xyz[0]), float(target_xyz[1]), float(target_xyz[2])
+        self._target_dx_m = float(np.clip(tx - float(nominal_xy[0]), -abs(max_dx_m), abs(max_dx_m)))
+        self._target_dy_m = float(np.clip(ty - float(nominal_xy[1]), -abs(max_dy_m), abs(max_dy_m)))
+        self._target_dz_m = float(np.clip(tz - float(nominal_z), -0.08, abs(max_dz_m)))
+        # Dynamically activate grounded oblique vectoring on real intercept targets even when base stage is 10A!
+        self._oblique_enabled = True
+        self._rl_leg_traj = self._blend_triband_traj(self._target_dz_m)
+        w_back, w_lat = self._oblique_weights()
+        return {
+            "target_dx_m": round(self._target_dx_m, 4),
+            "target_dy_m": round(self._target_dy_m, 4),
+            "target_dz_m": round(self._target_dz_m, 4),
+            "w_back": round(float(w_back), 3),
+            "w_lat": round(float(w_lat), 3),
+        }
 
     def apply_target_3d(
         self,
@@ -564,7 +596,7 @@ class AdvancedJumpSmashController:
             kd_12 = np.full(12, float(self.cfg.rl_leg_kd), dtype=np.float64)
             dt_rel = sim_t - self.t_crouch0_s
             bell = _sin2_bell(dt_rel, float(self.cfg.oblique_push_lo_s), float(self.cfg.oblique_push_hi_s))
-            if bell > 1e-4 and self.cfg.directed_oblique_enabled:
+            if bell > 1e-4 and self._oblique_enabled:
                 # 4-Calf [FL(8), FR(9), RL(10), RR(11)] roll-canceling & backward-upward push differential
                 d_fb = float(self.cfg.back_front_calf_kp_delta) * w_back * bell * h_bms
                 d_rb = float(self.cfg.back_rear_calf_kp_delta) * w_back * bell
@@ -664,7 +696,7 @@ class AdvancedJumpSmashController:
                 q_legs[10:12] -= 0.55 * push_fb * u_fb
 
             # Step 22b Grounded Directed Oblique Jump Vectoring (strictly inside 4-feet-grounded crouch/push!)
-            if self.cfg.directed_oblique_enabled:
+            if self._oblique_enabled:
                 w_back, w_lat = self._oblique_weights()
                 crouch_shift = float(self.cfg.back_crouch_thigh_shift_rad)
                 if w_back > 1e-4 and abs(crouch_shift) > 1e-6:

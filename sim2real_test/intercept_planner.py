@@ -77,14 +77,14 @@ SAFE_STRIKE_BOUNDS_DEG: np.ndarray = np.array(
 DEFAULT_APEX_BASE_POS_M: tuple[float, float, float] = (-0.29, 0.0, 0.40)
 DEFAULT_APEX_BASE_PITCH_DEG: float = 3.5
 
-# 2026-12-25 120 Hz FZMotion ground-truth measured Stage 10A high-Z jump apex pose (`20261225_110851`):
-# Go2 jumps +28.9 cm vertically (0.293 m -> 0.582 m, +0.061 m forward) with 5.4-5.8 m/s smash arc
-# sweeping x = +0.42..+0.62 m, z = 1.33..1.60 m (peak racket Z = 1.597 m)!
-STAGE10A_REAL_APEX_BASE_POS_M: tuple[float, float, float] = (0.06, 0.0, 0.56)
+# 2026-12-25 120 Hz FZMotion ground-truth measured Stage 10A high-Z apex pose (8-jump mean
+# across `110851` and `154457`..`164304`): Go2 jumps +28.9..+31.1 cm vertically (`base_z = 0.59 m`),
+# `+4.0 cm` forward, and `-4.7 cm` systematic right-drift (`dY = -0.047 m`) from arm/cable torque!
+STAGE10A_REAL_APEX_BASE_POS_M: tuple[float, float, float] = (0.04, -0.047, 0.59)
 STAGE10A_REAL_TARGET_XYZ: tuple[float, float, float] = (0.52, 0.0, 1.48)
-STAGE10A_REAL_STRIKE_X_RANGE: tuple[float, float] = (0.24, 0.80)
-STAGE10A_REAL_STRIKE_Y_RANGE: tuple[float, float] = (-0.36, 0.36)
-STAGE10A_REAL_STRIKE_Z_RANGE: tuple[float, float] = (1.15, 1.62)
+STAGE10A_REAL_STRIKE_X_RANGE: tuple[float, float] = (0.22, 0.80)
+STAGE10A_REAL_STRIKE_Y_RANGE: tuple[float, float] = (-0.38, 0.38)
+STAGE10A_REAL_STRIKE_Z_RANGE: tuple[float, float] = (1.15, 1.64)
 
 # Default overhead sweet spot in robot launch-origin world frame (directly on apex strike arc).
 DEFAULT_INTERCEPT_TARGET_XYZ: tuple[float, float, float] = (0.30, 0.0, 1.24)
@@ -492,6 +492,7 @@ class ShuttlecockTrajectoryPredictor:
         calib: JointCalibrationProfile | None = None,
         geometry_mode: str = "legacy_v4_r3",
         max_ball_age_ms: float = 90.0,
+        skip_arm_ik: bool = False,
     ):
         self.drag = drag or ShuttleDragConfig()
         self.strike_x_range = strike_x_range
@@ -502,6 +503,7 @@ class ShuttlecockTrajectoryPredictor:
         self.calib = calib
         self.geometry_mode = "measured_calibrated" if calib is not None else geometry_mode
         self.max_ball_age_ms = float(max_ball_age_ms)
+        self.skip_arm_ik = bool(skip_arm_ik)
         self._last_pos: np.ndarray | None = None
         self._last_stamp: float | None = None
         self._vel_est: np.ndarray | None = None
@@ -531,6 +533,22 @@ class ShuttlecockTrajectoryPredictor:
         at most every `min_period_s` (or once right at launch!).
         """
         tgt = np.asarray(target_xyz, dtype=np.float64).reshape(3)
+        if self.skip_arm_ik:
+            # End-to-end 18-DoF neural RL policies (Stage 11 / Track-A) step + swing directly in joint space!
+            ready_deg = (4.5, 68.8, -148.1, -9.0, -60.6, 7.8)
+            return InterceptArmPlan(
+                feasible=True,
+                target_xyz_w=(round(float(tgt[0]), 4), round(float(tgt[1]), 4), round(float(tgt[2]), 4)),
+                achieved_xyz_w=(round(float(tgt[0]), 4), round(float(tgt[1]), 4), round(float(tgt[2]), 4)),
+                position_error_m=0.0,
+                racket_normal_w=(1.0, 0.0, 0.0),
+                q_ready_deg=ready_deg,
+                q_hit_deg=ready_deg,
+                q_smash_deg=ready_deg,
+                clearance_ok=True,
+                solve_ms=0.0,
+                reason="ok_end_to_end_rl",
+            )
         now_t = time.perf_counter()
         if (
             self._last_ik_xyz is not None
