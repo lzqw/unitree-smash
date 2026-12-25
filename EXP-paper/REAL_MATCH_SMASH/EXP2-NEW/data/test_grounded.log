@@ -1,0 +1,23 @@
+[INFO][AppLauncher]: Using device: cuda:0
+[INFO][AppLauncher]: Loading experience file: /home/autodrive/Isaac/IsaacLab/apps/isaaclab.python.headless.kit
+  [RMS GROUNDED SPEC] Loaded 128 cases from real_match_smash128_spec.json
+Setting seed: 882072
+[INFO]: Base environment:
+	Environment device    : cuda:0
+	Environment seed      : 882072
+	Physics step-size     : 6.25e-05
+	Rendering step-size   : 0.01
+	Environment step-size : 0.01
+[INFO]: Time taken for scene creation : 4.416891 seconds
+[INFO]: Scene manager:  <class InteractiveScene>
+	Number of environments: 384
+	Environment spacing   : 16.0
+	Source prim name      : /World/envs/env_0
+	Global prim paths     : ['/World/Ground']
+	Replicate physics     : True
+[INFO]: Starting the simulation. This may take a few seconds. Please wait...
+[INFO]: Time taken for simulation start : 1.111167 seconds
+[INFO]: Completed setting up the environment...
+  [PHYSICS AUDIT] RMS Grounded PhysX drag k_meas=0.24390 m^-1 (target=0.24390, L=4.10 m)
+  [1/2 grounded_PanelA] wall=707.8s | HR=100.0% LRS=92.19% in_tgt=233/384 (60.68%) | x=3.121 d=1.621 y=0.039 | T_pre=1293.53ms th=43.46deg v=5.897m/s T_fl=1023.08ms T_tot=2316.61ms | BMS=384/384
+  [2/2 grounded_PanelB] wall=460.7s | HR=99.48% LRS=69.53% in_tgt=101/384 (26.3%) | x=3.68 d=2.18 y=0.051 | T_pre=1310.09ms th=35.11deg v=6.95m/s T_fl=993.39ms T_tot=2303.49ms | BMS=384/384

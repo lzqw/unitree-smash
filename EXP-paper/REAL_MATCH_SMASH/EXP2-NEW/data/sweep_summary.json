@@ -1,0 +1,277 @@
+[
+  {
+    "n": 384,
+    "HR_n": 384,
+    "HR_pct": 100.0,
+    "LRS_n": 354,
+    "LRS_pct": 92.19,
+    "DSR_n": 0,
+    "DSR_pct": 0.0,
+    "in_target_n": 233,
+    "in_target_pct": 60.68,
+    "bms_safe_n": 384,
+    "grounded_at_hit_n": 249,
+    "outcome_counts": {
+      "legal_outside_target": 121,
+      "in_target": 233,
+      "net_or_short_fault": 30
+    },
+    "eval_subset_label": "in_target",
+    "z_hit_m": {
+      "n": 233,
+      "mean": 1.2498,
+      "std": 0.0146,
+      "median": 1.2496
+    },
+    "d_net_hit_m": {
+      "n": 233,
+      "mean": 1.1626,
+      "std": 0.0846,
+      "median": 1.1749
+    },
+    "T_pre_ms": {
+      "n": 233,
+      "mean": 1293.53,
+      "std": 44.7,
+      "median": 1296.2
+    },
+    "theta_out_deg": {
+      "n": 233,
+      "mean": 43.46,
+      "std": 4.0,
+      "median": 43.26
+    },
+    "v_out_mps": {
+      "n": 233,
+      "mean": 5.897,
+      "std": 0.358,
+      "median": 5.926
+    },
+    "T_flight_ms": {
+      "n": 233,
+      "mean": 1023.08,
+      "std": 55.28,
+      "median": 1023.87
+    },
+    "T_total_ms": {
+      "n": 233,
+      "mean": 2316.61,
+      "std": 70.98,
+      "median": 2318.27
+    },
+    "T_net_ms": {
+      "n": 233,
+      "mean": 690.61,
+      "std": 51.12,
+      "median": 694.3
+    },
+    "x_land_m": {
+      "n": 233,
+      "mean": 3.121,
+      "std": 0.14,
+      "median": 3.13
+    },
+    "y_land_m": {
+      "n": 233,
+      "mean": 0.039,
+      "std": 0.233,
+      "median": 0.053
+    },
+    "d_land_m": {
+      "n": 233,
+      "mean": 1.621,
+      "std": 0.14,
+      "median": 1.63
+    },
+    "LRS_x_land_m": {
+      "n": 354,
+      "mean": 3.217,
+      "std": 0.327,
+      "median": 3.168
+    },
+    "LRS_y_land_m": {
+      "n": 354,
+      "mean": 0.083,
+      "std": 0.255,
+      "median": 0.083
+    },
+    "LRS_d_land_m": {
+      "n": 354,
+      "mean": 1.717,
+      "std": 0.327,
+      "median": 1.668
+    },
+    "LRS_T_flight_ms": {
+      "n": 354,
+      "mean": 1029.76,
+      "std": 66.25,
+      "median": 1029.06
+    },
+    "tag": "grounded_PanelA",
+    "method": "Grounded Whole-Body Hit",
+    "serve_spec": "/home/autodrive/LZQW/EXP-paper/REAL_MATCH_SMASH/real_match_smash128_spec.json",
+    "ckpt": "/home/autodrive/LZQW/REAL_SHUTTLE/champions/eth_normal_hit_real_L41_champion.pt",
+    "aim_xy_m": [
+      3.5,
+      0.0
+    ],
+    "goal_id": 1,
+    "z_range_m": [
+      0.78,
+      1.34
+    ],
+    "z_sweet_m": 1.25,
+    "net_margin_m": 0.3,
+    "target_box": {
+      "x_min": 2.8,
+      "x_max": 3.4,
+      "y_min": -0.6,
+      "y_max": 0.6
+    },
+    "aero_length_m": 4.1,
+    "drag_k_per_m": 0.24390243902439027,
+    "physics_dt_s": 6.25e-05,
+    "physx_mass_kg": 21.485,
+    "real_hw_caps": true,
+    "mocap_latency_steps": 1,
+    "wall_s": 707.8
+  },
+  {
+    "n": 384,
+    "HR_n": 382,
+    "HR_pct": 99.48,
+    "LRS_n": 267,
+    "LRS_pct": 69.53,
+    "DSR_n": 0,
+    "DSR_pct": 0.0,
+    "in_target_n": 101,
+    "in_target_pct": 26.3,
+    "bms_safe_n": 384,
+    "grounded_at_hit_n": 295,
+    "outcome_counts": {
+      "legal_outside_target": 166,
+      "net_or_short_fault": 115,
+      "in_target": 101,
+      "no_hit": 2
+    },
+    "eval_subset_label": "in_target",
+    "z_hit_m": {
+      "n": 101,
+      "mean": 1.2011,
+      "std": 0.0191,
+      "median": 1.2012
+    },
+    "d_net_hit_m": {
+      "n": 101,
+      "mean": 1.1901,
+      "std": 0.0886,
+      "median": 1.2089
+    },
+    "T_pre_ms": {
+      "n": 101,
+      "mean": 1310.09,
+      "std": 46.75,
+      "median": 1315.57
+    },
+    "theta_out_deg": {
+      "n": 101,
+      "mean": 35.11,
+      "std": 5.27,
+      "median": 34.56
+    },
+    "v_out_mps": {
+      "n": 101,
+      "mean": 6.95,
+      "std": 0.434,
+      "median": 6.908
+    },
+    "T_flight_ms": {
+      "n": 101,
+      "mean": 993.39,
+      "std": 72.84,
+      "median": 987.64
+    },
+    "T_total_ms": {
+      "n": 101,
+      "mean": 2303.49,
+      "std": 88.26,
+      "median": 2299.71
+    },
+    "T_net_ms": {
+      "n": 101,
+      "mean": 739.72,
+      "std": 67.79,
+      "median": 735.37
+    },
+    "x_land_m": {
+      "n": 101,
+      "mean": 3.68,
+      "std": 0.178,
+      "median": 3.666
+    },
+    "y_land_m": {
+      "n": 101,
+      "mean": 0.051,
+      "std": 0.215,
+      "median": 0.048
+    },
+    "d_land_m": {
+      "n": 101,
+      "mean": 2.18,
+      "std": 0.178,
+      "median": 2.166
+    },
+    "LRS_x_land_m": {
+      "n": 267,
+      "mean": 3.359,
+      "std": 0.372,
+      "median": 3.308
+    },
+    "LRS_y_land_m": {
+      "n": 267,
+      "mean": 0.066,
+      "std": 0.244,
+      "median": 0.066
+    },
+    "LRS_d_land_m": {
+      "n": 267,
+      "mean": 1.859,
+      "std": 0.372,
+      "median": 1.808
+    },
+    "LRS_T_flight_ms": {
+      "n": 267,
+      "mean": 972.69,
+      "std": 70.29,
+      "median": 961.78
+    },
+    "tag": "grounded_PanelB",
+    "method": "Grounded Whole-Body Hit",
+    "serve_spec": "/home/autodrive/LZQW/EXP-paper/REAL_MATCH_SMASH/real_match_smash128_spec.json",
+    "ckpt": "/home/autodrive/LZQW/experiments/eth_normal_hit/runs/champion_physx_real_L41/champion_physx_real_L41.pt",
+    "aim_xy_m": [
+      4.5,
+      0.0
+    ],
+    "goal_id": 1,
+    "z_range_m": [
+      0.78,
+      1.34
+    ],
+    "z_sweet_m": 1.25,
+    "net_margin_m": 0.3,
+    "target_box": {
+      "x_min": 3.4,
+      "x_max": 4.0,
+      "y_min": -0.6,
+      "y_max": 0.6
+    },
+    "aero_length_m": 4.1,
+    "drag_k_per_m": 0.24390243902439027,
+    "physics_dt_s": 6.25e-05,
+    "physx_mass_kg": 21.485,
+    "real_hw_caps": true,
+    "mocap_latency_steps": 1,
+    "wall_s": 460.7
+  }
+]
