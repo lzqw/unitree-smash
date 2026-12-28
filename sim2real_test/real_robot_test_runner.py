@@ -78,8 +78,10 @@ from sim2real_test.rl_hybrid_controller import (
 from sim2real_test.normal_hit_controller import (
     BADMINTON_READY_ARM_DEG,
     NormalHitPolicyController,
+    _rotmat_to_quat_wxyz,
     build_stage11_live_mocap_state,
     get_normal_hit_stages,
+    rotmat_from_gravity_and_yaw,
 )
 from sim2real_test.advanced_jump_smash_controller import (
     AdvancedJumpSmashController,
@@ -113,6 +115,7 @@ from sim2real_test.safe_motion_controller import (
 )
 from sim2real_test.obs_packer import (
     CausalJointVelocityFilter,
+    ObsPackerConfig,
     VelocityFilterConfig,
     racket_fk_and_jacobian_body,
 )
@@ -142,6 +145,12 @@ def _apply_joint_calib_to_packet(
     pkt.piper_q_sdk_rad = q_arm_sdk.tolist()
     pkt.piper_q_sdk_mdeg = [int(round(math.degrees(val) * 1000.0)) for val in q_arm_sdk]
     return pkt
+
+
+def _fuse_gravity_and_local_yaw_quat(grav_b: np.ndarray, yaw_rel_rad: float) -> np.ndarray:
+    """Fuse Go2 IMU 3D roll/pitch (`grav_b`) with drift-free local mocap yaw (`yaw_rel_rad`)."""
+    R_wb = rotmat_from_gravity_and_yaw(np.asarray(grav_b, dtype=np.float64).reshape(3), float(yaw_rel_rad))
+    return _rotmat_to_quat_wxyz(R_wb)
 
 
 def _extract_udp_capture_latency_s(msg: dict[str, Any]) -> float:
@@ -287,6 +296,13 @@ def _create_stage_controller(
             piper_high_follow=bool(piper_high_follow),
             rl_residual_scale=float(rl_residual_scale),
             calib=calib_cfg,
+            obs_packer_cfg=ObsPackerConfig(
+                joint_calib=joint_calib,
+                foot_force_on_n=24.0,
+                foot_force_off_n=16.0,
+                airborne_confirm_s=0.05,
+                warm_fill_history_on_first_pack=True,
+            ),
             start_from_ready_arm=start_from_ready_arm,
         )
         return ctrl.stage, ctrl
@@ -1681,6 +1697,7 @@ def run_live_hardware(
                 pkt = build_hardware_packet(
                     k, k * CONTROL_DT_S, q_interp, joint_limits_18x2=DEFAULT_QUAD_LIMITS_18X2, phase_name="PRE_STAND"
                 )
+                _apply_joint_calib_to_packet(pkt, q_interp, joint_calib)
                 cmd = _make_go2_lowcmd(
                     unitree_go_msg_dds__LowCmd_,
                     crc,
@@ -2529,6 +2546,7 @@ def run_intercept_hardware(
                 pkt = build_hardware_packet(
                     k, k * CONTROL_DT_S, q_interp, joint_limits_18x2=DEFAULT_QUAD_LIMITS_18X2, phase_name="PRE_STAND"
                 )
+                _apply_joint_calib_to_packet(pkt, q_interp, joint_calib)
                 cmd = _make_go2_lowcmd(
                     unitree_go_msg_dds__LowCmd_,
                     crc,
@@ -2589,6 +2607,7 @@ def run_intercept_hardware(
                         prev_q = qf.copy()
                         last_q_cmd = qf.copy()
                         pkt = build_hardware_packet(global_tick, 0.0, qf, joint_limits_18x2=DEFAULT_QUAD_LIMITS_18X2, phase_name="FOLD_FOR_WALK")
+                        _apply_joint_calib_to_packet(pkt, qf, joint_calib)
                         kp_f = target_kp + u * (float(walk_ctrl.cfg.stand_leg_kp) - target_kp)
                         kd_f = target_kd + u * (float(walk_ctrl.cfg.stand_leg_kd) - target_kd)
                         pub.Write(_make_go2_lowcmd(unitree_go_msg_dds__LowCmd_, crc, q_sdk_12=pkt.go2_q_sdk_rad, kp_12=[kp_f]*12, kd_12=[kd_f]*12))
@@ -2675,6 +2694,7 @@ def run_intercept_hardware(
                     walk_ctrl.set_external_velocity_cmd(vx, vy, wz)
                     obs_w = build_onboard_obs_1x794(gyro_b=gyro, gravity_b=grav, q_quad_18=q_meas, dq_quad_18=dq_meas, sim_t=sim_tw)
                     pkt_w, q_cmd_w = walk_ctrl.step_hardware_packet(global_tick, sim_tw, obs_w, prev_target_q_18=prev_q, foot_force_4=foot_force)
+                    _apply_joint_calib_to_packet(pkt_w, q_cmd_w, joint_calib)
                     is_stepping = (abs(vx) + abs(vy) + abs(wz) > 0.01) or (walk_ctrl._gait_amp > 0.05)
                     v = guard.check(
                         gravity_b=grav,
@@ -2722,6 +2742,7 @@ def run_intercept_hardware(
                     walk_ctrl.set_external_velocity_cmd(0.0, 0.0, 0.0)
                     obs_w = build_onboard_obs_1x794(gyro_b=gyro, gravity_b=grav, q_quad_18=q_meas, dq_quad_18=dq_meas, sim_t=sim_tw)
                     pkt_w, q_cmd_w = walk_ctrl.step_hardware_packet(global_tick, sim_tw, obs_w, prev_target_q_18=prev_q, foot_force_4=foot_force)
+                    _apply_joint_calib_to_packet(pkt_w, q_cmd_w, joint_calib)
                     v = guard.check(gravity_b=grav, q_meas_18=q_meas, q_cmd_18=q_cmd_w, motor_temps_12=temps, state_age_s=age, airborne=False, max_tracking_err_deg_override=60.0)
                     _record_tick("DECEL_HALT", sim_tw, grav, gyro, q_meas, q_cmd_w, temps, v, tau_est, foot_force, dq_meas=dq_meas, pkt=pkt_w)
                     if not v.safe:
@@ -2758,6 +2779,7 @@ def run_intercept_hardware(
                     prev_q = qp.copy()
                     last_q_cmd = qp.copy()
                     pkt = build_hardware_packet(global_tick, 0.70, qp, joint_limits_18x2=DEFAULT_QUAD_LIMITS_18X2, phase_name="PLANT_RAISE_ARM")
+                    _apply_joint_calib_to_packet(pkt, qp, joint_calib)
                     pub.Write(_make_go2_lowcmd(unitree_go_msg_dds__LowCmd_, crc, q_sdk_12=pkt.go2_q_sdk_rad, kp_12=[kp_p]*12, kd_12=[kd_p]*12))
                     if piper is not None and stage_cfg.enable_swing:
                         last_piper_mdeg = list(pkt.piper_q_sdk_mdeg)
@@ -3038,6 +3060,7 @@ def run_intercept_hardware(
                     pkt, q_cmd = ctrl.step_hardware_packet(global_tick, stand_sim_t, obs, prev_target_q_18=prev_q)
                     if not stage_cfg.enable_swing:
                         q_cmd[12:] = q_target_init[12:]
+                    _apply_joint_calib_to_packet(pkt, q_cmd, joint_calib)
                     v = guard.check(
                         gravity_b=grav,
                         q_meas_18=q_meas,
@@ -3159,6 +3182,9 @@ def run_intercept_hardware(
                     q_ready_aim = (j1_aim, *active_plan.q_ready_deg[1:])
                     q_smash_aim = (j1_smash, *active_plan.q_smash_deg[1:])
                     ctrl.apply_arm_targets_deg(q_ready_aim, q_ready_aim, q_smash_aim)
+                    ctrl.reset_integrators()
+                elif is_stage11_normal:
+                    ctrl.reset()
                 elif hasattr(ctrl, "apply_target_3d"):
                     ctrl.apply_target_3d(active_plan.target_xyz_w, update_oblique=True)
                     ctrl.reset_integrators()
@@ -3186,6 +3212,13 @@ def run_intercept_hardware(
                 s11_prev_go2_pos_local: np.ndarray | None = None
                 s11_prev_go2_t: float | None = None
                 s11_go2_vel_local = np.zeros(3, dtype=np.float64)
+                rl_prev_go2_pos_local: np.ndarray | None = None
+                rl_prev_go2_t: float | None = None
+                rl_go2_vel_local = np.zeros(3, dtype=np.float64)
+                if hasattr(ctrl, "_target_xyz_w"):
+                    ctrl._target_xyz_w = tuple(float(v) for v in active_plan.target_xyz_w)
+                if hasattr(ctrl, "_predicted_ev_t"):
+                    ctrl._predicted_ev_t = 2.00 + float(eff_lead_time_s)
                 cur_target_xyz = tuple(float(v) for v in active_plan.target_xyz_w)
                 last_reaim_j1_deg = float(active_plan.q_hit_deg[0])
                 last_crouch_reaim_t = -1.0
@@ -3219,7 +3252,7 @@ def run_intercept_hardware(
                     if is_stage11_normal:
                         now_s11 = time.monotonic()
                         go2_pos_loc = np.array([0.0, 0.0, 0.315], dtype=np.float64)
-                        go2_quat_loc = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64)
+                        go2_quat_loc = _fuse_gravity_and_local_yaw_quat(grav, 0.0)
                         ball_pos_loc: np.ndarray | None = None
                         ball_vel_loc: np.ndarray | None = None
                         if mocap_rx is not None:
@@ -3230,7 +3263,7 @@ def run_intercept_hardware(
                                     fr11.go2_base.pos, settled_origin_xy_w, settled_origin_yaw_rad
                                 )
                                 yaw_rel = _wrap_angle(quat_wxyz_to_yaw_rad(fr11.go2_base.quat_wxyz) - settled_origin_yaw_rad)
-                                go2_quat_loc = np.array([math.cos(0.5 * yaw_rel), 0.0, 0.0, math.sin(0.5 * yaw_rel)], dtype=np.float64)
+                                go2_quat_loc = _fuse_gravity_and_local_yaw_quat(grav, yaw_rel)
                                 if s11_prev_go2_pos_local is not None and s11_prev_go2_t is not None and (now_s11 - s11_prev_go2_t) > 1e-3:
                                     raw_gv = (go2_pos_loc - s11_prev_go2_pos_local) / (now_s11 - s11_prev_go2_t)
                                     s11_go2_vel_local = 0.55 * s11_go2_vel_local + 0.45 * np.clip(raw_gv, -2.5, 2.5)
@@ -3390,29 +3423,34 @@ def run_intercept_hardware(
                             fr_rl = None
                         if ext_rl is not None or fr_rl is not None:
                             g_pos_rl = np.array([0.0, 0.0, 0.30], dtype=np.float64)
-                            g_quat_rl = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64)
+                            g_quat_rl = _fuse_gravity_and_local_yaw_quat(grav, 0.0)
                             b_pos_rl = None if ext_rl is None else np.asarray(ext_rl[0], dtype=np.float64)
                             b_vel_rl = None if ext_rl is None else np.asarray(ext_rl[1], dtype=np.float64)
                             if fr_rl is not None and fr_rl.go2_base.valid and settled_origin_xy_w is not None and settled_origin_yaw_rad is not None:
                                 g_pos_rl = world_ball_to_settled_launch_origin(fr_rl.go2_base.pos, settled_origin_xy_w, settled_origin_yaw_rad)
-                                qw, qx, qy, qz = (float(v) for v in fr_rl.go2_base.quat_wxyz)
-                                cy, sy = math.cos(0.5 * settled_origin_yaw_rad), math.sin(0.5 * settled_origin_yaw_rad)
-                                g_quat_rl = np.array(
-                                    [cy * qw + sy * qz, cy * qx + sy * qy, cy * qy - sy * qx, cy * qz - sy * qw],
-                                    dtype=np.float64,
-                                )
+                                yaw_rel_rl = _wrap_angle(quat_wxyz_to_yaw_rad(fr_rl.go2_base.quat_wxyz) - settled_origin_yaw_rad)
+                                g_quat_rl = _fuse_gravity_and_local_yaw_quat(grav, yaw_rel_rl)
+                                t_fr_rl = float(fr_rl.t_aligned_mono_s)
+                                if rl_prev_go2_pos_local is not None and rl_prev_go2_t is not None and (t_fr_rl - rl_prev_go2_t) > 1e-3:
+                                    raw_gv_rl = (g_pos_rl - rl_prev_go2_pos_local) / (t_fr_rl - rl_prev_go2_t)
+                                    rl_go2_vel_local = 0.50 * rl_go2_vel_local + 0.50 * np.clip(raw_gv_rl, -3.5, 3.5)
+                                rl_prev_go2_pos_local = g_pos_rl.copy()
+                                rl_prev_go2_t = t_fr_rl
                             if fr_rl is not None and fr_rl.shuttlecock.valid and settled_origin_xy_w is not None and settled_origin_yaw_rad is not None:
                                 b_cand_rl = world_ball_to_settled_launch_origin(fr_rl.shuttlecock.pos, settled_origin_xy_w, settled_origin_yaw_rad)
                                 if float(b_cand_rl[0]) > 0.35:
                                     b_pos_rl = b_cand_rl
+                            if hasattr(ctrl, "_target_xyz_w"):
+                                ctrl._target_xyz_w = cur_target_xyz
                             rl_mc_state = {
                                 "root_pos_w": g_pos_rl,
                                 "root_quat_wxyz": g_quat_rl,
+                                "root_lin_vel_w": rl_go2_vel_local,
                                 "ball_pos_w": b_pos_rl,
                                 "ball_vel_w": b_vel_rl,
                                 "ball_present": bool(b_pos_rl is not None and b_vel_rl is not None),
                                 "goal_pos_w": np.asarray(cur_target_xyz, dtype=np.float64),
-                                "goal_t_go_s": max(0.0, float(ctrl.t_takeoff_s + 0.25 - sim_t)),
+                                "goal_t_go_s": max(0.0, float(ctrl.t_takeoff_s + 0.27 - sim_t)),
                                 "goal_valid": True,
                             }
                         pkt, q_cmd = ctrl.step_hardware_packet(
@@ -3530,13 +3568,15 @@ def run_intercept_hardware(
                 scheduler.reset_for_next_shot()
                 print(f"[INTERCEPT] Shot {shots_done}/{max_shots} completed & recovered upright!", flush=True)
 
-                # Smoothly re-center Go2 legs back to neutral pre-stand before the next shot so
-                # Shot 2/3 start from the exact same upright geometry as Shot 1 (full consistent jump height!).
-                if shots_done < max(1, int(max_shots)):
+                # Smoothly re-center Go2 legs back to neutral pre-stand before the next shot (AND on
+                # Stage 11 stepping RL after the final shot too, so Go2 never sits down from a wide lunge!).
+                if shots_done < max(1, int(max_shots)) or is_stage11_normal:
                     q_rearm_start = last_q_cmd.copy()
                     q_rearm_end = last_q_cmd.copy()
                     q_rearm_end[:12] = DEFAULT_QUAD_Q18_RAD[:12]
-                    n_rearm = 50  # 0.50 s gentle smoothstep blend
+                    if is_stage11_normal and hasattr(ctrl, "_default_q18"):
+                        q_rearm_end[12:] = ctrl._default_q18[12:].copy()
+                    n_rearm = 80 if is_stage11_normal else 50  # 0.80 s on Stage 11 lunge, 0.50 s on Stage 10 jump
                     t_rearm0 = time.monotonic()
                     post_xy_latest: np.ndarray | None = None
                     post_yaw_latest: float | None = None
@@ -3569,6 +3609,7 @@ def run_intercept_hardware(
                             motor_temps_12=temps,
                             state_age_s=age,
                             airborne=False,
+                            max_tracking_err_deg_override=65.0 if is_stage11_normal else None,
                             external_estop_reason=manual_estop,
                         )
                         last_tilt_deg = float(v.tilt_deg)
@@ -3586,6 +3627,7 @@ def run_intercept_hardware(
                             joint_limits_18x2=DEFAULT_QUAD_LIMITS_18X2,
                             phase_name="REARM_CENTER",
                         )
+                        _apply_joint_calib_to_packet(pkt, q_rearm, joint_calib)
                         cmd = _make_go2_lowcmd(
                             unitree_go_msg_dds__LowCmd_,
                             crc,
@@ -3594,13 +3636,25 @@ def run_intercept_hardware(
                             kd_12=[target_kd] * 12,
                         )
                         pub.Write(cmd)
+                        if piper is not None and stage_cfg.enable_swing:
+                            last_piper_mdeg = list(pkt.piper_q_sdk_mdeg)
+                            if r_idx == 0:
+                                piper.MotionCtrl_2(0x01, 0x01, 35, 0x00)
+                            piper.JointCtrl(*pkt.piper_q_sdk_mdeg)
                         global_tick += 1
                         rem = (t_rearm0 + (r_idx + 1) * CONTROL_DT_S) - time.monotonic()
                         if rem > 0:
                             time.sleep(rem)
+                    pre_aim_arm_rad = last_q_cmd[12:].copy()
                     ctrl.reset_integrators()
                     ctrl.sync_arm_cmd_rad(last_q_cmd[12:])
-                    if auto_reposition and use_auto_pos and walk_supervisor is not None and mocap_rx is not None:
+                    if (
+                        shots_done < max(1, int(max_shots))
+                        and auto_reposition
+                        and use_auto_pos
+                        and walk_supervisor is not None
+                        and mocap_rx is not None
+                    ):
                         # If mocap rigid-body occluded during REARM_CENTER, poll briefly up to 0.35s so we never miss a drift!
                         if post_xy_latest is None or post_yaw_latest is None:
                             for _ in range(35):
@@ -3673,6 +3727,7 @@ def run_intercept_hardware(
                     )
                     if not stage_cfg.enable_swing:
                         q_cmd[12:] = q_target_init[12:]
+                    _apply_joint_calib_to_packet(pkt, q_cmd, joint_calib)
                     v = guard.check(
                         gravity_b=grav,
                         q_meas_18=q_meas,

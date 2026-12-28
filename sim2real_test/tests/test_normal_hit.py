@@ -208,6 +208,43 @@ def test_stage11_high_follow_window_and_apply_target_3d():
     assert len(c_hit._shots) == 1
     assert c_hit._shots[0]["spec"].hit_pos_court_m[2] == pytest.approx(1.12, abs=1e-3)
 
+    # Live `--mode intercept` contract (`_build_shot_table([])`):
+    # 1) exposes `_np_arm_lo` / `_np_arm_hi` for runner ARMED_WAIT compatibility,
+    # 2) holds calm `_default_q18` during ARMED_WAIT (`mocap_state=None`) with zero drift/snap,
+    # 3) activates `0xAD` (`in_piper_high_follow_window`) and live strike phases when `s11_mc_state` runs!
+    from sim2real_test.normal_hit_controller import build_stage11_live_mocap_state
+
+    c_live = NormalHitPolicyController(get_normal_hit_stages()["stage11a_mid_center_clear"])
+    assert hasattr(c_live, "_np_arm_lo") and hasattr(c_live, "_np_arm_hi")
+    c_live._build_shot_table([])
+    obs_wait = _ready_obs_794(0.70)
+    prev_q = c_live._default_q18.copy()
+    for tick in range(150):
+        _, q_wait = c_live.step_hardware_packet(tick, 0.70, obs_wait, prev_target_q_18=prev_q)
+        assert float(np.max(np.abs(q_wait - c_live._default_q18))) < 1e-6
+        assert c_live.in_piper_high_follow_window(0.70) is False
+        prev_q = q_wait.copy()
+
+    c_live.reset()
+    c_live.sync_arm_cmd_rad(prev_q[12:])
+    mc_live = build_stage11_live_mocap_state(
+        go2_pos_local=[0.0, 0.0, 0.315],
+        go2_quat_local_wxyz=[1.0, 0.0, 0.0, 0.0],
+        go2_vel_local=[0.0, 0.0, 0.0],
+        ball_pos_local=[1.10, 0.02, 1.45],
+        ball_vel_local=[-4.6, 0.0, -3.5],
+        cmd_pos_local=[0.30, 0.02, 1.15],
+        cmd_vel_in_local=[-4.6, 0.0, -3.6],
+        t_rem_s=0.40,
+        target_valid=True,
+    )
+    pkt0, q0 = c_live.step_hardware_packet(200, 0.0, _ready_obs_794(0.0), prev_target_q_18=prev_q, mocap_state=mc_live)
+    # Zero snap at launch tick (sim_t=0.0 -> u_in=0.0 -> exact match to calm ARMED_WAIT pose!)
+    assert float(np.max(np.abs(q0 - prev_q))) < 1e-6
+    pkt1, _ = c_live.step_hardware_packet(235, 0.35, _ready_obs_794(0.35), prev_target_q_18=q0, mocap_state=mc_live)
+    assert c_live.in_piper_high_follow_window(0.35) is True
+    assert pkt1.phase_name in ("APPROACH_PREP", "NORMAL_STRIKE")
+
 
 @pytest.mark.parametrize("stage_name", sorted(EXPECTED_STAGE11_NAMES))
 def test_all_10_stage11_motions_dry_run_clean(stage_name: str):

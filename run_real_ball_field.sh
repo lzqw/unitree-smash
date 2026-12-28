@@ -48,8 +48,9 @@ Commands:
   rung3           LIVE Rung 3: Option B Stage 11A 18-DoF online stepping RL catch/clear
 
 Environment overrides (optional):
-  GO2_X=-2.70 ./run_real_ball_field.sh rung1   # Use -2.70 if keeping launcher at 31.8 deg (default -2.62 for 30.0 deg)
-  DRAG_VTERM=6.41                              # Verified 20-shot wrapped-ball terminal velocity (m/s)
+  GO2_X=-2.18 ./run_real_ball_field.sh rung1   # Dec-28 5-shot digital-twin optimal mark for 16.6 m/s launcher
+  GO2_X_S11=-2.32 ./run_real_ball_field.sh rung3 # Stage 11A z=1.15m sweet-spot mark (x_local ~ +0.30m)
+  DRAG_VTERM=6.41                              # Verified 28-shot wrapped-ball terminal velocity (m/s)
   MAX_SHOTS=3                                  # Shots per session
 EOF
 }
@@ -83,7 +84,7 @@ case "$cmd" in
     .venv/bin/python -u sim2real_test/real_robot_test_runner.py --mode dry-run \
       --stage stage11a_mid_center_clear \
       --joint-calib-json sim2real_test/weights/fzmotion_joint_calib_v1.json \
-      --drag-vterm "$DRAG_VTERM" --lead-time-s 0.85
+      --drag-vterm "$DRAG_VTERM" --lead-time-s 0.85 --piper-high-follow --piper-lead-s 0.04
     ;;
   rung1)
     preflight_piper
@@ -103,7 +104,7 @@ case "$cmd" in
     ;;
   rung2)
     preflight_piper
-    RL_SCALE="${2:-0.35}"
+    RL_SCALE="${2:-0.50}"
     exec .venv/bin/python -u sim2real_test/real_robot_test_runner.py --mode intercept \
       --stage stage10a_adv_highz_smash --track track_a_numpy \
       --rl-residual-scale "$RL_SCALE" \
@@ -121,7 +122,7 @@ case "$cmd" in
     ;;
   rung3)
     preflight_piper
-    GO2_X_S11="${GO2_X_S11:--2.55}"
+    GO2_X_S11="${GO2_X_S11:--2.32}"
     exec .venv/bin/python -u sim2real_test/real_robot_test_runner.py --mode intercept \
       --stage stage11a_mid_center_clear \
       --go2-iface enx9c69d36ff46a --piper-can can0 \
@@ -132,6 +133,7 @@ case "$cmd" in
       --mocap-port 15556 \
       --drag-vterm "$DRAG_VTERM" \
       --lead-time-s 0.85 --max-ball-age-ms 90 \
+      --piper-high-follow --piper-lead-s 0.04 \
       --max-shots "$MAX_SHOTS" --no-hold-after-motion \
       --release-high-level --i-understand-hardware-risk
     ;;

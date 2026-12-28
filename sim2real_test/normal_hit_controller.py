@@ -752,6 +752,8 @@ class NormalHitPolicyController:
         self._leg_hi = self._limits_18[:12, 1] - m
         self._arm_lo = self._limits_18[12:, 0] + 0.04
         self._arm_hi = self._limits_18[12:, 1] - 0.04
+        self._np_arm_lo = self._arm_lo
+        self._np_arm_hi = self._arm_hi
         self._arm_max_step = np.array(
             [float(self.cfg.arm_max_speed_rad_s)] * 3 + [float(self.cfg.arm_wrist_max_speed_rad_s)] * 3,
             dtype=np.float64,
@@ -938,6 +940,8 @@ class NormalHitPolicyController:
 
     def in_piper_high_follow_window(self, sim_t: float) -> bool:
         """Enable PiPER `0xAD` High-Follow streaming automatically during active strike windows."""
+        if not self._shots:
+            return bool(self._last_target_valid and (-0.35 <= float(self._last_t_rem) <= 0.90))
         sh, _, _, _, t_rem, vis = self._active_shot_state(sim_t)
         return bool(sh is not None and vis and (-0.35 <= t_rem <= 0.90))
 
@@ -945,7 +949,14 @@ class NormalHitPolicyController:
         if sim_t < float(self.cfg.entry_blend_s):
             return "STAND_READY", "阶段1：普通击球就位待机"
         if not self._shots:
-            return "CALM_STAND", "阶段2：21.47kg 站立稳态体检"
+            if not self._last_target_valid:
+                return "CALM_STAND", "阶段2：21.47kg 站立稳态体检"
+            t_rem_live = float(self._last_t_rem)
+            if t_rem_live > 0.25:
+                return "APPROACH_PREP", "阶段2：实时动捕步法移位与引拍"
+            if t_rem_live >= -0.05:
+                return "NORMAL_STRIKE", "阶段3：实时动捕全身协调挥拍击球"
+            return "FOLLOW_THROUGH", "阶段4：随挥制动与姿态回正"
         sh, _, _, _, t_rem, vis = self._active_shot_state(sim_t)
         if sh is None or (not vis):
             return "STABLE_RECOVERY", "阶段4：击球后回中稳态保持"
@@ -1182,6 +1193,13 @@ class NormalHitPolicyController:
                 q_blend[17] += math.radians(6.0) * s  # J6 gentle roll check
             act18 = np.zeros(18, dtype=np.float32)
             u_in = 1.0
+        elif (not self._shots) and (mocap_state is None):
+            # Live `--mode intercept` ARMED_WAIT / POST_HOLD (when baked virtual shots are cleared
+            # and no active shot mocap_state is running): hold calm default stance with zero drift!
+            self.odom.reset()
+            q_blend = self._default_q18.copy()
+            act18 = np.zeros(18, dtype=np.float32)
+            u_in = 0.0
         else:
             act18 = np.clip(self.policy.act(actor_obs), -self.policy.action_clip, self.policy.action_clip).astype(np.float32)
             scales = np.concatenate(

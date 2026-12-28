@@ -413,6 +413,7 @@ class ObsPackerConfig:
     foot_force_off_n: float = 10.0
     airborne_confirm_s: float = 0.02
     mask_privileged_root_lin_vel: bool = False  # True when no external odometry/mocap velocity
+    warm_fill_history_on_first_pack: bool = False  # Pre-fill all 11 history frames on tick 0 to avoid history_valid=0 OOD spike
 
     def arm_origin_m(self) -> np.ndarray:
         if self.arm_origin_mode == "legacy_v4_r3":
@@ -622,8 +623,11 @@ class Sim2RealObsPacker794:
 
         # Tick-deduplicated 11-frame history shift (identical to PolicyHistory.observe)
         if int(tick) != self.last_history_tick:
-            self.history[1:] = self.history[:-1].copy()
-            self.history[0] = frame
+            if self.last_history_tick < 0 and self.cfg.warm_fill_history_on_first_pack:
+                self.history[:] = frame
+            else:
+                self.history[1:] = self.history[:-1].copy()
+                self.history[0] = frame
             self.last_history_tick = int(tick)
 
         # Command 11D
