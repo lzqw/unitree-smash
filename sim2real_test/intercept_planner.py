@@ -77,14 +77,14 @@ SAFE_STRIKE_BOUNDS_DEG: np.ndarray = np.array(
 DEFAULT_APEX_BASE_POS_M: tuple[float, float, float] = (-0.29, 0.0, 0.40)
 DEFAULT_APEX_BASE_PITCH_DEG: float = 3.5
 
-# 2026-12-25 120 Hz FZMotion ground-truth measured Stage 10A high-Z apex pose (8-jump mean
-# across `110851` and `154457`..`164304`): Go2 jumps +28.9..+31.1 cm vertically (`base_z = 0.59 m`),
-# `+4.0 cm` forward, and `-4.7 cm` systematic right-drift (`dY = -0.047 m`) from arm/cable torque!
-STAGE10A_REAL_APEX_BASE_POS_M: tuple[float, float, float] = (0.04, -0.047, 0.59)
-STAGE10A_REAL_TARGET_XYZ: tuple[float, float, float] = (0.52, 0.0, 1.48)
-STAGE10A_REAL_STRIKE_X_RANGE: tuple[float, float] = (0.22, 0.80)
+# 2026-12-25/28 120 Hz FZMotion ground-truth measured Stage 10A high-Z apex pose (6-jump standalone-24V mean):
+# Go2 jumps +28..+31 cm vertically (`base_z = 0.574 m` at `+726 ms`), `+2.9 cm` forward, `-2.3 cm` right-drift.
+# Strike box expanded up to Z=1.74 m so high-point smashes strike cleanly inside the sweet spot!
+STAGE10A_REAL_APEX_BASE_POS_M: tuple[float, float, float] = (0.029, -0.023, 0.574)
+STAGE10A_REAL_TARGET_XYZ: tuple[float, float, float] = (0.48, 0.0, 1.50)
+STAGE10A_REAL_STRIKE_X_RANGE: tuple[float, float] = (0.18, 0.78)
 STAGE10A_REAL_STRIKE_Y_RANGE: tuple[float, float] = (-0.38, 0.38)
-STAGE10A_REAL_STRIKE_Z_RANGE: tuple[float, float] = (1.15, 1.64)
+STAGE10A_REAL_STRIKE_Z_RANGE: tuple[float, float] = (1.18, 1.74)
 
 # Default overhead sweet spot in robot launch-origin world frame (directly on apex strike arc).
 DEFAULT_INTERCEPT_TARGET_XYZ: tuple[float, float, float] = (0.30, 0.0, 1.24)
@@ -207,10 +207,13 @@ def solve_safe_overhead_strike(
     dy = float(tgt[1]) - float(base_pos_w[1])
     j1_init = float(np.clip(math.atan2(dy, dx), lo_rad[0], hi_rad[0]))
 
-    # Mild null-space orientation preference (position dominates by >50x!)
-    des_normal = np.array([math.cos(j1_init) * 0.25, math.sin(j1_init) * 0.25, 0.968], dtype=np.float64)
+    # Mild null-space orientation preference for forward-downward smash:
+    # `nrm` is the back-side normal (`-nrm` is the front striking stringbed moving +X forward!),
+    # so `des_normal = [-0.82*cos(j1), -0.82*sin(j1), +0.57]` prefers a -35 deg downward front smash face
+    # while position dominates by >50x (<3 mm IK accuracy!).
+    des_normal = np.array([-math.cos(j1_init) * 0.82, -math.sin(j1_init) * 0.82, 0.57], dtype=np.float64)
     des_normal /= np.linalg.norm(des_normal)
-    nrm_w = 0.012
+    nrm_w = 0.018
     eps = 1e-4
     lam = 0.03
 
@@ -224,11 +227,9 @@ def solve_safe_overhead_strike(
     best_q = None
     best_err = float("inf")
     for seed_idx, seed_deg in enumerate(seeds_deg):
-        if seed_idx > 0 and (time.perf_counter() - t0) > 0.008:
-            break
         q_try = np.deg2rad(seed_deg).copy()
         q_try[0] = j1_init
-        eff_iters = min(int(max_iters), 14 if use_analytical_jac else 22)
+        eff_iters = min(int(max_iters), 8 if use_analytical_jac else 16)
         for _ in range(eff_iters):
             if use_analytical_jac:
                 p_b, _n_b, R_b, jv_b, jw_b = calibrated_arm_fk_and_jacobian_body(q_try, calib=calib)
@@ -271,8 +272,8 @@ def solve_safe_overhead_strike(
                 new_v = float(np.clip(old_v + dq_act[col], lo_rad[j_idx], hi_rad[j_idx]))
                 q_try[j_idx] = new_v
                 max_delta = max(max_delta, abs(new_v - old_v))
-            # Stop immediately once clamped on joint bounds (eliminates 280+ ms wasted loops on wide targets!)
-            if max_delta < 5e-4 or (time.perf_counter() - t0) > 0.009:
+            # Stop immediately once clamped on joint bounds (100% deterministic iteration count!)
+            if max_delta < 5e-4:
                 break
         c_try, _, _ = full_racket_forward_numpy(
             q_try, base_pos_w=base_pos_w, base_rpy_rad=base_rpy, calib=calib, geometry_mode=eff_mode
@@ -292,36 +293,61 @@ def solve_safe_overhead_strike(
     err_m = float(np.linalg.norm(tgt - c_hit))
     q_hit_deg = np.rad2deg(q)
 
-    # Construct symmetric, upright, spine-centered ready pose (J1=0°, J2≈52°, J3≈-138°, J5≈-48°):
-    # Keeping J1=0° and J2≈52° during crouch & 3g vertical push guarantees left-right symmetry
-    # (<0.2° airborne roll!) and keeps PiPER J2 peak torque strictly <1.0x real envelope.
-    # Then J1..J5 sweep unidirectionally through q_hit at u_hit≈0.62 right at jump apex!
-    q_ready_deg = np.array(
-        [
-            0.0,
-            float(np.clip(min(52.0, q_hit_deg[1] - 10.0), 48.0, 56.0)),
-            float(np.clip(min(-138.0, q_hit_deg[2] - 8.0), -144.0, -132.0)),
-            0.0,
-            float(np.clip(min(-48.0, q_hit_deg[4] - 6.0), -54.0, -44.0)),
-            0.0,
-        ],
-        dtype=np.float64,
-    )
-    # Extrapolate follow-through so linear/smoothstep sweep q_ready -> q_smash passes
-    # cleanly through q_hit at jump apex while preserving strict torso clearance on low targets.
-    u_hit_vec = np.array([0.55, 0.65, 0.65, 1.0, 0.65, 1.0], dtype=np.float64)
-    raw_smash = q_ready_deg + (q_hit_deg - q_ready_deg) / u_hit_vec
-    q_smash_deg = np.array(
-        [
-            float(np.clip(raw_smash[0], -38.0, 38.0)),
-            float(np.clip(max(raw_smash[1], q_hit_deg[1] + 10.0), 74.0, 88.0)),
-            float(np.clip(max(raw_smash[2], q_hit_deg[2] + 10.0), -118.0, -92.0)),
-            0.0,
-            float(np.clip(max(raw_smash[4], q_hit_deg[4] + 8.0), -38.0, -18.0)),
-            0.0,
-        ],
-        dtype=np.float64,
-    )
+    # Construct symmetric, upright, spine-centered ready pose:
+    # - On High-Z jump-smash apex (`base_pos_w[2] >= 0.52 m`), deeper back-cock (J2≈44°, J3≈-143°, J5≈-56°)
+    #   gives a full 32..45 deg overhead whip stroke EVEN on Z=1.58..1.72 m balls with <3 mm collinear pass-through!
+    # - On legacy mid-Z apex (`base_pos_w[2] < 0.52 m`), keep J2_ready≈52° for Stage 3/4/10B lead timing parity.
+    is_highz_apex = float(base_pos_w[2]) >= 0.52
+    if is_highz_apex:
+        q_ready_deg = np.array(
+            [
+                0.0,
+                float(np.clip(min(44.0, q_hit_deg[1] - 16.0), 38.0, 50.0)),
+                float(np.clip(min(-143.0, q_hit_deg[2] - 12.0), -150.0, -134.0)),
+                0.0,
+                float(np.clip(min(-56.0, q_hit_deg[4] - 12.0), -64.0, -46.0)),
+                0.0,
+            ],
+            dtype=np.float64,
+        )
+        u_hit_vec = np.array([0.55, 0.56, 0.56, 1.0, 0.56, 1.0], dtype=np.float64)
+        raw_smash = q_ready_deg + (q_hit_deg - q_ready_deg) / u_hit_vec
+        q_smash_deg = np.array(
+            [
+                float(np.clip(raw_smash[0], -38.0, 38.0)),
+                float(np.clip(raw_smash[1], 68.0, 86.0)),
+                float(np.clip(raw_smash[2], -128.0, -92.0)),
+                0.0,
+                float(np.clip(raw_smash[4], -46.0, -12.0)),
+                0.0,
+            ],
+            dtype=np.float64,
+        )
+    else:
+        q_ready_deg = np.array(
+            [
+                0.0,
+                float(np.clip(min(52.0, q_hit_deg[1] - 10.0), 48.0, 56.0)),
+                float(np.clip(min(-138.0, q_hit_deg[2] - 8.0), -144.0, -132.0)),
+                0.0,
+                float(np.clip(min(-48.0, q_hit_deg[4] - 6.0), -54.0, -44.0)),
+                0.0,
+            ],
+            dtype=np.float64,
+        )
+        u_hit_vec = np.array([0.55, 0.65, 0.65, 1.0, 0.65, 1.0], dtype=np.float64)
+        raw_smash = q_ready_deg + (q_hit_deg - q_ready_deg) / u_hit_vec
+        q_smash_deg = np.array(
+            [
+                float(np.clip(raw_smash[0], -38.0, 38.0)),
+                float(np.clip(max(raw_smash[1], q_hit_deg[1] + 10.0), 74.0, 86.0)),
+                float(np.clip(max(raw_smash[2], q_hit_deg[2] + 10.0), -118.0, -94.0)),
+                0.0,
+                float(np.clip(max(raw_smash[4], q_hit_deg[4] + 8.0), -38.0, -18.0)),
+                0.0,
+            ],
+            dtype=np.float64,
+        )
 
     # Safety clearance verification along ready -> hit -> smash (strictly above Go2 torso/head!)
     clearance_ok = True
@@ -508,6 +534,11 @@ class ShuttlecockTrajectoryPredictor:
         self._last_stamp: float | None = None
         self._vel_est: np.ndarray | None = None
         self._pos_hist: list[tuple[float, np.ndarray]] = []
+        self._shot_hist: list[tuple[float, np.ndarray]] = []
+        self._ode_p0: np.ndarray | None = None
+        self._ode_v0: np.ndarray | None = None
+        self._fit_pos_now: np.ndarray | None = None
+        self.last_ode_rmse_m: float = float("nan")
         self._filt_hit_xyz: np.ndarray | None = None
         self._filt_hit_wall_t: float | None = None
         self._last_ik_xyz: np.ndarray | None = None
@@ -519,6 +550,11 @@ class ShuttlecockTrajectoryPredictor:
         self._last_stamp = None
         self._vel_est = None
         self._pos_hist.clear()
+        self._shot_hist.clear()
+        self._ode_p0 = None
+        self._ode_v0 = None
+        self._fit_pos_now = None
+        self.last_ode_rmse_m = float("nan")
         self._filt_hit_xyz = None
         self._filt_hit_wall_t = None
         self._last_ik_xyz = None
@@ -580,47 +616,211 @@ class ShuttlecockTrajectoryPredictor:
         self._last_ik_wall_t = now_t
         return plan
 
-    def update_position_only(self, pos_xyz: np.ndarray, stamp_s: float, alpha: float = 0.65) -> np.ndarray | None:
+    def _fit_ballistic_ode(self) -> tuple[np.ndarray, np.ndarray, float] | None:
+        """Fit exact quadratic-drag ODE `a = g - k*|v|*v` to `_shot_hist` via <0.4 ms vectorized (7,3) RK4 Gauss-Newton.
+
+        Bridges pre-blind-zone ascent and post-blind-zone descent seamlessly on one physical arc,
+        suppressing single-frame marker noise & eliminating derivative lag/amplification.
+        """
+        n_pts = len(self._shot_hist)
+        if n_pts < 5:
+            return None
+        t0_s = float(self._shot_hist[0][0])
+        taus = np.asarray([ts - t0_s for ts, _ in self._shot_hist], dtype=np.float64)
+        span = float(taus[-1])
+        if span < 0.030 or span > 1.35:
+            return None
+        pts = np.asarray([pt for _, pt in self._shot_hist], dtype=np.float64)
+        k_drag = float(self.drag.drag_k)
+        g_z = float(self.drag.gravity_z)
+
+        if self._ode_p0 is not None and self._ode_v0 is not None and np.all(np.isfinite(self._ode_v0)):
+            p0 = self._ode_p0.copy()
+            v0 = self._ode_v0.copy()
+            n_iters = 1
+        else:
+            p0 = pts[0].copy()
+            # Secant + gravity/drag warm-start over initial sub-window
+            k_init = min(n_pts - 1, 6)
+            dt_i = max(float(taus[k_init]), 1e-3)
+            v0 = (pts[k_init] - pts[0]) / dt_i - np.array([0.0, 0.0, 0.5 * g_z * dt_i], dtype=np.float64)
+            v0 *= 1.0 + 0.35 * k_drag * float(np.linalg.norm(v0)) * dt_i
+            n_iters = 2
+
+        n_steps = max(3, int(math.ceil(span / 0.065)) + 1)
+        grid_dt = span / (n_steps - 1)
+        half_dt = 0.5 * grid_dt
+        sixth_dt = grid_dt / 6.0
+        idx_f = taus / max(grid_dt, 1e-9)
+        idx0 = np.clip(np.floor(idx_f).astype(int), 0, n_steps - 2)
+        frac = (idx_f - idx0)[:, None, None]
+        eps = 1e-3
+        inv_eps = 1.0 / eps
+        g_vec = np.array([[0.0, 0.0, g_z]], dtype=np.float64)
+        eye6 = 1e-4 * np.eye(6, dtype=np.float64)
+
+        P_end = p0
+        V_end = v0
+        nom_f = pts
+        for _ in range(n_iters):
+            P = np.repeat(p0[None, :], 7, axis=0)
+            V = np.repeat(v0[None, :], 7, axis=0)
+            P[1, 0] += eps
+            P[2, 1] += eps
+            P[3, 2] += eps
+            V[4, 0] += eps
+            V[5, 1] += eps
+            V[6, 2] += eps
+            traj = np.empty((n_steps, 7, 3), dtype=np.float64)
+            traj[0] = P
+            for s in range(1, n_steps):
+                s1 = np.sqrt(np.sum(V * V, axis=1, keepdims=True))
+                k1_p, k1_v = V, g_vec - (k_drag * s1) * V
+                V2 = V + half_dt * k1_v
+                s2 = np.sqrt(np.sum(V2 * V2, axis=1, keepdims=True))
+                k2_p, k2_v = V2, g_vec - (k_drag * s2) * V2
+                V3 = V + half_dt * k2_v
+                s3 = np.sqrt(np.sum(V3 * V3, axis=1, keepdims=True))
+                k3_p, k3_v = V3, g_vec - (k_drag * s3) * V3
+                V4 = V + grid_dt * k3_v
+                s4 = np.sqrt(np.sum(V4 * V4, axis=1, keepdims=True))
+                k4_p, k4_v = V4, g_vec - (k_drag * s4) * V4
+                P = P + sixth_dt * (k1_p + 2.0 * k2_p + 2.0 * k3_p + k4_p)
+                V = V + sixth_dt * (k1_v + 2.0 * k2_v + 2.0 * k3_v + k4_v)
+                traj[s] = P
+            sim_pts = (1.0 - frac) * traj[idx0] + frac * traj[idx0 + 1]
+            nom = sim_pts[:, 0, :]
+            diff = pts - nom
+            pt_err = np.sqrt(np.sum(diff * diff, axis=1))
+            w = np.repeat(1.0 / np.maximum(1.0, pt_err / 0.045), 3)
+            J = ((sim_pts[:, 1:, :] - nom[:, None, :]) * inv_eps).transpose(0, 2, 1).reshape(n_pts * 3, 6)
+            Jw = J * w[:, None]
+            rw = diff.reshape(-1) * w
+            try:
+                delta = np.linalg.solve(Jw.T @ Jw + eye6, Jw.T @ rw)
+            except np.linalg.LinAlgError:
+                return None
+            if not np.all(np.isfinite(delta)):
+                return None
+            step_6 = np.concatenate((np.clip(delta[:3], -0.25, 0.25), np.clip(delta[3:], -8.0, 8.0)))
+            p0 += step_6[:3]
+            v0 += step_6[3:]
+            # Exact tangent update at tau_end & sample grid without an extra RK4 rollout!
+            J_p_end = ((P[1:] - P[0]) * inv_eps).T  # (3, 6)
+            J_v_end = ((V[1:] - V[0]) * inv_eps).T  # (3, 6)
+            P_end = P[0] + J_p_end @ step_6
+            V_end = V[0] + J_v_end @ step_6
+            nom_f = nom + (J @ step_6).reshape(n_pts, 3)
+
+        rmse = float(np.sqrt(np.mean(np.sum((pts - nom_f) ** 2, axis=1))))
+        spd_end = float(np.linalg.norm(V_end))
+        if not (np.all(np.isfinite(P_end)) and np.all(np.isfinite(V_end)) and 0.5 <= spd_end <= 35.0):
+            return None
+        self.last_ode_rmse_m = rmse
+        if rmse <= 0.090:
+            self._ode_p0 = p0.copy()
+            self._ode_v0 = v0.copy()
+            return P_end, V_end, rmse
+        return None
+
+    def update_position_only(
+        self,
+        pos_xyz: np.ndarray,
+        stamp_s: float,
+        alpha: float = 0.65,
+        *,
+        fit_ode: bool = True,
+    ) -> np.ndarray | None:
         """Estimate zero-lag instantaneous velocity from consecutive position-only measurements.
 
-        Uses a rolling local quadratic Savitzky-Golay fit `p(tau) = c0 + c1*tau + 0.5*c2*tau^2`
-        evaluated at `tau = 0` (`t = stamp_s`) once >= 4 samples (>= 20 ms span) are available.
-        This eliminates the ~50 ms systematic late-launch bias that backward-difference EMA suffers
-        during steep early-ascent shuttlecock deceleration (`a ~ -30 m/s^2`) before an apex FOV gap!
+        Combines:
+          1. Multi-frame physics-informed quadratic-drag RK4 Gauss-Newton fitter (`_fit_ballistic_ode`)
+             over the entire current shot (`_shot_hist`, bridging pre- and post-blind-zone frames up to
+             `0.55 s` gap) whenever >= 5 frames fit ballistic physics (`rmse <= 90 mm`), eliminating
+             Wi-Fi derivative noise & 6.7g early-ascent polynomial bias!
+          2. Rolling local quadratic Savitzky-Golay fallback (`< 5` frames or non-ballistic test inputs).
         """
         p = np.asarray(pos_xyz, dtype=np.float64).reshape(3)
         t_now = float(stamp_s)
+        self._fit_pos_now = None
         if self._last_pos is None or self._last_stamp is None:
             self._last_pos = p.copy()
             self._last_stamp = t_now
             self._pos_hist = [(t_now, p.copy())]
+            self._shot_hist = [(t_now, p.copy())]
+            self._ode_p0 = None
+            self._ode_v0 = None
             return None
         dt = t_now - self._last_stamp
-        if dt <= 1e-4 or dt > 0.30:
+        if dt <= 1e-4 or dt > 0.55:
             self._last_pos = p.copy()
             self._last_stamp = t_now
             self._vel_est = None
             self._pos_hist = [(t_now, p.copy())]
+            self._shot_hist = [(t_now, p.copy())]
+            self._ode_p0 = None
+            self._ode_v0 = None
             return None
 
+        # Reset shot history if trajectory jumped backward/reversed (new shot at barrel or racket rebound!)
+        if len(self._shot_hist) >= 3:
+            shot_vec = self._shot_hist[-1][1][:2] - self._shot_hist[0][1][:2]
+            shot_dist = float(np.linalg.norm(shot_vec))
+            step_xy = p[:2] - self._shot_hist[-1][1][:2]
+            if (shot_dist > 0.20 and float(np.dot(step_xy, shot_vec)) < -0.12 * shot_dist) or (
+                dt < 0.12 and float(np.linalg.norm(p - self._shot_hist[-1][1])) > max(0.45, 28.0 * dt)
+            ):
+                self._pos_hist = [(t_now, p.copy())]
+                self._shot_hist = [(t_now, p.copy())]
+                self._ode_p0 = None
+                self._ode_v0 = None
+                self._vel_est = None
+                self._last_pos = p.copy()
+                self._last_stamp = t_now
+                return None
+
         # If shuttlecock just fired out of stationary barrel/hand (instantaneous speed >= 5.0 m/s
-        # while prior estimated speed was < 3.0 m/s), flush pre-launch barrel frames so they do
-        # NOT pollute the quadratic velocity fit and underestimate launch speed!
+        # while prior estimated speed was < 3.0 m/s), flush pre-launch barrel frames!
         v_inst = (p - self._last_pos) / dt
         inst_spd = float(np.linalg.norm(v_inst))
         prev_spd = float(np.linalg.norm(self._vel_est)) if self._vel_est is not None else 0.0
-        if inst_spd >= 5.0 and prev_spd < 3.0 and len(self._pos_hist) >= 2:
+        if dt <= 0.30 and inst_spd >= 5.0 and prev_spd < 3.0 and len(self._pos_hist) >= 2:
             self._pos_hist = [(self._last_stamp, self._last_pos.copy()), (t_now, p.copy())]
+            self._shot_hist = [(self._last_stamp, self._last_pos.copy()), (t_now, p.copy())]
+            self._ode_p0 = None
+            self._ode_v0 = None
             self._vel_est = v_inst
             self._last_pos = p.copy()
             self._last_stamp = t_now
             return self._vel_est.copy()
 
-        self._pos_hist.append((t_now, p.copy()))
-        # Keep rolling ~85 ms window (at most 12 samples at 120 Hz)
-        while len(self._pos_hist) > 12 or (len(self._pos_hist) > 4 and (t_now - self._pos_hist[0][0]) > 0.090):
-            self._pos_hist.pop(0)
+        # Keep full current-shot buffer across up to 0.55 s apex FOV blind zone (cap at 48 frames / 1.15 s)
+        self._shot_hist.append((t_now, p.copy()))
+        while len(self._shot_hist) > 48 or (len(self._shot_hist) > 6 and (t_now - self._shot_hist[0][0]) > 1.15):
+            self._shot_hist.pop(0)
+            self._ode_p0 = None
+            self._ode_v0 = None
 
+        if dt > 0.30:
+            # Post-blind-zone re-emergence: reset short polynomial window while keeping full _shot_hist!
+            self._pos_hist = [(t_now, p.copy())]
+        else:
+            self._pos_hist.append((t_now, p.copy()))
+            while len(self._pos_hist) > 12 or (len(self._pos_hist) > 4 and (t_now - self._pos_hist[0][0]) > 0.090):
+                self._pos_hist.pop(0)
+
+        # Primary: multi-frame quadratic-drag ODE fit across all accumulated frames of this shot
+        if fit_ode:
+            ode_res = self._fit_ballistic_ode()
+            if ode_res is not None:
+                p_fit, v_fit, _ = ode_res
+                self._fit_pos_now = p_fit
+                self._vel_est = v_fit
+                self._last_pos = p.copy()
+                self._last_stamp = t_now
+                return self._vel_est.copy()
+
+        # Fallback (< 5 frames or non-ballistic synthetic motion): local quadratic Savitzky-Golay
         span = t_now - self._pos_hist[0][0]
         if len(self._pos_hist) >= 4 and span >= 0.020:
             taus = np.asarray([ts - t_now for ts, _ in self._pos_hist], dtype=np.float64)
@@ -628,12 +828,16 @@ class ShuttlecockTrajectoryPredictor:
             X = np.column_stack([np.ones_like(taus), taus, 0.5 * taus * taus])
             coef, *_ = np.linalg.lstsq(X, pts, rcond=None)
             self._vel_est = coef[1].copy()
-        else:
+        elif dt <= 0.30:
             v_raw = (p - self._last_pos) / dt
             if self._vel_est is None:
                 self._vel_est = v_raw
             else:
                 self._vel_est = alpha * v_raw + (1.0 - alpha) * self._vel_est
+        else:
+            self._last_pos = p.copy()
+            self._last_stamp = t_now
+            return None
 
         self._last_pos = p.copy()
         self._last_stamp = t_now
@@ -706,7 +910,14 @@ class ShuttlecockTrajectoryPredictor:
         age_ms = 0.0
         if t_meas_s is not None and now_s is not None:
             age_ms = max(0.0, (float(now_s) - float(t_meas_s)) * 1000.0)
-        ts, ps, vs = self.propagate(pos_w, vel_w, horizon_s=min(horizon_s, 1.65), dt_s=0.012)
+        p_start = np.asarray(pos_w, dtype=np.float64).reshape(3)
+        if (
+            self._fit_pos_now is not None
+            and self._last_pos is not None
+            and float(np.linalg.norm(p_start - self._last_pos)) < 1e-6
+        ):
+            p_start = self._fit_pos_now
+        ts, ps, vs = self.propagate(p_start, vel_w, horizon_s=min(horizon_s, 1.65), dt_s=0.012)
         in_box = (
             (ts >= min_dt_s)
             & (ps[:, 0] >= self.strike_x_range[0])
@@ -950,6 +1161,7 @@ class InterceptTriggerScheduler:
         pos_xyz: np.ndarray | list[float],
         vel_xyz: np.ndarray | list[float] | None = None,
         stamp_s: float | None = None,
+        t_meas_mono_s: float | None = None,
         capture_latency_s: float = 0.0,
         seq: int | None = None,
         source: str = "udp_ball",
@@ -967,7 +1179,9 @@ class InterceptTriggerScheduler:
         """
         now_f = float(now_s)
         cap_lat = max(0.0, float(capture_latency_s))
-        if stamp_s is None:
+        if t_meas_mono_s is not None:
+            t_meas_mono = float(t_meas_mono_s)
+        elif stamp_s is None:
             t_meas_mono = now_f - cap_lat
         else:
             t_meas_mono = self.clock_sync.to_local_monotonic(

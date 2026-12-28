@@ -189,21 +189,25 @@ def world_ball_to_settled_launch_origin(
 class MocapAutoPosConfig:
     """Conservative, real-robot-safe closed-loop walking gains & arrival gates for 20.71 kg Go2+PiPER."""
 
-    pos_kp_xy: float = 1.00
+    pos_kp_xy: float = 1.15
     yaw_kp: float = 1.15
     vx_max_mps: float = 0.24
     vx_min_mps: float = -0.18
-    vy_max_mps: float = 0.13
+    vy_max_mps: float = 0.14
     wz_max_rad_s: float = 0.28
-    xy_tol_m: float = 0.13
-    yaw_tol_deg: float = 7.0
+    min_eff_vxy_mps: float = 0.13
+    xy_tol_m: float = 0.11
+    yaw_tol_deg: float = 6.5
     settle_hold_s: float = 0.25
+    stall_near_xy_m: float = 0.22
+    stall_window_s: float = 1.45
+    stall_min_progress_m: float = 0.025
     mocap_stale_brake_s: float = 0.35
-    max_walk_s: float = 18.0
+    max_walk_s: float = 8.5
     max_walk_dist_m: float = 2.20
-    # After a jump, re-walk only if Go2 drifted past these thresholds
-    reposition_trigger_xy_m: float = 0.18
-    reposition_trigger_yaw_deg: float = 10.0
+    # After a jump, re-walk if Go2 drifted > 17 cm or > 9 deg (hysteresis above 13 cm arrival gate)
+    reposition_trigger_xy_m: float = 0.17
+    reposition_trigger_yaw_deg: float = 9.0
 
 
 class MocapClosedLoopWalkSupervisor:
@@ -221,6 +225,8 @@ class MocapClosedLoopWalkSupervisor:
         self._start_xy_w: np.ndarray | None = None
         self._t_start: float | None = None
         self._settle_since: float | None = None
+        self._progress_ref_t: float | None = None
+        self._progress_ref_err_m: float = float("inf")
         self.arrived: bool = False
         self.timed_out: bool = False
         self.fence_tripped: bool = False
@@ -237,6 +243,8 @@ class MocapClosedLoopWalkSupervisor:
         self._start_xy_w = None
         self._t_start = None
         self._settle_since = None
+        self._progress_ref_t = None
+        self._progress_ref_err_m = float("inf")
         self.arrived = False
         self.timed_out = False
         self.fence_tripped = False
@@ -322,6 +330,22 @@ class MocapClosedLoopWalkSupervisor:
 
         self._settle_since = None
 
+        # Anti-march-in-place guard: if Go2 is already near the mark (<= 24 cm & <= 9 deg) and has made
+        # < 2.5 cm progress over 1.6 s (due to mat friction deadzone or snug cable/tether), immediately
+        # plant all 4 feet and lock exact mocap settled_origin_xy_w instead of shuffling in place!
+        if self._progress_ref_t is None or (self._progress_ref_err_m - xy_err) >= self.cfg.stall_min_progress_m:
+            self._progress_ref_t = t_now
+            self._progress_ref_err_m = xy_err
+        elif (
+            xy_err <= self.cfg.stall_near_xy_m
+            and eyaw_deg <= max(self.cfg.yaw_tol_deg, 9.0)
+            and (t_now - self._progress_ref_t) >= self.cfg.stall_window_s
+        ):
+            self.arrived = True
+            self.last_cmd = (0.0, 0.0, 0.0)
+            self.status_reason = "settled_near_target_no_shuffle"
+            return 0.0, 0.0, 0.0, True
+
         # If heading error is large (> 25 deg), prioritize turning gently in place before translating fast
         trans_scale = 0.35 if eyaw_deg > 25.0 else 1.0
         vx = float(np.clip(self.cfg.pos_kp_xy * ex_b * trans_scale, self.cfg.vx_min_mps, self.cfg.vx_max_mps))
@@ -329,19 +353,25 @@ class MocapClosedLoopWalkSupervisor:
         wz = float(np.clip(self.cfg.yaw_kp * eyaw, -self.cfg.wz_max_rad_s, self.cfg.wz_max_rad_s))
 
         # If already inside XY tolerance and only correcting yaw, turn cleanly in place without translating!
-        # Otherwise use smooth single-dominant-axis motion (avoids diagonal cpg_ik slip on rubber mat).
+        # Otherwise use smooth single-dominant-axis motion above minimum effective stride speed (0.13 m/s).
         if xy_err <= self.cfg.xy_tol_m:
             vx = 0.0
             vy = 0.0
         else:
+            min_v = float(self.cfg.min_eff_vxy_mps) * trans_scale
             if abs(ex_b) >= abs(ey_b):
                 vy = 0.0
                 if abs(ex_b) < 0.04:
                     vx = 0.0
+                elif abs(vx) < min_v:
+                    vx = math.copysign(min_v, ex_b)
+                    vx = float(np.clip(vx, self.cfg.vx_min_mps, self.cfg.vx_max_mps))
             else:
                 vx = 0.0
                 if abs(ey_b) < 0.04:
                     vy = 0.0
+                elif abs(vy) < min_v:
+                    vy = math.copysign(min(min_v, self.cfg.vy_max_mps), ey_b)
         if eyaw_deg < 3.0:
             wz = 0.0
 

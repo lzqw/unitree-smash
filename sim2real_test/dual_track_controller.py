@@ -260,7 +260,8 @@ class RouteB1CalibratedController:
             + xi["dt_swing_s"]
         )
         t_sw1_p = t_sw0_p + float(self._base_cfg.swing_dur_s)
-        return bool((t_sw0_p - 0.02) <= float(sim_t) <= (t_sw1_p + 0.08))
+        t_hi_end = min(float(self._base_cfg.retract_start_s), t_sw1_p + 0.28)
+        return bool((t_sw0_p - 0.02) <= float(sim_t) <= t_hi_end)
 
     def set_real_calib(self, calib: LowDimRealCalibConfig, z_hit_m: float | None = None, t_go_s: float | None = None) -> dict[str, float]:
         self.calib = calib
@@ -304,9 +305,27 @@ class RouteB1CalibratedController:
         self._enforce_smash_posture_margins()
         return res
 
-    def apply_arm_targets_deg(self, arm_ready_deg, arm_peak_deg, arm_smash_deg) -> None:
+    def apply_arm_targets_deg(
+        self,
+        arm_ready_deg,
+        arm_peak_deg,
+        arm_smash_deg,
+        *,
+        preserve_ik_wrist: bool = True,
+    ) -> None:
         self.ctrl.apply_arm_targets_deg(arm_ready_deg, arm_peak_deg, arm_smash_deg)
-        self._enforce_smash_posture_margins()
+        if preserve_ik_wrist:
+            # Preserve exact collinear IK pass-through (ready -> q_hit -> smash) without dragging
+            # high-Z smash targets 15-30 cm downward via J3=-108/J5=-14 clobbering; only cap 0xAD overshoot!
+            q_sm_deg = np.rad2deg(self.ctrl._q_smash_arm).astype(np.float64, copy=True)
+            if self.piper_high_follow:
+                q_sm_deg[1] = min(float(q_sm_deg[1]), 86.0)
+                q_sm_deg[4] = min(float(q_sm_deg[4]), -12.0)
+            self.ctrl._q_smash_arm = np.clip(np.deg2rad(q_sm_deg), self.ctrl._arm_lo, self.ctrl._arm_hi)
+            if hasattr(self, "provenance"):
+                self.provenance["arm_smash_deg_eff"] = [round(float(x), 2) for x in np.rad2deg(self.ctrl._q_smash_arm)]
+        else:
+            self._enforce_smash_posture_margins()
 
     def sync_arm_cmd_rad(self, q_arm_6_rad) -> None:
         self.ctrl.sync_arm_cmd_rad(q_arm_6_rad)
@@ -424,8 +443,15 @@ class RouteB1CalibratedController:
             raw_arm[5] += math.radians(xi["dtheta_yaw_deg"]) * w_trim    # PiPER J6 wrist roll/yaw
 
         max_step = float(self._base_cfg.arm_max_speed_rad_s) * dt_s
+        delta_arm = raw_arm - self._calib_prev_arm_cmd
+        # Preserve strict sagittal collinearity across (J2, J3, J5) under the 3.10 rad/s velocity limit
+        # so J2 never rushes 120 ms ahead of longer-stroke J3/J5 during the overhead whip!
+        pitch_max_abs = float(np.max(np.abs(delta_arm[[1, 2, 4]])))
+        if pitch_max_abs > max_step and pitch_max_abs > 1e-9:
+            delta_arm[[1, 2, 4]] *= max_step / pitch_max_abs
+        delta_arm[[0, 3, 5]] = np.clip(delta_arm[[0, 3, 5]], -max_step, max_step)
         q_arm = np.clip(
-            self._calib_prev_arm_cmd + np.clip(raw_arm - self._calib_prev_arm_cmd, -max_step, max_step),
+            self._calib_prev_arm_cmd + delta_arm,
             self.ctrl._arm_lo,
             self.ctrl._arm_hi,
         )
@@ -445,12 +471,14 @@ class RouteB1CalibratedController:
         prev_target_q_18: np.ndarray | None = None,
         tau_est_12: np.ndarray | list[float] | None = None,
         foot_force_4: np.ndarray | list[float] | None = None,
+        dt_s: float = CONTROL_DT_S,
     ) -> tuple[RealRobotCommandPacket, np.ndarray]:
         if hasattr(obs_1x794, "detach"):
             obs_np = obs_1x794.detach().cpu().numpy().reshape(-1)
         else:
             obs_np = np.asarray(obs_1x794, dtype=np.float64).reshape(-1)
-        q18, _ = self.step_numpy(obs_np, sim_t, tau_est_12=tau_est_12, foot_force_4=foot_force_4)
+        eff_dt = float(np.clip(dt_s, 0.002, 0.120))
+        q18, _ = self.step_numpy(obs_np, sim_t, dt_s=eff_dt, tau_est_12=tau_est_12, foot_force_4=foot_force_4)
         phase_en, _ = self.phase_at_time(sim_t)
         pkt = build_hardware_packet(
             tick=tick,
@@ -460,6 +488,7 @@ class RouteB1CalibratedController:
             prev_target_q_18=prev_target_q_18,
             phase_name=phase_en,
             recovery_gate_active=bool(sim_t >= self.t_rec_s),
+            dt_s=eff_dt,
             arm_max_slew_rad_s=float(self._base_cfg.arm_max_speed_rad_s) + 0.5,
         )
         kp_12, kd_12 = self.ctrl.current_leg_gains_12(sim_t)
@@ -1085,9 +1114,9 @@ class TrackANumpyDeployController:
         *,
         nominal_xy: tuple[float, float] = (0.50, 0.0),
         nominal_z: float = 1.56,
-    ) -> None:
+    ) -> dict[str, float]:
         self._target_xyz_w = tuple(float(x) for x in target_xyz)
-        self.base_ctrl.set_oblique_target_fast(
+        return self.base_ctrl.set_oblique_target_fast(
             self._target_xyz_w,
             nominal_xy=nominal_xy,
             nominal_z=nominal_z,
@@ -1121,11 +1150,13 @@ class TrackANumpyDeployController:
         tau_est_12: np.ndarray | list[float] | None = None,
         foot_force_4: np.ndarray | list[float] | None = None,
         mocap_state: dict[str, Any] | None = None,
+        dt_s: float = CONTROL_DT_S,
     ) -> tuple[RealRobotCommandPacket, np.ndarray]:
         if hasattr(obs_1x794, "detach"):
             obs_raw = obs_1x794.detach().cpu().numpy().reshape(OBSERVATION_SIZE)
         else:
             obs_raw = np.asarray(obs_1x794, dtype=np.float32).reshape(OBSERVATION_SIZE)
+        eff_dt = float(np.clip(dt_s, 0.002, 0.120))
 
         # 1. Step real-verified base trajectory (already handles BMS guard, oblique jump, 0xAD lead)
         pkt_base, q_base = self.base_ctrl.step_hardware_packet(
@@ -1135,6 +1166,7 @@ class TrackANumpyDeployController:
             prev_target_q_18=prev_target_q_18,
             tau_est_12=tau_est_12,
             foot_force_4=foot_force_4,
+            dt_s=eff_dt,
         )
 
         # 2. Assemble live 794D observation (upgraded with live 120 Hz mocap pose & shuttle when available)
@@ -1220,9 +1252,14 @@ class TrackANumpyDeployController:
             if prev_target_q_18 is not None
             else self._last_q_cmd[12:]
         )
-        max_arm_step = float(self.stage.arm_max_speed_rad_s) * CONTROL_DT_S
+        max_arm_step = float(self.stage.arm_max_speed_rad_s) * eff_dt
+        arm_delta = raw_arm_target - prev_arm
+        pitch_max_abs = float(np.max(np.abs(arm_delta[[1, 2, 4]])))
+        if pitch_max_abs > max_arm_step and pitch_max_abs > 1e-9:
+            arm_delta[[1, 2, 4]] *= max_arm_step / pitch_max_abs
+        arm_delta[[0, 3, 5]] = np.clip(arm_delta[[0, 3, 5]], -max_arm_step, max_arm_step)
         q_target[12:] = np.clip(
-            prev_arm + np.clip(raw_arm_target - prev_arm, -max_arm_step, max_arm_step),
+            prev_arm + arm_delta,
             self._np_arm_lo,
             self._np_arm_hi,
         )
@@ -1238,6 +1275,7 @@ class TrackANumpyDeployController:
             prev_target_q_18=prev_target_q_18,
             phase_name=phase_en,
             recovery_gate_active=self._recovery_latched,
+            dt_s=eff_dt,
             arm_max_slew_rad_s=float(self.stage.arm_max_speed_rad_s),
         )
         pkt.go2_kp = list(pkt_base.go2_kp)

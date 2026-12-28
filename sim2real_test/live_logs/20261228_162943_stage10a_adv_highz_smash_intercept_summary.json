@@ -1,0 +1,176 @@
+{
+  "schema": "quadsmash-real-robot-live-telemetry-v3",
+  "timestamp": "20261228_162943",
+  "stage": "stage10a_adv_highz_smash_intercept",
+  "outcome": "completed_clean",
+  "error_reason": null,
+  "samples": 19915,
+  "wall_duration_s": 199.507,
+  "max_tilt_deg": 24.55,
+  "max_leg_tracking_err_deg": 96.31,
+  "motor_temp_start_max_c": 24.0,
+  "motor_temp_peak_c": 35.0,
+  "motor_temp_end_max_c": 35.0,
+  "npz_file": "/home/lzqw/quadsmash_real_test/live_logs/20261228_162943_stage10a_adv_highz_smash_intercept.npz",
+  "git_commit": "6fa478c4909f",
+  "peak_bms_power_proxy_w": 1544.2,
+  "min_bms_v_bus_v": 30.44,
+  "dt_ctrl_ms_mean_p99": [
+    10.018,
+    16.844
+  ],
+  "max_go2_tau_est_nm": 52.3,
+  "foot_force_sum_min_max": [
+    19.0,
+    672.0
+  ],
+  "mode": "intercept",
+  "controller_track": "track_b_calib",
+  "policy_sha256": "",
+  "zone_id": "",
+  "trial_id": "",
+  "calib_params": null,
+  "joint_calib": {
+    "mountplate_rpy_offset_deg": [
+      0.56,
+      -3.56,
+      2.51
+    ],
+    "piper_zero_offset_model_minus_sdk_deg": [
+      0.0,
+      3.0,
+      -0.56,
+      -1.37,
+      0.53,
+      0.27
+    ],
+    "racket_tool_offset_calibrated_m": [
+      0.4474,
+      0.00897,
+      0.03955
+    ],
+    "racket_tool_rot_corr_deg": [
+      -0.15,
+      -1.05,
+      0.2
+    ],
+    "go2_imu_bias_deg": [
+      0.0,
+      0.0
+    ],
+    "source_path": "sim2real_test/weights/fzmotion_joint_calib_v1.json"
+  },
+  "max_ball_age_ms": 90.0,
+  "clock_sync_residual_ms": 0.0,
+  "clock_sync_ok": true,
+  "udp_port": 15555,
+  "lead_time_s": 0.73,
+  "drag_vterm": 6.41,
+  "default_target_xyz": [
+    0.44,
+    0.0,
+    1.56
+  ],
+  "shots_executed": [
+    {
+      "shot_index": 1,
+      "trigger_source": "mocap_world_ball",
+      "arm_plan": {
+        "feasible": true,
+        "target_xyz_w": [
+          0.4929,
+          0.1543,
+          1.413
+        ],
+        "achieved_xyz_w": [
+          0.4923,
+          0.1551,
+          1.4122
+        ],
+        "position_error_m": 0.0013,
+        "racket_normal_w": [
+          0.1166,
+          0.0353,
+          0.9925
+        ],
+        "q_ready_deg": [
+          0.0,
+          44.0,
+          -143.0,
+          0.0,
+          -56.0,
+          0.0
+        ],
+        "q_hit_deg": [
+          21.22,
+          63.91,
+          -112.63,
+          0.0,
+          -30.06,
+          0.0
+        ],
+        "q_smash_deg": [
+          38.0,
+          76.11,
+          -94.02,
+          0.0,
+          -14.17,
+          0.0
+        ],
+        "clearance_ok": true,
+        "solve_ms": 15.465,
+        "reason": "ok"
+      }
+    },
+    {
+      "shot_index": 2,
+      "trigger_source": "mocap_world_ball",
+      "arm_plan": {
+        "feasible": true,
+        "target_xyz_w": [
+          0.3747,
+          0.0872,
+          1.6584
+        ],
+        "achieved_xyz_w": [
+          0.3746,
+          0.0871,
+          1.6587
+        ],
+        "position_error_m": 0.0003,
+        "racket_normal_w": [
+          -0.3679,
+          -0.1624,
+          0.9156
+        ],
+        "q_ready_deg": [
+          0.0,
+          44.0,
+          -143.0,
+          0.0,
+          -62.07,
+          0.0
+        ],
+        "q_hit_deg": [
+          19.33,
+          66.82,
+          -126.21,
+          0.0,
+          -50.07,
+          0.0
+        ],
+        "q_smash_deg": [
+          35.14,
+          80.81,
+          -115.92,
+          0.0,
+          -42.71,
+          0.0
+        ],
+        "clearance_ok": true,
+        "solve_ms": 19.062,
+        "reason": "ok"
+      }
+    }
+  ]
+}

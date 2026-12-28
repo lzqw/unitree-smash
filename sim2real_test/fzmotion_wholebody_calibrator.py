@@ -918,6 +918,11 @@ def run_track_stdin(
             ids_map = identify_scene_markers(pts_zup)
             now = time.monotonic()
             cap_lat_s = _extract_fzm_capture_latency_s(r, default_latency_s=default_capture_latency_s)
+            t_cam_s = (
+                float(int(r["uCameraSyncTime"])) * 1e-6
+                if "uCameraSyncTime" in r
+                else (now - t_stream0 - cap_lat_s)
+            )
             sol = solve_wholebody_pose(pts_zup, ids_map, solve_arm_ik=False) if ids_map.get("ok") else None
 
             if sol is not None and (origin_xy is None or origin_yaw_rad is None):
@@ -931,8 +936,8 @@ def run_track_stdin(
             eff_yaw = 0.0 if origin_yaw_rad is None else origin_yaw_rad
             Rz_inv = _rot_xyz_rad(0.0, 0.0, -eff_yaw)
 
-            # Extract flying shuttlecock centroid (auto-masks static launcher reflections & clusters multi-strips)
-            ball_pt_w = shuttle_extractor.extract(pts_zup, ids_map, now)
+            # Extract flying shuttlecock centroid using crystal uCameraSyncTime (immune to Wi-Fi TCP burst jitter!)
+            ball_pt_w = shuttle_extractor.extract(pts_zup, ids_map, t_cam_s)
 
             ball_pt_out = (
                 transform_fzm_world_to_target_frame(
@@ -950,6 +955,7 @@ def run_track_stdin(
                     "seq": seq,
                     "pos": [round(float(x), 5) for x in ball_pt_out],
                     "stamp": round(now_epoch, 6),
+                    "t_mocap_s": round(t_cam_s, 6),
                     "t_send_epoch_s": round(now_epoch, 6),
                     "capture_latency_s": round(cap_lat_s, 6),
                     "coord_frame": frame_mode,
@@ -989,11 +995,6 @@ def run_track_stdin(
                         ey /= max(1e-9, float(np.linalg.norm(ey)))
                         rkt_quat_out = _rotmat_to_quat_wxyz(np.column_stack([ex, ey, ez]))
 
-                t_cam_s = (
-                    float(int(r["uCameraSyncTime"])) * 1e-6
-                    if "uCameraSyncTime" in r
-                    else (now - t_stream0 - cap_lat_s)
-                )
                 mocap_pub.publish_raw_frame(
                     frame_id=int(r.get("FrameId", 0)),
                     t_mocap_s=t_cam_s,

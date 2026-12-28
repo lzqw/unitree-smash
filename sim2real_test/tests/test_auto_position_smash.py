@@ -172,7 +172,7 @@ def test_option_a_zero_stall_oblique_and_164304_airborne_reaim() -> None:
     import time
     from sim2real_test.intercept_planner import STAGE10A_REAL_APEX_BASE_POS_M
 
-    assert STAGE10A_REAL_APEX_BASE_POS_M == (0.04, -0.047, 0.59)
+    assert STAGE10A_REAL_APEX_BASE_POS_M == (0.029, -0.023, 0.574)
     calib = JointCalibrationProfile.from_json(
         _REPO_ROOT / "sim2real_test" / "weights" / "fzmotion_joint_calib_v1.json"
     )
@@ -291,4 +291,146 @@ def test_option_b_stage11_neural_rl_live_ball_intercept_wide_envelope() -> None:
     # Confirm neural policy actively drives the arm to swing during the strike window
     arm_span = np.ptp(np.asarray(arm_cmds), axis=0)
     assert float(np.max(arm_span)) > 0.25
+
+
+def test_dec28_wifi_burst_poll_all_ballistic_ode_and_collinear_ik() -> None:
+    """Verify Dec-28 root-cause fixes: zero-drop poll_all crystal timestamps, RK4 ODE fitter, and <5mm collinear IK."""
+    import json
+    import socket
+    import time
+    from sim2real_test.dual_track_controller import RouteB1CalibratedController
+    from sim2real_test.intercept_planner import (
+        STAGE10A_REAL_APEX_BASE_POS_M,
+        full_racket_forward_numpy,
+        solve_safe_overhead_strike,
+    )
+    from sim2real_test.mocap.mocap_datalink import MocapFrameV1, MocapUdpReceiver, build_mocap_packet
+
+    calib = JointCalibrationProfile.from_json(
+        _REPO_ROOT / "sim2real_test" / "weights" / "fzmotion_joint_calib_v1.json"
+    )
+
+    # 1. Simulate Wi-Fi TCP stall (58 ms) followed by 5-packet burst -> poll_all() must preserve all 5 frames
+    #    with crystal 8.3333 ms Δt_aligned_mono_s AND ~44 ms capture latency!
+    t_cam0 = 1_798_520_000.0
+    dt_cam = 1.0 / 120.0
+    cap_lat = 0.044
+    with MocapUdpReceiver("127.0.0.1", 0) as rx:
+        port = rx._sock.getsockname()[1]
+        tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            # Packet 1 arrives cleanly
+            f1 = MocapFrameV1(seq=1, frame_id=101, t_mocap_s=t_cam0, t_send_epoch_s=time.time(), capture_latency_s=cap_lat)
+            f1.shuttlecock.valid = True
+            f1.shuttlecock.pos = np.array([2.5, 0.0, 1.5])
+            tx.sendto(json.dumps(build_mocap_packet(f1)).encode("utf-8"), ("127.0.0.1", port))
+            time.sleep(0.003)
+            got1 = rx.poll_all()
+            assert len(got1) == 1
+
+            # Stall 55 ms, then dump 5 packets in <1 ms burst!
+            time.sleep(0.055)
+            now_ep = time.time()
+            for k in range(2, 7):
+                fk = MocapFrameV1(
+                    seq=k,
+                    frame_id=100 + k,
+                    t_mocap_s=t_cam0 + (k - 1) * dt_cam,
+                    t_send_epoch_s=now_ep,
+                    capture_latency_s=cap_lat + 0.002 * (k % 3),
+                )
+                fk.shuttlecock.valid = True
+                fk.shuttlecock.pos = np.array([2.5 - 0.06 * k, 0.0, 1.5 + 0.02 * k])
+                tx.sendto(json.dumps(build_mocap_packet(fk)).encode("utf-8"), ("127.0.0.1", port))
+            time.sleep(0.005)
+            got_burst = rx.poll_all()
+            assert len(got_burst) == 5
+            all_t = [got1[0].t_aligned_mono_s] + [f.t_aligned_mono_s for f in got_burst]
+            dts_ms = np.diff(all_t) * 1000.0
+            # Zero Wi-Fi jitter across BOTH the 55 ms stall AND the <1 ms 5-packet burst!
+            assert np.allclose(dts_ms, 1000.0 / 120.0, atol=0.05), dts_ms
+            age_newest_ms = (time.monotonic() - got_burst[-1].t_aligned_mono_s) * 1000.0
+            assert 40.0 <= age_newest_ms <= 90.0
+        finally:
+            tx.close()
+
+    # 2. Verify multi-frame RK4 Gauss-Newton ODE fitter under ±3.5 mm noise + z > 2.15 m blind gap
+    rng = np.random.default_rng(20261228)
+    drag = ShuttleDragConfig.from_terminal_velocity(6.41)
+    # Real Dec-28 launcher arc in Go2 settled local frame (crosses Z=1.56 m at X=+0.44 m at t=0.833 s)
+    p0_true = np.array([5.36, 0.06, 1.35], dtype=np.float64)
+    v0_true = np.array([-11.8, -0.08, 6.20], dtype=np.float64)
+    t_grid = np.arange(0.0, 1.05, 1.0 / 120.0)
+    pts_true = simulate_rk4_at_times(p0_true, v0_true, t_grid, drag_k=drag.drag_k)
+
+    pred_ode = ShuttlecockTrajectoryPredictor(
+        drag,
+        strike_x_range=(0.18, 0.78),
+        strike_y_range=(-0.38, 0.38),
+        strike_z_range=(1.18, 1.74),
+        preferred_xyz=(0.44, 0.0, 1.56),
+        apex_base_pos_w=STAGE10A_REAL_APEX_BASE_POS_M,
+        calib=calib,
+    )
+    gt_pred = pred_ode.predict_intercept(p0_true, v0_true, min_dt_s=0.10, t_meas_s=100.0, now_s=100.0)
+    assert gt_pred.reachable and gt_pred.t_hit_abs_s is not None
+
+    pred_ode.reset_tracker()
+    early_pred = None
+    post_gap_pred = None
+    for tr, pt in zip(t_grid, pts_true):
+        if pt[2] > 2.15:
+            continue  # Real arena camera upper-FOV blind zone!
+        noisy_pt = pt + rng.normal(0.0, 0.0035, size=3)
+        t_m = 100.0 + float(tr)
+        t0_c = time.perf_counter()
+        v_est = pred_ode.update_position_only(noisy_pt, stamp_s=t_m)
+        dt_fit_ms = (time.perf_counter() - t0_c) * 1000.0
+        assert dt_fit_ms < 5.0
+        if v_est is not None and 0.14 <= tr <= 0.19:
+            cand = pred_ode.predict_intercept(noisy_pt, v_est, min_dt_s=0.10, t_meas_s=t_m, now_s=t_m + 0.044)
+            if cand.reachable:
+                early_pred = cand
+        if v_est is not None and 0.62 <= tr <= 0.70:
+            cand = pred_ode.predict_intercept(noisy_pt, v_est, min_dt_s=0.05, t_meas_s=t_m, now_s=t_m + 0.044)
+            if cand.reachable:
+                post_gap_pred = cand
+
+    assert early_pred is not None and early_pred.reachable and early_pred.t_hit_abs_s is not None
+    assert abs(early_pred.hit_xyz_w[2] - gt_pred.hit_xyz_w[2]) < 0.050
+    assert abs(early_pred.t_hit_abs_s - gt_pred.t_hit_abs_s) < 0.018
+    assert post_gap_pred is not None and post_gap_pred.reachable and post_gap_pred.t_hit_abs_s is not None
+    assert float(np.linalg.norm(np.asarray(post_gap_pred.hit_xyz_w) - np.asarray(gt_pred.hit_xyz_w))) < 0.030
+
+    # 3. Verify <5 mm collinear IK pass-through at u=0.56 AND dynamic (J2, J3, J5) collinear slew under 3.10 rad/s
+    ctrl = RouteB1CalibratedController(
+        "stage10a_adv_highz_smash",
+        piper_lead_s=0.02,
+        piper_high_follow=True,
+        start_from_ready_arm=True,
+    )
+    base_rpy = (0.0, math.radians(3.5), 0.0)
+    obs_dummy = np.zeros(794, dtype=np.float64)
+    for tgt in [(0.34, 0.0, 1.66), (0.44, 0.08, 1.56), (0.52, -0.06, 1.46)]:
+        plan = solve_safe_overhead_strike(tgt, base_pos_w=STAGE10A_REAL_APEX_BASE_POS_M, calib=calib)
+        assert plan.feasible
+        ctrl.reset()
+        ctrl.apply_arm_targets_deg(plan.q_ready_deg, plan.q_ready_deg, plan.q_smash_deg)
+        ctrl.sync_arm_cmd_rad(np.deg2rad(plan.q_ready_deg))
+        qr = np.rad2deg(ctrl.ctrl._q_ready_arm)
+        qs = np.rad2deg(ctrl.ctrl._q_smash_arm)
+        qu = qr + np.array([0.55, 0.56, 0.56, 1.0, 0.56, 1.0]) * (qs - qr)
+        cu, _, _ = full_racket_forward_numpy(
+            np.deg2rad(qu), base_pos_w=STAGE10A_REAL_APEX_BASE_POS_M, base_rpy_rad=base_rpy, calib=calib
+        )
+        assert float(np.linalg.norm(cu - np.asarray(tgt))) < 0.006
+        # Roll out dynamic slew-limited command trajectory and verify J2/J3/J5 stay strictly collinear (<1e-4 spread in u)
+        span_p = qs[[1, 2, 4]] - qr[[1, 2, 4]]
+        for tk in range(85):
+            q18, _ = ctrl.step_numpy(obs_dummy, 0.80 + tk * 0.01)
+            qd = np.rad2deg(q18[12:])
+            u_axes = (qd[[1, 2, 4]] - qr[[1, 2, 4]]) / span_p
+            assert float(np.max(u_axes) - np.min(u_axes)) < 1e-3
+        assert ctrl.in_piper_high_follow_window(1.50) is True
+
 

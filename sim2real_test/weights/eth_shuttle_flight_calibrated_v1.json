@@ -1,0 +1,329 @@
+{
+  "schema": "eth-shuttle-flight-model-config-v1",
+  "selected_model": "calibrated_quadratic_drag",
+  "flight_model": {
+    "model_id": "dec25_real_ball_calibrated_quadratic_drag_v1",
+    "drag_k_per_m": 0.238997,
+    "linear_drag_c_per_s": 0.0,
+    "gravity_z_mps2": -9.81,
+    "coord_frame": "eth_court_zup_meters",
+    "source_note": "Calibrated via 8-fold LOSO & chronological grouped holdout on 13 clean 120 Hz FZMotion wrapped-shuttlecock free-flight shots (801 frames, commit 93cc4e3a); L=4.184 m, v_term=6.407 m/s."
+  },
+  "validation_summary": {
+    "source_commit": "93cc4e3a4ef60ce690721a26d4156eac8f96bf8e",
+    "n_sessions": 8,
+    "n_pre_hit_shots": 13,
+    "n_pre_hit_frames": 801,
+    "n_post_hit_segments": 1,
+    "old_eth_baseline": {
+      "name": "eth_phase8_original_L41",
+      "drag_k": 0.24390243902439027,
+      "c_lin": 0.0,
+      "aero_L_m": 4.1,
+      "v_term_mps": 6.342
+    },
+    "loso_8fold_old_eth": {
+      "n_shots": 13,
+      "fwd_rmse_mm": {
+        "n": 13,
+        "mean": 119.68,
+        "median": 112.53
+      },
+      "fwd_end_err_mm": {
+        "n": 13,
+        "mean": 188.72,
+        "median": 167.6
+      },
+      "net_z_err_mm": {
+        "n": 7,
+        "mean": 82.54,
+        "median": 83.77
+      },
+      "hit125_xy_err_mm": {
+        "n": 11,
+        "mean": 189.06,
+        "median": 221.46
+      },
+      "hit125_t_err_ms": {
+        "n": 11,
+        "mean": 13.48,
+        "median": 10.96
+      },
+      "land080_xy_err_mm": {
+        "n": 9,
+        "mean": 207.54,
+        "median": 215.86
+      },
+      "land080_t_err_ms": {
+        "n": 9,
+        "mean": 11.2,
+        "median": 8.77
+      },
+      "profile_rmse_mm": {
+        "n": 13,
+        "mean": 28.57,
+        "median": 25.81
+      },
+      "profile_tail_rmse_mm": {
+        "n": 13,
+        "mean": 24.99,
+        "median": 16.51
+      }
+    },
+    "loso_8fold_cal_quad": {
+      "n_shots": 13,
+      "fwd_rmse_mm": {
+        "n": 13,
+        "mean": 130.79,
+        "median": 122.43
+      },
+      "fwd_end_err_mm": {
+        "n": 13,
+        "mean": 208.76,
+        "median": 204.05
+      },
+      "net_z_err_mm": {
+        "n": 7,
+        "mean": 80.34,
+        "median": 103.98
+      },
+      "hit125_xy_err_mm": {
+        "n": 11,
+        "mean": 205.5,
+        "median": 216.19
+      },
+      "hit125_t_err_ms": {
+        "n": 11,
+        "mean": 14.75,
+        "median": 16.59
+      },
+      "land080_xy_err_mm": {
+        "n": 9,
+        "mean": 241.89,
+        "median": 265.56
+      },
+      "land080_t_err_ms": {
+        "n": 9,
+        "mean": 13.26,
+        "median": 12.63
+      },
+      "profile_rmse_mm": {
+        "n": 13,
+        "mean": 30.96,
+        "median": 24.31
+      },
+      "profile_tail_rmse_mm": {
+        "n": 13,
+        "mean": 28.35,
+        "median": 19.79
+      }
+    },
+    "loso_8fold_cal_lin_quad": {
+      "n_shots": 13,
+      "fwd_rmse_mm": {
+        "n": 13,
+        "mean": 137.32,
+        "median": 98.82
+      },
+      "fwd_end_err_mm": {
+        "n": 13,
+        "mean": 213.48,
+        "median": 130.82
+      },
+      "net_z_err_mm": {
+        "n": 7,
+        "mean": 141.93,
+        "median": 160.07
+      },
+      "hit125_xy_err_mm": {
+        "n": 11,
+        "mean": 229.73,
+        "median": 125.98
+      },
+      "hit125_t_err_ms": {
+        "n": 11,
+        "mean": 19.66,
+        "median": 18.28
+      },
+      "land080_xy_err_mm": {
+        "n": 9,
+        "mean": 267.65,
+        "median": 164.46
+      },
+      "land080_t_err_ms": {
+        "n": 9,
+        "mean": 18.93,
+        "median": 20.15
+      },
+      "profile_rmse_mm": {
+        "n": 13,
+        "mean": 26.47,
+        "median": 16.74
+      },
+      "profile_tail_rmse_mm": {
+        "n": 13,
+        "mean": 24.34,
+        "median": 14.7
+      }
+    },
+    "chronological_old_eth": {
+      "n_shots": 5,
+      "fwd_rmse_mm": {
+        "n": 5,
+        "mean": 103.11,
+        "median": 112.53
+      },
+      "fwd_end_err_mm": {
+        "n": 5,
+        "mean": 146.95,
+        "median": 167.6
+      },
+      "net_z_err_mm": {
+        "n": 0,
+        "mean": null,
+        "median": null
+      },
+      "hit125_xy_err_mm": {
+        "n": 3,
+        "mean": 166.1,
+        "median": 221.46
+      },
+      "hit125_t_err_ms": {
+        "n": 3,
+        "mean": 15.16,
+        "median": 18.1
+      },
+      "land080_xy_err_mm": {
+        "n": 3,
+        "mean": 166.71,
+        "median": 215.86
+      },
+      "land080_t_err_ms": {
+        "n": 3,
+        "mean": 14.9,
+        "median": 16.03
+      },
+      "profile_rmse_mm": {
+        "n": 5,
+        "mean": 22.25,
+        "median": 25.81
+      },
+      "profile_tail_rmse_mm": {
+        "n": 5,
+        "mean": 15.44,
+        "median": 15.14
+      }
+    },
+    "chronological_cal_quad": {
+      "n_shots": 5,
+      "fwd_rmse_mm": {
+        "n": 5,
+        "mean": 143.7,
+        "median": 156.55
+      },
+      "fwd_end_err_mm": {
+        "n": 5,
+        "mean": 203.51,
+        "median": 234.87
+      },
+      "net_z_err_mm": {
+        "n": 0,
+        "mean": null,
+        "median": null
+      },
+      "hit125_xy_err_mm": {
+        "n": 3,
+        "mean": 234.89,
+        "median": 295.3
+      },
+      "hit125_t_err_ms": {
+        "n": 3,
+        "mean": 20.41,
+        "median": 23.07
+      },
+      "land080_xy_err_mm": {
+        "n": 3,
+        "mean": 238.0,
+        "median": 293.02
+      },
+      "land080_t_err_ms": {
+        "n": 3,
+        "mean": 19.34,
+        "median": 20.23
+      },
+      "profile_rmse_mm": {
+        "n": 5,
+        "mean": 30.49,
+        "median": 36.29
+      },
+      "profile_tail_rmse_mm": {
+        "n": 5,
+        "mean": 20.4,
+        "median": 22.56
+      }
+    },
+    "chronological_cal_lin_quad": {
+      "n_shots": 5,
+      "fwd_rmse_mm": {
+        "n": 5,
+        "mean": 65.32,
+        "median": 50.15
+      },
+      "fwd_end_err_mm": {
+        "n": 5,
+        "mean": 106.35,
+        "median": 84.11
+      },
+      "net_z_err_mm": {
+        "n": 0,
+        "mean": null,
+        "median": null
+      },
+      "hit125_xy_err_mm": {
+        "n": 3,
+        "mean": 98.88,
+        "median": 110.19
+      },
+      "hit125_t_err_ms": {
+        "n": 3,
+        "mean": 2.0,
+        "median": 1.41
+      },
+      "land080_xy_err_mm": {
+        "n": 3,
+        "mean": 115.69,
+        "median": 138.44
+      },
+      "land080_t_err_ms": {
+        "n": 3,
+        "mean": 2.74,
+        "median": 2.78
+      },
+      "profile_rmse_mm": {
+        "n": 5,
+        "mean": 21.25,
+        "median": 18.23
+      },
+      "profile_tail_rmse_mm": {
+        "n": 5,
+        "mean": 21.01,
+        "median": 16.91
+      }
+    }
+  },
+  "applicability_and_limitations": {
+    "valid_ball_type": "Reflective-tape wrapped nylon/feathered shuttlecock tested in 2026-12-25 indoor mocap arena",
+    "observed_speed_range_mps": [
+      2.0,
+      19.5
+    ],
+    "observed_altitude_range_m": [
+      0.38,
+      2.27
+    ],
+    "indoor_ceiling_m": 4.0,
+    "mocap_upper_fov_z_m": 2.24,
+    "launcher_spread_note": "Launcher spread (nominal >=15 m/s: ~99 cm dX x ~53 cm dY; all 13 incl. 2 weak ~11 m/s feeds: 264 cm dX) is driven by launch (v0, pitch, yaw) variability and ball-to-ball skirt heterogeneity (k in 0.226-0.276 /m), NOT folded into drag_k or synthetic Gaussian noise.",
+    "standard_unwrapped_feather_caution": "Standard unwrapped tournament feather shuttlecocks typically exhibit slightly higher drag (L ~ 4.0-4.2 m, k ~ 0.238-0.250 /m) than tape-wrapped mocap shuttlecocks; re-calibrate if switching shuttlecock mass/skirt hardware."
+  }
+}
