@@ -4,15 +4,19 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 
 # Combined 28-shot (20 prior + 8 Dec-28) verified wrapped-shuttle v_term = 6.41 m/s (k = 0.2388 /m)
 DRAG_VTERM="${DRAG_VTERM:-6.41}"
-# Dec-28 5-shot digital-twin optimal stand pose: (-2.18, +0.40) centers the entire ±10cm arrival band [-2.16, -2.28]
-# directly inside the 5/5 sweet-spot hit envelope (mean 3D error = 4.3-5.3 cm, max = 6.1-6.8 cm!)
-GO2_X="${GO2_X:--2.18}"
-GO2_Y="${GO2_Y:-0.40}"
+# Dec-28 forehand-centered dispersion marks (offsets Go2 ~6 cm right of mean ball Y=+0.45m so the entire
+# Y_w in [+0.28, +0.60]m scatter band lands in the wide-open forehand-pronated smash window without hitting J3/J4 limits):
+#   - Jump-smash (Stage 2 / Rung 1 / Rung 2): GO2_X=-2.22, GO2_Y=+0.39 (apex Z ~ 1.48 m)
+#   - Fixed-standing pure-arm validation (Stage 1): GO2_X_STAND=-2.36, GO2_Y=+0.39 (strike Z ~ 1.20 m)
+GO2_X="${GO2_X:--2.22}"
+GO2_X_STAND="${GO2_X_STAND:--2.36}"
+GO2_Y="${GO2_Y:-0.39}"
 GO2_YAW="${GO2_YAW:-1.0}"
-# SysID-calibrated against 164131 & 165753 full-0xAD telemetry (40ms delay + 60ms tau, collinear J2/J3/J5 slew):
-# LEAD_TIME_S=0.70 + PIPER_LEAD_S=0.02 aligns physical sweet-spot whip with ball arrival across all 5 real shots!
+# Closed-loop C1 Cubic Hermite swing timing analytically compensates 0.096s 0xAD servo lag (`d=40ms + tau=56ms`);
+# PIPER_LEAD_S=+0.01s compensates high-Z slew rate-limit corner rounding.
 LEAD_TIME_S="${LEAD_TIME_S:-0.70}"
-PIPER_LEAD_S="${PIPER_LEAD_S:-0.02}"
+LEAD_TIME_STAND_S="${LEAD_TIME_STAND_S:-0.48}"
+PIPER_LEAD_S="${PIPER_LEAD_S:-0.01}"
 MAX_SHOTS="${MAX_SHOTS:-3}"
 
 preflight_piper() {
@@ -42,16 +46,19 @@ Usage: ./run_real_ball_field.sh <cmd> [args...]
 Commands:
   mocap           Terminal 1: Start 677Hz FZMotion fzm_world UDP bridge (127.0.0.1:15556)
   check           Bring up PiPER can0 and run read-only Go2+PiPER hardware probe (zero actuation)
-  dry             Run offline zero-actuation dry-runs for Rung 1 / Rung 2 / Rung 3
-  rung1           LIVE Rung 1: Option A upgraded +29-31cm oblique jump-smash + airborne re-aim
-  rung2 [scale]   LIVE Rung 2: Zero-PyTorch online RL jump-smash (track_a_numpy, default scale=0.50)
-  rung3           LIVE Rung 3: Option B Stage 11A 18-DoF online stepping RL catch/clear
+  dry             Run offline zero-actuation dry-runs across all 4 progressive validation stages
+  stage1_arm      LIVE Stage 1: Fixed Go2 calm stand + 6-DoF closed-loop arm smash (verify arm timing & face first!)
+  stage2_jump     LIVE Stage 2: In-place Go2 jump + 6-DoF closed-loop smash (no auto-walk; place Go2 at mark)
+  rung1           LIVE Stage 3 (Rung 1): Auto-position + oblique jump + 6-DoF closed-loop Hermite smash
+  rung2 [scale]   LIVE Stage 4a (Rung 2): Zero-PyTorch 794D online RL jump-smash (default scale=0.50)
+  rung3           LIVE Stage 4b (Rung 3): Stage 11A 18-DoF online stepping RL catch/clear
 
 Environment overrides (optional):
-  GO2_X=-2.18 ./run_real_ball_field.sh rung1   # Dec-28 5-shot digital-twin optimal mark for 16.6 m/s launcher
-  GO2_X_S11=-2.32 ./run_real_ball_field.sh rung3 # Stage 11A z=1.15m sweet-spot mark (x_local ~ +0.30m)
-  DRAG_VTERM=6.41                              # Verified 28-shot wrapped-ball terminal velocity (m/s)
-  MAX_SHOTS=3                                  # Shots per session
+  AUTO_POS=1 ./run_real_ball_field.sh stage1_arm # Optional auto-walk to (GO2_X_STAND=-2.34, GO2_Y=+0.45) before fixed-Go2 strike
+  GO2_X=-2.16 GO2_Y=0.45 ./run_real_ball_field.sh rung1
+  GO2_X_S11=-2.32 ./run_real_ball_field.sh rung3
+  DRAG_VTERM=6.41                                # Verified 28-shot wrapped-ball terminal velocity (m/s)
+  MAX_SHOTS=3                                    # Shots per session
 EOF
 }
 
@@ -70,7 +77,12 @@ case "$cmd" in
     exec ./run_probe.sh
     ;;
   dry)
-    echo "--- Dry-Run Rung 1 (Track-B Calib) ---"
+    echo "--- Dry-Run Stage 1 (Fixed Go2 + 6-DoF Closed-Loop Arm Smash) ---"
+    .venv/bin/python -u sim2real_test/real_robot_test_runner.py --mode dry-run \
+      --stage stage10_standing_arm_smash --track track_b_calib \
+      --joint-calib-json sim2real_test/weights/fzmotion_joint_calib_v1.json \
+      --drag-vterm "$DRAG_VTERM" --lead-time-s "$LEAD_TIME_STAND_S" --piper-lead-s "$PIPER_LEAD_S" --piper-high-follow
+    echo "--- Dry-Run Stage 2 / Rung 1 (6-DoF Closed-Loop Jump-Smash, Track-B Calib) ---"
     .venv/bin/python -u sim2real_test/real_robot_test_runner.py --mode dry-run \
       --stage stage10a_adv_highz_smash --track track_b_calib \
       --joint-calib-json sim2real_test/weights/fzmotion_joint_calib_v1.json \
@@ -85,6 +97,41 @@ case "$cmd" in
       --stage stage11a_mid_center_clear \
       --joint-calib-json sim2real_test/weights/fzmotion_joint_calib_v1.json \
       --drag-vterm "$DRAG_VTERM" --lead-time-s 0.85 --piper-high-follow --piper-lead-s 0.04
+    ;;
+  stage1_arm)
+    preflight_piper
+    EXTRA_POS_ARGS=()
+    if [[ "${AUTO_POS:-0}" == "1" ]]; then
+      EXTRA_POS_ARGS=(--auto-position)
+    fi
+    exec .venv/bin/python -u sim2real_test/real_robot_test_runner.py --mode intercept \
+      --stage stage10_standing_arm_smash --track track_b_calib \
+      --go2-iface enx9c69d36ff46a --piper-can can0 \
+      --joint-calib-json sim2real_test/weights/fzmotion_joint_calib_v1.json \
+      --ball-report-json auto \
+      --target-go2-x "$GO2_X_STAND" --target-go2-y "$GO2_Y" --target-go2-yaw-deg "$GO2_YAW" \
+      "${EXTRA_POS_ARGS[@]}" \
+      --mocap-port 15556 \
+      --drag-vterm "$DRAG_VTERM" \
+      --lead-time-s "$LEAD_TIME_STAND_S" --max-ball-age-ms 90 \
+      --piper-high-follow --piper-lead-s "$PIPER_LEAD_S" \
+      --max-shots "$MAX_SHOTS" --no-hold-after-motion \
+      --release-high-level --i-understand-hardware-risk
+    ;;
+  stage2_jump)
+    preflight_piper
+    exec .venv/bin/python -u sim2real_test/real_robot_test_runner.py --mode intercept \
+      --stage stage10a_adv_highz_smash --track track_b_calib \
+      --go2-iface enx9c69d36ff46a --piper-can can0 \
+      --joint-calib-json sim2real_test/weights/fzmotion_joint_calib_v1.json \
+      --ball-report-json auto \
+      --target-go2-x "$GO2_X" --target-go2-y "$GO2_Y" --target-go2-yaw-deg "$GO2_YAW" \
+      --mocap-port 15556 \
+      --drag-vterm "$DRAG_VTERM" \
+      --lead-time-s "$LEAD_TIME_S" --max-ball-age-ms 90 \
+      --piper-high-follow --piper-lead-s "$PIPER_LEAD_S" \
+      --max-shots "$MAX_SHOTS" --no-hold-after-motion \
+      --release-high-level --i-understand-hardware-risk
     ;;
   rung1)
     preflight_piper

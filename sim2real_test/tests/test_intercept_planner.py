@@ -250,3 +250,184 @@ def test_stage4_dry_run_and_telemetry_v2_and_remote_trigger(tmp_path: Path) -> N
     # E-stop (L2+B) must suppress trigger!
     assert _check_remote_trigger(_FakeMsg(0x02 | 0x20, 0x01 | 0x02)) is None
     assert _parse_target_xyz("0.55,-0.15,1.30") == (0.55, -0.15, 1.30)
+
+
+def test_6dof_smash_posture_eliminates_5deg_flat_tray_and_cache_10cm_bug() -> None:
+    """Regression test for Dec-28 audit: 6-DoF smash face >=58 deg (not 5.4 deg tray!) & 10cm IK cache fix."""
+    from sim2real_test.calibrated_kinematics import JointCalibrationProfile
+    from sim2real_test.intercept_planner import (
+        STAGE10A_REAL_APEX_BASE_PITCH_DEG,
+        STAGE10A_REAL_APEX_BASE_POS_M,
+        STAGE10_STANDING_BASE_POS_M,
+    )
+
+    calib_path = Path(__file__).resolve().parents[1] / "weights" / "fzmotion_joint_calib_v1.json"
+    calib = JointCalibrationProfile.from_json(calib_path)
+
+    for tgt in [(0.48, 0.0, 1.50), (0.42, 0.0, 1.48), (0.38, 0.22, 1.44), (0.40, -0.22, 1.42)]:
+        plan = solve_safe_overhead_strike(
+            tgt,
+            base_pos_w=STAGE10A_REAL_APEX_BASE_POS_M,
+            base_pitch_deg=STAGE10A_REAL_APEX_BASE_PITCH_DEG,
+            calib=calib,
+        )
+        assert plan.feasible is True, f"{tgt} failed: {plan}"
+        assert plan.position_error_m < 0.015
+        assert plan.face_tilt_deg >= 58.0, f"Expected steep smash face >=58 deg, got {plan.face_tilt_deg} deg"
+        assert plan.normal_error_deg <= 16.0
+        assert -35.0 <= plan.q_hit_deg[5] <= 115.0  # >=32 deg margin from -67.4 deg hard stop
+        assert plan.whip_normal_speed_mps >= 1.2
+
+    p_stand = solve_safe_overhead_strike(
+        (0.38, 0.0, 1.20),
+        base_pos_w=STAGE10_STANDING_BASE_POS_M,
+        base_pitch_deg=0.0,
+        calib=calib,
+    )
+    assert p_stand.feasible is True and p_stand.position_error_m < 0.015 and p_stand.face_tilt_deg >= 55.0
+
+    # Exact reproduction of check_smash.py:cache_check() 10 cm shift within <80 ms window
+    pred = ShuttlecockTrajectoryPredictor(
+        ShuttleDragConfig.from_terminal_velocity(6.41),
+        apex_base_pos_w=STAGE10A_REAL_APEX_BASE_POS_M,
+        apex_base_pitch_deg=STAGE10A_REAL_APEX_BASE_PITCH_DEG,
+        calib=calib,
+    )
+    t1 = np.array([0.48, 0.00, 1.50], dtype=np.float64)
+    t2 = np.array([0.48, 0.10, 1.50], dtype=np.float64)
+    p1 = pred._solve_ik_cached(t1, tol_m=0.03, min_period_s=0.08)
+    p2 = pred._solve_ik_cached(t2, tol_m=0.03, min_period_s=0.08)
+    true_err_2 = float(np.linalg.norm(np.asarray(p2.achieved_xyz_w, dtype=np.float64) - t2))
+    assert p1.feasible and p2.feasible
+    assert true_err_2 < 0.005, f"Stale IK cache returned {true_err_2 * 1000:.1f} mm error on 10 cm shift!"
+    assert abs(p2.position_error_m - true_err_2) < 5e-4
+
+
+def test_closed_loop_hermite_swing_timing_and_simultaneous_plane_impact() -> None:
+    """Verify C1 Hermite swing timing tracks +-160ms arrival shifts & mid-swing re-aim, plus impact verdict."""
+    from sim2real_test.calibrated_kinematics import JointCalibrationProfile, calibrated_arm_fk_and_jacobian_body
+    from sim2real_test.dual_track_controller import RouteB1CalibratedController
+    from sim2real_test.intercept_planner import (
+        STAGE10A_REAL_APEX_BASE_PITCH_DEG,
+        STAGE10A_REAL_APEX_BASE_POS_M,
+        STAGE10_STANDING_BASE_POS_M,
+        _rot_xyz,
+        evaluate_racket_shuttle_impact,
+    )
+    from sim2real_test.safe_motion_controller import DEFAULT_QUAD_Q18_RAD
+
+    calib = JointCalibrationProfile.from_json(
+        Path(__file__).resolve().parents[1] / "weights" / "fzmotion_joint_calib_v1.json"
+    )
+
+    # 1. Verify Stage 1 fixed-standing controller keeps Go2 legs calm (zero jump squat/push)
+    ctrl_stand = RouteB1CalibratedController(
+        "stage10_standing_arm_smash", piper_lead_s=0.0, piper_high_follow=True, start_from_ready_arm=True
+    )
+    obs0 = np.zeros(794, dtype=np.float64)
+    obs0[8] = -1.0
+    for tk in range(120):
+        q18_s, _ = ctrl_stand.step_numpy(obs0, 0.80 + tk * 0.01)
+        assert float(np.max(np.abs(q18_s[:12] - DEFAULT_QUAD_Q18_RAD[:12]))) < 0.02
+
+    # 2. Verify physical 0xAD servo arrival synchronization across early (0.58s), late (0.76s), & mid-swing re-aim
+    ctrl = RouteB1CalibratedController(
+        "stage10a_adv_highz_smash", piper_lead_s=0.0, piper_high_follow=True, start_from_ready_arm=True
+    )
+    p_a = solve_safe_overhead_strike(
+        (0.42, -0.06, 1.50),
+        base_pos_w=STAGE10A_REAL_APEX_BASE_POS_M,
+        base_pitch_deg=STAGE10A_REAL_APEX_BASE_PITCH_DEG,
+        calib=calib,
+    )
+    p_b = solve_safe_overhead_strike(
+        (0.40, 0.08, 1.44),
+        base_pos_w=STAGE10A_REAL_APEX_BASE_POS_M,
+        base_pitch_deg=STAGE10A_REAL_APEX_BASE_PITCH_DEG,
+        calib=calib,
+    )
+    vmax_s = np.array([3.14, 3.14, 3.14, 4.30, 4.50, 4.30], dtype=np.float64)
+
+    for t_hit_rel, do_midswing_shift in ((0.58, False), (0.76, False), (0.72, True)):
+        ctrl.reset()
+        q_ready_r = np.deg2rad(p_a.q_ready_deg)
+        ctrl.sync_arm_cmd_rad(q_ready_r)
+        ctrl.apply_strike_plan_closed_loop(p_a, sim_t_now=0.80, t_rem_to_hit_s=t_hit_rel, q_meas_arm_rad=q_ready_r)
+        q_meas_arm = q_ready_r.copy()
+        fifo = [q_ready_r.copy() for _ in range(5)]
+        prev_cmd = q_ready_r.copy()
+        active_p = p_a
+        actual_hit_rel = t_hit_rel
+        best_err_m = 999.0
+        best_t_rel = 0.0
+        R_wb = _rot_xyz(0.0, math.radians(STAGE10A_REAL_APEX_BASE_PITCH_DEG), 0.0)
+        bp = np.asarray(STAGE10A_REAL_APEX_BASE_POS_M, dtype=np.float64)
+
+        for tk in range(110):
+            t_rel = tk * 0.01
+            sim_t = 0.80 + t_rel
+            if do_midswing_shift and tk == 52:
+                # Re-aim mid-whip (+50 ms later & 14 cm lateral shift) while arm is already moving >1.5 rad/s!
+                actual_hit_rel = t_hit_rel + 0.05
+                active_p = p_b
+                ctrl.apply_strike_plan_closed_loop(
+                    p_b, sim_t_now=sim_t, t_rem_to_hit_s=(actual_hit_rel - t_rel), q_meas_arm_rad=q_meas_arm
+                )
+            q18, _ = ctrl.step_numpy(obs0, sim_t)
+            cmd_arm = q18[12:]
+            # C1 continuity: command step must never jump faster than hardware per-joint velocity spec
+            assert np.all(np.abs(cmd_arm - prev_cmd) <= np.array([3.10, 3.10, 3.10, 3.85, 3.85, 3.85]) * 0.01 + 1e-6)
+            prev_cmd = cmd_arm.copy()
+            fifo.append(cmd_arm.copy())
+            tau = 0.056 if ctrl.in_piper_high_follow_window(sim_t) else 0.135
+            dq = np.clip((fifo[-5] - q_meas_arm) / tau, -vmax_s, vmax_s)
+            q_meas_arm = q_meas_arm + dq * 0.01
+            sw_b, _, _, _, _ = calibrated_arm_fk_and_jacobian_body(q_meas_arm, calib=calib)
+            sw_w = bp + R_wb @ sw_b
+            d_tgt = float(np.linalg.norm(sw_w - np.asarray(active_p.target_xyz_w)))
+            if d_tgt < best_err_m:
+                best_err_m = d_tgt
+                best_t_rel = t_rel
+
+        assert best_err_m < 0.025, f"Servo missed target by {best_err_m * 100:.1f} cm"
+        assert abs(best_t_rel - actual_hit_rel) <= 0.020, (
+            f"Timing error {(best_t_rel - actual_hit_rel) * 1000:.1f} ms exceeded 20 ms budget!"
+        )
+
+    # 3. Verify `evaluate_racket_shuttle_impact` distinguishes true smash vs flat tray vs asynchronous miss
+    tr = np.linspace(0.0, 0.20, 21)
+    # Racket sweeping forward along +X through (0.42, 0, 1.48) at t = 0.10 s with 84 deg smash face
+    n_steep = np.array([math.sin(math.radians(84.0)), 0.0, -math.cos(math.radians(84.0))])
+    e_y = np.array([0.0, 1.0, 0.0])
+    e_z = np.cross(n_steep, e_y)
+    R_steep = np.column_stack((n_steep, e_y, e_z))
+    pr_sync = np.array([[0.42 + 2.8 * (t - 0.10), 0.0, 1.48 - 0.2 * (t - 0.10)] for t in tr])
+    rr_steep = np.repeat(R_steep[None, :, :], len(tr), axis=0)
+
+    # Shuttle incoming before t=0.10s (vx=-4.5 m/s) and rebounding forward after t=0.10s (vx=+5.2 m/s)
+    tb = np.linspace(0.02, 0.18, 20)
+    pb_hit = np.array([
+        [0.42 - 4.5 * (t - 0.10), 0.02, 1.48 - 3.2 * (t - 0.10)] if t <= 0.10
+        else [0.42 + 5.2 * (t - 0.10), 0.02, 1.48 - 1.1 * (t - 0.10)]
+        for t in tb
+    ])
+    v_good = evaluate_racket_shuttle_impact(tb, pb_hit, tr, pr_sync, rr_steep, net_x_m=1.10)
+    assert v_good["geometric_stringbed_hit"] is True
+    assert v_good["effective_smash_face"] is True
+    assert v_good["effective_smash_hit"] is True
+    assert v_good["mocap_rebound_confirmed"] is True
+    assert v_good["pred_over_net"] is True
+
+    # Flat 5 deg horizontal tray at the exact same position/time -> NOT an effective smash!
+    n_flat = np.array([math.sin(math.radians(5.0)), 0.0, math.cos(math.radians(5.0))])
+    R_flat = np.column_stack((n_flat, e_y, np.cross(n_flat, e_y)))
+    v_flat = evaluate_racket_shuttle_impact(tb, pb_hit, tr, pr_sync, np.repeat(R_flat[None, :, :], len(tr), axis=0))
+    assert v_flat["effective_smash_face"] is False
+    assert v_flat["effective_smash_hit"] is False
+
+    # Asynchronous 140 ms early swing (spatial paths cross, but 140 ms apart in time!) -> must be MISS!
+    pb_late_ball = np.array([[0.42 - 4.5 * (t - 0.24), 0.02, 1.48 - 3.2 * (t - 0.24)] for t in tb])
+    v_early = evaluate_racket_shuttle_impact(tb, pb_late_ball, tr, pr_sync, rr_steep)
+    assert v_early["geometric_stringbed_hit"] is False
+    assert v_early["effective_smash_hit"] is False
+

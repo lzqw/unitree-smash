@@ -59,18 +59,34 @@ RACKET_TOOL_ROTATION: np.ndarray = np.array(
 )
 RACKET_STRING_HALF_EXTENTS_M: np.ndarray = np.array([0.0006, 0.0915, 0.1165], dtype=np.float64)
 
-# Safe overhead strike joint box (deg): keeps racket cleanly above Go2 head/torso and limits roll kick.
+# Safe legacy 4-DoF overhead strike joint box (deg) for `legacy_v4_r3` Stage 4 compatibility:
 SAFE_STRIKE_BOUNDS_DEG: np.ndarray = np.array(
     [
         [-28.0, 28.0],    # J1 lateral aim at impact (swept cleanly from J1_ready=0° during airborne swing!)
         [44.0, 94.0],     # J2 shoulder pitch
         [-145.0, -76.0],  # J3 elbow pitch
-        [0.0, 0.0],       # J4 locked zero (clean racket face alignment)
+        [0.0, 0.0],       # J4 locked zero (legacy planar mode only)
         [-58.0, 4.0],     # J5 wrist pitch
-        [0.0, 0.0],       # J6 locked zero
+        [0.0, 0.0],       # J6 locked zero (legacy planar mode only)
     ],
     dtype=np.float64,
 )
+
+# Real-robot calibrated 6-DoF forearm-pronated smash joint bounds (deg):
+# Unlocks J4 forearm pronation & J5/J6 wrist whip so stringbed stands upright/downward (60-85 deg from
+# horizontal instead of 5.4 deg flat tray!) while keeping J6 >= +32 deg away from the -67.4 deg hard stop!
+SAFE_6DOF_SMASH_BOUNDS_DEG: np.ndarray = np.array(
+    [
+        [-115.0, 115.0],  # J1 base yaw (strictly inside ctrl._arm_lo..hi [-145.4, +119.6])
+        [12.0, 168.0],    # J2 shoulder pitch (strictly inside ctrl._arm_lo..hi [4.6, 175.3])
+        [-164.0, -12.0],  # J3 elbow pitch (strictly inside ctrl._arm_lo..hi [-165.4, -4.6])
+        [15.0, 95.0],     # J4 single forehand-pronated manifold (ZERO mid-flight branch flip!)
+        [-64.5, 64.5],    # J5 wrist pitch (strictly inside ctrl._arm_lo..hi [-65.3, +65.3])
+        [10.0, 115.0],    # J6 wrist flange (strictly inside +115.4 & >77 deg from -67.4 hard stop!)
+    ],
+    dtype=np.float64,
+)
+PIPER_0XAD_WHIP_MAX_RAD_S: np.ndarray = np.array([3.10, 3.10, 3.10, 3.85, 3.85, 3.85], dtype=np.float64)
 
 # Measured PhysX + real-robot Stage 3/4 apex base pose at impact (t_launch + 0.55s)
 # relative to standing launch origin (Go2 translates ~-0.29 m in X during front-biased takeoff push).
@@ -79,16 +95,49 @@ DEFAULT_APEX_BASE_PITCH_DEG: float = 3.5
 
 # 2026-12-25/28 120 Hz FZMotion ground-truth measured Stage 10A high-Z apex pose (6-jump standalone-24V mean):
 # Go2 jumps +28..+31 cm vertically (`base_z = 0.574 m` at `+726 ms`), `+2.9 cm` forward, `-2.3 cm` right-drift.
-# Strike box expanded up to Z=1.74 m so high-point smashes strike cleanly inside the sweet spot!
+# Wide scatter-tolerant 6-DoF smash box covers 90%+ of real launcher dispersion!
 STAGE10A_REAL_APEX_BASE_POS_M: tuple[float, float, float] = (0.029, -0.023, 0.574)
-STAGE10A_REAL_TARGET_XYZ: tuple[float, float, float] = (0.48, 0.0, 1.50)
-STAGE10A_REAL_STRIKE_X_RANGE: tuple[float, float] = (0.18, 0.78)
-STAGE10A_REAL_STRIKE_Y_RANGE: tuple[float, float] = (-0.38, 0.38)
-STAGE10A_REAL_STRIKE_Z_RANGE: tuple[float, float] = (1.18, 1.74)
+STAGE10A_REAL_APEX_BASE_PITCH_DEG: float = -3.0
+STAGE10A_REAL_TARGET_XYZ: tuple[float, float, float] = (0.42, 0.0, 1.48)
+STAGE10A_REAL_STRIKE_X_RANGE: tuple[float, float] = (0.14, 0.66)
+STAGE10A_REAL_STRIKE_Y_RANGE: tuple[float, float] = (-0.42, 0.42)
+STAGE10A_REAL_STRIKE_Z_RANGE: tuple[float, float] = (1.16, 1.74)
+
+# Fixed-standing Go2 arm-only real-ball validation profile (Stage 1 of progressive field verification):
+STAGE10_STANDING_BASE_POS_M: tuple[float, float, float] = (0.0, 0.0, 0.285)
+STAGE10_STANDING_TARGET_XYZ: tuple[float, float, float] = (0.38, 0.0, 1.20)
+STAGE10_STANDING_STRIKE_X_RANGE: tuple[float, float] = (0.14, 0.62)
+STAGE10_STANDING_STRIKE_Y_RANGE: tuple[float, float] = (-0.40, 0.40)
+STAGE10_STANDING_STRIKE_Z_RANGE: tuple[float, float] = (0.96, 1.42)
 
 # Default overhead sweet spot in robot launch-origin world frame (directly on apex strike arc).
 DEFAULT_INTERCEPT_TARGET_XYZ: tuple[float, float, float] = (0.30, 0.0, 1.24)
 DEFAULT_LEAD_TIME_S: float = 0.55
+
+
+def estimate_stage10a_base_pose_at_dt(
+    dt_from_launch_s: float,
+    *,
+    apex_base_pos_w: tuple[float, float, float] = STAGE10A_REAL_APEX_BASE_POS_M,
+    stand_z_m: float = 0.285,
+) -> tuple[float, float, float]:
+    """Return nominal Go2 URDF base `(x, y, z)` in launch-origin frame at `dt_from_launch_s` after jump launch.
+
+    Prevents a 10-16 cm vertical IK mismatch when a fast scattered shot triggers `LAUNCH_NOW` with
+    `0.54-0.63 s` remaining (hitting during mid-climb before the `0.725 s` jump apex!).
+    """
+    dt = float(dt_from_launch_s)
+    ax, ay, az = (float(v) for v in apex_base_pos_w)
+    if dt <= 0.44:
+        u_sq = math.sin(math.pi * float(np.clip(dt / 0.44, 0.0, 1.0)))
+        return (0.0, 0.0, stand_z_m - 0.050 * u_sq)
+    if dt <= 0.98:
+        dt_air = dt - 0.44
+        s_a = float(np.clip(dt_air / 0.54, 0.0, 1.0))
+        u_xy = float(np.clip(dt_air / 0.285, 0.0, 1.0))
+        z_arc = max(0.0, az - stand_z_m) * (4.0 * s_a * (1.0 - s_a))
+        return (ax * u_xy, ay * u_xy, stand_z_m + z_arc)
+    return (ax, ay, stand_z_m)
 
 # Nominal calibrated Stage 3/4 strike seed (deg) passing near (0.32, 0.0, 1.24) m at apex.
 NOMINAL_STRIKE_SEED_DEG: np.ndarray = np.array([0.0, 70.0, -118.0, 0.0, -34.0, 0.0], dtype=np.float64)
@@ -157,7 +206,7 @@ def full_racket_forward_numpy(
 
 @dataclass(frozen=True)
 class InterceptArmPlan:
-    """Safe, pre-cocked unidirectional PiPER strike plan for a 3D intercept target."""
+    """Safe, orientation-enforced PiPER strike plan for a 3D intercept target."""
 
     feasible: bool
     target_xyz_w: tuple[float, float, float]
@@ -170,36 +219,274 @@ class InterceptArmPlan:
     clearance_ok: bool
     solve_ms: float
     reason: str = "ok"
+    face_tilt_deg: float = 90.0
+    normal_error_deg: float = 0.0
+    desired_normal_w: tuple[float, float, float] = (1.0, 0.0, 0.0)
+    whip_normal_speed_mps: float = 0.0
+    u_hit_frac: float = 0.56
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
+def compute_over_net_smash_normal(
+    target_xyz_w: np.ndarray | tuple[float, float, float],
+    v_in_w: np.ndarray | tuple[float, float, float] | None = None,
+    *,
+    dist_to_net_m: float = 1.10,
+    net_z_m: float = 1.20,
+    drag_k: float = 0.2388,
+) -> np.ndarray:
+    """Compute desired front striking stringbed normal (+X forward) for an over-net smash / flat drive.
+
+    Accounts for incoming shuttlecock downward velocity (`v_in_z ~ -3.4 m/s`), tangential retention
+    (`a_t ~ 0.22`), restitution (`e ~ 0.58`), and quadratic aerodynamic drag (`k ~ 0.239 m^-1`) so:
+      - High balls (`z >= 1.48 m`) smash steeply downward (`face_elev ~ -6..-20 deg`, `tilt ~ 70..84 deg`),
+      - Lower / fixed-standing balls (`z ~ 1.05..1.35 m`) drive crisply over the `1.20 m` net (`tilt ~ 58..82 deg`),
+      - Stringbed NEVER lies flat like a `< 45 deg` horizontal tray!
+    """
+    hx, hy, hz = (float(v) for v in np.asarray(target_xyz_w, dtype=np.float64).reshape(3))
+    vin = (
+        np.array([-3.3, 0.0, -3.3], dtype=np.float64)
+        if v_in_w is None
+        else np.asarray(v_in_w, dtype=np.float64).reshape(3)
+    )
+    d_net = max(0.30, float(dist_to_net_m) - hx)
+    a_t, e_rest, v_whip_est = 0.22, 0.58, 2.25
+    j_n = (1.0 + e_rest) * v_whip_est + (a_t + e_rest) * max(2.2, -float(vin[0]))
+    v_out_x_est = max(4.6, a_t * float(vin[0]) + 0.90 * j_n)
+    k_d = max(0.02, float(drag_k))
+    t_net = (math.exp(k_d * d_net) - 1.0) / (k_d * v_out_x_est)
+    z_target_net = float(net_z_m) + (0.10 if hz < 1.32 else 0.18)
+    v_out_z_req = float(np.clip((z_target_net - hz + 0.5 * 9.81 * (t_net * t_net) * 1.12) / max(t_net, 0.04), -2.4, 2.6))
+    nz = float(np.clip((v_out_z_req - a_t * float(vin[2])) / max(j_n, 3.5), -0.36, 0.30))
+    psi = float(np.clip(math.atan2(-0.35 * hy, d_net + 1.80), -0.36, 0.36))
+    nx_h = math.sqrt(max(0.10, 1.0 - nz * nz))
+    n_des = np.array([nx_h * math.cos(psi), nx_h * math.sin(psi), nz], dtype=np.float64)
+    return n_des / max(1e-9, float(np.linalg.norm(n_des)))
+
+
+def _check_6dof_arm_clearance(
+    q_arm_rad: np.ndarray,
+    base_pos_w: np.ndarray,
+    R_wb: np.ndarray,
+    calib: JointCalibrationProfile | None,
+) -> bool:
+    """Verify elbow (J3), wrist (J5), flange (J6), and racket clear Go2 torso/head and ground."""
+    from .calibrated_kinematics import CAD_J2_PIVOT_IN_BASE_M, _nominal_chain_frames_body
+
+    prof = JointCalibrationProfile.nominal() if calib is None else calib
+    frames, _, _ = _nominal_chain_frames_body(q_arm_rad)
+    Rm = prof.mount_rotmat
+    piv = CAD_J2_PIVOT_IN_BASE_M
+    for link_idx in (4, 6, 7):  # elbow, wrist, flange (shoulder link_idx=3 sits fixed at z=0.193m)
+        pb = piv + Rm @ (frames[link_idx][0] - piv)
+        if -0.26 <= pb[0] <= 0.35 and abs(pb[1]) <= 0.16 and pb[2] < 0.13:
+            return False
+        if 0.16 <= pb[0] <= 0.36 and abs(pb[1]) <= 0.14 and pb[2] < 0.18:
+            return False
+    p6_nom, R6_nom = frames[7]
+    tp_b = piv + Rm @ (p6_nom - piv) + (Rm @ R6_nom) @ prof.racket_tool_offset_m
+    if -0.30 <= tp_b[0] <= 0.38 and abs(tp_b[1]) <= 0.19 and tp_b[2] < 0.22:
+        return False
+    tp_w = base_pos_w + R_wb @ tp_b
+    if float(tp_w[2]) < 0.48:
+        return False
+    return True
+
+
 def solve_safe_overhead_strike(
     target_xyz_w: tuple[float, float, float] | np.ndarray,
     *,
-    base_pos_w: tuple[float, float, float] = DEFAULT_APEX_BASE_POS_M,
+    base_pos_w: tuple[float, float, float] | None = None,
     base_pitch_deg: float = DEFAULT_APEX_BASE_PITCH_DEG,
+    base_roll_deg: float = 0.0,
+    base_yaw_deg: float = 0.0,
+    v_in_w: tuple[float, float, float] | np.ndarray | None = None,
+    dist_to_net_m: float = 1.10,
+    q_ref_deg: tuple[float, ...] | np.ndarray | None = None,
+    unlock_6dof: bool | None = None,
+    min_face_tilt_deg: float = 48.0,
+    max_normal_err_deg: float = 26.0,
     max_iters: int = 18,
-    max_acceptable_err_m: float = 0.12,
+    max_acceptable_err_m: float = 0.09,
     calib: JointCalibrationProfile | None = None,
     geometry_mode: str = "legacy_v4_r3",
 ) -> InterceptArmPlan:
-    """Solve collision-free bounded IK for `[J1, J2, J3, J5]` (`J4=J6=0`) to strike `target_xyz_w`.
+    """Solve collision-free IK for `target_xyz_w` with strict smash stringbed orientation enforcement.
 
-    Pre-aims `J1` in `q_ready_deg` so lateral aiming finishes while Go2 stands on 4 feet,
-    eliminating airborne yaw/roll reaction disturbance during the jump & overhead swing.
+    - Real-robot calibrated mode (`calib is not None` or `geometry_mode == "measured_calibrated"`,
+      or explicit `unlock_6dof=True`):
+        Unlocks 6-DoF forearm-pronated smash kinematics `[J1..J6]` (`J6` safely away from `-67.4°` stop),
+        jointly optimizes 3D sweet-spot position AND over-net smash stringbed normal (`nrm_w = 0.24`),
+        constructs a 100% collinear Jacobian task-space whip (`q_ready -> q_hit -> q_smash`), and
+        strictly rejects `< 48°` horizontal-tray postures!
+    - Legacy simulation mode (`calib is None`, `geometry_mode == "legacy_v4_r3"`, `unlock_6dof=False`):
+        Preserves historical 4-DoF `[J1, J2, J3, J5]` (`J4=J6=0, J1_ready=0`) Stage 4 behavior.
     """
     t0 = time.perf_counter()
     tgt = np.asarray(target_xyz_w, dtype=np.float64).reshape(3)
     if not np.isfinite(tgt).all():
         raise ValueError("target_xyz_w must be finite")
 
+    eff_mode = "measured_calibrated" if calib is not None else geometry_mode
+    use_6dof = bool((calib is not None or eff_mode == "measured_calibrated") if unlock_6dof is None else unlock_6dof)
+    eff_base_pos_w = (
+        (STAGE10A_REAL_APEX_BASE_POS_M if use_6dof else DEFAULT_APEX_BASE_POS_M)
+        if base_pos_w is None
+        else base_pos_w
+    )
+
+    if use_6dof:
+        lo_rad = np.deg2rad(SAFE_6DOF_SMASH_BOUNDS_DEG[:, 0])
+        hi_rad = np.deg2rad(SAFE_6DOF_SMASH_BOUNDS_DEG[:, 1])
+        bp_arr = np.asarray(eff_base_pos_w, dtype=np.float64).reshape(3)
+        R_wb = _rot_xyz(
+            math.radians(float(base_roll_deg)),
+            math.radians(float(base_pitch_deg)),
+            math.radians(float(base_yaw_deg)),
+        )
+        R_bw = R_wb.T
+        tgt_b = R_bw @ (tgt - bp_arr)
+        n_des_w = compute_over_net_smash_normal(tgt, v_in_w, dist_to_net_m=float(dist_to_net_m))
+        n_des_b = R_bw @ n_des_w
+
+        az_deg = math.degrees(math.atan2(float(tgt_b[1]), max(0.14, float(tgt_b[0]))))
+        q_ref_rad = None if q_ref_deg is None else np.clip(np.deg2rad(np.asarray(q_ref_deg, dtype=np.float64).reshape(6)), lo_rad, hi_rad)
+        base_seeds: list[list[float]] = [
+            [az_deg - 28.0, 84.0, -82.0, 62.0, 34.0, 92.0],     # primary forehand-pronated smash
+            [az_deg - 34.0, 118.0, -126.0, 72.0, 38.0, 72.0],   # high-Z / long-reach pronated smash
+            [az_deg - 20.0, 58.0, -50.0, 64.0, 8.0, 96.0],      # forward/mid smash
+            [az_deg - 44.0, 142.0, -148.0, 80.0, 34.0, 55.0],   # deep/extended overhead smash
+            [az_deg - 62.0, 142.0, -160.0, 88.0, 48.0, 36.0],   # close-in compact smash (r_sh ~ 0.50 m)
+        ]
+        if q_ref_rad is not None:
+            base_seeds.insert(0, np.rad2deg(q_ref_rad).tolist())
+        seeds_deg = tuple(base_seeds)
+        eye6 = (0.020 * 0.020) * np.eye(6, dtype=np.float64)
+        eff_iters = min(max(16, int(max_iters) + 4), 22)
+
+        best_plan: InterceptArmPlan | None = None
+        best_cost = float("inf")
+        for idx_s, sd_deg in enumerate(seeds_deg):
+            qt = np.clip(np.deg2rad(sd_deg), lo_rad, hi_rad)
+            _, nb0, _, _, _ = calibrated_arm_fk_and_jacobian_body(qt, calib=calib)
+            des_nb = n_des_b if float(np.dot(nb0, n_des_b)) >= 0.0 else -n_des_b
+            for it in range(eff_iters):
+                pb, nb, _, jv_b, jw_b = calibrated_arm_fk_and_jacobian_body(qt, calib=calib)
+                w_ori = 0.22 if it < 12 else 0.05
+                ep = tgt_b - pb
+                en = (des_nb - nb) * w_ori
+                # Require BOTH <1 mm position AND <2.5 deg orientation error before early exit!
+                if float(ep @ ep) < 1e-6 and float(en @ en) < 1e-5:
+                    break
+                jac = np.empty((6, 6), dtype=np.float64)
+                jac[:3, :] = jv_b
+                jac[3:, :] = np.cross(jw_b, nb[:, None], axis=0) * w_ori
+                dq = np.linalg.solve(jac.T @ jac + eye6, jac.T @ np.concatenate((ep, en)))
+                dq = np.clip(dq, -0.38, 0.38)
+                qt_new = np.clip(qt + dq, lo_rad, hi_rad)
+                if it >= 12 and float(np.max(np.abs(qt_new - qt))) < 2e-4:
+                    qt = qt_new
+                    break
+                qt = qt_new
+
+            pb, nb, _, jv_b, _ = calibrated_arm_fk_and_jacobian_body(qt, calib=calib)
+            c_hit = bp_arr + R_wb @ pb
+            nw_raw = R_wb @ nb
+            nw_raw = nw_raw / max(1e-12, float(np.linalg.norm(nw_raw)))
+            nf_w = nw_raw if float(np.dot(nw_raw, n_des_w)) >= 0.0 else -nw_raw
+            err_m = float(np.linalg.norm(tgt - c_hit))
+            norm_err_deg = math.degrees(math.acos(np.clip(float(np.dot(nf_w, n_des_w)), -1.0, 1.0)))
+            face_tilt_deg = math.degrees(math.acos(np.clip(abs(float(nf_w[2])), 0.0, 1.0)))
+
+            # Strictly collinear task-space damped-pseudoinverse whip along nf_w with pre-pronated J4/J6 held
+            # steady across the impact arc (zero mid-whip blade twist, <0.3 m/s lateral slice, clean over-net drive!)
+            nf_b_strike = R_bw @ nf_w
+            j_whip4 = jv_b[:, [0, 1, 2, 4]]
+            dq4_raw = j_whip4.T @ np.linalg.solve(j_whip4 @ j_whip4.T + (0.24 * 0.24) * np.eye(3), nf_b_strike)
+            p_span = max(0.10, float(np.max(np.abs(dq4_raw[1:]))))
+            dq4_raw[0] = float(np.clip(dq4_raw[0], -0.45 * p_span, 0.45 * p_span))
+            dq_dir = np.zeros(6, dtype=np.float64)
+            dq_dir[[0, 1, 2, 4]] = dq4_raw
+            for pj in (1, 2, 4):
+                if abs(float(dq_dir[pj])) < 0.05:
+                    dq_dir[pj] = 0.08 if float(dq_dir[pj]) >= 0.0 else -0.08
+            v_ratio = float(np.max(np.abs(dq_dir) / PIPER_0XAD_WHIP_MAX_RAD_S))
+            dq_whip = dq_dir / max(v_ratio, 1e-5)
+            u_hit_frac = 0.56
+            t_whip_tot = 0.26
+            for j in (0, 1, 2, 4):
+                vj = float(dq_whip[j])
+                if vj > 1e-6:
+                    t_whip_tot = min(
+                        t_whip_tot,
+                        (float(qt[j]) - float(lo_rad[j])) / (u_hit_frac * vj),
+                        (float(hi_rad[j]) - float(qt[j])) / ((1.0 - u_hit_frac) * vj),
+                    )
+                elif vj < -1e-6:
+                    t_whip_tot = min(
+                        t_whip_tot,
+                        (float(hi_rad[j]) - float(qt[j])) / (u_hit_frac * (-vj)),
+                        (float(qt[j]) - float(lo_rad[j])) / ((1.0 - u_hit_frac) * (-vj)),
+                    )
+            t_whip_tot = max(0.08, t_whip_tot)
+            q_ready_rad = np.clip(qt - (u_hit_frac * t_whip_tot) * dq_whip, lo_rad, hi_rad)
+            q_smash_rad = np.clip(qt + ((1.0 - u_hit_frac) * t_whip_tot) * dq_whip, lo_rad, hi_rad)
+            v_whip_n = float(np.dot(R_wb @ (jv_b @ dq_whip), nf_w))
+
+            clearance_ok = (
+                _check_6dof_arm_clearance(q_ready_rad, bp_arr, R_wb, calib)
+                and _check_6dof_arm_clearance(qt, bp_arr, R_wb, calib)
+                and _check_6dof_arm_clearance(q_smash_rad, bp_arr, R_wb, calib)
+                and float(c_hit[2]) >= float(bp_arr[2]) + 0.34
+                and float(c_hit[0] - bp_arr[0]) >= 0.10
+            )
+            ori_ok = (face_tilt_deg >= float(min_face_tilt_deg)) and (norm_err_deg <= float(max_normal_err_deg))
+            feasible = bool(clearance_ok and err_m <= float(max_acceptable_err_m) and ori_ok)
+
+            reason = "ok"
+            if not clearance_ok:
+                reason = f"clearance_violation:hit_z={c_hit[2]:.2f}m"
+            elif err_m > float(max_acceptable_err_m):
+                reason = f"out_of_reach:err={err_m:.3f}m>{max_acceptable_err_m:.2f}m"
+            elif face_tilt_deg < float(min_face_tilt_deg):
+                reason = f"flat_racket_face:tilt={face_tilt_deg:.1f}deg<{min_face_tilt_deg:.1f}deg"
+            elif norm_err_deg > float(max_normal_err_deg):
+                reason = f"normal_misaligned:err={norm_err_deg:.1f}deg>{max_normal_err_deg:.1f}deg"
+
+            # Smooth joint-space continuity regularization when tracking an active shot (`q_ref_rad`)
+            cont_pen = 0.008 * float(np.linalg.norm(qt - q_ref_rad)) if q_ref_rad is not None else 0.0
+            cost = err_m + 0.0012 * norm_err_deg + cont_pen + (0.0 if feasible else 5.0)
+            if cost < best_cost:
+                best_cost = cost
+                solve_ms = (time.perf_counter() - t0) * 1000.0
+                best_plan = InterceptArmPlan(
+                    feasible=feasible,
+                    target_xyz_w=(round(float(tgt[0]), 4), round(float(tgt[1]), 4), round(float(tgt[2]), 4)),
+                    achieved_xyz_w=(round(float(c_hit[0]), 4), round(float(c_hit[1]), 4), round(float(c_hit[2]), 4)),
+                    position_error_m=round(err_m, 4),
+                    racket_normal_w=(round(float(nw_raw[0]), 4), round(float(nw_raw[1]), 4), round(float(nw_raw[2]), 4)),
+                    q_ready_deg=tuple(round(float(v), 2) for v in np.rad2deg(q_ready_rad)),
+                    q_hit_deg=tuple(round(float(v), 2) for v in np.rad2deg(qt)),
+                    q_smash_deg=tuple(round(float(v), 2) for v in np.rad2deg(q_smash_rad)),
+                    clearance_ok=clearance_ok,
+                    solve_ms=round(solve_ms, 3),
+                    reason=reason,
+                    face_tilt_deg=round(face_tilt_deg, 2),
+                    normal_error_deg=round(norm_err_deg, 2),
+                    desired_normal_w=(round(float(n_des_w[0]), 4), round(float(n_des_w[1]), 4), round(float(n_des_w[2]), 4)),
+                    whip_normal_speed_mps=round(v_whip_n, 3),
+                    u_hit_frac=round(u_hit_frac, 4),
+                )
+        assert best_plan is not None
+        return best_plan
+
     lo_rad = np.deg2rad(SAFE_STRIKE_BOUNDS_DEG[:, 0])
     hi_rad = np.deg2rad(SAFE_STRIKE_BOUNDS_DEG[:, 1])
+    base_pos_w = eff_base_pos_w
     base_rpy = (0.0, math.radians(float(base_pitch_deg)), 0.0)
     active = (0, 1, 2, 4)  # J1, J2, J3, J5
-    eff_mode = "measured_calibrated" if calib is not None else geometry_mode
     arm_orig_x = -0.017 if eff_mode == "measured_calibrated" else float(PIPER_ARM_ORIGIN_M[0])
 
     # Warm-start J1 toward target azimuth + two overhead seeds (mid-forward & high-overhead)
@@ -514,7 +801,9 @@ class ShuttlecockTrajectoryPredictor:
         strike_y_range: tuple[float, float] = (-0.24, 0.24),
         strike_z_range: tuple[float, float] = (1.00, 1.44),
         preferred_xyz: tuple[float, float, float] = DEFAULT_INTERCEPT_TARGET_XYZ,
-        apex_base_pos_w: tuple[float, float, float] = DEFAULT_APEX_BASE_POS_M,
+        apex_base_pos_w: tuple[float, float, float] | None = None,
+        apex_base_pitch_deg: float = DEFAULT_APEX_BASE_PITCH_DEG,
+        dist_to_net_m: float = 1.10,
         calib: JointCalibrationProfile | None = None,
         geometry_mode: str = "legacy_v4_r3",
         max_ball_age_ms: float = 90.0,
@@ -525,9 +814,16 @@ class ShuttlecockTrajectoryPredictor:
         self.strike_y_range = strike_y_range
         self.strike_z_range = strike_z_range
         self.preferred_xyz = np.asarray(preferred_xyz, dtype=np.float64)
-        self.apex_base_pos_w = tuple(float(v) for v in apex_base_pos_w)
         self.calib = calib
         self.geometry_mode = "measured_calibrated" if calib is not None else geometry_mode
+        eff_ap = (
+            (STAGE10A_REAL_APEX_BASE_POS_M if self.geometry_mode == "measured_calibrated" else DEFAULT_APEX_BASE_POS_M)
+            if apex_base_pos_w is None
+            else apex_base_pos_w
+        )
+        self.apex_base_pos_w = tuple(float(v) for v in eff_ap)
+        self.apex_base_pitch_deg = float(apex_base_pitch_deg)
+        self.dist_to_net_m = float(dist_to_net_m)
         self.max_ball_age_ms = float(max_ball_age_ms)
         self.skip_arm_ik = bool(skip_arm_ik)
         self._last_pos: np.ndarray | None = None
@@ -542,6 +838,7 @@ class ShuttlecockTrajectoryPredictor:
         self._filt_hit_xyz: np.ndarray | None = None
         self._filt_hit_wall_t: float | None = None
         self._last_ik_xyz: np.ndarray | None = None
+        self._last_ik_base_pos: np.ndarray | None = None
         self._last_ik_plan: InterceptArmPlan | None = None
         self._last_ik_wall_t: float = 0.0
 
@@ -558,20 +855,32 @@ class ShuttlecockTrajectoryPredictor:
         self._filt_hit_xyz = None
         self._filt_hit_wall_t = None
         self._last_ik_xyz = None
+        self._last_ik_base_pos = None
         self._last_ik_plan = None
         self._last_ik_wall_t = 0.0
 
-    def _solve_ik_cached(self, target_xyz: np.ndarray, *, tol_m: float = 0.120, min_period_s: float = 0.080) -> InterceptArmPlan:
-        """Throttle 30 ms numeric IK during 120 Hz UDP ball bursts so socket drain NEVER stalls!
+    def _solve_ik_cached(
+        self,
+        target_xyz: np.ndarray,
+        *,
+        tol_m: float = 0.005,
+        min_period_s: float = 0.015,
+        v_in_w: np.ndarray | tuple[float, float, float] | None = None,
+        base_pos_w: tuple[float, float, float] | None = None,
+        base_pitch_deg: float | None = None,
+        base_roll_deg: float = 0.0,
+        base_yaw_deg: float = 0.0,
+    ) -> InterceptArmPlan:
+        """Cache IK strictly when BOTH `||tgt - last_xyz|| <= tol_m` AND age `< min_period_s`.
 
-        Updates `target_xyz_w` immediately on cached plan so `scheduler.state.arm_plan.target_xyz_w`
-        always carries the latest filtered 3D intercept coordinate; full IK is re-solved cleanly
-        at most every `min_period_s` (or once right at launch!).
+        NEVER reuses stale joint angles when target moves `> tol_m` (fixes the `or min_period_s`
+        10 cm stale-cache bug!), and always reports true `||tgt - achieved_xyz_w||` error!
         """
         tgt = np.asarray(target_xyz, dtype=np.float64).reshape(3)
+        eff_base = self.apex_base_pos_w if base_pos_w is None else tuple(float(v) for v in base_pos_w)
+        eff_pitch = self.apex_base_pitch_deg if base_pitch_deg is None else float(base_pitch_deg)
         if self.skip_arm_ik:
-            # End-to-end 18-DoF neural RL policies (Stage 11 / Track-A) step + swing directly in joint space!
-            ready_deg = (4.5, 68.8, -148.1, -9.0, -60.6, 7.8)
+            ready_deg = (0.0, 75.0, -105.0, 0.0, -20.0, 0.0)
             return InterceptArmPlan(
                 feasible=True,
                 target_xyz_w=(round(float(tgt[0]), 4), round(float(tgt[1]), 4), round(float(tgt[2]), 4)),
@@ -586,20 +895,28 @@ class ShuttlecockTrajectoryPredictor:
                 reason="ok_end_to_end_rl",
             )
         now_t = time.perf_counter()
+        eff_tol = min(float(tol_m), 0.008)  # hard-cap cache radius to <=8 mm even if caller passes 0.03!
+        base_arr = np.asarray(eff_base, dtype=np.float64)
+        base_same = (
+            self._last_ik_base_pos is not None
+            and float(np.linalg.norm(base_arr - self._last_ik_base_pos)) <= 0.008
+            and abs(float(base_roll_deg)) <= 1.0
+            and abs(float(base_yaw_deg)) <= 1.0
+        )
         if (
             self._last_ik_xyz is not None
             and self._last_ik_plan is not None
-            and (
-                float(np.linalg.norm(tgt - self._last_ik_xyz)) <= tol_m
-                or (now_t - self._last_ik_wall_t) < min_period_s
-            )
+            and base_same
+            and float(np.linalg.norm(tgt - self._last_ik_xyz)) <= eff_tol
+            and (min_period_s <= 0.0 or (now_t - self._last_ik_wall_t) < min_period_s)
         ):
             p = self._last_ik_plan
+            true_err = float(np.linalg.norm(tgt - np.asarray(p.achieved_xyz_w, dtype=np.float64)))
             return InterceptArmPlan(
-                feasible=p.feasible,
+                feasible=bool(p.feasible and true_err <= 0.09),
                 target_xyz_w=(round(float(tgt[0]), 4), round(float(tgt[1]), 4), round(float(tgt[2]), 4)),
                 achieved_xyz_w=p.achieved_xyz_w,
-                position_error_m=p.position_error_m,
+                position_error_m=round(true_err, 4),
                 racket_normal_w=p.racket_normal_w,
                 q_ready_deg=p.q_ready_deg,
                 q_hit_deg=p.q_hit_deg,
@@ -607,11 +924,26 @@ class ShuttlecockTrajectoryPredictor:
                 clearance_ok=p.clearance_ok,
                 solve_ms=0.0,
                 reason=p.reason,
+                face_tilt_deg=p.face_tilt_deg,
+                normal_error_deg=p.normal_error_deg,
+                desired_normal_w=p.desired_normal_w,
+                whip_normal_speed_mps=p.whip_normal_speed_mps,
+                u_hit_frac=p.u_hit_frac,
             )
         plan = solve_safe_overhead_strike(
-            tgt, base_pos_w=self.apex_base_pos_w, calib=self.calib, geometry_mode=self.geometry_mode
+            tgt,
+            base_pos_w=eff_base,
+            base_pitch_deg=eff_pitch,
+            base_roll_deg=float(base_roll_deg),
+            base_yaw_deg=float(base_yaw_deg),
+            v_in_w=v_in_w,
+            dist_to_net_m=self.dist_to_net_m,
+            q_ref_deg=(self._last_ik_plan.q_hit_deg if self._last_ik_plan is not None else None),
+            calib=self.calib,
+            geometry_mode=self.geometry_mode,
         )
         self._last_ik_xyz = tgt.copy()
+        self._last_ik_base_pos = base_arr.copy()
         self._last_ik_plan = plan
         self._last_ik_wall_t = now_t
         return plan
@@ -899,6 +1231,11 @@ class ShuttlecockTrajectoryPredictor:
         horizon_s: float = 2.0,
         t_meas_s: float | None = None,
         now_s: float | None = None,
+        base_pos_override: tuple[float, float, float] | np.ndarray | None = None,
+        base_pitch_deg_override: float | None = None,
+        base_roll_deg_override: float = 0.0,
+        base_yaw_deg_override: float = 0.0,
+        target_z_lock_m: float | None = None,
     ) -> PredictedIntercept:
         """Find best future intercept inside the robot's overhead strike box and solve safe IK.
 
@@ -917,7 +1254,10 @@ class ShuttlecockTrajectoryPredictor:
             and float(np.linalg.norm(p_start - self._last_pos)) < 1e-6
         ):
             p_start = self._fit_pos_now
-        ts, ps, vs = self.propagate(p_start, vel_w, horizon_s=min(horizon_s, 1.65), dt_s=0.012)
+        ts, ps, vs = self.propagate(p_start, vel_w, horizon_s=min(horizon_s, 1.65), dt_s=0.010)
+        eff_base = self.apex_base_pos_w if base_pos_override is None else tuple(float(v) for v in base_pos_override)
+        eff_pitch = self.apex_base_pitch_deg if base_pitch_deg_override is None else float(base_pitch_deg_override)
+
         in_box = (
             (ts >= min_dt_s)
             & (ps[:, 0] >= self.strike_x_range[0])
@@ -927,6 +1267,17 @@ class ShuttlecockTrajectoryPredictor:
             & (ps[:, 2] >= self.strike_z_range[0])
             & (ps[:, 2] <= self.strike_z_range[1])
         )
+        # Always select the intercept point on the ball arc relative to nominal `self.apex_base_pos_w`
+        # (and optional post-launch `target_z_lock_m`) so mid-jump `base_pos_override` updates NEVER slide
+        # `hit_p` down the arc in a positive-feedback loop; `eff_base` is used strictly for 6-DoF arm IK!
+        is_cal = bool(self.calib is not None or self.geometry_mode == "measured_calibrated")
+        nom_b = self.apex_base_pos_w
+        if is_cal and not self.skip_arm_ik:
+            sh_reach = np.array([eff_base[0] + 0.012, eff_base[1] - 0.023, eff_base[2] + 0.193], dtype=np.float64)
+            r_sh = np.linalg.norm(ps - sh_reach[None, :], axis=1)
+            in_box_reach = in_box & (r_sh >= 0.34) & (r_sh <= 0.845)
+            if np.any(in_box_reach):
+                in_box = in_box_reach
         idxs = np.where(in_box)[0]
         if len(idxs) == 0:
             return PredictedIntercept(
@@ -941,16 +1292,34 @@ class ShuttlecockTrajectoryPredictor:
                 ball_age_ms=age_ms,
                 ball_valid=(age_ms <= self.max_ball_age_ms),
             )
-        # Prefer points close to the robot's highest-margin strike sweet spot (0.58, 0, 1.24)
         cand_p = ps[idxs]
-        weights = np.array([1.2, 1.5, 1.0], dtype=np.float64)
-        dists = np.linalg.norm((cand_p - self.preferred_xyz[None, :]) * weights[None, :], axis=1)
+        if is_cal and not self.skip_arm_ik:
+            if target_z_lock_m is not None:
+                ref_xyz = np.array([float(self.preferred_xyz[0]), float(self.preferred_xyz[1]), float(target_z_lock_m)], dtype=np.float64)
+                weights = np.array([0.5, 0.6, 5.0], dtype=np.float64)
+                dists = np.linalg.norm((cand_p - ref_xyz[None, :]) * weights[None, :], axis=1)
+            else:
+                sh_nom = np.array([nom_b[0] + 0.012, nom_b[1] - 0.023, nom_b[2] + 0.193], dtype=np.float64)
+                r_cand = np.linalg.norm(cand_p - sh_nom[None, :], axis=1)
+                weights = np.array([0.8, 1.0, 1.1], dtype=np.float64)
+                dists = np.abs(r_cand - 0.68) * 1.6 + np.linalg.norm((cand_p - self.preferred_xyz[None, :]) * weights[None, :], axis=1)
+        else:
+            weights = np.array([1.2, 1.5, 1.0], dtype=np.float64)
+            dists = np.linalg.norm((cand_p - self.preferred_xyz[None, :]) * weights[None, :], axis=1)
         best_i = int(idxs[int(np.argmin(dists))])
         hit_p = ps[best_i]
         hit_v = vs[best_i]
         dt_rk4 = float(ts[best_i])
         t_hit_abs = (float(t_meas_s) + dt_rk4) if t_meas_s is not None else None
-        plan = self._solve_ik_cached(hit_p, tol_m=0.030)
+        plan = self._solve_ik_cached(
+            hit_p,
+            tol_m=0.005,
+            v_in_w=hit_v,
+            base_pos_w=eff_base,
+            base_pitch_deg=eff_pitch,
+            base_roll_deg=float(base_roll_deg_override),
+            base_yaw_deg=float(base_yaw_deg_override),
+        )
         return PredictedIntercept(
             reachable=plan.feasible,
             dt_to_hit_s=dt_rk4,
@@ -1023,6 +1392,8 @@ class InterceptTriggerScheduler:
             self.apex_base_pos_w = tuple(float(v) for v in apex_base_pos_w)
         elif predictor is not None:
             self.apex_base_pos_w = tuple(float(v) for v in predictor.apex_base_pos_w)
+        elif self.geometry_mode == "measured_calibrated":
+            self.apex_base_pos_w = STAGE10A_REAL_APEX_BASE_POS_M
         else:
             self.apex_base_pos_w = DEFAULT_APEX_BASE_POS_M
         self.predictor = predictor or ShuttlecockTrajectoryPredictor(
@@ -1349,3 +1720,254 @@ class InterceptUdpReceiver:
             except Exception:
                 continue
         return msgs
+
+
+def _orthonormalize_rot_batch(rot_batch: np.ndarray) -> np.ndarray:
+    """Fast vectorized Gram-Schmidt orthonormalization for `(N, 3, 3)` right-handed rotation matrices."""
+    c0 = rot_batch[:, :, 0]
+    c0 = c0 / np.maximum(1e-12, np.linalg.norm(c0, axis=1, keepdims=True))
+    c1 = rot_batch[:, :, 1] - np.sum(rot_batch[:, :, 1] * c0, axis=1, keepdims=True) * c0
+    c1 = c1 / np.maximum(1e-12, np.linalg.norm(c1, axis=1, keepdims=True))
+    c2 = np.cross(c0, c1)
+    return np.stack((c0, c1, c2), axis=2)
+
+
+def evaluate_racket_shuttle_impact(
+    ball_times_s: np.ndarray | list[float],
+    ball_pos_w: np.ndarray | list[list[float]],
+    racket_times_s: np.ndarray | list[float],
+    racket_pos_w: np.ndarray | list[list[float]],
+    racket_rot_w: np.ndarray | list[np.ndarray],
+    *,
+    racket_vel_w: np.ndarray | None = None,
+    ball_vel_w: np.ndarray | None = None,
+    string_ry_m: float = float(RACKET_STRING_HALF_EXTENTS_M[1]),
+    string_rz_m: float = float(RACKET_STRING_HALF_EXTENTS_M[2]),
+    contact_half_thick_m: float = 0.024,
+    min_smash_tilt_deg: float = 48.0,
+    min_closing_speed_mps: float = 1.2,
+    restitution: float = 0.58,
+    tangential_retention: float = 0.22,
+    net_x_m: float = 1.10,
+    net_height_m: float = 1.20,
+    drag_cfg: ShuttleDragConfig | None = None,
+) -> dict[str, Any]:
+    """Rigorous simultaneous 3D stringbed plane-crossing, face-orientation & velocity-jump impact evaluator.
+
+    Replaces center-to-center minimum-distance approximations with simultaneous physical checks:
+      1. Synchronized 1 ms sub-stepped evaluation where raw ball & racket samples are both fresh (`<= 45 ms`).
+      2. Stringbed plane contact (`|dn| <= contact_half_thick_m`, covering both live rebound & offline pass-through).
+      3. Elliptical stringbed inclusion (`sqrt((dy / 0.0915)^2 + (dz / 0.1165)^2) <= 1.0`, or `<= 1.20` frame graze).
+      4. Effective forward/downward smash face (`face_tilt_deg >= min_smash_tilt_deg`, `n_x >= 0.45`, rejecting flat trays!).
+      5. Positive approaching normal closing velocity (`(v_racket - v_ball) · n_face >= min_closing_speed_mps`).
+      6. Post-impact shuttlecock velocity jump (`dv_x >= +2.0 m/s` or `vx_post > +0.5 m/s`) when post-hit mocap exists.
+    """
+    empty: dict[str, Any] = {
+        "valid_overlap": False,
+        "plane_contact": False,
+        "in_stringbed": False,
+        "rim_graze": False,
+        "geometric_stringbed_hit": False,
+        "effective_smash_face": False,
+        "effective_smash_hit": False,
+        "mocap_rebound_confirmed": False,
+        "t_impact_s": float("nan"),
+        "min_3d_cm": float("inf"),
+        "normal_dist_cm": float("inf"),
+        "inplane_dy_cm": float("inf"),
+        "inplane_dz_cm": float("inf"),
+        "ellip_ratio": float("inf"),
+        "face_tilt_deg": 0.0,
+        "downward_angle_deg": 0.0,
+        "closing_normal_mps": 0.0,
+        "dvx_meas_mps": 0.0,
+        "pred_over_net": False,
+        "pred_net_z_m": float("nan"),
+        "pred_land_xy": (float("nan"), float("nan")),
+    }
+    tb = np.asarray(ball_times_s, dtype=np.float64).reshape(-1)
+    pb = np.asarray(ball_pos_w, dtype=np.float64).reshape(-1, 3)
+    tr = np.asarray(racket_times_s, dtype=np.float64).reshape(-1)
+    pr = np.asarray(racket_pos_w, dtype=np.float64).reshape(-1, 3)
+    rr = np.asarray(racket_rot_w, dtype=np.float64).reshape(-1, 3, 3)
+    if tb.size != pb.shape[0] or tr.size != pr.shape[0] or tr.size != rr.shape[0]:
+        return empty
+
+    mb = np.isfinite(tb) & np.all(np.isfinite(pb), axis=1)
+    mr = np.isfinite(tr) & np.all(np.isfinite(pr), axis=1) & np.all(np.isfinite(rr.reshape(-1, 9)), axis=1)
+    tb, pb = tb[mb], pb[mb]
+    tr, pr, rr = tr[mr], pr[mr], rr[mr]
+    if tb.size < 2 or tr.size < 2:
+        return empty
+
+    ob = np.argsort(tb)
+    tb, pb = tb[ob], pb[ob]
+    if ball_vel_w is not None:
+        vb_raw = np.asarray(ball_vel_w, dtype=np.float64).reshape(-1, 3)[mb][ob]
+    else:
+        vb_raw = np.zeros_like(pb)
+        dt_b = np.maximum(1e-4, np.diff(tb))[:, None]
+        seg_vb = np.diff(pb, axis=0) / dt_b
+        vb_raw[:-1] = seg_vb
+        vb_raw[-1] = seg_vb[-1]
+
+    or_idx = np.argsort(tr)
+    tr, pr, rr = tr[or_idx], pr[or_idx], rr[or_idx]
+    if racket_vel_w is not None:
+        vr_raw = np.asarray(racket_vel_w, dtype=np.float64).reshape(-1, 3)[mr][or_idx]
+    else:
+        vr_raw = np.zeros_like(pr)
+        dt_r = np.maximum(1e-4, np.diff(tr))[:, None]
+        seg_vr = np.diff(pr, axis=0) / dt_r
+        vr_raw[:-1] = seg_vr
+        vr_raw[-1] = seg_vr[-1]
+
+    t_lo = max(float(tb[0]), float(tr[0]))
+    t_hi = min(float(tb[-1]), float(tr[-1]))
+    if t_hi - t_lo < 1e-3:
+        return empty
+
+    t_grid = np.arange(t_lo, t_hi + 0.5e-3, 0.001, dtype=np.float64)
+    ib = np.clip(np.searchsorted(tb, t_grid, side="right") - 1, 0, tb.size - 2)
+    ir = np.clip(np.searchsorted(tr, t_grid, side="right") - 1, 0, tr.size - 2)
+    gap_b = tb[ib + 1] - tb[ib]
+    gap_r = tr[ir + 1] - tr[ir]
+    valid_seg = (gap_b > 1e-6) & (gap_b <= 0.055) & (gap_r > 1e-6) & (gap_r <= 0.055)
+    if not np.any(valid_seg):
+        return empty
+
+    t_grid = t_grid[valid_seg]
+    ib = ib[valid_seg]
+    ir = ir[valid_seg]
+    wb = np.clip((t_grid - tb[ib]) / (tb[ib + 1] - tb[ib]), 0.0, 1.0)[:, None]
+    wr = np.clip((t_grid - tr[ir]) / (tr[ir + 1] - tr[ir]), 0.0, 1.0)[:, None]
+
+    pb_g = (1.0 - wb) * pb[ib] + wb * pb[ib + 1]
+    vb_g = (1.0 - wb) * vb_raw[ib] + wb * vb_raw[ib + 1]
+    pr_g = (1.0 - wr) * pr[ir] + wr * pr[ir + 1]
+    vr_g = (1.0 - wr) * vr_raw[ir] + wr * vr_raw[ir + 1]
+    rr_g = _orthonormalize_rot_batch((1.0 - wr[:, :, None]) * rr[ir] + wr[:, :, None] * rr[ir + 1])
+
+    dp_w = pb_g - pr_g
+    dist_3d = np.linalg.norm(dp_w, axis=1)
+    # Transform into racket local tool frame: col 0 = normal, col 1 = string width (Ry), col 2 = shaft length (Rz)
+    dp_loc = np.einsum("nij,ni->nj", rr_g, dp_w)
+    dn = dp_loc[:, 0]
+    dy = dp_loc[:, 1]
+    dz = dp_loc[:, 2]
+    ellip = np.sqrt((dy / max(1e-4, float(string_ry_m))) ** 2 + (dz / max(1e-4, float(string_rz_m))) ** 2)
+
+    # Identify candidate plane crossings / contacts (|dn| <= contact_half_thick_m or zero-crossing between 1ms samples)
+    sign_cross = np.zeros(dn.size, dtype=bool)
+    if dn.size >= 2:
+        sc = (dn[:-1] * dn[1:] <= 0.0) & (np.abs(dn[:-1] - dn[1:]) <= 0.08)
+        sign_cross[:-1] |= sc
+        sign_cross[1:] |= sc
+    cand_mask = (np.abs(dn) <= float(contact_half_thick_m)) | sign_cross
+    if np.any(cand_mask):
+        cand_idx = np.where(cand_mask)[0]
+        # Prefer candidates inside the stringbed oval (ellip <= 1.0) at closest plane crossing |dn|
+        cand_score = np.abs(dn[cand_idx]) + 0.15 * np.maximum(0.0, ellip[cand_idx] - 0.85)
+        i_imp = int(cand_idx[int(np.argmin(cand_score))])
+    else:
+        i_imp = int(np.argmin(dist_3d))
+
+    t_imp = float(t_grid[i_imp])
+    p_imp = pb_g[i_imp]
+    vb_imp = vb_g[i_imp].copy()
+    vr_imp = vr_g[i_imp]
+    r_imp = rr_g[i_imp]
+
+    # Check pre-impact incoming velocity & post-impact mocap rebound velocity jump BEFORE computing
+    # closing speed / outgoing flight so a real physical rebound kink at t_imp never flips `vb_imp`!
+    pre_m = (tb >= t_imp - 0.085) & (tb <= t_imp - 0.003)
+    post_m = (tb >= t_imp + 0.006) & (tb <= t_imp + 0.115)
+    dvx_meas_mps = 0.0
+    mocap_rebound_confirmed = False
+    if int(np.sum(pre_m)) >= 2:
+        t_pre, p_pre = tb[pre_m], pb[pre_m]
+        if (t_pre[-1] - t_pre[0]) >= 0.005:
+            v_pre_fit = (p_pre[-1] - p_pre[0]) / (t_pre[-1] - t_pre[0])
+            if ball_vel_w is None:
+                vb_imp = v_pre_fit
+            if int(np.sum(post_m)) >= 2:
+                t_post, p_post = tb[post_m], pb[post_m]
+                if (t_post[-1] - t_post[0]) >= 0.005:
+                    v_post_fit = (p_post[-1] - p_post[0]) / (t_post[-1] - t_post[0])
+                    dvx_meas_mps = float(v_post_fit[0] - v_pre_fit[0])
+                    mocap_rebound_confirmed = bool(
+                        dvx_meas_mps >= 2.0 or (float(v_pre_fit[0]) < -1.0 and float(v_post_fit[0]) > 0.5)
+                    )
+
+    n_front = r_imp[:, 0]
+    v_close_front = float(np.dot(vr_imp - vb_imp, n_front))
+    n_eff = n_front if v_close_front >= 0.0 else (-n_front)
+    closing_normal_mps = float(np.dot(vr_imp - vb_imp, n_eff))
+
+    nz_abs = min(1.0, abs(float(n_eff[2])))
+    face_tilt_deg = math.degrees(math.acos(nz_abs))
+    downward_angle_deg = math.degrees(math.asin(float(np.clip(-n_eff[2], -1.0, 1.0))))
+
+    dn_imp = float(dn[i_imp])
+    ellip_imp = float(ellip[i_imp])
+    plane_contact = bool(abs(dn_imp) <= float(contact_half_thick_m) or bool(sign_cross[i_imp]))
+    in_stringbed = bool(ellip_imp <= 1.0)
+    rim_graze = bool(plane_contact and (1.0 < ellip_imp <= 1.20) and closing_normal_mps >= 0.8)
+    geometric_stringbed_hit = bool(plane_contact and in_stringbed and closing_normal_mps >= float(min_closing_speed_mps))
+    effective_smash_face = bool(face_tilt_deg >= float(min_smash_tilt_deg) and float(n_eff[0]) >= 0.45)
+    effective_smash_hit = bool(geometric_stringbed_hit and effective_smash_face)
+
+    # Predict post-impact over-net clearance & opponent-court landing when contact occurs
+    pred_over_net = False
+    pred_net_z_m = float("nan")
+    pred_land_xy = (float("nan"), float("nan"))
+    v_rel_in = vb_imp - vr_imp
+    vn_in = float(np.dot(v_rel_in, n_eff))
+    if (geometric_stringbed_hit or rim_graze) and vn_in < -0.2:
+        vt_in = v_rel_in - vn_in * n_eff
+        v_out = vr_imp - float(restitution) * vn_in * n_eff + float(tangential_retention) * vt_in
+        sim_pred = ShuttlecockTrajectoryPredictor(drag_cfg or ShuttleDragConfig.from_terminal_velocity(6.41))
+        _, ps_out, _ = sim_pred.propagate(p_imp, v_out, horizon_s=1.6, dt_s=0.004)
+        # Net plane crossing at x == net_x_m
+        if float(p_imp[0]) < float(net_x_m) and np.any(ps_out[:, 0] >= float(net_x_m)):
+            k_net = int(np.argmax(ps_out[:, 0] >= float(net_x_m)))
+            if k_net > 0:
+                dx_seg = max(1e-6, float(ps_out[k_net, 0] - ps_out[k_net - 1, 0]))
+                u_net = float(np.clip((float(net_x_m) - float(ps_out[k_net - 1, 0])) / dx_seg, 0.0, 1.0))
+                pred_net_z_m = float((1.0 - u_net) * ps_out[k_net - 1, 2] + u_net * ps_out[k_net, 2])
+            else:
+                pred_net_z_m = float(ps_out[0, 2])
+            pred_over_net = bool(pred_net_z_m >= float(net_height_m))
+        if np.any(ps_out[:, 2] <= 0.0):
+            k_g = int(np.argmax(ps_out[:, 2] <= 0.0))
+            if k_g > 0:
+                dz_seg = max(1e-6, float(ps_out[k_g - 1, 2] - ps_out[k_g, 2]))
+                u_g = float(np.clip(float(ps_out[k_g - 1, 2]) / dz_seg, 0.0, 1.0))
+                lx = float((1.0 - u_g) * ps_out[k_g - 1, 0] + u_g * ps_out[k_g, 0])
+                ly = float((1.0 - u_g) * ps_out[k_g - 1, 1] + u_g * ps_out[k_g, 1])
+                pred_land_xy = (round(lx, 3), round(ly, 3))
+
+    return {
+        "valid_overlap": True,
+        "plane_contact": plane_contact,
+        "in_stringbed": in_stringbed,
+        "rim_graze": rim_graze,
+        "geometric_stringbed_hit": geometric_stringbed_hit,
+        "effective_smash_face": effective_smash_face,
+        "effective_smash_hit": effective_smash_hit,
+        "mocap_rebound_confirmed": mocap_rebound_confirmed,
+        "t_impact_s": round(t_imp, 4),
+        "min_3d_cm": round(float(np.min(dist_3d)) * 100.0, 2),
+        "impact_3d_cm": round(float(dist_3d[i_imp]) * 100.0, 2),
+        "normal_dist_cm": round(dn_imp * 100.0, 2),
+        "inplane_dy_cm": round(float(dy[i_imp]) * 100.0, 2),
+        "inplane_dz_cm": round(float(dz[i_imp]) * 100.0, 2),
+        "ellip_ratio": round(ellip_imp, 3),
+        "face_tilt_deg": round(face_tilt_deg, 1),
+        "downward_angle_deg": round(downward_angle_deg, 1),
+        "closing_normal_mps": round(closing_normal_mps, 2),
+        "dvx_meas_mps": round(dvx_meas_mps, 2),
+        "pred_over_net": pred_over_net,
+        "pred_net_z_m": round(pred_net_z_m, 3) if math.isfinite(pred_net_z_m) else float("nan"),
+        "pred_land_xy": pred_land_xy,
+    }

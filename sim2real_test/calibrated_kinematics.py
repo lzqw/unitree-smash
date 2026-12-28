@@ -101,25 +101,34 @@ def _nominal_chain_frames_body(q_arm_model_rad: np.ndarray) -> tuple[list[tuple[
     """Compute nominal chain poses `[(pos_b, R_b) x 8]` up to link6 plus `(joint_origins, joint_axes)`."""
     qa = np.asarray(q_arm_model_rad, dtype=np.float64).reshape(6)
     pos = np.zeros(3, dtype=np.float64)
-    quat = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64)
+    rot = np.eye(3, dtype=np.float64)
     frames: list[tuple[np.ndarray, np.ndarray]] = []
-    joint_origins = np.zeros((6, 3), dtype=np.float64)
-    joint_axes = np.zeros((6, 3), dtype=np.float64)
+    joint_origins = np.empty((6, 3), dtype=np.float64)
+    joint_axes = np.empty((6, 3), dtype=np.float64)
 
-    for rel_p, rel_q, j_idx in CALIBRATED_ARM_CHAIN[:8]:
-        pos = pos + quat_rot_wxyz(quat, np.asarray(rel_p, dtype=np.float64))
-        rq = np.asarray(rel_q, dtype=np.float64)
-        rq = rq / max(1e-12, float(np.linalg.norm(rq)))
-        quat = quat_mul_wxyz(quat, rq)
-        quat = quat / max(1e-12, float(np.linalg.norm(quat)))
+    for k in range(8):
+        pos = pos + rot @ _CHAIN_REL_POS[k]
+        rot = rot @ _CHAIN_REL_ROT[k]
+        j_idx = _CHAIN_JOINT_IDX[k]
         if j_idx is not None:
-            joint_origins[j_idx] = pos.copy()
-            joint_axes[j_idx] = quat_rot_wxyz(quat, np.array([0.0, 0.0, 1.0], dtype=np.float64))
-            ang = 0.5 * float(qa[j_idx])
-            quat = quat_mul_wxyz(quat, np.array([math.cos(ang), 0.0, 0.0, math.sin(ang)], dtype=np.float64))
-            quat = quat / max(1e-12, float(np.linalg.norm(quat)))
-        frames.append((pos.copy(), quat_wxyz_to_rotmat(quat)))
+            joint_origins[j_idx] = pos
+            joint_axes[j_idx] = rot[:, 2]
+            ang = float(qa[j_idx])
+            c, s = math.cos(ang), math.sin(ang)
+            c0 = rot[:, 0] * c + rot[:, 1] * s
+            c1 = -rot[:, 0] * s + rot[:, 1] * c
+            rot = np.column_stack((c0, c1, rot[:, 2]))
+        frames.append((pos.copy(), rot.copy()))
     return frames, joint_origins, joint_axes
+
+
+_CHAIN_REL_POS: tuple[np.ndarray, ...] = tuple(
+    np.asarray(rel_p, dtype=np.float64) for rel_p, _, _ in CALIBRATED_ARM_CHAIN[:8]
+)
+_CHAIN_REL_ROT: tuple[np.ndarray, ...] = tuple(
+    quat_wxyz_to_rotmat(np.asarray(rel_q, dtype=np.float64)) for _, rel_q, _ in CALIBRATED_ARM_CHAIN[:8]
+)
+_CHAIN_JOINT_IDX: tuple[int | None, ...] = tuple(j_idx for _, _, j_idx in CALIBRATED_ARM_CHAIN[:8])
 
 
 # Exact CAD J2 shoulder pivot in Go2/base frame (identical to `fzmotion_wholebody_calibrator._CAD_J2_IN_BASE_M`)

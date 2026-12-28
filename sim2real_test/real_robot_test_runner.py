@@ -60,15 +60,24 @@ from sim2real_test.intercept_planner import (
     DEFAULT_APEX_BASE_POS_M,
     DEFAULT_INTERCEPT_TARGET_XYZ,
     DEFAULT_LEAD_TIME_S,
+    STAGE10A_REAL_APEX_BASE_PITCH_DEG,
     STAGE10A_REAL_APEX_BASE_POS_M,
     STAGE10A_REAL_STRIKE_X_RANGE,
     STAGE10A_REAL_STRIKE_Y_RANGE,
     STAGE10A_REAL_STRIKE_Z_RANGE,
     STAGE10A_REAL_TARGET_XYZ,
+    STAGE10_STANDING_BASE_POS_M,
+    STAGE10_STANDING_STRIKE_X_RANGE,
+    STAGE10_STANDING_STRIKE_Y_RANGE,
+    STAGE10_STANDING_STRIKE_Z_RANGE,
+    STAGE10_STANDING_TARGET_XYZ,
     InterceptTriggerScheduler,
     InterceptUdpReceiver,
     ShuttleDragConfig,
     ShuttlecockTrajectoryPredictor,
+    _rot_xyz,
+    estimate_stage10a_base_pose_at_dt,
+    evaluate_racket_shuttle_impact,
     solve_safe_overhead_strike,
 )
 from sim2real_test.rl_hybrid_controller import (
@@ -490,6 +499,7 @@ def run_dry_run(
     packets_sample: list[dict[str, Any]] = []
     loop_ms: list[float] = []
     max_arm_slew = 0.0
+    max_arm_slew_6 = np.zeros(6, dtype=np.float64)
     safety_warnings_total = 0
 
     for tick in range(n_ticks):
@@ -509,7 +519,9 @@ def run_dry_run(
 
         # Idealized first-order tracking proxy for dry-run continuity
         dq_meas = (q_cmd - q_meas) / CONTROL_DT_S
-        arm_slew = float(np.max(np.abs(q_cmd[12:] - prev_q[12:]) / CONTROL_DT_S))
+        arm_slew_vec = np.abs(q_cmd[12:] - prev_q[12:]) / CONTROL_DT_S
+        max_arm_slew_6 = np.maximum(max_arm_slew_6, arm_slew_vec)
+        arm_slew = float(np.max(arm_slew_vec))
         max_arm_slew = max(max_arm_slew, arm_slew)
         q_meas = q_meas + 0.55 * (q_cmd - q_meas)
         prev_q = q_cmd.copy()
@@ -553,7 +565,9 @@ def run_dry_run(
             packets_sample.append(asdict(pkt))
 
     arr = np.asarray(loop_ms, dtype=np.float64)
-    arm_slew_budget = float(PIPER_REAL_VEL_LIMIT_RAD_S.max()) if stage_name.startswith("stage11") else float(PIPER_REAL_VEL_LIMIT_RAD_S.min())
+    per_joint_ok = bool(np.all(max_arm_slew_6 <= PIPER_REAL_VEL_LIMIT_RAD_S + 1e-6))
+    if stage_name.startswith("stage11"):
+        per_joint_ok = bool(max_arm_slew <= float(PIPER_REAL_VEL_LIMIT_RAD_S.max()) + 1e-6)
     summary = {
         "schema": "quadsmash-real-robot-dryrun-v1",
         "mode": "dry-run",
@@ -568,8 +582,9 @@ def run_dry_run(
             "realtime_100hz_ok": bool(np.percentile(arr, 99) < 10.0),
         },
         "max_commanded_arm_slew_rad_s": round(max_arm_slew, 3),
+        "max_commanded_arm_slew_per_joint_rad_s": [round(float(v), 3) for v in max_arm_slew_6],
         "piper_spec_min_vel_rad_s": float(PIPER_REAL_VEL_LIMIT_RAD_S.min()),
-        "arm_slew_within_piper_spec": bool(max_arm_slew <= arm_slew_budget + 1e-6),
+        "arm_slew_within_piper_spec": per_joint_ok,
         "safety_guard_tripped": guard.tripped,
         "safety_warnings_total": safety_warnings_total,
         "sample_packets": packets_sample,
@@ -2139,19 +2154,38 @@ def run_intercept_hardware(
     guard = RealRobotSafetyGuard(SafetyGuardConfig(max_state_age_s=0.18))
     crc = CRC()
 
-    # Use 2026-12-25 120 Hz mocap-verified high-Z apex model for Stage 10, OR wide stepping envelope for Stage 11 RL!
+    # Use 2026-12-25/28 120 Hz mocap-verified 6-DoF high-Z / fixed-standing profile for Stage 10, OR wide stepping envelope for Stage 11 RL!
+    is_stage10_standing = str(stage_name) == "stage10_standing_arm_smash"
     is_stage10_highz = str(stage_name).startswith("stage10")
     is_stage11_normal = str(stage_name).startswith("stage11")
     eff_lead_time_s = float(lead_time_s)
-    if is_stage10_highz:
+    apex_pitch_deg = 0.0
+    eff_dist_to_net_m = max(0.65, -1.063 - float(target_go2_xy_w[0])) if target_go2_xy_w is not None else 1.10
+    if is_stage10_standing:
+        apex_base_w = STAGE10_STANDING_BASE_POS_M
+        apex_pitch_deg = 0.0
+        sx_rng = STAGE10_STANDING_STRIKE_X_RANGE
+        sy_rng = STAGE10_STANDING_STRIKE_Y_RANGE
+        sz_rng = STAGE10_STANDING_STRIKE_Z_RANGE
+        if abs(eff_lead_time_s - 0.70) < 1e-3:
+            eff_lead_time_s = 0.48
+        if tuple(intercept_target_xyz) == tuple(DEFAULT_INTERCEPT_TARGET_XYZ):
+            intercept_target_xyz = STAGE10_STANDING_TARGET_XYZ
+        print(
+            f"[INTERCEPT] Stage10 Fixed-Go2 Standing 6-DoF Arm-Smash active: base={apex_base_w}, "
+            f"strike_box=x{sx_rng} y{sy_rng} z{sz_rng}, preferred={intercept_target_xyz}, lead={eff_lead_time_s:.2f}s",
+            flush=True,
+        )
+    elif is_stage10_highz:
         apex_base_w = STAGE10A_REAL_APEX_BASE_POS_M
+        apex_pitch_deg = STAGE10A_REAL_APEX_BASE_PITCH_DEG
         sx_rng = STAGE10A_REAL_STRIKE_X_RANGE
         sy_rng = STAGE10A_REAL_STRIKE_Y_RANGE
         sz_rng = STAGE10A_REAL_STRIKE_Z_RANGE
         if tuple(intercept_target_xyz) == tuple(DEFAULT_INTERCEPT_TARGET_XYZ):
             intercept_target_xyz = STAGE10A_REAL_TARGET_XYZ
         print(
-            f"[INTERCEPT] High-Z Stage10A mocap profile active: apex_base={apex_base_w}, "
+            f"[INTERCEPT] High-Z Stage10A 6-DoF mocap profile active: apex_base={apex_base_w} (pitch={apex_pitch_deg:+.1f}deg), "
             f"strike_box=x{sx_rng} y{sy_rng} z{sz_rng}, preferred={intercept_target_xyz}",
             flush=True,
         )
@@ -2181,6 +2215,8 @@ def run_intercept_hardware(
         strike_z_range=sz_rng,
         preferred_xyz=intercept_target_xyz,
         apex_base_pos_w=apex_base_w,
+        apex_base_pitch_deg=apex_pitch_deg,
+        dist_to_net_m=eff_dist_to_net_m,
         calib=joint_calib,
         geometry_mode="measured_calibrated",
         max_ball_age_ms=float(max_ball_age_ms),
@@ -2564,7 +2600,7 @@ def run_intercept_hardware(
                     time.sleep(rem)
 
             # Step 2: Optional In-Session Closed-Loop Auto-Position -> Armed Trigger Loop -> RL Smash -> Recovery
-            shot_duration_s = max(float(duration_s), 4.2)
+            shot_duration_s = max(float(duration_s), 2.5 if not stage_cfg.enable_jump else 4.2)
             swing_speed_pct = int(getattr(stage_cfg, "piper_swing_speed_pct", 100))
             prev_q = q_target_init.copy()
             last_q_cmd = q_target_init.copy()
@@ -2574,6 +2610,7 @@ def run_intercept_hardware(
             shots_done = 0
             abort_to_sit = False
             settled_origin_xy_w: tuple[float, float] | None = None
+            settled_origin_z_w: float = 0.300
             settled_origin_yaw_rad: float | None = None
             last_mocap_ball_seq: int = 0
 
@@ -2942,6 +2979,7 @@ def run_intercept_hardware(
                             and scheduler.state.mode == "ARMED_WAIT"
                         ):
                             settled_origin_xy_w = (float(fr_latest.go2_base.pos[0]), float(fr_latest.go2_base.pos[1]))
+                            settled_origin_z_w = float(fr_latest.go2_base.pos[2])
                             settled_origin_yaw_rad = quat_wxyz_to_yaw_rad(fr_latest.go2_base.quat_wxyz)
                         valid_ball_burst: list[tuple[Any, np.ndarray]] = []
                         for fr_mc in frames_mc:
@@ -2963,9 +3001,9 @@ def run_intercept_hardware(
                                 if float(ball_in[0]) > 0.25:
                                     valid_ball_burst.append((fr_mc, ball_in))
                         if valid_ball_burst:
-                            # Require >= 8 frames (~58 ms, crisp RK4 ballistic ODE velocity lock!) before arming countdown/launch
+                            # Require >= 6 frames (~42 ms, crisp RK4 ballistic ODE velocity lock!) before arming countdown/launch
                             # so weak launcher misfires & 3-4 frame barrel noise spikes NEVER trigger early jumps!
-                            if len(predictor._shot_hist) + len(valid_ball_burst) < 8:
+                            if len(predictor._shot_hist) + len(valid_ball_burst) < 6:
                                 for fr_prev, b_prev in valid_ball_burst:
                                     predictor.update_position_only(b_prev, stamp_s=fr_prev.t_aligned_mono_s, fit_ode=False)
                             else:
@@ -3158,55 +3196,84 @@ def run_intercept_hardware(
                         break
 
                 # Phase B: Execute synchronized Jump -> Target-Adaptive Overhead Smash -> Calm Upright Recovery
+                t_shot_start_sim = 0.0 if is_stage11_normal else float(ctrl.t_crouch0_s)
+                t_shot_wall0 = time.monotonic()
+                cur_hit_abs_t = (
+                    float(scheduler.state.t_hit_abs_s)
+                    if scheduler.state.t_hit_abs_s is not None
+                    else (t_shot_wall0 + float(eff_lead_time_s))
+                )
+                t_rem_launch_s = max(0.18, cur_hit_abs_t - t_shot_wall0)
                 active_plan = scheduler.state.arm_plan or init_plan
                 if not predictor.skip_arm_ik and active_plan is not None:
+                    launch_base_est = (
+                        estimate_stage10a_base_pose_at_dt(t_rem_launch_s, apex_base_pos_w=apex_base_w)
+                        if (is_stage10_highz and stage_cfg.enable_jump)
+                        else apex_base_w
+                    )
                     exact_launch_plan = predictor._solve_ik_cached(
-                        np.asarray(active_plan.target_xyz_w, dtype=np.float64), tol_m=0.020, min_period_s=0.0
+                        np.asarray(active_plan.target_xyz_w, dtype=np.float64),
+                        tol_m=0.008,
+                        min_period_s=0.0,
+                        base_pos_w=launch_base_est,
                     )
                     if exact_launch_plan.feasible:
                         active_plan = exact_launch_plan
                 if is_stage10_highz:
-                    # Keep Stage 10A's mocap-verified +29-31 cm high jump AND restore zero-stall (<0.01 ms)
-                    # Dec-03 verified 10A/10B/10C oblique vectoring without re-running numeric IK at launch!
-                    if hasattr(ctrl, "set_oblique_target_fast"):
+                    if stage_cfg.enable_jump and hasattr(ctrl, "set_oblique_target_fast"):
                         ob_info = ctrl.set_oblique_target_fast(
                             active_plan.target_xyz_w,
                             nominal_xy=(STAGE10A_REAL_TARGET_XYZ[0], STAGE10A_REAL_TARGET_XYZ[1]),
                             nominal_z=STAGE10A_REAL_TARGET_XYZ[2],
                         )
                         print(f"[INTERCEPT] Zero-stall oblique vectoring: {ob_info}", flush=True)
-                    # Dual-stage J1 lateral reach: keep crouch bounded ±16 deg (ultra-clean 13 deg landing!)
-                    # while unlocking ±30 deg airborne smash follow-through (52 cm lateral coverage!).
-                    j1_aim = float(np.clip(1.10 * active_plan.q_hit_deg[0], -16.0, 16.0))
-                    j1_smash = float(np.clip(1.30 * active_plan.q_hit_deg[0], -30.0, 30.0))
-                    q_ready_aim = (j1_aim, *active_plan.q_ready_deg[1:])
-                    q_smash_aim = (j1_smash, *active_plan.q_smash_deg[1:])
-                    ctrl.apply_arm_targets_deg(q_ready_aim, q_ready_aim, q_smash_aim)
                     ctrl.reset_integrators()
+                    ctrl.sync_arm_cmd_rad(last_q_cmd[12:])
+                    is_6dof_plan = abs(float(active_plan.q_hit_deg[3])) > 1.0 or abs(float(active_plan.q_hit_deg[5])) > 1.0
+                    if hasattr(ctrl, "apply_strike_plan_closed_loop"):
+                        cl_info = ctrl.apply_strike_plan_closed_loop(
+                            active_plan,
+                            sim_t_now=t_shot_start_sim,
+                            t_rem_to_hit_s=t_rem_launch_s,
+                            q_meas_arm_rad=last_q_cmd[12:],
+                        )
+                        print(
+                            f"[INTERCEPT] Closed-loop Hermite swing armed: t_rem={t_rem_launch_s:.3f}s "
+                            f"tilt={active_plan.face_tilt_deg:.1f}deg {cl_info}",
+                            flush=True,
+                        )
+                    elif is_6dof_plan:
+                        ctrl.apply_arm_targets_deg(active_plan.q_ready_deg, active_plan.q_hit_deg, active_plan.q_smash_deg)
+                    else:
+                        j1_aim = float(np.clip(1.10 * active_plan.q_hit_deg[0], -16.0, 16.0))
+                        j1_smash = float(np.clip(1.30 * active_plan.q_hit_deg[0], -30.0, 30.0))
+                        q_ready_aim = (j1_aim, *active_plan.q_ready_deg[1:])
+                        q_smash_aim = (j1_smash, *active_plan.q_smash_deg[1:])
+                        ctrl.apply_arm_targets_deg(q_ready_aim, q_ready_aim, q_smash_aim)
                 elif is_stage11_normal:
                     ctrl.reset()
+                    ctrl.sync_arm_cmd_rad(last_q_cmd[12:])
                 elif hasattr(ctrl, "apply_target_3d"):
                     ctrl.apply_target_3d(active_plan.target_xyz_w, update_oblique=True)
                     ctrl.reset_integrators()
+                    ctrl.sync_arm_cmd_rad(last_q_cmd[12:])
                 else:
                     ctrl.apply_arm_targets_deg(active_plan.q_ready_deg, active_plan.q_ready_deg, active_plan.q_smash_deg)
                     ctrl.reset_integrators()
-                ctrl.sync_arm_cmd_rad(last_q_cmd[12:])
+                    ctrl.sync_arm_cmd_rad(last_q_cmd[12:])
                 print(
                     f"[INTERCEPT] >>> LAUNCHING SHOT {shots_done + 1}/{max_shots} "
                     f"(source={scheduler.state.trigger_source}) | target={active_plan.target_xyz_w} | "
-                    f"J1={active_plan.q_ready_deg[0]:+.1f}deg | ready={active_plan.q_ready_deg} -> "
-                    f"smash={active_plan.q_smash_deg}",
+                    f"tilt={active_plan.face_tilt_deg:.1f}deg | ready={active_plan.q_ready_deg} -> "
+                    f"hit={active_plan.q_hit_deg} -> smash={active_plan.q_smash_deg}",
                     flush=True,
                 )
                 if piper is not None and stage_cfg.enable_swing:
                     piper.MotionCtrl_2(0x01, 0x01, swing_speed_pct, 0x00)
 
-                t_shot_start_sim = 0.0 if is_stage11_normal else float(ctrl.t_crouch0_s)
                 eff_shot_dur = max(2.2, eff_lead_time_s + 1.05) if is_stage11_normal else shot_duration_s
                 n_shot_ticks_max = max(1, int(round((eff_shot_dur - t_shot_start_sim) / CONTROL_DT_S))) + 40
-                t_shot_wall0 = time.monotonic()
-                s11_hit_abs_t = scheduler.state.t_hit_abs_s if scheduler.state.t_hit_abs_s is not None else (t_shot_wall0 + eff_lead_time_s)
+                s11_hit_abs_t = cur_hit_abs_t
                 s11_cmd_pos_local = np.asarray(active_plan.target_xyz_w, dtype=np.float64).copy()
                 s11_cmd_vel_in_local = np.array([-4.6, 0.0, -3.6], dtype=np.float64)
                 s11_prev_go2_pos_local: np.ndarray | None = None
@@ -3215,11 +3282,23 @@ def run_intercept_hardware(
                 rl_prev_go2_pos_local: np.ndarray | None = None
                 rl_prev_go2_t: float | None = None
                 rl_go2_vel_local = np.zeros(3, dtype=np.float64)
+                s10_go2_pos_local = np.array([0.0, 0.0, float(apex_base_w[2]) if not stage_cfg.enable_jump else 0.290], dtype=np.float64)
+                s10_go2_vel_local = np.zeros(3, dtype=np.float64)
+                s10_prev_go2_pos_local: np.ndarray | None = None
+                s10_prev_go2_t: float | None = None
+                s10_go2_mc_fresh = False
+                shot_ball_t_list: list[float] = []
+                shot_ball_p_list: list[np.ndarray] = []
+                shot_rkt_t_list: list[float] = []
+                shot_rkt_p_list: list[np.ndarray] = []
+                shot_rkt_r_list: list[np.ndarray] = []
+                shot_rkt_v_list: list[np.ndarray] = []
                 if hasattr(ctrl, "_target_xyz_w"):
                     ctrl._target_xyz_w = tuple(float(v) for v in active_plan.target_xyz_w)
                 if hasattr(ctrl, "_predicted_ev_t"):
-                    ctrl._predicted_ev_t = 2.00 + float(eff_lead_time_s)
+                    ctrl._predicted_ev_t = 2.00 + float(t_rem_launch_s)
                 cur_target_xyz = tuple(float(v) for v in active_plan.target_xyz_w)
+                locked_hit_z_m = float(active_plan.target_xyz_w[2])
                 last_reaim_j1_deg = float(active_plan.q_hit_deg[0])
                 last_crouch_reaim_t = -1.0
                 airborne_reaim_count = 0
@@ -3301,76 +3380,199 @@ def run_intercept_hardware(
                             t_rem_s=t_rem_11,
                             target_valid=(t_rem_11 >= -0.45),
                         )
-                    # Closed-loop mid-crouch + early-airborne ball re-aiming (Stage 10A):
-                    # Continues reading ALL 120 Hz post-net mocap frames via `poll_all()` across BOTH crouch AND
-                    # the airborne pre-whip window (up to t_takeoff + 0.18 s = +600 ms, ~130 ms before +730 ms apex!)
-                    # so balls emerging from the z > 2.24 m apex blind gap lock onto the exact multi-frame drag arc!
-                    if (
-                        is_stage10_highz
-                        and stage_cfg.enable_swing
-                        and mocap_rx is not None
-                        and sim_t <= (float(ctrl.t_takeoff_s) + 0.18)
-                    ):
-                        frames_c = mocap_rx.poll_all()
+                    # Closed-loop continuous ball + Go2 base-pose tracking & Hermite swing re-synchronization (Stage 10):
+                    # Drains ALL 120 Hz mocap frames across the entire shot (recording both incoming & post-impact rebound
+                    # frames for `evaluate_racket_shuttle_impact`, while continuously updating Go2's actual takeoff/airborne
+                    # base pose AND re-synchronizing C1 Cubic Hermite swing timing right up to 95 ms before ball impact!).
+                    if is_stage10_highz and stage_cfg.enable_swing:
                         now_c = time.monotonic()
+                        live_imu_pitch_deg = math.degrees(math.atan2(float(grav[0]), max(1e-6, -float(grav[2]))))
+                        live_imu_roll_deg = math.degrees(math.atan2(-float(grav[1]), max(1e-6, -float(grav[2]))))
+                        live_yaw_rel = 0.0
                         last_valid_c: tuple[np.ndarray, np.ndarray, float] | None = None
-                        for idx_fc, fr_c in enumerate(frames_c):
-                            if fr_c.seq > last_mocap_ball_seq and fr_c.shuttlecock.valid:
-                                last_mocap_ball_seq = int(fr_c.seq)
-                                ball_c = fr_c.shuttlecock.pos
-                                if (
-                                    str(fr_c.coord_frame).lower() == "fzm_world"
-                                    and settled_origin_xy_w is not None
-                                    and settled_origin_yaw_rad is not None
-                                ):
-                                    ball_c = world_ball_to_settled_launch_origin(
-                                        fr_c.shuttlecock.pos,
-                                        settled_origin_xy_w,
-                                        settled_origin_yaw_rad,
-                                    )
-                                # Filter phantom racket/body markers BEFORE `update_position_only` so crouch/takeoff
-                                # marker flickers near x_local < 0.35m NEVER reset or pollute `_shot_hist`!
-                                if float(ball_c[0]) <= 0.35:
-                                    continue
-                                t_meas_c = fr_c.t_aligned_mono_s
-                                vel_c = predictor.update_position_only(
-                                    ball_c, stamp_s=t_meas_c, fit_ode=(idx_fc == len(frames_c) - 1)
+                        if mocap_rx is not None:
+                            frames_c = mocap_rx.poll_all()
+                            fr_go2 = frames_c[-1] if frames_c else mocap_rx.latest_frame
+                            if (
+                                fr_go2 is not None
+                                and fr_go2.go2_base.valid
+                                and settled_origin_xy_w is not None
+                                and settled_origin_yaw_rad is not None
+                                and (now_c - float(fr_go2.t_aligned_mono_s)) <= 0.110
+                            ):
+                                gp_loc = world_ball_to_settled_launch_origin(
+                                    fr_go2.go2_base.pos, settled_origin_xy_w, settled_origin_yaw_rad
                                 )
-                                is_true_incoming = vel_c is not None and float(vel_c[0]) < -1.5
-                                if is_true_incoming:
-                                    assert vel_c is not None
+                                # Convert mocap top-shell marker Z (~0.300m standing) to Go2 URDF base frame Z (-1.84cm offset)
+                                gp_urdf = np.array(
+                                    [
+                                        float(gp_loc[0]),
+                                        float(gp_loc[1]),
+                                        float(STAGE10_STANDING_BASE_POS_M[2] if not stage_cfg.enable_jump else 0.285)
+                                        + (float(fr_go2.go2_base.pos[2]) - float(settled_origin_z_w)),
+                                    ],
+                                    dtype=np.float64,
+                                )
+                                live_yaw_rel = _wrap_angle(
+                                    quat_wxyz_to_yaw_rad(fr_go2.go2_base.quat_wxyz) - settled_origin_yaw_rad
+                                )
+                                t_g = float(fr_go2.t_aligned_mono_s)
+                                if (
+                                    s10_prev_go2_pos_local is not None
+                                    and s10_prev_go2_t is not None
+                                    and (t_g - s10_prev_go2_t) > 1e-3
+                                ):
+                                    raw_gv10 = (gp_urdf - s10_prev_go2_pos_local) / (t_g - s10_prev_go2_t)
+                                    s10_go2_vel_local = 0.55 * s10_go2_vel_local + 0.45 * np.clip(raw_gv10, -3.5, 3.5)
+                                s10_prev_go2_pos_local = gp_urdf.copy()
+                                s10_prev_go2_t = t_g
+                                s10_go2_pos_local = gp_urdf
+                                s10_go2_mc_fresh = True
+                            can_ingest_incoming = (cur_hit_abs_t - now_c) > 0.055
+                            inc_frames: list[tuple[Any, np.ndarray]] = []
+                            for fr_c in frames_c:
+                                if fr_c.seq > last_mocap_ball_seq and fr_c.shuttlecock.valid:
+                                    last_mocap_ball_seq = int(fr_c.seq)
+                                    ball_c = fr_c.shuttlecock.pos
+                                    if (
+                                        str(fr_c.coord_frame).lower() == "fzm_world"
+                                        and settled_origin_xy_w is not None
+                                        and settled_origin_yaw_rad is not None
+                                    ):
+                                        ball_c = world_ball_to_settled_launch_origin(
+                                            fr_c.shuttlecock.pos,
+                                            settled_origin_xy_w,
+                                            settled_origin_yaw_rad,
+                                        )
+                                    t_meas_c = float(fr_c.t_aligned_mono_s)
+                                    # Record all valid shuttlecock frames (both incoming & post-hit rebound!) for impact verdict
+                                    if float(ball_c[0]) > 0.05 and float(ball_c[2]) > 0.25:
+                                        shot_ball_t_list.append(t_meas_c)
+                                        shot_ball_p_list.append(np.asarray(ball_c, dtype=np.float64).copy())
+                                    if can_ingest_incoming and float(ball_c[0]) > 0.35:
+                                        inc_frames.append((fr_c, ball_c))
+                            for idx_fc, (fr_c, ball_c) in enumerate(inc_frames):
+                                t_meas_c = float(fr_c.t_aligned_mono_s)
+                                vel_c = predictor.update_position_only(
+                                    ball_c, stamp_s=t_meas_c, fit_ode=(idx_fc == len(inc_frames) - 1)
+                                )
+                                if vel_c is not None and float(vel_c[0]) < -1.5:
                                     last_valid_c = (ball_c, vel_c, t_meas_c)
-                                    if sim_t > (float(ctrl.t_takeoff_s) - 0.02) and ball_c[0] < 2.2:
+                                    if (not stage_cfg.enable_jump) or (
+                                        sim_t > (float(ctrl.t_takeoff_s) - 0.02) and float(ball_c[0]) < 2.35
+                                    ):
                                         post_gap_fresh_frames += 1
-                        if last_valid_c is not None:
+
+                        # Record synchronized 100 Hz measured 3D stringbed pose + orientation + velocity in launch-origin frame
+                        p_sw_b, _, r_sw_b, jv_sw_b, _ = racket_fk_and_jacobian_body(q_meas[12:], calib=joint_calib)
+                        v_sw_b = jv_sw_b @ dq_meas[12:]
+                        R_base_loc = _rot_xyz(
+                            math.radians(live_imu_roll_deg),
+                            math.radians(live_imu_pitch_deg),
+                            float(live_yaw_rel),
+                        )
+                        if s10_go2_mc_fresh:
+                            base_loc_now = s10_go2_pos_local
+                        elif not stage_cfg.enable_jump:
+                            base_loc_now = np.asarray(STAGE10_STANDING_BASE_POS_M, dtype=np.float64)
+                        else:
+                            # Smooth fallback Stage 10A jump arc if mocap rigid-body temporarily drops
+                            dt_air = sim_t - float(ctrl.t_takeoff_s)
+                            z_nom = 0.290 + (max(0.0, 2.38 * dt_air - 0.5 * 9.81 * dt_air * dt_air) if 0.0 <= dt_air <= 0.49 else 0.0)
+                            base_loc_now = np.array([0.029 * np.clip(dt_air / 0.28, 0.0, 1.0), -0.023 * np.clip(dt_air / 0.28, 0.0, 1.0), z_nom])
+                        shot_rkt_t_list.append(float(now_c))
+                        shot_rkt_p_list.append(base_loc_now + R_base_loc @ p_sw_b)
+                        shot_rkt_r_list.append(R_base_loc @ r_sw_b)
+                        shot_rkt_v_list.append(s10_go2_vel_local + R_base_loc @ v_sw_b)
+
+                        # Closed-loop re-aiming & swing progress re-synchronization with live Go2 base deviation compensation
+                        if last_valid_c is not None and (cur_hit_abs_t - now_c) > 0.060:
                             ball_c, vel_c, t_meas_c = last_valid_c
-                            in_crouch_win = sim_t <= (float(ctrl.t_takeoff_s) - 0.02)
+                            in_crouch_win = stage_cfg.enable_jump and (sim_t <= (float(ctrl.t_takeoff_s) - 0.02))
                             do_crouch_reaim = (
                                 in_crouch_win
-                                and (sim_t - t_shot_start_sim) >= 0.09
-                                and (last_crouch_reaim_t < 0.0 or (sim_t - last_crouch_reaim_t) >= 0.14)
+                                and (sim_t - t_shot_start_sim) >= 0.06
+                                and (last_crouch_reaim_t < 0.0 or (sim_t - last_crouch_reaim_t) >= 0.08)
                             )
                             do_airborne_reaim = (
                                 (not in_crouch_win)
-                                and post_gap_fresh_frames >= 2
-                                and airborne_reaim_count < 2
-                                and (sim_t - last_airborne_reaim_t) >= 0.05
+                                and post_gap_fresh_frames >= 1
+                                and (last_airborne_reaim_t < 0.0 or (sim_t - last_airborne_reaim_t) >= 0.025)
                             )
                             if do_crouch_reaim or do_airborne_reaim:
+                                nom_dt_base = (
+                                    estimate_stage10a_base_pose_at_dt(cur_hit_abs_t - t_shot_wall0, apex_base_pos_w=apex_base_w)
+                                    if stage_cfg.enable_jump
+                                    else apex_base_w
+                                )
+                                base_pos_est = np.asarray(nom_dt_base, dtype=np.float64).copy()
+                                base_pitch_est = float(apex_pitch_deg)
+                                base_roll_est = 0.0
+                                base_yaw_est = 0.0
+                                if not stage_cfg.enable_jump:
+                                    if s10_go2_mc_fresh:
+                                        base_pos_est = np.clip(
+                                            s10_go2_pos_local,
+                                            np.asarray(apex_base_w) - np.array([0.08, 0.08, 0.05]),
+                                            np.asarray(apex_base_w) + np.array([0.08, 0.08, 0.05]),
+                                        )
+                                    base_pitch_est = float(np.clip(live_imu_pitch_deg, -6.0, 6.0))
+                                    base_roll_est = float(np.clip(live_imu_roll_deg, -6.0, 6.0))
+                                    base_yaw_est = float(np.clip(math.degrees(live_yaw_rel), -12.0, 12.0))
+                                elif (not in_crouch_win) and s10_go2_mc_fresh and s10_prev_go2_t is not None:
+                                    # Only apply Newtonian -0.5*g*dt^2 freefall once Go2 CoM has actually cleared push-off (z >= 0.38m);
+                                    # during late push-off (0.44..0.52s), legs are still accelerating upward, so trust jump curve Z!
+                                    dt_rem_g = float(np.clip(cur_hit_abs_t - s10_prev_go2_t, 0.0, 0.24))
+                                    nom_ap = np.asarray(nom_dt_base, dtype=np.float64)
+                                    if float(s10_go2_pos_local[2]) >= 0.38:
+                                        z_pred_g = (
+                                            float(s10_go2_pos_local[2])
+                                            + float(s10_go2_vel_local[2]) * dt_rem_g
+                                            - 0.5 * 9.81 * (dt_rem_g ** 2)
+                                        )
+                                    else:
+                                        z_pred_g = float(nom_ap[2])
+                                    g_pred = np.array(
+                                        [
+                                            float(s10_go2_pos_local[0]) + float(s10_go2_vel_local[0]) * min(dt_rem_g, 0.14),
+                                            float(s10_go2_pos_local[1]) + float(s10_go2_vel_local[1]) * min(dt_rem_g, 0.14),
+                                            z_pred_g,
+                                        ],
+                                        dtype=np.float64,
+                                    )
+                                    base_pos_est = np.clip(
+                                        0.78 * g_pred + 0.22 * nom_ap,
+                                        nom_ap - np.array([0.15, 0.15, 0.12]),
+                                        nom_ap + np.array([0.15, 0.15, 0.12]),
+                                    )
+                                    base_pitch_est = float(
+                                        np.clip(0.80 * live_imu_pitch_deg + 0.20 * apex_pitch_deg, -15.0, 10.0)
+                                    )
+                                    base_roll_est = float(np.clip(0.85 * live_imu_roll_deg, -15.0, 15.0))
+                                    base_yaw_est = float(np.clip(math.degrees(live_yaw_rel), -18.0, 18.0))
                                 pred_c = predictor.predict_intercept(
                                     ball_c,
                                     vel_c,
                                     min_dt_s=0.05 if do_airborne_reaim else 0.10,
                                     t_meas_s=t_meas_c,
                                     now_s=now_c,
+                                    base_pos_override=base_pos_est,
+                                    base_pitch_deg_override=base_pitch_est,
+                                    base_roll_deg_override=base_roll_est,
+                                    base_yaw_deg_override=base_yaw_est,
+                                    target_z_lock_m=(locked_hit_z_m if stage_cfg.enable_jump else None),
                                 )
                                 if (
                                     pred_c is not None
                                     and pred_c.reachable
                                     and pred_c.arm_plan is not None
                                     and pred_c.arm_plan.feasible
+                                    and pred_c.t_hit_abs_s is not None
                                 ):
                                     reaim_plan = pred_c.arm_plan
+                                    active_plan = reaim_plan
+                                    cur_hit_abs_t = float(pred_c.t_hit_abs_s)
+                                    t_rem_reaim = max(0.06, cur_hit_abs_t - now_c)
                                     cur_target_xyz = tuple(float(v) for v in reaim_plan.target_xyz_w)
                                     if do_crouch_reaim:
                                         last_crouch_reaim_t = sim_t
@@ -3380,22 +3582,31 @@ def run_intercept_hardware(
                                                 nominal_xy=(STAGE10A_REAL_TARGET_XYZ[0], STAGE10A_REAL_TARGET_XYZ[1]),
                                                 nominal_z=STAGE10A_REAL_TARGET_XYZ[2],
                                             )
-                                    j1_re = float(np.clip(1.10 * reaim_plan.q_hit_deg[0], -16.0, 16.0))
-                                    j1_smash_re = float(np.clip(1.30 * reaim_plan.q_hit_deg[0], -30.0, 30.0))
-                                    q_ready_re = (j1_re, *reaim_plan.q_ready_deg[1:])
-                                    q_smash_re = (j1_smash_re, *reaim_plan.q_smash_deg[1:])
-                                    ctrl.apply_arm_targets_deg(q_ready_re, q_ready_re, q_smash_re)
+                                    if hasattr(ctrl, "apply_strike_plan_closed_loop"):
+                                        cl_re = ctrl.apply_strike_plan_closed_loop(
+                                            reaim_plan,
+                                            sim_t_now=sim_t,
+                                            t_rem_to_hit_s=t_rem_reaim,
+                                            q_meas_arm_rad=q_meas[12:],
+                                        )
+                                    else:
+                                        cl_re = {}
+                                        ctrl.apply_arm_targets_deg(
+                                            reaim_plan.q_ready_deg, reaim_plan.q_hit_deg, reaim_plan.q_smash_deg
+                                        )
                                     if do_airborne_reaim:
                                         airborne_reaim_count += 1
                                         last_airborne_reaim_t = sim_t
                                         shot_reaim_logs.append(
-                                            f"[AIRBORNE-REAIM #{airborne_reaim_count}] sim_t={sim_t:.2f}s hit={pred_c.hit_xyz_w} "
-                                            f"-> J1_smash={j1_smash_re:+.1f}deg J2_smash={q_smash_re[1]:.1f}deg"
+                                            f"[AIRBORNE-REAIM #{airborne_reaim_count}] sim_t={sim_t:.2f}s t_rem={t_rem_reaim*1000:.0f}ms "
+                                            f"hit={pred_c.hit_xyz_w} base=({base_pos_est[0]:+.2f},{base_pos_est[1]:+.2f},{base_pos_est[2]:.2f}) "
+                                            f"tilt={reaim_plan.face_tilt_deg:.1f}deg cmd_hit={cl_re.get('t_cmd_hit_sim_s', -1):.3f}s"
                                         )
-                                    elif abs(j1_re - last_reaim_j1_deg) >= 2.5 or do_crouch_reaim:
-                                        last_reaim_j1_deg = j1_re
+                                    elif abs(float(reaim_plan.q_hit_deg[0]) - last_reaim_j1_deg) >= 2.5 or do_crouch_reaim:
+                                        last_reaim_j1_deg = float(reaim_plan.q_hit_deg[0])
                                         shot_reaim_logs.append(
-                                            f"[CROUCH-REAIM] sim_t={sim_t:.2f}s hit={pred_c.hit_xyz_w} -> J1_crouch={j1_re:+.1f}deg smash={j1_smash_re:+.1f}deg"
+                                            f"[CROUCH-REAIM] sim_t={sim_t:.2f}s t_rem={t_rem_reaim*1000:.0f}ms "
+                                            f"hit={pred_c.hit_xyz_w} tilt={reaim_plan.face_tilt_deg:.1f}deg"
                                         )
                     obs = build_onboard_obs_1x794(
                         gyro_b=gyro, gravity_b=grav, q_quad_18=q_meas, dq_quad_18=dq_meas, sim_t=sim_t
@@ -3556,12 +3767,33 @@ def run_intercept_hardware(
                 for reaim_msg in shot_reaim_logs:
                     print(reaim_msg, flush=True)
 
+                impact_verdict: dict[str, Any] | None = None
+                if is_stage10_highz and len(shot_ball_t_list) >= 2 and len(shot_rkt_t_list) >= 2:
+                    impact_verdict = evaluate_racket_shuttle_impact(
+                        shot_ball_t_list,
+                        shot_ball_p_list,
+                        shot_rkt_t_list,
+                        shot_rkt_p_list,
+                        shot_rkt_r_list,
+                        racket_vel_w=np.asarray(shot_rkt_v_list, dtype=np.float64),
+                        net_x_m=eff_dist_to_net_m,
+                    )
+                    print(
+                        f"[IMPACT-VERDICT] Shot {shots_done + 1}: smash_hit={impact_verdict['effective_smash_hit']} "
+                        f"stringbed={impact_verdict['geometric_stringbed_hit']} rebound_mc={impact_verdict['mocap_rebound_confirmed']} "
+                        f"| dn={impact_verdict['normal_dist_cm']:+.1f}cm ellip={impact_verdict['ellip_ratio']:.2f} "
+                        f"tilt={impact_verdict['face_tilt_deg']:.1f}deg v_close={impact_verdict['closing_normal_mps']:.2f}m/s "
+                        f"dvx={impact_verdict['dvx_meas_mps']:+.2f}m/s over_net={impact_verdict['pred_over_net']}",
+                        flush=True,
+                    )
+
                 pre_aim_arm_rad = last_q_cmd[12:].copy()
                 shots_executed.append(
                     {
                         "shot_index": shots_done + 1,
                         "trigger_source": scheduler.state.trigger_source,
                         "arm_plan": active_plan.to_dict(),
+                        "impact_verdict": impact_verdict,
                     }
                 )
                 shots_done += 1
@@ -3895,6 +4127,7 @@ def main() -> None:
             "stage8b_walk_omni_maneuver",
             "stage9a_walk_jump_safe",
             "stage9b_omni_jump_smash",
+            "stage10_standing_arm_smash",
             "stage10a_adv_highz_smash",
             "stage10b_oblique_left_smash",
             "stage10c_oblique_back_highz",

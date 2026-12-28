@@ -225,6 +225,27 @@ class AdvJumpSmashConfig:
 def get_adv_jump_smash_stages() -> dict[str, AdvJumpSmashConfig]:
     """Return Test Engineering 5 (Step 22b Grand Champion) real-robot commissioning stages."""
     return {
+        "stage10_standing_arm_smash": AdvJumpSmashConfig(
+            stage_name="stage10_standing_arm_smash",
+            label_zh="阶段10-S1：固定Go2直立稳站 + 6自由度闭环挥拍实球扣杀验证",
+            description=(
+                "Progressive Validation Stage 1: Go2 holds rock-solid upright standing stance (enable_jump=False, "
+                "Kp=42, Kd=1.45) while PiPER executes 6-DoF forearm-pronated closed-loop Hermite overhead smash."
+            ),
+            enable_jump=False,
+            enable_swing=True,
+            default_duration_s=3.2,
+            rl_leg_scale=0.0,
+            directed_oblique_enabled=False,
+            leg_kp=42.0,
+            leg_kd=1.45,
+            stand_leg_kp=42.0,
+            stand_leg_kd=1.45,
+            settle_leg_kp=42.0,
+            settle_leg_kd=1.45,
+            intercept_target_xyz=(0.38, 0.00, 1.20),
+            arm_max_speed_rad_s=3.10,
+        ),
         "stage10a_adv_highz_smash": AdvJumpSmashConfig(
             stage_name="stage10a_adv_highz_smash",
             label_zh="阶段10A：测试工程5 Step22b 高点跳跃扣杀 (实时BMS护栏+settle_kd柔顺着陆)",
@@ -371,8 +392,8 @@ class AdvancedJumpSmashController:
             stage_name=self.cfg.stage_name,
             label_zh=self.cfg.label_zh,
             description=self.cfg.description,
-            enable_jump=True,
-            enable_swing=True,
+            enable_jump=bool(self.cfg.enable_jump),
+            enable_swing=bool(self.cfg.enable_swing),
             leg_kp=self.cfg.stand_leg_kp,
             leg_kd=self.cfg.stand_leg_kd,
             arm_ready_deg=self.cfg.arm_ready_deg,
@@ -563,6 +584,8 @@ class AdvancedJumpSmashController:
         return float(self._last_kp_12.mean()), float(self._last_kd_12.mean())
 
     def phase_at_time(self, sim_t: float) -> tuple[str, str]:
+        if not self.cfg.enable_jump:
+            return "STANDING_ARM_SMASH", "阶段S1：Go2稳站固定基座6自由度挥拍扣杀"
         if sim_t < self.t_crouch0_s:
             return "READY_STANCE", "阶段1：Step22b 站立预备"
         if sim_t < self.t_takeoff_s:
@@ -580,6 +603,11 @@ class AdvancedJumpSmashController:
 
     def _compute_per_joint_gains_12(self, sim_t: float, grav: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Compute per-joint 12-DoF `(kp_12, kd_12)` with Oblique calf vectoring, BMS guard & settle_kd."""
+        if not self.cfg.enable_jump:
+            return (
+                np.full(12, float(self.cfg.stand_leg_kp), dtype=np.float64),
+                np.full(12, float(self.cfg.stand_leg_kd), dtype=np.float64),
+            )
         w_hz, _ = self._triband_weights(self._target_dz_m)
         w_back, w_lat = self._oblique_weights()
         alpha_push = max(w_hz, 0.5 * w_back, 0.5 * abs(w_lat))
@@ -661,7 +689,18 @@ class AdvancedJumpSmashController:
         gy = float(grav[1])
 
         # 1. Leg targets: calm pre-stand -> Step 22b Tri-Band + Directed Oblique launch -> settle_kd recovery
-        if sim_t < self.t_crouch0_s:
+        if not self.cfg.enable_jump:
+            q_legs = self._default_q18[:12].copy()
+            # Gentle grounded IMU pitch/roll counter-brace against high-speed overhead arm reaction torque
+            dp_s = float(np.clip(-0.14 * gx - 0.025 * self._filt_wy, -0.06, 0.06))
+            dr_s = float(np.clip(0.12 * gy + 0.018 * self._filt_wx, -0.05, 0.05))
+            q_legs[4:6] += dp_s
+            q_legs[6:8] -= dp_s
+            q_legs[0:4] += dr_s
+            q_legs = np.clip(q_legs, self._leg_lo, self._leg_hi)
+            self._last_rl_leg_cmd = q_legs.copy()
+            act = np.zeros(18, dtype=np.float64)
+        elif sim_t < self.t_crouch0_s:
             q_rec, act = self._recovery_ctrl.step_numpy(obs, sim_t, dt_s=dt_s)
             q_legs = q_rec[:12].copy()
             self._last_rl_leg_cmd = q_legs.copy()

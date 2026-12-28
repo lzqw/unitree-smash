@@ -39,7 +39,11 @@ from .hardware_contract import (
     build_hardware_packet,
     quad_legs_to_go2_sdk,
 )
-from .intercept_planner import DEFAULT_INTERCEPT_TARGET_XYZ, solve_safe_overhead_strike
+from .intercept_planner import (
+    DEFAULT_INTERCEPT_TARGET_XYZ,
+    PIPER_0XAD_WHIP_MAX_RAD_S,
+    solve_safe_overhead_strike,
+)
 from .obs_packer import (
     OBSERVATION_SIZE,
     ObsPackerConfig,
@@ -218,6 +222,21 @@ class RouteB1CalibratedController:
         self._prev_leg_cmd: np.ndarray = DEFAULT_QUAD_Q18_RAD[:12].copy()
         self._calib_prev_arm_cmd: np.ndarray = self.ctrl._prev_arm_cmd.copy()
         self._airborne_confirmed: bool = False
+        # Closed-loop C1 Cubic Hermite swing timing state (synchronizes physical 0xAD whip to live ball arrival!)
+        self._cl_active: bool = False
+        self._cl_started: bool = False
+        self._cl_t_anchor: float = 0.0
+        self._cl_t_cmd_hit: float = 0.0
+        self._cl_t_ft: float = 0.14
+        self._cl_t_ret0: float = float(self._base_cfg.retract_start_s)
+        self._cl_t_ret1: float = float(self._base_cfg.retract_start_s + self._base_cfg.retract_dur_s)
+        self._cl_q_ready: np.ndarray = self.ctrl._q_ready_arm.copy()
+        self._cl_q_anchor: np.ndarray = self.ctrl._q_ready_arm.copy()
+        self._cl_v_anchor: np.ndarray = np.zeros(6, dtype=np.float64)
+        self._cl_q_hit: np.ndarray = self.ctrl._q_smash_arm.copy()
+        self._cl_v_hit: np.ndarray = np.zeros(6, dtype=np.float64)
+        self._cl_q_smash: np.ndarray = self.ctrl._q_smash_arm.copy()
+        self._cl_dq_cmd: np.ndarray = np.zeros(6, dtype=np.float64)
         self.provenance: dict[str, Any] = {
             **self.ctrl.provenance,
             "track": self.track_name,
@@ -254,6 +273,8 @@ class RouteB1CalibratedController:
         """
         if not self.piper_high_follow:
             return False
+        if self._cl_active:
+            return bool((self._cl_t_anchor - 0.04) <= float(sim_t) <= (self._cl_t_cmd_hit + self._cl_t_ft + 0.14))
         xi = self._active_xi
         t_sw0_p = (
             self.t_takeoff_s
@@ -316,10 +337,12 @@ class RouteB1CalibratedController:
     ) -> None:
         self.ctrl.apply_arm_targets_deg(arm_ready_deg, arm_peak_deg, arm_smash_deg)
         if preserve_ik_wrist:
-            # Preserve exact collinear IK pass-through (ready -> q_hit -> smash) without dragging
-            # high-Z smash targets 15-30 cm downward via J3=-108/J5=-14 clobbering; only cap 0xAD overshoot!
+            # Preserve exact collinear IK pass-through (ready -> q_hit -> smash); for legacy 4-DoF planar
+            # targets (J4=J6=0), cap J2/J5 0xAD overshoot, while for 6-DoF forearm-pronated smash plans
+            # (`SAFE_6DOF_SMASH_BOUNDS_DEG` already includes safety margins!) keep full 6-axis collinearity!
             q_sm_deg = np.rad2deg(self.ctrl._q_smash_arm).astype(np.float64, copy=True)
-            if self.piper_high_follow:
+            is_6dof_pronated = abs(float(q_sm_deg[3])) > 1.0 or abs(float(q_sm_deg[5])) > 1.0
+            if self.piper_high_follow and not is_6dof_pronated:
                 q_sm_deg[1] = min(float(q_sm_deg[1]), 86.0)
                 q_sm_deg[4] = min(float(q_sm_deg[4]), -12.0)
             self.ctrl._q_smash_arm = np.clip(np.deg2rad(q_sm_deg), self.ctrl._arm_lo, self.ctrl._arm_hi)
@@ -327,6 +350,104 @@ class RouteB1CalibratedController:
                 self.provenance["arm_smash_deg_eff"] = [round(float(x), 2) for x in np.rad2deg(self.ctrl._q_smash_arm)]
         else:
             self._enforce_smash_posture_margins()
+
+    def apply_strike_plan_closed_loop(
+        self,
+        plan: Any,
+        *,
+        sim_t_now: float,
+        t_rem_to_hit_s: float,
+        q_meas_arm_rad: np.ndarray | list[float] | None = None,
+    ) -> dict[str, float]:
+        """Synchronize 6-DoF C1 Cubic Hermite whip trajectory to live remaining ball time & arm progress.
+
+        Compensates PiPER servo transport + tracking lag (`0.096 s` in 0xAD high-follow, `0.175 s` in 0x00 MOVE_J,
+        plus user `piper_lead_s`), computes velocity-bounded pre-hit & follow-through durations, and when
+        re-aimed mid-swing, re-anchors C1-continuously from `(q_cmd_cur, dq_cmd_cur)` with ZERO velocity stall!
+        """
+        q_r = np.clip(np.deg2rad(plan.q_ready_deg), self.ctrl._arm_lo, self.ctrl._arm_hi)
+        q_h = np.clip(np.deg2rad(plan.q_hit_deg), self.ctrl._arm_lo, self.ctrl._arm_hi)
+        q_s = np.clip(np.deg2rad(plan.q_smash_deg), self.ctrl._arm_lo, self.ctrl._arm_hi)
+        self.apply_arm_targets_deg(plan.q_ready_deg, plan.q_hit_deg, plan.q_smash_deg, preserve_ik_wrist=True)
+
+        v_max_6 = PIPER_0XAD_WHIP_MAX_RAD_S * (1.0 if self.piper_high_follow else 0.78)
+        dq_pre_nom = q_h - q_r
+        dq_post_nom = q_s - q_h
+        dq_tot = q_s - q_r
+        t_pre_nom = max(0.16, 1.38 * float(np.max(np.abs(dq_pre_nom) / v_max_6)))
+        t_ft = max(0.12, 1.38 * float(np.max(np.abs(dq_post_nom) / v_max_6)))
+        active_axes = np.abs(dq_tot) > 1e-4
+        if np.any(active_axes):
+            gamma_lim = 0.85 * float(np.min(v_max_6[active_axes] / np.abs(dq_tot[active_axes])))
+        else:
+            gamma_lim = 2.5
+        gamma = min(1.15 / max(0.20, t_pre_nom + t_ft), gamma_lim)
+        v_hit = np.clip(gamma * dq_tot, -0.92 * v_max_6, 0.92 * v_max_6)
+
+        tau_lag_s = (0.096 if self.piper_high_follow else 0.175) + float(self.piper_lead_s)
+        t_now = float(sim_t_now)
+        t_cmd_hit_new = t_now + float(t_rem_to_hit_s) - tau_lag_s
+        t_rem_cmd = t_cmd_hit_new - t_now
+
+        if (not self._cl_active) or (not self._cl_started) or (t_now <= self._cl_t_anchor + 1e-4):
+            # Pre-swing: anchor from pre-aimed ready pose (or current command if still slewing to ready)
+            self._cl_q_ready = q_r
+            self._cl_q_hit = q_h
+            self._cl_q_smash = q_s
+            self._cl_v_hit = v_hit
+            self._cl_t_ft = t_ft
+            q_anc = q_r.copy()
+            if q_meas_arm_rad is not None:
+                q_m = np.clip(np.asarray(q_meas_arm_rad, dtype=np.float64).reshape(6), self.ctrl._arm_lo, self.ctrl._arm_hi)
+                # If launch fires right before pre-aim finished slewing, start smoothly from current command
+                if float(np.max(np.abs(self._calib_prev_arm_cmd - q_r))) > 0.04:
+                    q_anc = self._calib_prev_arm_cmd.copy()
+                    t_pre_nom = max(0.15, 1.38 * float(np.max(np.abs(q_h - q_anc) / v_max_6)))
+                elif float(np.max(np.abs(q_m - q_r))) > 0.10:
+                    q_anc = 0.5 * q_r + 0.5 * q_m
+            self._cl_t_cmd_hit = max(t_now + 0.06, t_cmd_hit_new)
+            self._cl_t_anchor = max(t_now, self._cl_t_cmd_hit - t_pre_nom)
+            self._cl_q_anchor = q_anc
+            self._cl_v_anchor = np.zeros(6, dtype=np.float64)
+            self._cl_started = False
+        elif t_rem_cmd >= 0.028:
+            # Mid-swing closed-loop re-aim: C1-continuous Hermite re-anchor from current (q_cmd, dq_cmd)
+            # bounded inside the velocity-feasible reachable cone (`1.15 * v_max * max(0.05, t_rem_cmd)`)
+            # so airborne base/ball updates track cleanly right down to 28 ms before command-hit!
+            q_anc = self._calib_prev_arm_cmd.copy()
+            v_anc = self._cl_dq_cmd.copy()
+            q_hit_eff = q_h.copy()
+            if q_meas_arm_rad is not None:
+                q_m = np.asarray(q_meas_arm_rad, dtype=np.float64).reshape(6)
+                q_m_expected = q_anc - min(tau_lag_s, max(0.0, t_now - self._cl_t_anchor)) * v_anc
+                e_servo = np.clip(q_m - q_m_expected, -0.10, 0.10)
+                q_hit_eff = np.clip(q_h - 0.30 * e_servo, self.ctrl._arm_lo, self.ctrl._arm_hi)
+            self._cl_q_ready = q_r
+            self._cl_q_hit = np.clip(q_hit_eff, self.ctrl._arm_lo, self.ctrl._arm_hi)
+            self._cl_q_smash = np.clip(self._cl_q_hit + (q_s - q_h), self.ctrl._arm_lo, self.ctrl._arm_hi)
+            self._cl_v_hit = v_hit
+            self._cl_t_ft = t_ft
+            self._cl_t_anchor = t_now
+            self._cl_q_anchor = q_anc
+            self._cl_v_anchor = v_anc
+            self._cl_t_cmd_hit = t_cmd_hit_new
+            self._cl_started = True
+        elif t_rem_cmd > 0.005:
+            # Final 5..28 ms before command-hit: allow <=2.5 deg trim without resetting Hermite phase
+            trim = np.clip(q_h - self._cl_q_hit, -0.045, 0.045)
+            self._cl_q_hit = np.clip(self._cl_q_hit + 0.45 * trim, self.ctrl._arm_lo, self.ctrl._arm_hi)
+            self._cl_q_smash = np.clip(self._cl_q_smash + 0.45 * trim, self.ctrl._arm_lo, self.ctrl._arm_hi)
+        # Once t_rem_cmd <= 15 ms (command already passing q_hit into follow-through), hold spline frozen!
+
+        self._cl_t_ret0 = max(float(self._base_cfg.retract_start_s), self._cl_t_cmd_hit + self._cl_t_ft + 0.12)
+        self._cl_t_ret1 = self._cl_t_ret0 + max(0.45, float(self._base_cfg.retract_dur_s))
+        self._cl_active = True
+        return {
+            "t_anchor_sim_s": round(self._cl_t_anchor, 4),
+            "t_cmd_hit_sim_s": round(self._cl_t_cmd_hit, 4),
+            "tau_lag_s": round(tau_lag_s, 4),
+            "t_ft_s": round(self._cl_t_ft, 4),
+        }
 
     def sync_arm_cmd_rad(self, q_arm_6_rad) -> None:
         self.ctrl.sync_arm_cmd_rad(q_arm_6_rad)
@@ -337,9 +458,15 @@ class RouteB1CalibratedController:
         self._prev_leg_cmd = self.ctrl._default_q18[:12].copy()
         self._calib_prev_arm_cmd = self.ctrl._prev_arm_cmd.copy()
         self._airborne_confirmed = False
+        self._cl_active = False
+        self._cl_started = False
+        self._cl_dq_cmd = np.zeros(6, dtype=np.float64)
 
     def reset_integrators(self) -> None:
         self.ctrl.reset_integrators()
+        self._cl_active = False
+        self._cl_started = False
+        self._cl_dq_cmd = np.zeros(6, dtype=np.float64)
 
     def phase_at_time(self, sim_t: float) -> tuple[str, str]:
         return self.ctrl.phase_at_time(sim_t)
@@ -423,39 +550,95 @@ class RouteB1CalibratedController:
         t_sw1_y = t_sw0_y + yaw_dur
 
         raw_arm = np.zeros(6, dtype=np.float64)
-        for j_idx in range(6):
-            is_pitch_axis = j_idx in (1, 2, 4)
-            s0 = t_sw0_p if is_pitch_axis else t_sw0_y
-            s1 = t_sw1_p if is_pitch_axis else t_sw1_y
-            raw_arm[j_idx] = self._arm_axis_profile(
-                sim_t,
-                float(self.ctrl._q_ready_arm[j_idx]),
-                float(self.ctrl._q_smash_arm[j_idx]),
-                float(self.ctrl._q_default_arm[j_idx]),
-                s0,
-                s1,
-                t_ret0,
-                t_ret1,
-            )
+        if self._cl_active:
+            # True closed-loop C1 Cubic Hermite swing profile synchronized to live ball arrival time!
+            if sim_t < self._cl_t_anchor:
+                raw_arm = self._cl_q_anchor.copy()
+            elif sim_t <= self._cl_t_cmd_hit:
+                self._cl_started = True
+                T_seg = max(0.025, self._cl_t_cmd_hit - self._cl_t_anchor)
+                s = float(np.clip((sim_t - self._cl_t_anchor) / T_seg, 0.0, 1.0))
+                s2 = s * s
+                s3 = s2 * s
+                h00 = 2.0 * s3 - 3.0 * s2 + 1.0
+                h10 = s3 - 2.0 * s2 + s
+                h01 = -2.0 * s3 + 3.0 * s2
+                h11 = s3 - s2
+                raw_arm = (
+                    h00 * self._cl_q_anchor
+                    + h10 * (T_seg * self._cl_v_anchor)
+                    + h01 * self._cl_q_hit
+                    + h11 * (T_seg * self._cl_v_hit)
+                )
+            elif sim_t <= self._cl_t_cmd_hit + self._cl_t_ft:
+                self._cl_started = True
+                T_ft = max(0.04, self._cl_t_ft)
+                s = float(np.clip((sim_t - self._cl_t_cmd_hit) / T_ft, 0.0, 1.0))
+                s2 = s * s
+                s3 = s2 * s
+                h00 = 2.0 * s3 - 3.0 * s2 + 1.0
+                h10 = s3 - 2.0 * s2 + s
+                h01 = -2.0 * s3 + 3.0 * s2
+                raw_arm = h00 * self._cl_q_hit + h10 * (T_ft * self._cl_v_hit) + h01 * self._cl_q_smash
+            elif sim_t < self._cl_t_ret0:
+                raw_arm = self._cl_q_smash.copy()
+            elif sim_t < self._cl_t_ret1:
+                u_ret = _smoothstep((sim_t - self._cl_t_ret0) / max(self._cl_t_ret1 - self._cl_t_ret0, 1e-4))
+                raw_arm = self._cl_q_smash + u_ret * (self._cl_q_ready - self._cl_q_smash)
+            else:
+                raw_arm = self._cl_q_ready.copy()
+        else:
+            for j_idx in range(6):
+                is_pitch_axis = j_idx in (1, 2, 4)
+                s0 = t_sw0_p if is_pitch_axis else t_sw0_y
+                s1 = t_sw1_p if is_pitch_axis else t_sw1_y
+                raw_arm[j_idx] = self._arm_axis_profile(
+                    sim_t,
+                    float(self.ctrl._q_ready_arm[j_idx]),
+                    float(self.ctrl._q_smash_arm[j_idx]),
+                    float(self.ctrl._q_default_arm[j_idx]),
+                    s0,
+                    s1,
+                    t_ret0,
+                    t_ret1,
+                )
 
-        if t_sw0_p <= sim_t <= t_sw1_p + 0.10:
-            w_trim = math.sin(math.pi * max(0.0, min(1.0, (sim_t - t_sw0_p) / max(t_sw1_p - t_sw0_p + 0.10, 1e-4))))
-            raw_arm[4] += math.radians(xi["dtheta_pitch_deg"]) * w_trim  # PiPER J5 wrist pitch
-            raw_arm[5] += math.radians(xi["dtheta_yaw_deg"]) * w_trim    # PiPER J6 wrist roll/yaw
+            if t_sw0_p <= sim_t <= t_sw1_p + 0.10:
+                w_trim = math.sin(math.pi * max(0.0, min(1.0, (sim_t - t_sw0_p) / max(t_sw1_p - t_sw0_p + 0.10, 1e-4))))
+                raw_arm[4] += math.radians(xi["dtheta_pitch_deg"]) * w_trim  # PiPER J5 wrist pitch
+                raw_arm[5] += math.radians(xi["dtheta_yaw_deg"]) * w_trim    # PiPER J6 wrist roll/yaw
 
-        max_step = float(self._base_cfg.arm_max_speed_rad_s) * dt_s
+        # Full 6-axis vector-collinear rate limiting strictly inside PiPER hardware spec
+        # ([3.10, 3.10, 3.10, 3.85, 3.85, 3.85] <= [3.14, 3.14, 3.14, 3.92, 3.92, 3.92] rad/s):
+        # scales all 6 joints by a single scalar so 6-DoF pronated sweet-spot & face normal never skew!
+        is_6dof_arm = (
+            self._cl_active
+            or abs(float(self.ctrl._q_smash_arm[3])) > 0.02
+            or abs(float(self.ctrl._q_smash_arm[5])) > 0.02
+        )
         delta_arm = raw_arm - self._calib_prev_arm_cmd
-        # Preserve strict sagittal collinearity across (J2, J3, J5) under the 3.10 rad/s velocity limit
-        # so J2 never rushes 120 ms ahead of longer-stroke J3/J5 during the overhead whip!
-        pitch_max_abs = float(np.max(np.abs(delta_arm[[1, 2, 4]])))
-        if pitch_max_abs > max_step and pitch_max_abs > 1e-9:
-            delta_arm[[1, 2, 4]] *= max_step / pitch_max_abs
-        delta_arm[[0, 3, 5]] = np.clip(delta_arm[[0, 3, 5]], -max_step, max_step)
+        if is_6dof_arm:
+            v_lim_6 = PIPER_0XAD_WHIP_MAX_RAD_S * (1.0 if self.piper_high_follow else 0.80)
+            max_steps_6 = np.maximum(v_lim_6 * dt_s, 1e-9)
+            # Scale the 4 active whip joints (J1, J2, J3, J5) collinearly while slewing pronation
+            # joints (J4, J6) independently so a mid-air roll/pronation trim NEVER brakes the whip!
+            whip_idx = [0, 1, 2, 4]
+            whip_ratio = float(np.max(np.abs(delta_arm[whip_idx]) / max_steps_6[whip_idx]))
+            if whip_ratio > 1.0:
+                delta_arm[whip_idx] = delta_arm[whip_idx] / whip_ratio
+            delta_arm[[3, 5]] = np.clip(delta_arm[[3, 5]], -max_steps_6[[3, 5]], max_steps_6[[3, 5]])
+        else:
+            max_step = float(self._base_cfg.arm_max_speed_rad_s) * dt_s
+            pitch_max_abs = float(np.max(np.abs(delta_arm[[1, 2, 4]])))
+            if pitch_max_abs > max_step and pitch_max_abs > 1e-9:
+                delta_arm[[1, 2, 4]] *= max_step / pitch_max_abs
+            delta_arm[[0, 3, 5]] = np.clip(delta_arm[[0, 3, 5]], -max_step, max_step)
         q_arm = np.clip(
             self._calib_prev_arm_cmd + delta_arm,
             self.ctrl._arm_lo,
             self.ctrl._arm_hi,
         )
+        self._cl_dq_cmd = (q_arm - self._calib_prev_arm_cmd) / max(dt_s, 1e-4)
         self._calib_prev_arm_cmd = q_arm.copy()
         q18[12:] = q_arm
 
@@ -490,7 +673,7 @@ class RouteB1CalibratedController:
             phase_name=phase_en,
             recovery_gate_active=bool(sim_t >= self.t_rec_s),
             dt_s=eff_dt,
-            arm_max_slew_rad_s=float(self._base_cfg.arm_max_speed_rad_s) + 0.5,
+            arm_max_slew_rad_s=max(float(self._base_cfg.arm_max_speed_rad_s) + 0.5, float(PIPER_REAL_VEL_LIMIT_RAD_S.max()) + 0.2),
         )
         kp_12, kd_12 = self.ctrl.current_leg_gains_12(sim_t)
         pkt.go2_kp = [float(x) for x in quad_legs_to_go2_sdk(kp_12)]
@@ -1167,6 +1350,23 @@ class TrackANumpyDeployController:
         self._predicted_ev_t = float(event_time_s)
         return self.base_ctrl.apply_target_3d(target_xyz, update_oblique=update_oblique)
 
+    def apply_strike_plan_closed_loop(
+        self,
+        plan: Any,
+        *,
+        sim_t_now: float,
+        t_rem_to_hit_s: float,
+        q_meas_arm_rad: np.ndarray | list[float] | None = None,
+    ) -> dict[str, float]:
+        self._target_xyz_w = tuple(float(x) for x in plan.target_xyz_w)
+        self._predicted_ev_t = 2.00 + max(0.0, float(sim_t_now) - float(self.t_crouch0_s)) + float(t_rem_to_hit_s)
+        return self.base_ctrl.apply_strike_plan_closed_loop(
+            plan,
+            sim_t_now=sim_t_now,
+            t_rem_to_hit_s=t_rem_to_hit_s,
+            q_meas_arm_rad=q_meas_arm_rad,
+        )
+
     def in_piper_high_follow_window(self, sim_t: float) -> bool:
         return self.base_ctrl.in_piper_high_follow_window(sim_t)
 
@@ -1360,11 +1560,16 @@ class TrackANumpyDeployController:
             arm_origin_m=self.obs_packer.cfg.arm_origin_m(),
             calib=self.obs_packer.cfg.joint_calib,
         )
-        j_planar = j_v_cur[:, [0, 1, 2, 4]]
-        dq4 = j_planar.T @ np.linalg.solve(j_planar @ j_planar.T + (0.16 ** 2) * np.eye(3), dp_tot_b)
-        dq4[1] = max(0.0, float(dq4[1]))
-        d_arm = np.zeros(6, dtype=np.float64)
-        d_arm[[0, 1, 2, 4]] = np.clip(dq4, -self._max_arm_res_rad, self._max_arm_res_rad)
+        is_6dof_base = abs(float(q_base[15])) > 0.02 or abs(float(q_base[17])) > 0.02
+        if is_6dof_base:
+            dq6 = j_v_cur.T @ np.linalg.solve(j_v_cur @ j_v_cur.T + (0.18 ** 2) * np.eye(3), dp_tot_b)
+            d_arm = np.clip(dq6, -0.75 * self._max_arm_res_rad, 0.75 * self._max_arm_res_rad)
+        else:
+            j_planar = j_v_cur[:, [0, 1, 2, 4]]
+            dq4 = j_planar.T @ np.linalg.solve(j_planar @ j_planar.T + (0.16 ** 2) * np.eye(3), dp_tot_b)
+            dq4[1] = max(0.0, float(dq4[1]))
+            d_arm = np.zeros(6, dtype=np.float64)
+            d_arm[[0, 1, 2, 4]] = np.clip(dq4, -self._max_arm_res_rad, self._max_arm_res_rad)
         q_target = q_base.copy()
         q_target[:12] = np.clip(
             q_base[:12] + d_leg,
@@ -1381,12 +1586,21 @@ class TrackANumpyDeployController:
             if prev_target_q_18 is not None
             else self._last_q_cmd[12:]
         )
-        max_arm_step = float(self.stage.arm_max_speed_rad_s) * eff_dt
         arm_delta = raw_arm_target - prev_arm
-        pitch_max_abs = float(np.max(np.abs(arm_delta[[1, 2, 4]])))
-        if pitch_max_abs > max_arm_step and pitch_max_abs > 1e-9:
-            arm_delta[[1, 2, 4]] *= max_arm_step / pitch_max_abs
-        arm_delta[[0, 3, 5]] = np.clip(arm_delta[[0, 3, 5]], -max_arm_step, max_arm_step)
+        if is_6dof_base:
+            v_lim_6 = PIPER_0XAD_WHIP_MAX_RAD_S * (1.0 if self.base_ctrl.piper_high_follow else 0.80)
+            max_steps_6 = np.maximum(v_lim_6 * eff_dt, 1e-9)
+            whip_idx = [0, 1, 2, 4]
+            whip_ratio = float(np.max(np.abs(arm_delta[whip_idx]) / max_steps_6[whip_idx]))
+            if whip_ratio > 1.0:
+                arm_delta[whip_idx] = arm_delta[whip_idx] / whip_ratio
+            arm_delta[[3, 5]] = np.clip(arm_delta[[3, 5]], -max_steps_6[[3, 5]], max_steps_6[[3, 5]])
+        else:
+            max_arm_step = float(self.stage.arm_max_speed_rad_s) * eff_dt
+            pitch_max_abs = float(np.max(np.abs(arm_delta[[1, 2, 4]])))
+            if pitch_max_abs > max_arm_step and pitch_max_abs > 1e-9:
+                arm_delta[[1, 2, 4]] *= max_arm_step / pitch_max_abs
+            arm_delta[[0, 3, 5]] = np.clip(arm_delta[[0, 3, 5]], -max_arm_step, max_arm_step)
         q_target[12:] = np.clip(
             prev_arm + arm_delta,
             self._np_arm_lo,

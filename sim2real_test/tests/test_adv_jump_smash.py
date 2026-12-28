@@ -28,10 +28,13 @@ def _neutral_obs() -> np.ndarray:
 def test_stage10_provenance_zero_training_and_triband_profile():
     stages = get_adv_jump_smash_stages()
     assert set(stages.keys()) == {
+        "stage10_standing_arm_smash",
         "stage10a_adv_highz_smash",
         "stage10b_oblique_left_smash",
         "stage10c_oblique_back_highz",
     }
+    assert stages["stage10_standing_arm_smash"].enable_jump is False
+    assert stages["stage10_standing_arm_smash"].enable_swing is True
     for name, cfg in stages.items():
         ctrl = AdvancedJumpSmashController(cfg)
         assert ctrl.provenance["training_performed"] is False
