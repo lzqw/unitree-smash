@@ -193,7 +193,7 @@ class MocapAutoPosConfig:
     yaw_kp: float = 1.15
     vx_max_mps: float = 0.24
     vx_min_mps: float = -0.18
-    vy_max_mps: float = 0.10
+    vy_max_mps: float = 0.13
     wz_max_rad_s: float = 0.28
     xy_tol_m: float = 0.13
     yaw_tol_deg: float = 7.0

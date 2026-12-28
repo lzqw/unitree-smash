@@ -173,16 +173,17 @@ class RouteB1CalibratedController:
         base_cfg = stages[base_stage_name]
         self.piper_high_follow = bool(piper_high_follow)
         lead_ticks = int(round(float(piper_lead_s) / CONTROL_DT_S))
-        # Advance pitch swing start by piper_lead_s (0x00 ~0.20 s; 0xAD high-follow ~0.11 s!)
+        # Advance (or delay if negative) pitch swing start by piper_lead_s
         new_sw_ticks = max(8, int(base_cfg.swing_start_offset_ticks) - lead_ticks)
-        yaw_lead_eff = min(float(piper_lead_s), max(0.0, float(yaw_lead_cap_s)))
+        # Keep lateral J1 yaw pre-aim aligned near takeoff (never delay yaw turn behind pitch smash)
+        yaw_lead_eff = max(0.0, min(float(piper_lead_s), max(0.0, float(yaw_lead_cap_s))))
         yaw_sw_ticks = max(8, int(base_cfg.swing_start_offset_ticks) - int(round(yaw_lead_eff / CONTROL_DT_S)))
         cfg_dict = base_cfg.to_dict()
         cfg_dict["swing_start_offset_ticks"] = new_sw_ticks
         if self.piper_high_follow:
-            # 0xAD unlocks real 3.09 rad/s J2 & 4.5+ rad/s J5 -> crisp 0.20 s airborne smash!
+            # 0xAD unlocks real 3.09 rad/s J2 & 4.5+ rad/s J5 -> crisp 0.19 s airborne smash within PiPER spec!
             cfg_dict["arm_max_speed_rad_s"] = max(float(base_cfg.arm_max_speed_rad_s), 3.10)
-            cfg_dict["swing_dur_s"] = min(float(base_cfg.swing_dur_s), 0.20)
+            cfg_dict["swing_dur_s"] = min(float(base_cfg.swing_dur_s), 0.19)
         if float(piper_lead_s) >= 0.08:
             cfg_dict["retract_start_s"] = max(1.54, float(base_cfg.retract_start_s) - float(piper_lead_s) - 0.04)
             cfg_dict["retract_dur_s"] = min(float(base_cfg.retract_dur_s), 0.42)
@@ -231,8 +232,9 @@ class RouteB1CalibratedController:
         }
 
     def _enforce_smash_posture_margins(self) -> None:
-        """Ensure true downward smash wrist angle (J3 >= -108 deg, J5 >= -14 deg) and 0xAD overshoot margin."""
+        """Ensure true downward smash wrist angle (J2 >= 84 deg, J3 >= -108 deg, J5 >= -14 deg) and 0xAD overshoot margin."""
         q_sm_deg = np.rad2deg(self.ctrl._q_smash_arm).astype(np.float64, copy=True)
+        q_sm_deg[1] = max(float(q_sm_deg[1]), 84.0)
         q_sm_deg[2] = max(float(q_sm_deg[2]), -108.0)
         q_sm_deg[4] = max(float(q_sm_deg[4]), -14.0)
         if self.piper_high_follow:
@@ -304,6 +306,7 @@ class RouteB1CalibratedController:
 
     def apply_arm_targets_deg(self, arm_ready_deg, arm_peak_deg, arm_smash_deg) -> None:
         self.ctrl.apply_arm_targets_deg(arm_ready_deg, arm_peak_deg, arm_smash_deg)
+        self._enforce_smash_posture_margins()
 
     def sync_arm_cmd_rad(self, q_arm_6_rad) -> None:
         self.ctrl.sync_arm_cmd_rad(q_arm_6_rad)
