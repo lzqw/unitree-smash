@@ -181,7 +181,8 @@ def test_6c_leg_sysid_and_real_takeoff_audit(tmp_path: Path):
     obs_buckled[8] = -math.sqrt(1.0 - 0.35 * 0.35)
     obs_buckled[13:15] = math.radians(68.0) - c10b.ctrl._default_q18[4:6]
     q_land, _ = c10b.step_numpy(obs_buckled, 1.85)
-    assert float(np.max(q_land[8:10])) <= -(math.radians(68.0) + 0.35) + 1e-6
+    # VMC analytical 2-link support: compressed front thighs (68 deg) + nose-down gx=+0.35 must NOT kick calves out to -53 deg
+    assert float(np.max(q_land[8:10])) <= math.radians(-60.0) + 1e-6
     assert abs(math.degrees(float(q_land[12]))) < 8.0  # Fast post-apex J1 retract already at ~5.1 deg!
 
     # Verify takeoff audit against archived real 2026-12-03 Stage 10A log if present

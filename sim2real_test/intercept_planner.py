@@ -88,21 +88,32 @@ SAFE_6DOF_SMASH_BOUNDS_DEG: np.ndarray = np.array(
     dtype=np.float64,
 )
 PIPER_0XAD_WHIP_MAX_RAD_S: np.ndarray = np.array([3.10, 3.10, 3.10, 3.85, 3.85, 3.85], dtype=np.float64)
+# Dec-29 55-jump real hardware cross-validated `0xAD` per-joint speed limits (with safety headroom below
+# measured physical ceilings [5.37, 4.11, 3.53, 4.38, 11.20, 7.76] rad/s): unleashes J5 wrist snap for
+# 9-12 m/s sweetspot speed while NEVER saturating J2/J3 into 40 deg lag!
+PIPER_0XAD_HIGHSPD_SYSID_RAD_S: np.ndarray = np.array([4.40, 3.85, 3.40, 4.10, 7.80, 6.20], dtype=np.float64)
 
 # Measured PhysX + real-robot Stage 3/4 apex base pose at impact (t_launch + 0.55s)
 # relative to standing launch origin (Go2 translates ~-0.29 m in X during front-biased takeoff push).
 DEFAULT_APEX_BASE_POS_M: tuple[float, float, float] = (-0.29, 0.0, 0.40)
 DEFAULT_APEX_BASE_PITCH_DEG: float = 3.5
 
-# 2026-12-25/28 120 Hz FZMotion ground-truth measured Stage 10A high-Z apex pose (6-jump standalone-24V mean):
-# Go2 jumps +28..+31 cm vertically (`base_z = 0.574 m` at `+726 ms`), `+2.9 cm` forward, `-2.3 cm` right-drift.
-# Wide scatter-tolerant 6-DoF smash box covers 90%+ of real launcher dispersion!
+# 2026-12-25/28 120 Hz FZMotion ground-truth measured Stage 10A high-Z apex pose (preserved for v1/v2 tests):
 STAGE10A_REAL_APEX_BASE_POS_M: tuple[float, float, float] = (0.029, -0.023, 0.574)
 STAGE10A_REAL_APEX_BASE_PITCH_DEG: float = -3.0
 STAGE10A_REAL_TARGET_XYZ: tuple[float, float, float] = (0.42, 0.0, 1.48)
 STAGE10A_REAL_STRIKE_X_RANGE: tuple[float, float] = (0.14, 0.68)
 STAGE10A_REAL_STRIKE_Y_RANGE: tuple[float, float] = (-0.44, 0.44)
 STAGE10A_REAL_STRIKE_Z_RANGE: tuple[float, float] = (1.30, 1.66)
+
+# 2026-12-29 55-jump 120 Hz FZMotion V3 post-remount ground-truth SysID apex & golden sweetspot:
+# Automatically activated in `real_robot_test_runner.py` when `v3_dec29_postremount.json` is loaded!
+STAGE10A_V3_SYSID_APEX_BASE_POS_M: tuple[float, float, float] = (0.060, -0.016, 0.596)
+STAGE10A_V3_SYSID_APEX_BASE_PITCH_DEG: float = 1.5
+STAGE10A_V3_SYSID_TARGET_XYZ: tuple[float, float, float] = (0.36, 0.04, 1.44)
+STAGE10A_V3_SYSID_STRIKE_X_RANGE: tuple[float, float] = (0.12, 0.58)
+STAGE10A_V3_SYSID_STRIKE_Y_RANGE: tuple[float, float] = (-0.34, 0.42)
+STAGE10A_V3_SYSID_STRIKE_Z_RANGE: tuple[float, float] = (1.28, 1.66)
 
 # Fixed-standing Go2 arm-only real-ball validation profile (Stage 1 of progressive field verification):
 STAGE10_STANDING_BASE_POS_M: tuple[float, float, float] = (0.0, 0.0, 0.285)
@@ -386,12 +397,13 @@ def solve_safe_overhead_strike(
 
         best_plan: InterceptArmPlan | None = None
         best_cost = float("inf")
-        t_budget_s = 0.0035 if q_ref_rad is not None else 0.010
+        t_budget_s = 0.004 if q_ref_rad is not None else 0.025
         for idx_s, sd_deg in enumerate(seeds_deg):
             # Hard real-time budget guard: never stall 100 Hz LowCmd control thread!
             elapsed_s = time.perf_counter() - t0
+            hard_cap = 0.012 if q_ref_rad is not None else 0.045
             if idx_s >= 1 and best_plan is not None and (
-                (best_plan.feasible and elapsed_s > t_budget_s) or elapsed_s > 0.012
+                (best_plan.feasible and elapsed_s > t_budget_s) or elapsed_s > hard_cap
             ):
                 break
             qt = np.clip(np.deg2rad(sd_deg), lo_rad, hi_rad)

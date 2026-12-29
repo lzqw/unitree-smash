@@ -8,24 +8,23 @@ export OPENBLAS_NUM_THREADS=1
 export MKL_NUM_THREADS=1
 export NUMEXPR_NUM_THREADS=1
 
-# Combined 31-shot verified wrapped-shuttle v_term = 6.41 m/s (k = 0.2388 /m)
+# Combined verified wrapped-shuttle v_term = 6.41 m/s (k = 0.2388 /m)
 DRAG_VTERM="${DRAG_VTERM:-6.41}"
-# Dec-29 post-maintenance 6-DoF joint + clamp calibration (cuts 6-DoF FK error 192.8mm/20.1deg -> 26.3mm/2.4deg!)
-JOINT_CALIB_JSON="${JOINT_CALIB_JSON:-sim2real_test/weights/fzmotion_joint_calib_v2_dec29_6dof.json}"
-# 26-shot closed-loop benchmark empirically optimal marks (`X_w@1.48m` median=-1.88m, `Y_w` median=+0.46m):
-#   - Jump-smash (Stage 2 / Rung 1 / Rung 2): GO2_X=-2.20, GO2_Y=+0.45 -> dead center of the [-2.16, -2.24] m
-#     v2 6-DoF reach plateau (67-70% launched contact, med_3d=10.2 cm, 11-12/26 over-net smashes)!
-#   - Fixed-standing pure-arm validation (Stage 1): GO2_X_STAND=-2.36, GO2_Y=+0.45 (strike Z ~ 1.18-1.24 m, dx ~ +0.36 m)
-GO2_X="${GO2_X:--2.20}"
-GO2_X_STAND="${GO2_X_STAND:--2.36}"
-GO2_Y="${GO2_Y:-0.45}"
+# Dec-29 V3 post-remount straightened-racket 6-DoF calibration (J3=2.2mm, J5=1.9mm, 14/14 clean evening runs!)
+JOINT_CALIB_JSON="${JOINT_CALIB_JSON:-sim2real_test/weights/fzmotion_joint_calib_v3_dec29_postremount.json}"
+# Dec-29 77-shot V3 evening SysID optimal marks (Holdout X@1.48m=-1.74m, Y@1.48m=+0.194..+0.26m; AUTO-POS settles ~10cm behind GO2_X):
+#   - Jump-smash (Stage 2 / Rung 1 / Rung MDM / Rung 2): GO2_X=-2.06, GO2_Y=+0.18 -> puts balls right in V3's centered sweetspot
+#     (fixes 213842's +10.6cm lateral bias & -17.7cm high-racket bias together with 55-jump SysID apex_z=0.596m + 0xAD per-joint caps!)
+GO2_X="${GO2_X:--2.06}"
+GO2_X_STAND="${GO2_X_STAND:--2.12}"
+GO2_Y="${GO2_Y:-0.18}"
 GO2_YAW="${GO2_YAW:-1.0}"
-# Closed-loop C1 Cubic Hermite swing timing analytically compensates 0.096s 0xAD servo lag (`d=40ms + tau=56ms`);
-# PIPER_LEAD_S=+0.02s compensates high-Z slew rate-limit corner rounding.
-LEAD_TIME_S="${LEAD_TIME_S:-0.70}"
+# Exact 55-jump real 0xAD SysID timing: LEAD_TIME_S=0.71 aligns ball arrival with Go2 apex (fixes 213842 +80..+163ms early-jump retract!);
+# PIPER_LEAD_S=0.015 (+ 0.105s SysID base = 120ms matching measured J2=114ms / J5=110ms / J3=96ms!)
+LEAD_TIME_S="${LEAD_TIME_S:-0.71}"
 LEAD_TIME_STAND_S="${LEAD_TIME_STAND_S:-0.48}"
-PIPER_LEAD_S="${PIPER_LEAD_S:-0.02}"
-MAX_SHOTS="${MAX_SHOTS:-3}"
+PIPER_LEAD_S="${PIPER_LEAD_S:-0.015}"
+MAX_SHOTS="${MAX_SHOTS:-5}"
 
 preflight_piper() {
   ./bringup_can0.sh >/dev/null

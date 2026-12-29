@@ -60,6 +60,36 @@ def _smoothstep(x: float) -> float:
     return u * u * (3.0 - 2.0 * u)
 
 
+_GO2_L1_M: float = 0.213
+_GO2_L2_M: float = 0.213
+
+
+def _go2_leg_fk_xz(q_thigh: float, q_calf: float) -> tuple[float, float]:
+    """Exact Unitree Go2 2-link sagittal FK in hip frame (+X forward, -Z down)."""
+    s1, c1 = math.sin(q_thigh), math.cos(q_thigh)
+    s12, c12 = math.sin(q_thigh + q_calf), math.cos(q_thigh + q_calf)
+    x = -_GO2_L1_M * s1 - _GO2_L2_M * s12
+    z = -_GO2_L1_M * c1 - _GO2_L2_M * c12
+    return x, z
+
+
+def _go2_leg_ik_xz(x_m: float, z_m: float) -> tuple[float, float]:
+    """Exact Unitree Go2 2-link analytical IK (backward-bent knee q_calf < 0) in hip frame."""
+    r = math.hypot(x_m, z_m)
+    r_clamped = max(0.14, min(0.395, r))
+    if r > 1e-6 and abs(r_clamped - r) > 1e-6:
+        sc = r_clamped / r
+        x_m *= sc
+        z_m *= sc
+    r2 = x_m * x_m + z_m * z_m
+    cos_c = max(-0.995, min(0.995, (r2 - _GO2_L1_M * _GO2_L1_M - _GO2_L2_M * _GO2_L2_M) / (2.0 * _GO2_L1_M * _GO2_L2_M)))
+    q_calf = -math.acos(cos_c)
+    phi = math.atan2(-x_m, -z_m)
+    beta = math.atan2(_GO2_L2_M * math.sin(-q_calf), _GO2_L1_M + _GO2_L2_M * math.cos(q_calf))
+    q_thigh = phi + beta
+    return float(q_thigh), float(q_calf)
+
+
 def _sin2_bell(x: float, lo: float, hi: float) -> float:
     if x <= lo or x >= hi:
         return 0.0
@@ -556,6 +586,12 @@ class AdvancedJumpSmashController:
         self._last_rl_leg_cmd = self._default_q18[:12].copy()
         self._filt_wx: float = 0.0
         self._filt_wy: float = 0.0
+        self._land_contact_t: float | None = None
+        self._cap_step_leg: int = -1
+        self._cap_step_t0: float = -1.0
+        self._cap_step_x0: float = 0.0
+        self._cap_step_z0: float = -0.30
+        self._cap_step_cooldown_until: float = -1.0
         self._last_kp_12 = np.full(12, float(self.cfg.stand_leg_kp), dtype=np.float64)
         self._last_kd_12 = np.full(12, float(self.cfg.stand_leg_kd), dtype=np.float64)
 
@@ -658,10 +694,18 @@ class AdvancedJumpSmashController:
                 float(self.cfg.settle_leg_kd) - float(self.cfg.catch_leg_kd)
             )
             kp_arr = np.full(12, kp_s, dtype=np.float64)
-            if dt_land < 0.45:
-                u_impact = 1.0 - _smoothstep((dt_land - 0.25) / 0.20)
-                kp_arr[4:6] += 4.5 * u_impact   # Extra front-thigh authority against single-foot impact buckling
-                kp_arr[8:10] += 3.5 * u_impact  # Extra front-calf catch support during initial touchdown
+            if dt_land < 0.90:
+                # Sustain front-leg anti-buckle stiffness through peak landing compression (t=1.72..2.15 s,
+                # dt_land=0.28..0.71 s) instead of dropping Kp at dt_land=0.45 s right when FL_thigh loads!
+                u_impact = 1.0 - _smoothstep((dt_land - 0.55) / 0.35)
+                kp_arr[4:6] += 7.5 * u_impact   # Extra front-thigh authority (~44 Nm/rad) against landing buckling
+                kp_arr[8:10] += 5.0 * u_impact  # Extra front-calf catch support (~42 Nm/rad) during touchdown & recovery
+            if self._cap_step_leg in (0, 1):
+                # Firm tripod stance on the 3 non-stepping legs while the trapped front paw executes a 0.18s capture step
+                for li in range(4):
+                    if li != self._cap_step_leg:
+                        kp_arr[4 + li] += 5.0
+                        kp_arr[8 + li] += 4.0
             return kp_arr, np.full(12, kd_s, dtype=np.float64)
 
         return (
@@ -676,6 +720,7 @@ class AdvancedJumpSmashController:
         *,
         dt_s: float = CONTROL_DT_S,
         tau_est_12: np.ndarray | list[float] | None = None,
+        foot_force_4: np.ndarray | list[float] | None = None,
     ) -> tuple[np.ndarray, np.ndarray]:
         """Compute 18-DoF absolute joint targets strictly from onboard sensors (zero privileged state)."""
         obs = np.asarray(obs_794, dtype=np.float64).reshape(-1)
@@ -775,48 +820,118 @@ class AdvancedJumpSmashController:
             u_out = _smoothstep((sim_t - self.t_rec_s) / max(float(self.cfg.handoff_blend_s), 1e-4))
             q_legs = (1.0 - u_out) * self._last_rl_leg_cmd + u_out * q_rec[:12]
 
-            # Bidirectional pitch + symmetric down-side roll landing anti-buckle brace with 0.25 s tail fade
-            ab_win = float(self.cfg.anti_buckle_window_s)
+            # === Physics-Based Task-Space Virtual Model Control (VMC) + Reactive Capture-Step Landing ===
+            # Uses exact Unitree Go2 2-link sagittal FK/IK (L1=L2=0.213m) so vertical pitch/roll restoring forces
+            # NEVER create parasitic backward front-paw sweep under the belly (root cause of 184425 & 184917!),
+            # and if a front paw still gets trapped >12.5cm behind the shoulder, executes a real 0.18s capture step!
             dt_rec = sim_t - self.t_rec_s
-            if dt_rec < ab_win:
-                ab_fade = 1.0 - _smoothstep((dt_rec - max(0.0, ab_win - 0.25)) / 0.25)
-                if gx > 0.10:
-                    brace = ab_fade * min(
-                        float(self.cfg.anti_buckle_max_rad),
-                        float(self.cfg.anti_buckle_gain) * (gx - 0.10),
-                    )
-                    q_legs[8:10] += brace
-                    q_legs[4:6] -= 0.30 * brace
-                elif gx < -0.10:
-                    brace = ab_fade * min(
-                        float(self.cfg.anti_buckle_max_rad),
-                        float(self.cfg.anti_buckle_gain) * (-gx - 0.10),
-                    )
-                    q_legs[10:12] += brace
-                    q_legs[6:8] += 0.20 * brace
-                if gy < -0.06:
-                    # Right side tilting down (+roll): extend FR/RR calves + abduct FR/RR hips outward (-Y)
-                    r_brace = ab_fade * min(0.32, float(self.cfg.roll_landing_brace_gain) * (-gy - 0.06))
-                    q_legs[9] += r_brace
-                    q_legs[11] += r_brace
-                    q_legs[1] -= 0.35 * r_brace
-                    q_legs[3] -= 0.35 * r_brace
-                elif gy > 0.06:
-                    # Left side tilting down (-roll): extend FL/RL calves + abduct FL/RL hips outward (+Y)
-                    r_brace = ab_fade * min(0.32, float(self.cfg.roll_landing_brace_gain) * (gy - 0.06))
-                    q_legs[8] += r_brace
-                    q_legs[10] += r_brace
-                    q_legs[0] += 0.35 * r_brace
-                    q_legs[2] += 0.35 * r_brace
-                # Kinematic anti-sweep-under-belly lock: when front thighs are compressed (> 0.82 rad = 47 deg),
-                # never allow calf extension to exceed -(q_thigh_meas + 0.35 rad), guaranteeing front feet
-                # remain strictly ahead of CoM instead of kicking backward under the robot's belly!
-                if obs.size >= 21:
-                    q_fthigh_meas = self._default_q18[4:6] + obs[13:15]
-                    deep_mask = q_fthigh_meas > 0.82
-                    if np.any(deep_mask):
-                        max_safe_fcalf = -(q_fthigh_meas + 0.35)
-                        q_legs[8:10] = np.where(deep_mask, np.minimum(q_legs[8:10], max_safe_fcalf), q_legs[8:10])
+            ff4_raw = (
+                np.asarray(foot_force_4, dtype=np.float64).reshape(-1)[:4]
+                if (foot_force_4 is not None and len(foot_force_4) >= 4)
+                else None
+            )
+            # Unitree Go2 SDK foot_force order is [FR(0), FL(1), RR(2), RL(3)] -> map to QuadSmash [FL, FR, RL, RR]
+            ff4 = (
+                np.array([ff4_raw[1], ff4_raw[0], ff4_raw[3], ff4_raw[2]], dtype=np.float64)
+                if ff4_raw is not None
+                else None
+            )
+            # Detect real touchdown contact from front/all foot-force sensors (fallback dt_rec >= 0.30s)
+            if self._land_contact_t is None:
+                if (ff4 is not None and float(np.max(ff4[:4])) >= 55.0 and dt_rec >= 0.16) or dt_rec >= 0.30:
+                    self._land_contact_t = float(sim_t)
+
+            if obs.size >= 27 and dt_rec >= 0.08:
+                q_meas_legs = self._default_q18[:12] + obs[9:21]
+                # Exact standing foot positions in hip frame: FL/FR x=-0.016m, RL/RR x=-0.056m, z=-0.311m
+                x_nom_4 = (-0.015, -0.015, -0.055, -0.055)
+                z_nom_4 = (-0.312, -0.312, -0.312, -0.312)
+                hip_nom_4 = (float(self._default_q18[0]), float(self._default_q18[1]), float(self._default_q18[2]), float(self._default_q18[3]))
+
+                if self._land_contact_t is None:
+                    # Pre-touchdown airborne Raibert capture-point placement (pre-bent knees ~-80deg, NEVER locked -52deg stilt!)
+                    u_air = _smoothstep((dt_rec - 0.12) / 0.12)
+                    x_cap_f = float(np.clip(0.035 + 0.14 * gx + 0.020 * self._filt_wy, -0.02, 0.09))
+                    for li in range(4):
+                        x_d = x_cap_f if li < 2 else -0.045
+                        z_d = -0.322 if li < 2 else -0.328
+                        qt_d, qc_d = _go2_leg_ik_xz(x_d, z_d)
+                        q_legs[4 + li] = (1.0 - u_air) * q_legs[4 + li] + u_air * qt_d
+                        q_legs[8 + li] = (1.0 - u_air) * q_legs[8 + li] + u_air * qc_d
+                else:
+                    dt_c = float(sim_t) - self._land_contact_t
+                    u_vmc = _smoothstep(dt_c / 0.06)
+                    # Closed-loop task-space virtual spring-damper attitude stabilization:
+                    # NOTE exact IMU kinematics: gx = +sin(pitch) => d(gx)/dt = +wy (positive damping = +wy),
+                    # while gy = -sin(roll) => d(gy)/dt = -wx (positive damping MUST be -wx!!).
+                    dz_pitch = float(np.clip(0.16 * gx + 0.026 * self._filt_wy, -0.055, 0.055))
+                    dz_roll = float(np.clip(0.14 * gy - 0.032 * self._filt_wx, -0.048, 0.048))
+                    dhip_roll = float(np.clip(0.18 * gy - 0.028 * self._filt_wx, -0.10, 0.10))
+
+                    # Measure current foot (x_m, z_m) of all 4 legs
+                    xm_4 = [0.0] * 4
+                    zm_4 = [0.0] * 4
+                    for li in range(4):
+                        xm_4[li], zm_4[li] = _go2_leg_fk_xz(float(q_meas_legs[4 + li]), float(q_meas_legs[8 + li]))
+
+                    # Reactive single-leg capture-step trigger: if a front paw got trapped >12.5cm behind shoulder
+                    # after initial bounce (dt_c >= 0.16s), lift it 7.5cm & replant it forward under the shoulder!
+                    tilt_rad = math.acos(max(-1.0, min(1.0, -float(grav[2]))))
+                    if self._cap_step_leg < 0 and dt_c >= 0.16 and dt_c <= 1.20 and float(sim_t) >= self._cap_step_cooldown_until and tilt_rad < math.radians(24.0):
+                        # Pick the more-trapped front leg (0=FL, 1=FR)
+                        cand = 0 if xm_4[0] <= xm_4[1] else 1
+                        opp = 1 - cand
+                        ff_cand = float(ff4[cand]) if ff4 is not None else 40.0
+                        ff_opp = float(ff4[opp]) if ff4 is not None else 60.0
+                        if xm_4[cand] < -0.125 and (ff_cand < 85.0 or xm_4[cand] < -0.175) and (ff_opp >= 20.0 or xm_4[cand] < -0.175):
+                            self._cap_step_leg = cand
+                            self._cap_step_t0 = float(sim_t)
+                            self._cap_step_x0 = float(xm_4[cand])
+                            self._cap_step_z0 = float(zm_4[cand])
+
+                    step_dur_s = 0.16
+                    if self._cap_step_leg >= 0 and (float(sim_t) - self._cap_step_t0) >= step_dur_s:
+                        self._cap_step_leg = -1
+                        self._cap_step_cooldown_until = float(sim_t) + 0.22
+
+                    for li in range(4):
+                        is_front = li < 2
+                        is_left = (li == 0) or (li == 2)
+                        # Vertical VMC target: dipping side pushes straight DOWN (more negative z);
+                        # opposite side only yields gently (<= +0.25x) so paws NEVER lift off the ground!
+                        z_t = z_nom_4[li]
+                        if is_front:
+                            z_t += (-dz_pitch) if dz_pitch >= 0.0 else (-0.30 * dz_pitch)
+                        else:
+                            z_t += (+0.35 * dz_pitch) if dz_pitch >= 0.0 else (+dz_pitch)
+                        if is_left:
+                            z_t += (-dz_roll) if dz_roll >= 0.0 else (-0.25 * dz_roll)
+                        else:
+                            z_t += (+dz_roll) if dz_roll <= 0.0 else (+0.25 * dz_roll)
+                        z_t = float(np.clip(z_t, -0.360, -0.280))
+
+                        if li == self._cap_step_leg:
+                            # Crisp 0.16s single-leg capture step: lift 9.5cm -> swing forward to x=+0.025m -> plant!
+                            u_s = max(0.0, min(1.0, (float(sim_t) - self._cap_step_t0) / step_dur_s))
+                            x_t = self._cap_step_x0 + _smoothstep(u_s) * (0.025 - self._cap_step_x0)
+                            z_lift = 0.095 * math.sin(math.pi * u_s)
+                            z_t = float(np.clip(z_nom_4[li] + z_lift, -0.355, -0.195))
+                        else:
+                            # Horizontal ground-friction compliance: never fight 200N rubber friction by commanding
+                            # huge horizontal jumps; pull smoothly within ±0.085m of current foot x toward x_nom!
+                            ff_i = float(ff4[li]) if ff4 is not None else 60.0
+                            if ff_i >= 35.0:
+                                x_t = float(np.clip(x_nom_4[li], xm_4[li] - 0.085, xm_4[li] + 0.085))
+                            else:
+                                x_t = x_nom_4[li]
+
+                        qt_d, qc_d = _go2_leg_ik_xz(x_t, z_t)
+                        # Keep thigh target within safe non-spurious tracking distance of measured thigh while loaded
+                        q_legs[4 + li] = (1.0 - u_vmc) * q_legs[4 + li] + u_vmc * qt_d
+                        q_legs[8 + li] = (1.0 - u_vmc) * q_legs[8 + li] + u_vmc * qc_d
+                        # Symmetric hip roll abduction (widens support base on dipping side!)
+                        hip_t = hip_nom_4[li] + (dhip_roll if is_left else dhip_roll)
+                        q_legs[li] = (1.0 - u_vmc) * q_legs[li] + u_vmc * hip_t
             q_legs = np.clip(q_legs, self._leg_lo, self._leg_hi)
 
         # 2. Real-PiPER-clean (<0.90x) apex-synced 0g overhead smash
@@ -850,6 +965,11 @@ class AdvancedJumpSmashController:
         )
         self._prev_arm_cmd = q_arm.copy()
         self._last_kp_12, self._last_kd_12 = self._compute_per_joint_gains_12(sim_t, grav)
+        if 0 <= self._cap_step_leg < 4:
+            # Boost swing-leg thigh+calf stiffness during the 0.16s Capture-Step so paw clears the mat crisply!
+            li_cs = int(self._cap_step_leg)
+            self._last_kp_12[4 + li_cs] = min(72.0, float(self._last_kp_12[4 + li_cs]) + 8.0)
+            self._last_kp_12[8 + li_cs] = min(76.0, float(self._last_kp_12[8 + li_cs]) + 8.0)
         q18 = np.clip(np.concatenate((q_legs, q_arm)), self._limits_18[:, 0], self._limits_18[:, 1])
         return q18, act
 

@@ -375,8 +375,9 @@ def test_closed_loop_hermite_swing_timing_and_simultaneous_plane_impact() -> Non
                 )
             q18, _ = ctrl.step_numpy(obs0, sim_t)
             cmd_arm = q18[12:]
-            # C1 continuity: command step must never jump faster than hardware per-joint velocity spec
-            assert np.all(np.abs(cmd_arm - prev_cmd) <= np.array([3.10, 3.10, 3.10, 3.85, 3.85, 3.85]) * 0.01 + 1e-6)
+            # C1 continuity: command step must never jump faster than SysID-verified per-joint velocity spec
+            from sim2real_test.intercept_planner import PIPER_0XAD_HIGHSPD_SYSID_RAD_S
+            assert np.all(np.abs(cmd_arm - prev_cmd) <= PIPER_0XAD_HIGHSPD_SYSID_RAD_S * 0.01 + 1e-6)
             prev_cmd = cmd_arm.copy()
             fifo.append(cmd_arm.copy())
             tau = 0.056 if ctrl.in_piper_high_follow_window(sim_t) else 0.135

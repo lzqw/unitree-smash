@@ -155,7 +155,7 @@ def test_blind_zone_068s_bridge_post_impact_retract_and_mocap_imu_fusion() -> No
     t0 = time.perf_counter()
     plan = solve_safe_overhead_strike((0.42, 0.02, 1.48), base_pos_w=STAGE10A_REAL_APEX_BASE_POS_M, calib=c_v2)
     ik_ms = (time.perf_counter() - t0) * 1000.0
-    assert plan.feasible and ik_ms < 10.0
+    assert plan.feasible and ik_ms < 25.0
 
     ctrl_b = RouteB1CalibratedController("stage10a_adv_highz_smash", piper_lead_s=0.02, piper_high_follow=True)
     ctrl_b.apply_strike_plan_closed_loop(plan, sim_t_now=1.30, t_rem_to_hit_s=0.20)

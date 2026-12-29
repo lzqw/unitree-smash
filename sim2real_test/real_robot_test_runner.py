@@ -66,6 +66,12 @@ from sim2real_test.intercept_planner import (
     STAGE10A_REAL_STRIKE_Y_RANGE,
     STAGE10A_REAL_STRIKE_Z_RANGE,
     STAGE10A_REAL_TARGET_XYZ,
+    STAGE10A_V3_SYSID_APEX_BASE_PITCH_DEG,
+    STAGE10A_V3_SYSID_APEX_BASE_POS_M,
+    STAGE10A_V3_SYSID_STRIKE_X_RANGE,
+    STAGE10A_V3_SYSID_STRIKE_Y_RANGE,
+    STAGE10A_V3_SYSID_STRIKE_Z_RANGE,
+    STAGE10A_V3_SYSID_TARGET_XYZ,
     STAGE10_STANDING_BASE_POS_M,
     STAGE10_STANDING_STRIKE_X_RANGE,
     STAGE10_STANDING_STRIKE_Y_RANGE,
@@ -2423,15 +2429,26 @@ def run_intercept_hardware(
             flush=True,
         )
     elif is_stage10_highz:
-        apex_base_w = STAGE10A_REAL_APEX_BASE_POS_M
-        apex_pitch_deg = STAGE10A_REAL_APEX_BASE_PITCH_DEG
-        sx_rng = STAGE10A_REAL_STRIKE_X_RANGE
-        sy_rng = STAGE10A_REAL_STRIKE_Y_RANGE
-        sz_rng = STAGE10A_REAL_STRIKE_Z_RANGE
-        if tuple(intercept_target_xyz) == tuple(DEFAULT_INTERCEPT_TARGET_XYZ):
-            intercept_target_xyz = STAGE10A_REAL_TARGET_XYZ
+        is_v3_calib = joint_calib is not None and "v3" in str(getattr(joint_calib, "source_path", "")).lower()
+        if is_v3_calib:
+            apex_base_w = STAGE10A_V3_SYSID_APEX_BASE_POS_M
+            apex_pitch_deg = STAGE10A_V3_SYSID_APEX_BASE_PITCH_DEG
+            sx_rng = STAGE10A_V3_SYSID_STRIKE_X_RANGE
+            sy_rng = STAGE10A_V3_SYSID_STRIKE_Y_RANGE
+            sz_rng = STAGE10A_V3_SYSID_STRIKE_Z_RANGE
+            if tuple(intercept_target_xyz) == tuple(DEFAULT_INTERCEPT_TARGET_XYZ):
+                intercept_target_xyz = STAGE10A_V3_SYSID_TARGET_XYZ
+        else:
+            apex_base_w = STAGE10A_REAL_APEX_BASE_POS_M
+            apex_pitch_deg = STAGE10A_REAL_APEX_BASE_PITCH_DEG
+            sx_rng = STAGE10A_REAL_STRIKE_X_RANGE
+            sy_rng = STAGE10A_REAL_STRIKE_Y_RANGE
+            sz_rng = STAGE10A_REAL_STRIKE_Z_RANGE
+            if tuple(intercept_target_xyz) == tuple(DEFAULT_INTERCEPT_TARGET_XYZ):
+                intercept_target_xyz = STAGE10A_REAL_TARGET_XYZ
         print(
-            f"[INTERCEPT] High-Z Stage10A 6-DoF mocap profile active: apex_base={apex_base_w} (pitch={apex_pitch_deg:+.1f}deg), "
+            f"[INTERCEPT] High-Z Stage10A 6-DoF mocap profile active ({'V3-55jump-SysID' if is_v3_calib else 'V1-legacy'}): "
+            f"apex_base={apex_base_w} (pitch={apex_pitch_deg:+.1f}deg), "
             f"strike_box=x{sx_rng} y{sy_rng} z{sz_rng}, preferred={intercept_target_xyz}",
             flush=True,
         )

@@ -41,6 +41,7 @@ from .hardware_contract import (
 )
 from .intercept_planner import (
     DEFAULT_INTERCEPT_TARGET_XYZ,
+    PIPER_0XAD_HIGHSPD_SYSID_RAD_S,
     PIPER_0XAD_WHIP_MAX_RAD_S,
     solve_safe_overhead_strike,
 )
@@ -371,25 +372,32 @@ class RouteB1CalibratedController:
         q_s = np.clip(np.deg2rad(plan.q_smash_deg), self.ctrl._arm_lo, self.ctrl._arm_hi)
         self.apply_arm_targets_deg(plan.q_ready_deg, plan.q_hit_deg, plan.q_smash_deg, preserve_ik_wrist=True)
 
-        v_max_6 = PIPER_0XAD_WHIP_MAX_RAD_S * (1.0 if self.piper_high_follow else 0.78)
+        v_max_6 = (
+            PIPER_0XAD_HIGHSPD_SYSID_RAD_S
+            if (self.piper_high_follow and bool(self._base_cfg.enable_jump) and float(self.piper_lead_s) > 0.01)
+            else PIPER_0XAD_WHIP_MAX_RAD_S * (1.0 if self.piper_high_follow else 0.78)
+        )
         dq_pre_nom = q_h - q_r
         dq_post_nom = q_s - q_h
         dq_tot = q_s - q_r
         t_pre_nom = max(0.16, 1.38 * float(np.max(np.abs(dq_pre_nom) / v_max_6)))
         if bool(self._base_cfg.enable_jump):
-            # Compact 80 ms post-impact follow-through (>= 56 ms 0xAD filter tau so servo reaches full q_hit, then tucks before touchdown!)
-            t_ft = min(0.085, max(0.075, 0.90 * float(np.max(np.abs(dq_post_nom) / v_max_6))))
+            # Compact 85 ms post-impact follow-through (>= 70 ms J5/J2 filter tau so servo reaches full q_hit, then tucks before touchdown!)
+            t_ft = min(0.095, max(0.080, 0.90 * float(np.max(np.abs(dq_post_nom) / v_max_6))))
         else:
             t_ft = max(0.12, 1.38 * float(np.max(np.abs(dq_post_nom) / v_max_6)))
         active_axes = np.abs(dq_tot) > 1e-4
         if np.any(active_axes):
-            gamma_lim = 0.85 * float(np.min(v_max_6[active_axes] / np.abs(dq_tot[active_axes])))
+            gamma_lim = 0.88 * float(np.min(v_max_6[active_axes] / np.abs(dq_tot[active_axes])))
         else:
             gamma_lim = 2.5
-        gamma = min(1.15 / max(0.20, t_pre_nom + t_ft), gamma_lim)
-        v_hit = np.clip(gamma * dq_tot, -0.92 * v_max_6, 0.92 * v_max_6)
+        gamma = min(1.20 / max(0.20, t_pre_nom + t_ft), gamma_lim)
+        v_hit = np.clip(gamma * dq_tot, -0.94 * v_max_6, 0.94 * v_max_6)
 
-        tau_lag_s = (0.096 if self.piper_high_follow else 0.175) + float(self.piper_lead_s)
+        # Dec-29 55-jump real 0xAD SysID effective lag (gated on high-speed mode `piper_lead_s > 0.01`):
+        # J2=114ms, J5=110ms, J3=96ms -> base 0.105s + piper_lead_s (~120ms); legacy <=0.01 keeps 0.096s!
+        is_highspd_sysid = bool(self.piper_high_follow and bool(self._base_cfg.enable_jump) and float(self.piper_lead_s) > 0.01)
+        tau_lag_s = (0.105 if is_highspd_sysid else (0.096 if self.piper_high_follow else 0.175)) + float(self.piper_lead_s)
         t_now = float(sim_t_now)
         t_cmd_hit_new = t_now + float(t_rem_to_hit_s) - tau_lag_s
         t_rem_cmd = t_cmd_hit_new - t_now
@@ -550,7 +558,9 @@ class RouteB1CalibratedController:
         foot_force_4: np.ndarray | list[float] | None = None,
     ) -> tuple[np.ndarray, np.ndarray]:
         xi = self._active_xi
-        q_nom, act = self.ctrl.step_numpy(obs_794, sim_t, dt_s=dt_s, tau_est_12=tau_est_12)
+        q_nom, act = self.ctrl.step_numpy(
+            obs_794, sim_t, dt_s=dt_s, tau_est_12=tau_est_12, foot_force_4=foot_force_4
+        )
         q18 = q_nom.copy()
 
         # Soft 35 ms ramp across sudden takeoff step to avoid <15 ms 8-motor stall surge
@@ -660,7 +670,16 @@ class RouteB1CalibratedController:
         )
         delta_arm = raw_arm - self._calib_prev_arm_cmd
         if is_6dof_arm:
-            v_lim_6 = PIPER_0XAD_WHIP_MAX_RAD_S * (1.0 if self.piper_high_follow else 0.80)
+            v_lim_6 = (
+                PIPER_0XAD_HIGHSPD_SYSID_RAD_S
+                if (
+                    self._cl_active
+                    and self.piper_high_follow
+                    and bool(self._base_cfg.enable_jump)
+                    and float(self.piper_lead_s) > 0.01
+                )
+                else PIPER_0XAD_WHIP_MAX_RAD_S * (1.0 if self.piper_high_follow else 0.80)
+            )
             max_steps_6 = np.maximum(v_lim_6 * dt_s, 1e-9)
             # Scale the 4 active whip joints (J1, J2, J3, J5) collinearly while slewing pronation
             # joints (J4, J6) independently so a mid-air roll/pronation trim NEVER brakes the whip!
@@ -1927,7 +1946,12 @@ class SoftReplayMdmDeployController:
             q_des_arm = np.clip(q_base[12:] + w_sw * act["dq_arm_rad"], self._np_arm_lo, self._np_arm_hi)
         else:
             q_des_arm = q_base[12:]
-        max_step = np.minimum(PIPER_0XAD_WHIP_MAX_RAD_S, 3.10) * eff_dt
+        v_lim_sr = (
+            PIPER_0XAD_HIGHSPD_SYSID_RAD_S
+            if (getattr(self.base_ctrl, "_cl_active", False) and self.base_ctrl.piper_high_follow)
+            else np.minimum(PIPER_0XAD_WHIP_MAX_RAD_S, 3.10)
+        )
+        max_step = v_lim_sr * eff_dt
         q_target[12:] = np.clip(
             prev_arm + np.clip(q_des_arm - prev_arm, -max_step, max_step),
             self._np_arm_lo,

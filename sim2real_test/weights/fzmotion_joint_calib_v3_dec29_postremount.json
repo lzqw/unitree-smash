@@ -1,0 +1,54 @@
+{
+  "schema": "quadsmash-fzmotion-joint-calib-v3.0-dec29-postremount-6dof",
+  "generated_at": "2026-12-29T19:54:00+0800",
+  "calibration_note": "V3.0 post-remount 6-DoF calibration after 19:23-19:35 PiPER bracket repair & straightening. Stage 1 anchors mountplate_rpy + J1-J3 zero offsets directly to optical whole-body J2/J3/J5 markers (J3=2.2mm, J5=1.9mm across 17 poses); Stage 2 fits J4-J6 zero offsets + racket tool offset/rotation on 28 balanced zero-lag static/slow 6-DoF poses (pos_med=1.97cm, norm_med=2.03deg) and validates on 100% unseen 3.5 m/s airborne jump-smash impacts in 194118 (Shot 1/2/4 face normal err 23.1/19.0/21.1 deg -> 5.7/3.5/2.6 deg; pos err 11.8/7.5/9.9 cm -> 5.9/5.5/4.3 cm).",
+  "calibrated_parameters": {
+    "go2_imu_bias_deg": [
+      0.0,
+      0.0
+    ],
+    "mountplate_rpy_offset_deg": [
+      -0.68,
+      -1.49,
+      2.85
+    ],
+    "piper_zero_offset_model_minus_sdk_deg": [
+      -1.32,
+      0.2,
+      0.76,
+      1.15,
+      -2.59,
+      -3.47
+    ],
+    "racket_tool_offset_calibrated_m": [
+      0.4566,
+      0.009,
+      0.003
+    ],
+    "racket_tool_rot_corr_deg": [
+      0.0,
+      -4.29,
+      -7.8
+    ]
+  },
+  "validation_summary": {
+    "source_log": "live_logs/20261229_194118_stage10a_adv_highz_smash_intercept.npz",
+    "wb_j3_median_cm": 0.22,
+    "wb_j5_median_cm": 0.19,
+    "balanced_slow_6dof_poses": 28,
+    "balanced_slow_pos_median_cm": 1.97,
+    "balanced_slow_normal_median_deg": 2.03,
+    "all_678_static_pos_median_cm": 3.58,
+    "all_678_static_normal_median_deg": 2.42,
+    "unseen_airborne_impact_normal_deg_v2_vs_v3": {
+      "shot1": [23.1, 5.7],
+      "shot2": [19.0, 3.5],
+      "shot4": [21.1, 2.6]
+    },
+    "unseen_airborne_impact_pos_cm_v2_vs_v3": {
+      "shot1": [11.8, 5.9],
+      "shot2": [7.5, 5.5],
+      "shot4": [9.9, 4.3]
+    }
+  }
+}
