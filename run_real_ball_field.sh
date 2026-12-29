@@ -2,21 +2,29 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-# Combined 28-shot (20 prior + 8 Dec-28) verified wrapped-shuttle v_term = 6.41 m/s (k = 0.2388 /m)
+# Pin single-threaded BLAS so 100 Hz real-time LowCmd + CAN control loop never stalls on thread locks
+export OMP_NUM_THREADS=1
+export OPENBLAS_NUM_THREADS=1
+export MKL_NUM_THREADS=1
+export NUMEXPR_NUM_THREADS=1
+
+# Combined 31-shot verified wrapped-shuttle v_term = 6.41 m/s (k = 0.2388 /m)
 DRAG_VTERM="${DRAG_VTERM:-6.41}"
-# Dec-28 forehand-centered dispersion marks (offsets Go2 ~6 cm right of mean ball Y=+0.45m so the entire
-# Y_w in [+0.28, +0.60]m scatter band lands in the wide-open forehand-pronated smash window without hitting J3/J4 limits):
-#   - Jump-smash (Stage 2 / Rung 1 / Rung 2): GO2_X=-2.22, GO2_Y=+0.39 (apex Z ~ 1.48 m)
-#   - Fixed-standing pure-arm validation (Stage 1): GO2_X_STAND=-2.36, GO2_Y=+0.39 (strike Z ~ 1.20 m)
-GO2_X="${GO2_X:--2.22}"
+# Dec-29 post-maintenance 6-DoF joint + clamp calibration (cuts 6-DoF FK error 192.8mm/20.1deg -> 26.3mm/2.4deg!)
+JOINT_CALIB_JSON="${JOINT_CALIB_JSON:-sim2real_test/weights/fzmotion_joint_calib_v2_dec29_6dof.json}"
+# 26-shot closed-loop benchmark empirically optimal marks (`X_w@1.48m` median=-1.88m, `Y_w` median=+0.46m):
+#   - Jump-smash (Stage 2 / Rung 1 / Rung 2): GO2_X=-2.20, GO2_Y=+0.45 -> dead center of the [-2.16, -2.24] m
+#     v2 6-DoF reach plateau (67-70% launched contact, med_3d=10.2 cm, 11-12/26 over-net smashes)!
+#   - Fixed-standing pure-arm validation (Stage 1): GO2_X_STAND=-2.36, GO2_Y=+0.45 (strike Z ~ 1.18-1.24 m, dx ~ +0.36 m)
+GO2_X="${GO2_X:--2.20}"
 GO2_X_STAND="${GO2_X_STAND:--2.36}"
-GO2_Y="${GO2_Y:-0.39}"
+GO2_Y="${GO2_Y:-0.45}"
 GO2_YAW="${GO2_YAW:-1.0}"
 # Closed-loop C1 Cubic Hermite swing timing analytically compensates 0.096s 0xAD servo lag (`d=40ms + tau=56ms`);
-# PIPER_LEAD_S=+0.01s compensates high-Z slew rate-limit corner rounding.
+# PIPER_LEAD_S=+0.02s compensates high-Z slew rate-limit corner rounding.
 LEAD_TIME_S="${LEAD_TIME_S:-0.70}"
 LEAD_TIME_STAND_S="${LEAD_TIME_STAND_S:-0.48}"
-PIPER_LEAD_S="${PIPER_LEAD_S:-0.01}"
+PIPER_LEAD_S="${PIPER_LEAD_S:-0.02}"
 MAX_SHOTS="${MAX_SHOTS:-3}"
 
 preflight_piper() {
@@ -80,22 +88,22 @@ case "$cmd" in
     echo "--- Dry-Run Stage 1 (Fixed Go2 + 6-DoF Closed-Loop Arm Smash) ---"
     .venv/bin/python -u sim2real_test/real_robot_test_runner.py --mode dry-run \
       --stage stage10_standing_arm_smash --track track_b_calib \
-      --joint-calib-json sim2real_test/weights/fzmotion_joint_calib_v1.json \
+      --joint-calib-json "$JOINT_CALIB_JSON" \
       --drag-vterm "$DRAG_VTERM" --lead-time-s "$LEAD_TIME_STAND_S" --piper-lead-s "$PIPER_LEAD_S" --piper-high-follow
     echo "--- Dry-Run Stage 2 / Rung 1 (6-DoF Closed-Loop Jump-Smash, Track-B Calib) ---"
     .venv/bin/python -u sim2real_test/real_robot_test_runner.py --mode dry-run \
       --stage stage10a_adv_highz_smash --track track_b_calib \
-      --joint-calib-json sim2real_test/weights/fzmotion_joint_calib_v1.json \
+      --joint-calib-json "$JOINT_CALIB_JSON" \
       --drag-vterm "$DRAG_VTERM" --lead-time-s "$LEAD_TIME_S" --piper-lead-s "$PIPER_LEAD_S" --piper-high-follow
     echo "--- Dry-Run Rung 2 (Track-A NumPy RL, scale=0.50) ---"
     .venv/bin/python -u sim2real_test/real_robot_test_runner.py --mode dry-run \
       --stage stage10a_adv_highz_smash --track track_a_numpy --rl-residual-scale 0.50 \
-      --joint-calib-json sim2real_test/weights/fzmotion_joint_calib_v1.json \
+      --joint-calib-json "$JOINT_CALIB_JSON" \
       --drag-vterm "$DRAG_VTERM" --lead-time-s "$LEAD_TIME_S" --piper-lead-s "$PIPER_LEAD_S" --piper-high-follow
     echo "--- Dry-Run Rung 3 (Stage 11A Normal Hit RL) ---"
     .venv/bin/python -u sim2real_test/real_robot_test_runner.py --mode dry-run \
       --stage stage11a_mid_center_clear \
-      --joint-calib-json sim2real_test/weights/fzmotion_joint_calib_v1.json \
+      --joint-calib-json "$JOINT_CALIB_JSON" \
       --drag-vterm "$DRAG_VTERM" --lead-time-s 0.85 --piper-high-follow --piper-lead-s 0.04
     ;;
   stage1_arm)
@@ -107,7 +115,7 @@ case "$cmd" in
     exec .venv/bin/python -u sim2real_test/real_robot_test_runner.py --mode intercept \
       --stage stage10_standing_arm_smash --track track_b_calib \
       --go2-iface enx9c69d36ff46a --piper-can can0 \
-      --joint-calib-json sim2real_test/weights/fzmotion_joint_calib_v1.json \
+      --joint-calib-json "$JOINT_CALIB_JSON" \
       --ball-report-json auto \
       --target-go2-x "$GO2_X_STAND" --target-go2-y "$GO2_Y" --target-go2-yaw-deg "$GO2_YAW" \
       "${EXTRA_POS_ARGS[@]}" \
@@ -123,7 +131,7 @@ case "$cmd" in
     exec .venv/bin/python -u sim2real_test/real_robot_test_runner.py --mode intercept \
       --stage stage10a_adv_highz_smash --track track_b_calib \
       --go2-iface enx9c69d36ff46a --piper-can can0 \
-      --joint-calib-json sim2real_test/weights/fzmotion_joint_calib_v1.json \
+      --joint-calib-json "$JOINT_CALIB_JSON" \
       --ball-report-json auto \
       --target-go2-x "$GO2_X" --target-go2-y "$GO2_Y" --target-go2-yaw-deg "$GO2_YAW" \
       --mocap-port 15556 \
@@ -138,7 +146,7 @@ case "$cmd" in
     exec .venv/bin/python -u sim2real_test/real_robot_test_runner.py --mode intercept \
       --stage stage10a_adv_highz_smash --track track_b_calib \
       --go2-iface enx9c69d36ff46a --piper-can can0 \
-      --joint-calib-json sim2real_test/weights/fzmotion_joint_calib_v1.json \
+      --joint-calib-json "$JOINT_CALIB_JSON" \
       --ball-report-json auto \
       --target-go2-x "$GO2_X" --target-go2-y "$GO2_Y" --target-go2-yaw-deg "$GO2_YAW" \
       --auto-position --auto-reposition \
@@ -156,7 +164,7 @@ case "$cmd" in
       --stage stage10a_adv_highz_smash --track track_a_numpy \
       --rl-residual-scale "$RL_SCALE" \
       --go2-iface enx9c69d36ff46a --piper-can can0 \
-      --joint-calib-json sim2real_test/weights/fzmotion_joint_calib_v1.json \
+      --joint-calib-json "$JOINT_CALIB_JSON" \
       --ball-report-json auto \
       --target-go2-x "$GO2_X" --target-go2-y "$GO2_Y" --target-go2-yaw-deg "$GO2_YAW" \
       --auto-position --auto-reposition \
@@ -169,11 +177,11 @@ case "$cmd" in
     ;;
   rung3)
     preflight_piper
-    GO2_X_S11="${GO2_X_S11:--2.32}"
+    GO2_X_S11="${GO2_X_S11:--2.36}"
     exec .venv/bin/python -u sim2real_test/real_robot_test_runner.py --mode intercept \
       --stage stage11a_mid_center_clear \
       --go2-iface enx9c69d36ff46a --piper-can can0 \
-      --joint-calib-json sim2real_test/weights/fzmotion_joint_calib_v1.json \
+      --joint-calib-json "$JOINT_CALIB_JSON" \
       --ball-report-json auto \
       --target-go2-x "$GO2_X_S11" --target-go2-y "$GO2_Y" --target-go2-yaw-deg "$GO2_YAW" \
       --auto-position --auto-reposition \

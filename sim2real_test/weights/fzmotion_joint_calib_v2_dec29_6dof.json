@@ -1,0 +1,48 @@
+{
+  "schema": "quadsmash-fzmotion-joint-calib-v2-dec29-6dof",
+  "generated_at": "2026-12-29T11:58:00+0800",
+  "calibration_note": "Fitted jointly across 11 motionless 6-DoF field poses (104353, 110212, 114029) + live 26-marker whole-body FZMotion snapshot (J2_L/R, J3_L/R, J5_L/R, Head, 4 Feet, Clamp, Racket 3-marker triangle) + Go2 IMU + PiPER encoders after Dec-29 J6 unwrap & arm maintenance.",
+  "calibrated_parameters": {
+    "go2_imu_bias_deg": [
+      0.0,
+      0.0
+    ],
+    "mountplate_rpy_offset_deg": [
+      0.352,
+      -3.737,
+      2.495
+    ],
+    "piper_zero_offset_model_minus_sdk_deg": [
+      -0.904,
+      -6.087,
+      0.0,
+      -0.734,
+      -3.585,
+      0.026
+    ],
+    "racket_tool_offset_calibrated_m": [
+      0.43868,
+      0.01105,
+      -0.09346
+    ],
+    "racket_tool_rot_corr_deg": [
+      1.57,
+      -18.498,
+      10.451
+    ]
+  },
+  "validation_summary": {
+    "num_6dof_static_poses": 11,
+    "live_26marker_j3_err_mm": 1.54,
+    "live_26marker_j5_err_mm": 6.91,
+    "live_26marker_shaft_err_deg": 0.2,
+    "median_6dof_sweetspot_err_mm_before_vs_after": [
+      224.2,
+      23.32
+    ],
+    "mean_6dof_normal_err_deg_before_vs_after": [
+      24.8,
+      2.3
+    ]
+  }
+}

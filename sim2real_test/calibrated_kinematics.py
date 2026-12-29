@@ -47,6 +47,33 @@ NOMINAL_RACKET_TOOL_OFFSET_M: tuple[float, float, float] = (0.45, 0.0, 0.04)
 RACKET_TOOL_ROT_NOMINAL: np.ndarray = np.array(
     [[0.0, 0.0, 1.0], [0.0, -1.0, 0.0], [1.0, 0.0, 0.0]], dtype=np.float64
 )
+DEFAULT_JOINT_CALIB_V2_PATH: Path = (
+    Path(__file__).resolve().parent / "weights" / "fzmotion_joint_calib_v2_dec29_6dof.json"
+)
+DEFAULT_JOINT_CALIB_V1_PATH: Path = (
+    Path(__file__).resolve().parent / "weights" / "fzmotion_joint_calib_v1.json"
+)
+
+
+def _orthonormalize_3x3(rot: np.ndarray) -> np.ndarray:
+    """Fast closed-form right-handed 3x3 re-orthonormalization (avoids LAPACK SVD lock contention)."""
+    c0 = rot[:, 0]
+    n0 = float(math.sqrt(c0[0] * c0[0] + c0[1] * c0[1] + c0[2] * c0[2]))
+    c0 = c0 / max(1e-12, n0)
+    c1 = rot[:, 1]
+    dot01 = float(c1[0] * c0[0] + c1[1] * c0[1] + c1[2] * c0[2])
+    c1 = c1 - dot01 * c0
+    n1 = float(math.sqrt(c1[0] * c1[0] + c1[1] * c1[1] + c1[2] * c1[2]))
+    c1 = c1 / max(1e-12, n1)
+    c2 = np.array(
+        [
+            c0[1] * c1[2] - c0[2] * c1[1],
+            c0[2] * c1[0] - c0[0] * c1[2],
+            c0[0] * c1[1] - c0[1] * c1[0],
+        ],
+        dtype=np.float64,
+    )
+    return np.column_stack((c0, c1, c2))
 
 
 def quat_mul_wxyz(q1: np.ndarray, q2: np.ndarray) -> np.ndarray:
@@ -171,7 +198,16 @@ class JointCalibrationProfile:
         rx, ry, rz = self.racket_tool_rot_corr_deg
         if abs(rx) < 1e-12 and abs(ry) < 1e-12 and abs(rz) < 1e-12:
             return RACKET_TOOL_ROT_NOMINAL.copy()
-        return RACKET_TOOL_ROT_NOMINAL @ rot_xyz_rad(math.radians(rx), math.radians(ry), math.radians(rz))
+        return _orthonormalize_3x3(
+            RACKET_TOOL_ROT_NOMINAL @ rot_xyz_rad(math.radians(rx), math.radians(ry), math.radians(rz))
+        )
+
+    @property
+    def has_non_nominal_tool(self) -> bool:
+        """True when real racket clamp geometry differs significantly (>15 mm or >2 deg) from nominal USD."""
+        dp = float(np.linalg.norm(self.racket_tool_offset_m - np.asarray(NOMINAL_RACKET_TOOL_OFFSET_M, dtype=np.float64)))
+        dr = float(np.linalg.norm(np.asarray(self.racket_tool_rot_corr_deg, dtype=np.float64)))
+        return bool(dp > 0.015 or dr > 2.0)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -179,6 +215,15 @@ class JointCalibrationProfile:
     @classmethod
     def nominal(cls) -> "JointCalibrationProfile":
         return cls()
+
+    @classmethod
+    def load_default_real(cls) -> "JointCalibrationProfile":
+        """Load latest verified 6-DoF field calibration (`v2_dec29_6dof`), falling back to `v1` or nominal."""
+        if DEFAULT_JOINT_CALIB_V2_PATH.is_file():
+            return cls.from_json(DEFAULT_JOINT_CALIB_V2_PATH)
+        if DEFAULT_JOINT_CALIB_V1_PATH.is_file():
+            return cls.from_json(DEFAULT_JOINT_CALIB_V1_PATH)
+        return cls.nominal()
 
     @classmethod
     def from_json(cls, path: str | Path) -> "JointCalibrationProfile":
@@ -240,10 +285,7 @@ def calibrated_arm_fk_and_jacobian_body(
     R6_b = R_m @ R6_nom
 
     tool_pos_b = p6_b + R6_b @ prof.racket_tool_offset_m
-    tool_rot_b = R6_b @ prof.racket_tool_rot_in_link6
-    # Re-orthogonalize to machine precision
-    u_svd, _, vt_svd = np.linalg.svd(tool_rot_b)
-    tool_rot_b = u_svd @ vt_svd
+    tool_rot_b = _orthonormalize_3x3(R6_b @ prof.racket_tool_rot_in_link6)
     face_normal_b = tool_rot_b[:, 0].copy()
 
     j_v = np.zeros((3, 6), dtype=np.float64)
@@ -255,6 +297,49 @@ def calibrated_arm_fk_and_jacobian_body(
         j_v[:, i] = np.cross(axis_b, tool_pos_b - orig_b)
 
     return tool_pos_b, face_normal_b, tool_rot_b, j_v, j_w
+
+
+def retarget_nominal_arm_to_calibrated(
+    q_arm_nom_rad: np.ndarray,
+    calib: JointCalibrationProfile | None,
+    *,
+    q_lo: np.ndarray | None = None,
+    q_hi: np.ndarray | None = None,
+    n_iters: int = 3,
+    w_ori: float = 0.22,
+    damping: float = 0.045,
+) -> np.ndarray:
+    """Map an arm joint target trained on nominal USD tool geometry onto calibrated real clamp geometry (`<0.08 ms`).
+
+    Ensures end-to-end joint-space RL actors (such as Stage 11 `eth_normal_hit_champion_physx_v2`,
+    trained with nominal tool offset `[0.45, 0, +0.04] m`) place the real `v2`-calibrated stringbed
+    (`[0.4387, +0.0111, -0.0935] m`, `-18.5 deg` pitch) at the exact intended 3D body-frame strike point
+    and face normal without retraining!
+    """
+    q_nom = np.asarray(q_arm_nom_rad, dtype=np.float64).reshape(6)
+    if calib is None or not calib.has_non_nominal_tool:
+        return q_nom.copy()
+    p_des_b, n_des_b, _, _, _ = calibrated_arm_fk_and_jacobian_body(q_nom, calib=None)
+    qt = q_nom.copy()
+    if q_lo is not None and q_hi is not None:
+        qt = np.clip(qt, q_lo, q_hi)
+    eye6 = (float(damping) ** 2) * np.eye(6, dtype=np.float64)
+    for _ in range(max(1, int(n_iters))):
+        pb, nb, _, jv_b, jw_b = calibrated_arm_fk_and_jacobian_body(qt, calib=calib)
+        des_nb = n_des_b if float(np.dot(nb, n_des_b)) >= 0.0 else (-n_des_b)
+        ep = p_des_b - pb
+        en = (des_nb - nb) * float(w_ori)
+        if float(ep @ ep) < 4.0e-6 and float(en @ en) < 2.5e-5:
+            break
+        jac = np.empty((6, 6), dtype=np.float64)
+        jac[:3, :] = jv_b
+        jac[3:, :] = np.cross(jw_b, nb[:, None], axis=0) * float(w_ori)
+        dq = np.linalg.solve(jac.T @ jac + eye6, jac.T @ np.concatenate((ep, en)))
+        dq = np.clip(dq, -0.35, 0.35)
+        qt = qt + dq
+        if q_lo is not None and q_hi is not None:
+            qt = np.clip(qt, q_lo, q_hi)
+    return qt
 
 
 def calibrated_arm_fk_world(

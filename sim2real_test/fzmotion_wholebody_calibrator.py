@@ -119,7 +119,7 @@ def identify_scene_markers(pts_zup_m: np.ndarray) -> dict[str, Any]:
     """
     pts = np.asarray(pts_zup_m, dtype=np.float64).reshape(-1, 3)
     n = len(pts)
-    if n < 10:
+    if n < 3:
         return {"ok": False, "reason": f"too_few_markers:{n}"}
 
     dmat = np.linalg.norm(pts[:, None, :] - pts[None, :, :], axis=2)
@@ -148,19 +148,20 @@ def identify_scene_markers(pts_zup_m: np.ndarray) -> dict[str, Any]:
     used: set[int] = set(l_square.values()) if l_square else set()
 
     # 2. Detect coaxial pairs for J5 (~83 mm) and J2/J3 (~112 mm)
+    # Widened slightly (18 mm / 22 mm) so high-speed 6-DoF airborne whip frames never drop valid pairs.
     j5_cands: list[tuple[int, int, np.ndarray]] = []
     j23_cands: list[tuple[int, int, np.ndarray]] = []
     for i in range(n):
-        if i in used or pts[i, 2] < 0.15:
+        if i in used or pts[i, 2] < 0.14:
             continue
         for j in range(i + 1, n):
-            if j in used or pts[j, 2] < 0.15:
+            if j in used or pts[j, 2] < 0.14:
                 continue
             d = float(dmat[i, j])
             mid = 0.5 * (pts[i] + pts[j])
-            if abs(d - NOMINAL_J5_WIDTH_M) < 0.012:
+            if abs(d - NOMINAL_J5_WIDTH_M) < 0.018:
                 j5_cands.append((i, j, mid))
-            if abs(d - NOMINAL_J2_WIDTH_M) < 0.014:
+            if abs(d - NOMINAL_J2_WIDTH_M) < 0.018:
                 j23_cands.append((i, j, mid))
 
     # Match triplet (J2_pair, J3_pair, J5_pair) by exact link lengths ||J3-J2||≈284mm and ||J5-J3||≈252.5mm!
@@ -171,17 +172,14 @@ def identify_scene_markers(pts_zup_m: np.ndarray) -> dict[str, Any]:
             if len({p2[0], p2[1], p3[0], p3[1]}) < 4:
                 continue
             e23 = abs(float(np.linalg.norm(p3[2] - p2[2])) - NOMINAL_L23_M)
-            if e23 > 0.015:
+            if e23 > 0.022:
                 continue
             for p5 in j5_cands:
                 if len({p2[0], p2[1], p3[0], p3[1], p5[0], p5[1]}) < 6:
                     continue
                 e35 = abs(float(np.linalg.norm(p5[2] - p3[2])) - NOMINAL_L35_M)
-                if e35 > 0.015:
+                if e35 > 0.022:
                     continue
-                # Disambiguate J2 vs J3: J2 is closer to Go2 torso height (lower or nearer feet), AND
-                # J3 connects to BOTH J2 (284mm) and J5 (252.5mm), already uniquely encoded by p3!
-                # Also verify J2 and J3 coaxial vectors are nearly parallel (same sagittal arm plane!)
                 ax2 = (pts[p2[0]] - pts[p2[1]]) / max(1e-9, dmat[p2[0], p2[1]])
                 ax3 = (pts[p3[0]] - pts[p3[1]]) / max(1e-9, dmat[p3[0], p3[1]])
                 par_err = 1.0 - abs(float(np.dot(ax2, ax3)))
@@ -190,41 +188,102 @@ def identify_scene_markers(pts_zup_m: np.ndarray) -> dict[str, Any]:
                     best_cost = cost
                     best_chain = (p2, p3, p5)
 
-    if best_chain is None:
-        return {"ok": False, "reason": "piper_j2_j3_j5_chain_not_found", "l_square": l_square}
+    partial_chain = False
+    p2: tuple[int, int, np.ndarray] | None = None
+    p3: tuple[int, int, np.ndarray] | None = None
+    p5: tuple[int, int, np.ndarray] | None = None
+    head_idx: int | None = None
 
-    p2, p3, p5 = best_chain
-    j2_mid, j3_mid, j5_mid = p2[2], p3[2], p5[2]
-    used.update([p2[0], p2[1], p3[0], p3[1], p5[0], p5[1]])
+    if best_chain is not None:
+        p2, p3, p5 = best_chain
+        used.update([p2[0], p2[1], p3[0], p3[1], p5[0], p5[1]])
+    else:
+        # Decoupled torso-first fallback: keep Go2 6-DoF base & 3-marker racket tracking 100% alive
+        # even when a J5 wrist (or J3 elbow) marker occludes during fast 6-DoF pronated liftoff/whip!
+        best_torso_score = 1e9
+        for cand_p2 in j23_cands:
+            c_j2 = cand_p2[2]
+            # Look for rigid Go2 Head marker relative to candidate J2 shoulder pair
+            cand_hd = None
+            cand_hd_err = 1e9
+            for i in range(n):
+                if i in used or i in (cand_p2[0], cand_p2[1]):
+                    continue
+                dz = float(c_j2[2] - pts[i, 2])
+                dxy = float(np.linalg.norm(pts[i, :2] - c_j2[:2]))
+                if 0.05 <= dz <= 0.23 and 0.15 <= dxy <= 0.36:
+                    err = abs(dz - 0.133) + abs(dxy - 0.252)
+                    if err < cand_hd_err:
+                        cand_hd_err = err
+                        cand_hd = i
+            if cand_hd is None:
+                continue
+            # Prefer candidate J2 pair that also connects to a visible 284 mm J3 elbow pair
+            cand_p3 = None
+            cand_e23 = 0.05
+            for cp3 in j23_cands:
+                if len({cand_p2[0], cand_p2[1], cp3[0], cp3[1]}) < 4 or cand_hd in (cp3[0], cp3[1]):
+                    continue
+                e23 = abs(float(np.linalg.norm(cp3[2] - c_j2)) - NOMINAL_L23_M)
+                if e23 <= 0.025 and e23 < cand_e23:
+                    cand_e23 = e23
+                    cand_p3 = cp3
+            score = cand_hd_err + (0.0 if cand_p3 is not None else 0.08) + cand_e23
+            if score < best_torso_score:
+                best_torso_score = score
+                p2 = cand_p2
+                p3 = cand_p3
+                head_idx = cand_hd
 
-    # 3. Detect Clamp marker (nearest to J5_mid within [80, 125] mm)
+        if p2 is None or head_idx is None:
+            return {"ok": False, "reason": "piper_j2_j3_j5_chain_not_found", "l_square": l_square}
+        partial_chain = True
+        used.update([p2[0], p2[1], head_idx])
+        if p3 is not None:
+            used.update([p3[0], p3[1]])
+            for cp5 in j5_cands:
+                if cp5[0] not in used and cp5[1] not in used:
+                    if abs(float(np.linalg.norm(cp5[2] - p3[2])) - NOMINAL_L35_M) <= 0.025:
+                        p5 = cp5
+                        used.update([p5[0], p5[1]])
+                        break
+
+    assert p2 is not None
+    j2_mid = p2[2]
+    j3_mid = p3[2] if p3 is not None else None
+    j5_mid = p5[2] if p5 is not None else None
+
+    # 3. Detect Clamp marker (nearest to J5_mid within [80, 130] mm when J5 is visible)
     clamp_idx = None
-    best_cl_err = 1e9
-    for i in range(n):
-        if i in used:
-            continue
-        dc = float(np.linalg.norm(pts[i] - j5_mid))
-        if abs(dc - NOMINAL_J5_CLAMP_M) < 0.025 and abs(dc - NOMINAL_J5_CLAMP_M) < best_cl_err:
-            best_cl_err = abs(dc - NOMINAL_J5_CLAMP_M)
-            clamp_idx = i
-    if clamp_idx is not None:
-        used.add(clamp_idx)
+    if j5_mid is not None:
+        best_cl_err = 1e9
+        for i in range(n):
+            if i in used:
+                continue
+            dc = float(np.linalg.norm(pts[i] - j5_mid))
+            if abs(dc - NOMINAL_J5_CLAMP_M) < 0.028 and abs(dc - NOMINAL_J5_CLAMP_M) < best_cl_err:
+                best_cl_err = abs(dc - NOMINAL_J5_CLAMP_M)
+                clamp_idx = i
+        if clamp_idx is not None:
+            used.add(clamp_idx)
 
-    # 4. Detect Racket Head isosceles triangle (width ~216 mm, two equal sides ~190 mm, within 0.85 m of J5_mid)
+    # 4. Detect Racket Head isosceles triangle (width ~216 mm, two equal sides ~190 mm)
     rkt_idx = None
     best_rkt_cost = 1e9
-    cand_r = [i for i in range(n) if i not in used and float(np.linalg.norm(pts[i] - j5_mid)) < 0.90]
+    rkt_anchor = j5_mid if j5_mid is not None else (j3_mid if j3_mid is not None else j2_mid)
+    rkt_max_r = 0.90 if j5_mid is not None else (0.98 if j3_mid is not None else 1.12)
+    cand_r = [i for i in range(n) if i not in used and float(np.linalg.norm(pts[i] - rkt_anchor)) < rkt_max_r]
     for a_i, ia in enumerate(cand_r):
         for ib in cand_r[a_i + 1 :]:
             dw = abs(float(dmat[ia, ib]) - NOMINAL_RKT_WIDTH_M)
-            if dw > 0.025:
+            if dw > 0.032:
                 continue
             for ic in cand_r:
                 if ic in (ia, ib):
                     continue
                 d1 = float(dmat[ic, ia])
                 d2 = float(dmat[ic, ib])
-                if abs(d1 - NOMINAL_RKT_TOP_SIDE_M) < 0.025 and abs(d2 - NOMINAL_RKT_TOP_SIDE_M) < 0.025:
+                if abs(d1 - NOMINAL_RKT_TOP_SIDE_M) < 0.032 and abs(d2 - NOMINAL_RKT_TOP_SIDE_M) < 0.032:
                     cost = dw + abs(d1 - d2) + abs(0.5 * (d1 + d2) - NOMINAL_RKT_TOP_SIDE_M)
                     if cost < best_rkt_cost:
                         best_rkt_cost = cost
@@ -232,22 +291,22 @@ def identify_scene_markers(pts_zup_m: np.ndarray) -> dict[str, Any]:
     if rkt_idx is not None:
         used.update(rkt_idx)
 
-    # 5. Detect Go2 Head_Top marker (100-180 mm below J2_mid, 180-310 mm horizontally from J2_mid)
-    head_idx = None
-    best_hd_err = 1e9
-    for i in range(n):
-        if i in used:
-            continue
-        dz = float(j2_mid[2] - pts[i, 2])
-        dxy = float(np.linalg.norm(pts[i, :2] - j2_mid[:2]))
-        if 0.08 <= dz <= 0.20 and 0.16 <= dxy <= 0.34:
-            err = abs(dz - 0.133) + abs(dxy - 0.252)
-            if err < best_hd_err:
-                best_hd_err = err
-                head_idx = i
+    # 5. Detect Go2 Head_Top marker if not already matched by torso-first fallback
     if head_idx is None:
-        return {"ok": False, "reason": "go2_head_marker_not_found"}
-    used.add(head_idx)
+        best_hd_err = 1e9
+        for i in range(n):
+            if i in used:
+                continue
+            dz = float(j2_mid[2] - pts[i, 2])
+            dxy = float(np.linalg.norm(pts[i, :2] - j2_mid[:2]))
+            if 0.05 <= dz <= 0.23 and 0.15 <= dxy <= 0.36:
+                err = abs(dz - 0.133) + abs(dxy - 0.252)
+                if err < best_hd_err:
+                    best_hd_err = err
+                    head_idx = i
+        if head_idx is None:
+            return {"ok": False, "reason": "go2_head_marker_not_found"}
+        used.add(head_idx)
 
     # 6. Orient Left (+Y_body) vs Right (-Y_body) consistently using Head direction (`J2 -> Head` = +X_body)!
     fwd_approx = pts[head_idx] - j2_mid
@@ -259,10 +318,10 @@ def identify_scene_markers(pts_zup_m: np.ndarray) -> dict[str, Any]:
         return (i, j) if float(np.dot(pts[i] - pts[j], left_approx)) >= 0.0 else (j, i)
 
     j2_L, j2_R = _order_lr(p2[0], p2[1])
-    j3_L, j3_R = _order_lr(p3[0], p3[1])
-    j5_L, j5_R = _order_lr(p5[0], p5[1])
+    j3_L, j3_R = _order_lr(p3[0], p3[1]) if p3 is not None else (None, None)
+    j5_L, j5_R = _order_lr(p5[0], p5[1]) if p5 is not None else (None, None)
 
-    # 7. Detect Go2 ankle/foot markers (Z in [0.03, 0.12] m, horizontal distance < 0.50 m from J2_mid)
+    # 7. Detect Go2 ankle/foot markers (Z in [0.03, 0.15] m, horizontal distance < 0.50 m from J2_mid)
     foot_cands = [
         i
         for i in range(n)
@@ -278,7 +337,25 @@ def identify_scene_markers(pts_zup_m: np.ndarray) -> dict[str, Any]:
             feet[key] = i
             used.add(i)
 
-    # Order racket left vs right using left_approx (or width vector)
+    # When running on partial chain (e.g. one J5 marker occluded), mask out the remaining unpaired
+    # wrist/clamp/elbow markers along the arm chain so ShuttleExtractor NEVER treats them as a ball!
+    if partial_chain:
+        rkt_mid = (
+            (pts[rkt_idx[0]] + pts[rkt_idx[1]] + pts[rkt_idx[2]]) / 3.0
+            if rkt_idx is not None
+            else None
+        )
+        for i in range(n):
+            if i in used:
+                continue
+            if float(np.linalg.norm(pts[i] - j2_mid)) <= 0.31:
+                used.add(i)
+            elif j3_mid is not None and float(np.linalg.norm(pts[i] - j3_mid)) <= 0.31:
+                used.add(i)
+            elif rkt_mid is not None and float(np.linalg.norm(pts[i] - rkt_mid)) <= 0.24:
+                used.add(i)
+
+    # Order racket left vs right using left_approx (stabilized further temporally in run_track_stdin)
     rkt_map: dict[str, int] | None = None
     if rkt_idx is not None:
         rt, sa, sb = rkt_idx
@@ -288,6 +365,7 @@ def identify_scene_markers(pts_zup_m: np.ndarray) -> dict[str, Any]:
     unassigned = [i for i in range(n) if i not in used]
     return {
         "ok": True,
+        "partial_chain": partial_chain,
         "l_square": l_square,
         "J2_L": j2_L,
         "J2_R": j2_R,
@@ -312,40 +390,67 @@ def solve_wholebody_pose(
     """Solve Go2 6-DoF base pose, racket sweetspot/normal, and (optionally) PiPER 6-DoF joint angles.
 
     Set `solve_arm_ik=False` in 120 Hz real-time `track-stdin` streaming to skip the ~1s numerical
-    1D search while preserving exact closed-form Go2 base pose and 3-marker racket sweetspot/normal!
+    1D search while preserving exact closed-form Go2 6-DoF torso pose and 3-marker racket sweetspot/normal!
     """
     pts = np.asarray(pts_zup_m, dtype=np.float64)
     j2_L, j2_R = pts[ids_map["J2_L"]], pts[ids_map["J2_R"]]
-    j3_L, j3_R = pts[ids_map["J3_L"]], pts[ids_map["J3_R"]]
-    j5_L, j5_R = pts[ids_map["J5_L"]], pts[ids_map["J5_R"]]
     j2 = 0.5 * (j2_L + j2_R)
+    has_j3 = ids_map.get("J3_L") is not None and ids_map.get("J3_R") is not None
+    has_j5 = ids_map.get("J5_L") is not None and ids_map.get("J5_R") is not None
+    j3_L = pts[ids_map["J3_L"]] if has_j3 else j2
+    j3_R = pts[ids_map["J3_R"]] if has_j3 else j2
+    j5_L = pts[ids_map["J5_L"]] if has_j5 else j2
+    j5_R = pts[ids_map["J5_R"]] if has_j5 else j2
     j3 = 0.5 * (j3_L + j3_R)
     j5 = 0.5 * (j5_L + j5_R)
     hd = pts[ids_map["Head"]]
     feet = ids_map["feet"]
 
-    # Body yaw from feet when >=3 feet visible, otherwise from J2->Head
-    yaw_terms: list[float] = []
-    if "FL_ft" in feet and "RL_ft" in feet:
-        v = pts[feet["FL_ft"]] - pts[feet["RL_ft"]]
-        yaw_terms.append(math.atan2(v[1], v[0]))
-    if "FR_ft" in feet and "RR_ft" in feet:
-        v = pts[feet["FR_ft"]] - pts[feet["RR_ft"]]
-        yaw_terms.append(math.atan2(v[1], v[0]))
-    if "RL_ft" in feet and "RR_ft" in feet:
-        v = pts[feet["RL_ft"]] - pts[feet["RR_ft"]]
-        yaw_terms.append(math.atan2(v[1], v[0]) - math.pi / 2.0)
-    if "FL_ft" in feet and "FR_ft" in feet:
-        v = pts[feet["FL_ft"]] - pts[feet["FR_ft"]]
-        yaw_terms.append(math.atan2(v[1], v[0]) - math.pi / 2.0)
-    if not yaw_terms:
-        v = hd - j2
-        yaw_terms.append(math.atan2(v[1], v[0]))
+    # Rigid-torso primary yaw (`J2_mid -> Head`):
+    # J2_mid sits on the J1 rotation axis and Head is bolted rigidly to Go2's spine, so `hd - j2`
+    # NEVER jumps 10-18 deg when feet leave Z<=0.15m at liftoff or splay asymmetrically on landing!
+    v_torso = hd - j2
+    dxy_torso = float(math.hypot(float(v_torso[0]), float(v_torso[1])))
+    if dxy_torso >= 0.10:
+        yaw_b = math.atan2(float(v_torso[1]), float(v_torso[0]))
+    else:
+        yaw_terms: list[float] = []
+        if "FL_ft" in feet and "RL_ft" in feet:
+            v = pts[feet["FL_ft"]] - pts[feet["RL_ft"]]
+            yaw_terms.append(math.atan2(v[1], v[0]))
+        if "FR_ft" in feet and "RR_ft" in feet:
+            v = pts[feet["FR_ft"]] - pts[feet["RR_ft"]]
+            yaw_terms.append(math.atan2(v[1], v[0]))
+        yaw_b = (
+            math.atan2(sum(math.sin(a) for a in yaw_terms), sum(math.cos(a) for a in yaw_terms))
+            if yaw_terms
+            else 0.0
+        )
 
-    # Circular mean of yaw terms
-    yaw_b = math.atan2(sum(math.sin(a) for a in yaw_terms), sum(math.cos(a) for a in yaw_terms))
+    # 3D Mocap Torso Pitch from rigid 285 mm `J2_mid -> Head` inclination (calibrated level dz0 = -0.133 m)
+    # and grounded Mocap Roll when stance feet sit flat on the mat (zeroed in air, fused with <2 ms IMU in runner).
+    dz_rel = float(v_torso[2]) - (-0.133)
+    pitch_b = float(np.clip(math.atan2(-dz_rel, max(0.14, dxy_torso)), math.radians(-42.0), math.radians(42.0)))
+    roll_b = 0.0
+    if len(feet) >= 3:
+        fz_vals = [float(pts[idx, 2]) for idx in feet.values()]
+        if max(fz_vals) <= 0.115 and (max(fz_vals) - min(fz_vals)) <= 0.032:
+            roll_est: list[float] = []
+            if "FL_ft" in feet and "FR_ft" in feet:
+                w_lr = max(0.12, float(np.linalg.norm(pts[feet["FL_ft"], :2] - pts[feet["FR_ft"], :2])))
+                roll_est.append(math.atan2(float(pts[feet["FL_ft"], 2] - pts[feet["FR_ft"], 2]), w_lr))
+            if "RL_ft" in feet and "RR_ft" in feet:
+                w_lr = max(0.12, float(np.linalg.norm(pts[feet["RL_ft"], :2] - pts[feet["RR_ft"], :2])))
+                roll_est.append(math.atan2(float(pts[feet["RL_ft"], 2] - pts[feet["RR_ft"], 2]), w_lr))
+            if roll_est:
+                roll_b = float(np.clip(sum(roll_est) / len(roll_est), math.radians(-25.0), math.radians(25.0)))
+
+    # Keep horizontal yaw-only R_yaw for backwards-compatible static calibration `solve_arm_ik=True`,
+    # while exposing full 3D `(base_roll_deg, base_pitch_deg, base_yaw_deg)` and pitch-compensated 3D base_pos!
     c, s = math.cos(yaw_b), math.sin(yaw_b)
-    R_wb = np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]], dtype=np.float64)
+    R_yaw = np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]], dtype=np.float64)
+    R_wb_3d = _rot_xyz_rad(roll_b, pitch_b, yaw_b)
+    R_wb = R_yaw if solve_arm_ik else R_wb_3d
     base_pos_w = j2 - R_wb @ _CAD_J2_IN_BASE_M
 
     def to_b(pw: np.ndarray) -> np.ndarray:
@@ -353,7 +458,7 @@ def solve_wholebody_pose(
 
     hd_b, j3_b, j5_b = to_b(hd), to_b(j3), to_b(j5)
     ax2_b = R_wb.T @ ((j2_L - j2_R) / max(1e-9, float(np.linalg.norm(j2_L - j2_R))))
-    ax5_b = R_wb.T @ ((j5_L - j5_R) / max(1e-9, float(np.linalg.norm(j5_L - j5_R))))
+    ax5_b = R_wb.T @ ((j5_L - j5_R) / max(1e-9, float(np.linalg.norm(j5_L - j5_R)))) if has_j5 else ax2_b
 
     def _opt1d(fn, lo: float, hi: float, n0: int = 37) -> float:
         x = float(min(np.linspace(lo, hi, n0), key=fn))
@@ -364,7 +469,7 @@ def solve_wholebody_pose(
         return x
 
     q1, q2, q3, q4 = 0.0, 0.0, 0.0, 0.0
-    if solve_arm_ik:
+    if solve_arm_ik and has_j3 and has_j5:
         q1 = math.atan2(-float(ax2_b[0]), float(ax2_b[1]))
         q2 = _opt1d(lambda v: float(np.linalg.norm(fk_calibrated_chain_body([q1, v, 0, 0, 0, 0])[4][0] - j3_b)), -0.3, 3.2)
         q3 = _opt1d(lambda v: float(np.linalg.norm(fk_calibrated_chain_body([q1, q2, v, 0, 0, 0])[6][0] - j5_b)), -3.1, 0.1)
@@ -372,16 +477,19 @@ def solve_wholebody_pose(
 
     res: dict[str, Any] = {
         "base_pos_zup_m": [round(float(x), 5) for x in base_pos_w],
+        "base_roll_deg": round(math.degrees(roll_b), 3),
+        "base_pitch_deg": round(math.degrees(pitch_b), 3),
         "base_yaw_deg": round(math.degrees(yaw_b), 3),
+        "partial_chain": bool(ids_map.get("partial_chain", False)),
         "head_in_base_mm": [round(float(x * 1000.0), 2) for x in hd_b],
         "coaxial_widths_mm": {
             "J2": round(float(np.linalg.norm(j2_L - j2_R) * 1000.0), 2),
-            "J3": round(float(np.linalg.norm(j3_L - j3_R) * 1000.0), 2),
-            "J5": round(float(np.linalg.norm(j5_L - j5_R) * 1000.0), 2),
+            "J3": round(float(np.linalg.norm(j3_L - j3_R) * 1000.0), 2) if has_j3 else 0.0,
+            "J5": round(float(np.linalg.norm(j5_L - j5_R) * 1000.0), 2) if has_j5 else 0.0,
         },
         "link_lengths_mm": {
-            "J2_to_J3": round(float(np.linalg.norm(j3 - j2) * 1000.0), 2),
-            "J3_to_J5": round(float(np.linalg.norm(j5 - j3) * 1000.0), 2),
+            "J2_to_J3": round(float(np.linalg.norm(j3 - j2) * 1000.0), 2) if has_j3 else 0.0,
+            "J3_to_J5": round(float(np.linalg.norm(j5 - j3) * 1000.0), 2) if (has_j3 and has_j5) else 0.0,
         },
         "feet_z_mm": {k: round(float(pts[idx, 2] * 1000.0), 2) for k, idx in sorted(feet.items())},
     }
@@ -404,7 +512,7 @@ def solve_wholebody_pose(
         res["racket_shaft_zup"] = [round(float(x), 5) for x in es_w]
         res["racket_normal_zup"] = [round(float(x), 5) for x in en_w]
 
-        if solve_arm_ik:
+        if solve_arm_ik and has_j3 and has_j5:
             v_j5_rt = rt_b - j5_b
             perp_j5_shaft = v_j5_rt - float(np.dot(v_j5_rt, es_b)) * es_b
             d_j5_shaft_mm = float(np.linalg.norm(perp_j5_shaft)) * 1000.0
@@ -753,13 +861,17 @@ class OnlineShuttleExtractor:
         if ids_map.get("ok"):
             unassigned_set = set(ids_map.get("unassigned_indices", []))
             robot_idx = [i for i in range(len(pts)) if i not in unassigned_set]
-            if robot_idx:
+            if robot_idx and not ids_map.get("partial_chain", False):
                 self._last_robot_pts = pts[robot_idx].copy()
             cand_pts = pts[sorted(unassigned_set)] if unassigned_set else np.zeros((0, 3), dtype=np.float64)
+            if len(cand_pts) > 0 and ids_map.get("partial_chain", False) and self._last_robot_pts is not None:
+                d_rob = np.min(np.linalg.norm(cand_pts[:, None, :] - self._last_robot_pts[None, :, :], axis=2), axis=1)
+                cand_pts = cand_pts[d_rob > 0.24]
         elif self._last_robot_pts is not None:
             # Fallback during single-frame robot marker flicker: exclude points near last robot cloud
+            # (0.38 m guards fast mid-air racket whip so racket markers NEVER impersonate a ball!)
             d_rob = np.min(np.linalg.norm(pts[:, None, :] - self._last_robot_pts[None, :, :], axis=2), axis=1)
-            cand_pts = pts[d_rob > 0.25]
+            cand_pts = pts[d_rob > 0.38]
         else:
             return None
 
@@ -976,7 +1088,11 @@ def run_track_stdin(
                         origin_yaw_rad=eff_yaw,
                         home_xy_m=home_xy,
                     )
-                    R_base_w = _rot_xyz_rad(0.0, 0.0, math.radians(float(sol["base_yaw_deg"])))
+                    R_base_w = _rot_xyz_rad(
+                        math.radians(float(sol.get("base_roll_deg", 0.0))),
+                        math.radians(float(sol.get("base_pitch_deg", 0.0))),
+                        math.radians(float(sol["base_yaw_deg"])),
+                    )
                     go2_quat_out = _rotmat_to_quat_wxyz(Rz_inv @ R_base_w)
                     if "sweetspot_zup_m" in sol and "racket_normal_zup" in sol and "racket_shaft_zup" in sol:
                         rkt_valid = True
@@ -991,6 +1107,14 @@ def run_track_stdin(
                         ex /= max(1e-9, float(np.linalg.norm(ex)))
                         ez = ez - float(np.dot(ez, ex)) * ex
                         ez /= max(1e-9, float(np.linalg.norm(ez)))
+                        # Stabilize 3-marker racket normal sign across vertical 75-90 deg smash postures
+                        prev_ex = getattr(shuttle_extractor, "_prev_rkt_ex", None)
+                        prev_ex_t = float(getattr(shuttle_extractor, "_prev_rkt_t", -99.0))
+                        if prev_ex is not None and 0.0 < (t_cam_s - prev_ex_t) <= 0.065:
+                            if float(np.dot(ex, prev_ex)) < -0.25:
+                                ex = -ex
+                        setattr(shuttle_extractor, "_prev_rkt_ex", ex.copy())
+                        setattr(shuttle_extractor, "_prev_rkt_t", float(t_cam_s))
                         ey = np.cross(ez, ex)
                         ey /= max(1e-9, float(np.linalg.norm(ey)))
                         rkt_quat_out = _rotmat_to_quat_wxyz(np.column_stack([ex, ey, ez]))

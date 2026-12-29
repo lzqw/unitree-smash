@@ -1,0 +1,334 @@
+{
+  "schema": "quadsmash-real-robot-live-telemetry-v3",
+  "timestamp": "20261229_114029",
+  "stage": "stage10a_adv_highz_smash_intercept",
+  "outcome": "completed_clean",
+  "error_reason": null,
+  "samples": 9473,
+  "wall_duration_s": 95.311,
+  "max_tilt_deg": 18.48,
+  "max_leg_tracking_err_deg": 98.19,
+  "motor_temp_start_max_c": 25.0,
+  "motor_temp_peak_c": 25.0,
+  "motor_temp_end_max_c": 25.0,
+  "npz_file": "/home/lzqw/quadsmash_real_test/live_logs/20261229_114029_stage10a_adv_highz_smash_intercept.npz",
+  "git_commit": "cb06c4b63487",
+  "peak_bms_power_proxy_w": 1620.2,
+  "min_bms_v_bus_v": 28.96,
+  "dt_ctrl_ms_mean_p99": [
+    10.063,
+    15.645
+  ],
+  "max_go2_tau_est_nm": 51.87,
+  "foot_force_sum_min_max": [
+    27.0,
+    756.0
+  ],
+  "mode": "intercept",
+  "controller_track": "track_b_calib",
+  "policy_sha256": "",
+  "zone_id": "",
+  "trial_id": "",
+  "calib_params": null,
+  "joint_calib": {
+    "mountplate_rpy_offset_deg": [
+      0.56,
+      -3.56,
+      2.51
+    ],
+    "piper_zero_offset_model_minus_sdk_deg": [
+      0.0,
+      3.0,
+      -0.56,
+      -1.37,
+      0.53,
+      0.27
+    ],
+    "racket_tool_offset_calibrated_m": [
+      0.4474,
+      0.00897,
+      0.03955
+    ],
+    "racket_tool_rot_corr_deg": [
+      -0.15,
+      -1.05,
+      0.2
+    ],
+    "go2_imu_bias_deg": [
+      0.0,
+      0.0
+    ],
+    "source_path": "sim2real_test/weights/fzmotion_joint_calib_v1.json"
+  },
+  "max_ball_age_ms": 90.0,
+  "clock_sync_residual_ms": 0.0,
+  "clock_sync_ok": true,
+  "udp_port": 15555,
+  "lead_time_s": 0.7,
+  "drag_vterm": 6.41,
+  "default_target_xyz": [
+    0.44,
+    0.0,
+    1.48
+  ],
+  "shots_executed": [
+    {
+      "shot_index": 1,
+      "trigger_source": "mocap_world_ball",
+      "arm_plan": {
+        "feasible": true,
+        "target_xyz_w": [
+          0.2071,
+          0.0132,
+          1.478
+        ],
+        "achieved_xyz_w": [
+          0.2062,
+          0.0125,
+          1.4781
+        ],
+        "position_error_m": 0.0011,
+        "racket_normal_w": [
+          0.9994,
+          -0.0074,
+          0.0335
+        ],
+        "q_ready_deg": [
+          -78.09,
+          12.01,
+          -22.92,
+          88.79,
+          64.5,
+          114.11
+        ],
+        "q_hit_deg": [
+          -66.68,
+          21.84,
+          -25.23,
+          88.79,
+          64.5,
+          114.11
+        ],
+        "q_smash_deg": [
+          -49.8,
+          36.38,
+          -28.65,
+          88.79,
+          64.5,
+          114.11
+        ],
+        "clearance_ok": true,
+        "solve_ms": 5.159,
+        "reason": "ok",
+        "face_tilt_deg": 88.08,
+        "normal_error_deg": 0.36,
+        "desired_normal_w": [
+          0.9995,
+          -0.0018,
+          0.0307
+        ],
+        "whip_normal_speed_mps": 0.982,
+        "u_hit_frac": 0.4035
+      },
+      "impact_verdict": {
+        "valid_overlap": true,
+        "plane_contact": true,
+        "in_stringbed": false,
+        "rim_graze": false,
+        "geometric_stringbed_hit": false,
+        "effective_smash_face": true,
+        "effective_smash_hit": false,
+        "mocap_rebound_confirmed": false,
+        "t_impact_s": 90912.9617,
+        "min_3d_cm": 37.82,
+        "impact_3d_cm": 50.12,
+        "normal_dist_cm": -2.04,
+        "inplane_dy_cm": -49.97,
+        "inplane_dz_cm": -3.33,
+        "ellip_ratio": 5.469,
+        "face_tilt_deg": 85.8,
+        "downward_angle_deg": -4.2,
+        "closing_normal_mps": 4.82,
+        "dvx_meas_mps": 0.25,
+        "pred_over_net": false,
+        "pred_net_z_m": NaN,
+        "pred_land_xy": [
+          NaN,
+          NaN
+        ]
+      }
+    },
+    {
+      "shot_index": 2,
+      "trigger_source": "mocap_world_ball",
+      "arm_plan": {
+        "feasible": true,
+        "target_xyz_w": [
+          0.1872,
+          0.0058,
+          1.5615
+        ],
+        "achieved_xyz_w": [
+          0.1872,
+          0.0055,
+          1.561
+        ],
+        "position_error_m": 0.0005,
+        "racket_normal_w": [
+          0.999,
+          -0.0007,
+          -0.044
+        ],
+        "q_ready_deg": [
+          -51.43,
+          32.04,
+          -70.62,
+          56.34,
+          25.21,
+          112.72
+        ],
+        "q_hit_deg": [
+          -40.64,
+          56.02,
+          -68.42,
+          56.34,
+          46.12,
+          112.72
+        ],
+        "q_smash_deg": [
+          -33.05,
+          72.89,
+          -66.87,
+          56.34,
+          60.84,
+          112.72
+        ],
+        "clearance_ok": true,
+        "solve_ms": 4.909,
+        "reason": "ok",
+        "face_tilt_deg": 87.48,
+        "normal_error_deg": 0.01,
+        "desired_normal_w": [
+          0.999,
+          -0.0008,
+          -0.0441
+        ],
+        "whip_normal_speed_mps": 2.51,
+        "u_hit_frac": 0.587
+      },
+      "impact_verdict": {
+        "valid_overlap": true,
+        "plane_contact": true,
+        "in_stringbed": false,
+        "rim_graze": false,
+        "geometric_stringbed_hit": false,
+        "effective_smash_face": true,
+        "effective_smash_hit": false,
+        "mocap_rebound_confirmed": false,
+        "t_impact_s": 90929.1589,
+        "min_3d_cm": 42.65,
+        "impact_3d_cm": 47.0,
+        "normal_dist_cm": -0.58,
+        "inplane_dy_cm": -46.59,
+        "inplane_dz_cm": 6.2,
+        "ellip_ratio": 5.119,
+        "face_tilt_deg": 82.7,
+        "downward_angle_deg": -7.3,
+        "closing_normal_mps": 7.98,
+        "dvx_meas_mps": 0.24,
+        "pred_over_net": false,
+        "pred_net_z_m": NaN,
+        "pred_land_xy": [
+          NaN,
+          NaN
+        ]
+      }
+    },
+    {
+      "shot_index": 3,
+      "trigger_source": "mocap_world_ball",
+      "arm_plan": {
+        "feasible": true,
+        "target_xyz_w": [
+          0.1842,
+          0.0922,
+          1.5465
+        ],
+        "achieved_xyz_w": [
+          0.1845,
+          0.1118,
+          1.5436
+        ],
+        "position_error_m": 0.0198,
+        "racket_normal_w": [
+          0.9999,
+          -0.0083,
+          -0.0069
+        ],
+        "q_ready_deg": [
+          -47.05,
+          12.01,
+          -41.92,
+          68.83,
+          49.84,
+          115.0
+        ],
+        "q_hit_deg": [
+          -45.28,
+          21.62,
+          -40.62,
+          68.83,
+          57.17,
+          115.0
+        ],
+        "q_smash_deg": [
+          -43.5,
+          31.24,
+          -39.32,
+          68.83,
+          64.49,
+          115.0
+        ],
+        "clearance_ok": true,
+        "solve_ms": 17.346,
+        "reason": "ok",
+        "face_tilt_deg": 89.61,
+        "normal_error_deg": 1.43,
+        "desired_normal_w": [
+          0.9994,
+          -0.0122,
+          -0.0316
+        ],
+        "whip_normal_speed_mps": 1.915,
+        "u_hit_frac": 0.5
+      },
+      "impact_verdict": {
+        "valid_overlap": true,
+        "plane_contact": false,
+        "in_stringbed": false,
+        "rim_graze": false,
+        "geometric_stringbed_hit": false,
+        "effective_smash_face": true,
+        "effective_smash_hit": false,
+        "mocap_rebound_confirmed": false,
+        "t_impact_s": 90948.5848,
+        "min_3d_cm": 31.9,
+        "impact_3d_cm": 31.9,
+        "normal_dist_cm": 15.57,
+        "inplane_dy_cm": -23.2,
+        "inplane_dz_cm": -15.39,
+        "ellip_ratio": 2.859,
+        "face_tilt_deg": 59.9,
+        "downward_angle_deg": -30.1,
+        "closing_normal_mps": 7.52,
+        "dvx_meas_mps": 0.0,
+        "pred_over_net": false,
+        "pred_net_z_m": NaN,
+        "pred_land_xy": [
+          NaN,
+          NaN
+        ]
+      }
+    }
+  ]
+}

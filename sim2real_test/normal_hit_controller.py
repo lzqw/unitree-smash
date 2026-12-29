@@ -79,6 +79,7 @@ from .calibrated_kinematics import (
     JointCalibrationProfile,
     calibrated_arm_fk_and_jacobian_body,
     calibrated_arm_fk_world,
+    retarget_nominal_arm_to_calibrated,
 )
 
 
@@ -875,6 +876,7 @@ class NormalHitPolicyController:
         self.bms_guard.reset()
         self._prev_act18 = np.zeros(18, dtype=np.float32)
         self._prev_q_cmd = self._default_q18.copy()
+        self._prev_nom_arm_cmd = self._default_q18[12:].copy()
         self._prev_ee_pos_w: np.ndarray | None = None
         self._ee_vel_filt = np.zeros(3, dtype=np.float64)
         self._last_kp_12 = np.full(12, float(self.cfg.leg_kp), dtype=np.float64)
@@ -1155,6 +1157,14 @@ class NormalHitPolicyController:
         cmd_v_b = _quat_inv_rot(base_quat_wxyz, cmd_v) * vis_f
         t_rem_vis = float(np.clip(t_rem, -0.6, 2.5)) * vis_f
 
+        use_tool_retarget = bool(self.joint_calib is not None and self.joint_calib.has_non_nominal_tool)
+        q18_obs = q18_meas.copy()
+        if use_tool_retarget:
+            # Align proprioceptive arm joint offsets to the actor's nominal training manifold
+            # while keeping true physical v2 stringbed (rkt_p_b, rkt_n_b, rel_cmd_p) exact!
+            arm_track_err = np.clip(q18_meas[12:] - self._prev_q_cmd[12:], -0.35, 0.35)
+            q18_obs[12:] = self._prev_nom_arm_cmd + arm_track_err
+
         actor_obs = np.concatenate(
             [
                 v_b.astype(np.float32),
@@ -1162,7 +1172,7 @@ class NormalHitPolicyController:
                 grav_b.astype(np.float32),
                 h_xy.astype(np.float32),
                 base_pos_court[:2].astype(np.float32),
-                (q18_meas - self._default_q18).astype(np.float32),
+                (q18_obs - self._default_q18).astype(np.float32),
                 dq18_meas.astype(np.float32),
                 self._prev_act18.astype(np.float32),
                 foot_c4.astype(np.float32),
@@ -1211,9 +1221,18 @@ class NormalHitPolicyController:
             u_in = _smoothstep(sim_t / max(float(self.cfg.entry_blend_s), 1e-4))
             q_blend = self._default_q18 + u_in * (q_raw - self._default_q18)
 
+        self._prev_nom_arm_cmd = q_blend[12:].copy()
+        arm_des = (
+            retarget_nominal_arm_to_calibrated(
+                q_blend[12:], self.joint_calib, q_lo=self._arm_lo, q_hi=self._arm_hi
+            )
+            if use_tool_retarget
+            else q_blend[12:]
+        )
+
         q_legs = np.clip(q_blend[:12], self._leg_lo, self._leg_hi)
         q_arm = np.clip(
-            self._prev_q_cmd[12:] + np.clip(q_blend[12:] - self._prev_q_cmd[12:], -self._arm_max_step, self._arm_max_step),
+            self._prev_q_cmd[12:] + np.clip(arm_des - self._prev_q_cmd[12:], -self._arm_max_step, self._arm_max_step),
             self._arm_lo,
             self._arm_hi,
         )

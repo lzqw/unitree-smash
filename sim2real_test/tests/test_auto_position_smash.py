@@ -419,17 +419,19 @@ def test_dec28_wifi_burst_poll_all_ballistic_ode_and_collinear_ik() -> None:
         ctrl.sync_arm_cmd_rad(np.deg2rad(plan.q_ready_deg))
         qr = np.rad2deg(ctrl.ctrl._q_ready_arm)
         qs = np.rad2deg(ctrl.ctrl._q_smash_arm)
-        qu = qr + np.array([0.55, 0.56, 0.56, 1.0, 0.56, 1.0]) * (qs - qr)
+        uf = float(plan.u_hit_frac)
+        qu = qr + np.array([uf, uf, uf, 1.0, uf, 1.0]) * (qs - qr)
         cu, _, _ = full_racket_forward_numpy(
             np.deg2rad(qu), base_pos_w=STAGE10A_REAL_APEX_BASE_POS_M, base_rpy_rad=base_rpy, calib=calib
         )
         assert float(np.linalg.norm(cu - np.asarray(tgt))) < 0.006
         # Roll out dynamic slew-limited command trajectory and verify J2/J3/J5 stay strictly collinear (<1e-4 spread in u)
         span_p = qs[[1, 2, 4]] - qr[[1, 2, 4]]
+        nz_p = np.abs(span_p) > 0.5
         for tk in range(85):
             q18, _ = ctrl.step_numpy(obs_dummy, 0.80 + tk * 0.01)
             qd = np.rad2deg(q18[12:])
-            u_axes = (qd[[1, 2, 4]] - qr[[1, 2, 4]]) / span_p
+            u_axes = (qd[[1, 2, 4]][nz_p] - qr[[1, 2, 4]][nz_p]) / span_p[nz_p]
             assert float(np.max(u_axes) - np.min(u_axes)) < 1e-3
         assert ctrl.in_piper_high_follow_window(1.50) is True
 

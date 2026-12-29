@@ -274,7 +274,8 @@ class RouteB1CalibratedController:
         if not self.piper_high_follow:
             return False
         if self._cl_active:
-            return bool((self._cl_t_anchor - 0.04) <= float(sim_t) <= (self._cl_t_cmd_hit + self._cl_t_ft + 0.14))
+            t_hi_cl_end = getattr(self, "_cl_t_ret1", self._cl_t_cmd_hit + self._cl_t_ft) + 0.14
+            return bool((self._cl_t_anchor - 0.04) <= float(sim_t) <= t_hi_cl_end)
         xi = self._active_xi
         t_sw0_p = (
             self.t_takeoff_s
@@ -375,7 +376,11 @@ class RouteB1CalibratedController:
         dq_post_nom = q_s - q_h
         dq_tot = q_s - q_r
         t_pre_nom = max(0.16, 1.38 * float(np.max(np.abs(dq_pre_nom) / v_max_6)))
-        t_ft = max(0.12, 1.38 * float(np.max(np.abs(dq_post_nom) / v_max_6)))
+        if bool(self._base_cfg.enable_jump):
+            # Compact 80 ms post-impact follow-through (>= 56 ms 0xAD filter tau so servo reaches full q_hit, then tucks before touchdown!)
+            t_ft = min(0.085, max(0.075, 0.90 * float(np.max(np.abs(dq_post_nom) / v_max_6))))
+        else:
+            t_ft = max(0.12, 1.38 * float(np.max(np.abs(dq_post_nom) / v_max_6)))
         active_axes = np.abs(dq_tot) > 1e-4
         if np.any(active_axes):
             gamma_lim = 0.85 * float(np.min(v_max_6[active_axes] / np.abs(dq_tot[active_axes])))
@@ -405,15 +410,22 @@ class RouteB1CalibratedController:
                     t_pre_nom = max(0.15, 1.38 * float(np.max(np.abs(q_h - q_anc) / v_max_6)))
                 elif float(np.max(np.abs(q_m - q_r))) > 0.10:
                     q_anc = 0.5 * q_r + 0.5 * q_m
-            self._cl_t_cmd_hit = max(t_now + 0.06, t_cmd_hit_new)
-            self._cl_t_anchor = max(t_now, self._cl_t_cmd_hit - t_pre_nom)
+            if bool(self._base_cfg.enable_jump):
+                # Allow smooth pre-cock uncoil from `t_crouch0 + 0.14 s` (0.94 s) so large `v2` J2/J3
+                # strokes NEVER saturate the 3.10 rad/s rate limiter and reach `q_hit` on time!
+                min_swing_start = max(t_now, float(self.t_crouch0_s) + 0.14)
+                self._cl_t_cmd_hit = max(min_swing_start + 0.16, t_cmd_hit_new)
+                self._cl_t_anchor = max(min_swing_start, self._cl_t_cmd_hit - t_pre_nom)
+            else:
+                self._cl_t_cmd_hit = max(t_now + 0.06, t_cmd_hit_new)
+                self._cl_t_anchor = max(t_now, self._cl_t_cmd_hit - t_pre_nom)
             self._cl_q_anchor = q_anc
             self._cl_v_anchor = np.zeros(6, dtype=np.float64)
             self._cl_started = False
-        elif t_rem_cmd >= 0.028:
+        elif t_rem_cmd >= 0.015:
             # Mid-swing closed-loop re-aim: C1-continuous Hermite re-anchor from current (q_cmd, dq_cmd)
-            # bounded inside the velocity-feasible reachable cone (`1.15 * v_max * max(0.05, t_rem_cmd)`)
-            # so airborne base/ball updates track cleanly right down to 28 ms before command-hit!
+            # bounded inside the velocity-feasible reachable cone so airborne base/ball updates track
+            # cleanly right down to 15 ms before command-hit (~131 ms before physical ball impact)!
             q_anc = self._calib_prev_arm_cmd.copy()
             v_anc = self._cl_dq_cmd.copy()
             q_hit_eff = q_h.copy()
@@ -432,15 +444,44 @@ class RouteB1CalibratedController:
             self._cl_v_anchor = v_anc
             self._cl_t_cmd_hit = t_cmd_hit_new
             self._cl_started = True
-        elif t_rem_cmd > 0.005:
-            # Final 5..28 ms before command-hit: allow <=2.5 deg trim without resetting Hermite phase
-            trim = np.clip(q_h - self._cl_q_hit, -0.045, 0.045)
-            self._cl_q_hit = np.clip(self._cl_q_hit + 0.45 * trim, self.ctrl._arm_lo, self.ctrl._arm_hi)
-            self._cl_q_smash = np.clip(self._cl_q_smash + 0.45 * trim, self.ctrl._arm_lo, self.ctrl._arm_hi)
-        # Once t_rem_cmd <= 15 ms (command already passing q_hit into follow-through), hold spline frozen!
+        elif t_rem_cmd >= -0.045:
+            # Final 70..130 ms before physical impact: PiPER 0xAD filter (~96 ms lag) is STILL driving
+            # physically toward `q_hit`, so allow smooth <=8 deg endpoint trim without resetting phase!
+            trim = np.clip(q_h - self._cl_q_hit, -0.14, 0.14)
+            self._cl_q_hit = np.clip(self._cl_q_hit + 0.65 * trim, self.ctrl._arm_lo, self.ctrl._arm_hi)
+            self._cl_q_smash = np.clip(self._cl_q_smash + 0.65 * trim, self.ctrl._arm_lo, self.ctrl._arm_hi)
+        # Once t_rem_cmd < -45 ms (<70 ms before physical contact), hold spline frozen through impact!
 
-        self._cl_t_ret0 = max(float(self._base_cfg.retract_start_s), self._cl_t_cmd_hit + self._cl_t_ft + 0.12)
-        self._cl_t_ret1 = self._cl_t_ret0 + max(0.45, float(self._base_cfg.retract_dur_s))
+        if bool(self._base_cfg.enable_jump):
+            # Never yank command backward into landing tuck BEFORE physical ball impact (`t_phys_hit = t_now + t_rem_to_hit_s`)!
+            # Caps retract start at `t_takeoff + 0.35 s` (`1.59 s`) with `0.115 s` fast tuck so the arm STILL
+            # reaches centered `[0, 50, -134]` deg BEFORE `~1.71 s` touchdown for flat 4-paw landing.
+            t_phys_hit = t_now + float(t_rem_to_hit_s)
+            latest_safe_ret0 = float(self.t_takeoff_s) + 0.35
+            self._cl_t_ret0 = min(
+                latest_safe_ret0,
+                max(self._cl_t_cmd_hit + self._cl_t_ft + 0.008, t_phys_hit + 0.015),
+            )
+            self._cl_t_ret1 = self._cl_t_ret0 + 0.115
+            self._cl_q_land = np.clip(
+                np.array(
+                    [
+                        0.0,
+                        math.radians(50.0),
+                        math.radians(-134.0),
+                        float(self._cl_q_hit[3]),
+                        math.radians(-22.0),
+                        float(self._cl_q_hit[5]),
+                    ],
+                    dtype=np.float64,
+                ),
+                self.ctrl._arm_lo,
+                self.ctrl._arm_hi,
+            )
+        else:
+            self._cl_t_ret0 = max(float(self._base_cfg.retract_start_s), self._cl_t_cmd_hit + self._cl_t_ft + 0.12)
+            self._cl_t_ret1 = self._cl_t_ret0 + max(0.45, float(self._base_cfg.retract_dur_s))
+            self._cl_q_land = self._cl_q_ready.copy()
         self._cl_active = True
         return {
             "t_anchor_sim_s": round(self._cl_t_anchor, 4),
@@ -583,10 +624,11 @@ class RouteB1CalibratedController:
             elif sim_t < self._cl_t_ret0:
                 raw_arm = self._cl_q_smash.copy()
             elif sim_t < self._cl_t_ret1:
+                q_ret_tgt = getattr(self, "_cl_q_land", self._cl_q_ready)
                 u_ret = _smoothstep((sim_t - self._cl_t_ret0) / max(self._cl_t_ret1 - self._cl_t_ret0, 1e-4))
-                raw_arm = self._cl_q_smash + u_ret * (self._cl_q_ready - self._cl_q_smash)
+                raw_arm = self._cl_q_smash + u_ret * (q_ret_tgt - self._cl_q_smash)
             else:
-                raw_arm = self._cl_q_ready.copy()
+                raw_arm = getattr(self, "_cl_q_land", self._cl_q_ready).copy()
         else:
             for j_idx in range(6):
                 is_pitch_axis = j_idx in (1, 2, 4)
@@ -1428,11 +1470,17 @@ class TrackANumpyDeployController:
             gravity_b = obs_raw[6:9].astype(np.float64)
             # Map runner local sim_t onto Sim2Real jump clock (crouch starts at j_clock ~ 2.00 s)
             j_clock_s = 2.00 + max(0.0, float(sim_t) - float(self.t_crouch0_s))
-            goal_p_in = mocap_state.get("goal_pos_w")
-            goal_pos_cmd = None if goal_p_in is None else np.asarray(goal_p_in, dtype=np.float64).reshape(3)
-            goal_norm_cmd = np.asarray(
-                mocap_state.get("goal_normal_b", [0.935, 0.0, 0.108]), dtype=np.float64
-            ).reshape(3)
+            goal_pw_in = mocap_state.get("goal_pos_w")
+            goal_pb_in = mocap_state.get("goal_pos_b")
+            goal_pos_w_cmd = None if goal_pw_in is None else np.asarray(goal_pw_in, dtype=np.float64).reshape(3)
+            goal_pos_b_cmd = None if goal_pb_in is None else np.asarray(goal_pb_in, dtype=np.float64).reshape(3)
+            goal_nw_in = mocap_state.get("goal_normal_w")
+            goal_norm_w_cmd = None if goal_nw_in is None else np.asarray(goal_nw_in, dtype=np.float64).reshape(3)
+            goal_norm_b_cmd = (
+                None
+                if (goal_norm_w_cmd is not None and "goal_normal_b" not in mocap_state)
+                else np.asarray(mocap_state.get("goal_normal_b", [0.935, 0.0, 0.108]), dtype=np.float64).reshape(3)
+            )
             goal_rvel_cmd = np.asarray(
                 mocap_state.get("goal_rel_vel_b", [-0.26, 0.0, -0.07]), dtype=np.float64
             ).reshape(3)
@@ -1452,8 +1500,10 @@ class TrackANumpyDeployController:
                 ball_vel_w=mocap_state.get("ball_vel_w"),
                 ball_present=bool(mocap_state.get("ball_present", False)),
                 goal_t_go_s=mocap_state.get("goal_t_go_s"),
-                goal_pos_b=goal_pos_cmd,
-                goal_normal_b=goal_norm_cmd,
+                goal_pos_w=goal_pos_w_cmd,
+                goal_pos_b=goal_pos_b_cmd,
+                goal_normal_w=goal_norm_w_cmd,
+                goal_normal_b=goal_norm_b_cmd,
                 goal_rel_vel_b=goal_rvel_cmd,
                 goal_valid=bool(mocap_state.get("goal_valid", False)),
                 dt_s=eff_dt,
@@ -1622,7 +1672,10 @@ class TrackANumpyDeployController:
             phase_name=phase_en,
             recovery_gate_active=self._recovery_latched,
             dt_s=eff_dt,
-            arm_max_slew_rad_s=float(self.stage.arm_max_speed_rad_s),
+            arm_max_slew_rad_s=max(
+                float(self.stage.arm_max_speed_rad_s) + 0.5,
+                float(PIPER_REAL_VEL_LIMIT_RAD_S.max()) + 0.2,
+            ),
         )
         pkt.go2_kp = list(pkt_base.go2_kp)
         pkt.go2_kd = list(pkt_base.go2_kd)
