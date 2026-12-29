@@ -133,6 +133,7 @@ from sim2real_test.dual_track_controller import (
     DEFAULT_TRACK_A_NUMPY_WEIGHTS,
     LowDimRealCalibConfig,
     RouteB1CalibratedController,
+    SoftReplayMdmDeployController,
     Step28OnlineDeployController,
     TrackANumpyDeployController,
 )
@@ -191,7 +192,15 @@ class MocapImu6DoFFusion:
         self._vel_mc = np.zeros(3, dtype=np.float64)
         self._yaw_mc_rel: float = 0.0
         self._pitch_mc_rad: float = 0.0
+        self._roll_mc_rad: float = 0.0
         self._has_pitch_mc: bool = False
+        # Online IMU self-drift estimators (gyro bias random-walk + mocap-anchored roll/pitch tilt bias)
+        self._gyro_bias = np.zeros(3, dtype=np.float64)
+        self._imu_roll_bias_rad: float = 0.0
+        self._imu_pitch_bias_rad: float = 0.0
+        self._roll_est_rad: float = 0.0
+        self._pitch_est_rad: float = 0.0
+        self._est_init: bool = False
         self.pos_loc = np.array([0.0, 0.0, self.nominal_stand_z_m], dtype=np.float64)
         self.vel_loc = np.zeros(3, dtype=np.float64)
         self.yaw_rel_rad: float = 0.0
@@ -216,10 +225,13 @@ class MocapImu6DoFFusion:
         airborne: bool = False,
     ) -> dict[str, Any]:
         g = np.asarray(grav_b, dtype=np.float64).reshape(3)
-        w = np.asarray(gyro_b, dtype=np.float64).reshape(3)
+        w_raw = np.asarray(gyro_b, dtype=np.float64).reshape(3)
         eff_dt = float(np.clip(dt_s, 1e-4, 0.120))
-        imu_pitch_rad = math.atan2(float(g[0]), max(1e-6, -float(g[2])))
-        imu_roll_rad = math.atan2(-float(g[1]), max(1e-6, -float(g[2])))
+        imu_pitch_raw = math.atan2(float(g[0]), max(1e-6, -float(g[2])))
+        imu_roll_raw = math.atan2(-float(g[1]), max(1e-6, -float(g[2])))
+
+        # Subtract online-estimated gyro bias to suppress IMU self-drift during flight & brief occlusions
+        w = w_raw - self._gyro_bias
         self.yaw_rel_rad = _wrap_angle(self.yaw_rel_rad + float(w[2]) * eff_dt)
 
         fresh = False
@@ -261,9 +273,45 @@ class MocapImu6DoFFusion:
                         off_yaw = float(settled_origin_yaw_rad) if (is_world and settled_origin_yaw_rad is not None) else 0.0
                         self._yaw_mc_rel = _wrap_angle(yaw_mc_w - off_yaw)
                         pitch_mc = math.asin(float(np.clip(-float(R_mc[2, 0]), -1.0, 1.0)))
+                        roll_mc = math.atan2(float(R_mc[2, 1]), max(1e-6, float(R_mc[2, 2])))
                         self._pitch_mc_rad = pitch_mc
-                        self._has_pitch_mc = abs(pitch_mc) > 1e-4
+                        self._roll_mc_rad = roll_mc
+                        self._has_pitch_mc = (abs(pitch_mc) > 1e-4) or (abs(roll_mc) > 1e-4)
                         self._last_seq = int(mc_frame.seq)
+
+        # Online IMU self-drift calibration during calm grounded stance (zero motion):
+        # cancels gyro random-walk bias and accel/gravity mounting tilt bias before jump launch!
+        is_calm_grounded = (
+            (not airborne)
+            and float(np.linalg.norm(self._vel_mc)) < 0.08
+            and float(np.linalg.norm(w_raw)) < 0.14
+        )
+        if is_calm_grounded:
+            self._gyro_bias = np.clip(0.95 * self._gyro_bias + 0.05 * w_raw, -0.08, 0.08)
+            w = w_raw - self._gyro_bias
+            if fresh:
+                # Anchor gravity tilt bias against 120 Hz rigid-torso mocap attitude
+                self._imu_pitch_bias_rad = float(
+                    np.clip(0.94 * self._imu_pitch_bias_rad + 0.06 * (imu_pitch_raw - self._pitch_mc_rad), -0.11, 0.11)
+                )
+                self._imu_roll_bias_rad = float(
+                    np.clip(0.94 * self._imu_roll_bias_rad + 0.06 * (imu_roll_raw - self._roll_mc_rad), -0.11, 0.11)
+                )
+
+        imu_pitch_corr = imu_pitch_raw - self._imu_pitch_bias_rad
+        imu_roll_corr = imu_roll_raw - self._imu_roll_bias_rad
+        if not self._est_init:
+            self._roll_est_rad = imu_roll_corr
+            self._pitch_est_rad = imu_pitch_corr
+            self._est_init = True
+        else:
+            # Complementary gyro prediction + innovation-gated gravity update (rejects takeoff shock spikes!)
+            roll_pred = self._roll_est_rad + float(w[0]) * eff_dt
+            pitch_pred = self._pitch_est_rad + float(w[1]) * eff_dt
+            k_g_r = 0.08 if abs(imu_roll_corr - roll_pred) > 0.055 else (0.18 if airborne else 0.35)
+            k_g_p = 0.08 if abs(imu_pitch_corr - pitch_pred) > 0.055 else (0.18 if airborne else 0.35)
+            self._roll_est_rad = roll_pred + k_g_r * (imu_roll_corr - roll_pred)
+            self._pitch_est_rad = pitch_pred + k_g_p * (imu_pitch_corr - pitch_pred)
 
         if fresh and self._prev_pos_mc is not None:
             dt_prop = min(age_s, 0.075)
@@ -272,10 +320,13 @@ class MocapImu6DoFFusion:
             self.vel_loc = self._vel_mc + np.array([0.0, 0.0, az_prop * dt_prop])
             self.yaw_rel_rad = _wrap_angle(self._yaw_mc_rel + float(w[2]) * dt_prop)
             if self._has_pitch_mc:
-                pitch_rad = 0.75 * imu_pitch_rad + 0.25 * (self._pitch_mc_rad + float(w[1]) * dt_prop)
+                pitch_rad = 0.65 * self._pitch_est_rad + 0.35 * (self._pitch_mc_rad + float(w[1]) * dt_prop)
+                roll_rad = 0.72 * self._roll_est_rad + 0.28 * (self._roll_mc_rad + float(w[0]) * dt_prop)
             else:
-                pitch_rad = imu_pitch_rad
-            roll_rad = imu_roll_rad
+                pitch_rad = self._pitch_est_rad
+                roll_rad = self._roll_est_rad
+            self._pitch_est_rad = pitch_rad
+            self._roll_est_rad = roll_rad
             self.mc_fresh = True
             self.mc_age_ms = age_s * 1000.0
         else:
@@ -284,8 +335,8 @@ class MocapImu6DoFFusion:
                 self.vel_loc[2] += az_occ * eff_dt
                 self.pos_loc = self.pos_loc + self.vel_loc * eff_dt
                 self.pos_loc[2] = max(0.18, float(self.pos_loc[2]))
-            pitch_rad = imu_pitch_rad
-            roll_rad = imu_roll_rad
+            pitch_rad = self._pitch_est_rad
+            roll_rad = self._roll_est_rad
             self.mc_fresh = False
             self.mc_age_ms = age_s * 1000.0 if math.isfinite(age_s) else float("nan")
 
@@ -303,6 +354,8 @@ class MocapImu6DoFFusion:
             "pitch_deg": self.pitch_deg,
             "yaw_deg": self.yaw_deg,
             "yaw_rad": self.yaw_rel_rad,
+            "gyro_corr": w.copy(),
+            "imu_bias_deg": (math.degrees(self._imu_roll_bias_rad), math.degrees(self._imu_pitch_bias_rad)),
             "mc_fresh": self.mc_fresh,
             "mc_age_ms": self.mc_age_ms,
         }
@@ -475,6 +528,19 @@ def _create_stage_controller(
     piper_high_follow: bool = False,
 ) -> tuple[Any, Any]:
     """Instantiate Track-A (PyTorch or zero-PyTorch NumPy online RL actor) or Track-B (Stage 0..11)."""
+    if track == "track_mdm_soft_replay":
+        adv_stages = get_adv_jump_smash_stages()
+        base_name = stage_name if stage_name in adv_stages else "stage10a_adv_highz_smash"
+        ctrl = SoftReplayMdmDeployController(
+            policy_npz=policy_npz,
+            base_stage_name=base_name,
+            piper_lead_s=float(piper_lead_s),
+            piper_high_follow=bool(piper_high_follow),
+            rl_residual_scale=float(rl_residual_scale),
+            calib=calib_cfg,
+            start_from_ready_arm=start_from_ready_arm,
+        )
+        return ctrl.stage, ctrl
     if track == "track_a_numpy":
         adv_stages = get_adv_jump_smash_stages()
         base_name = stage_name if stage_name in adv_stages else "stage10a_adv_highz_smash"
@@ -3472,8 +3538,20 @@ def run_intercept_hardware(
                         if (is_stage10_highz and stage_cfg.enable_jump)
                         else apex_base_w
                     )
+                    tgt_launch = np.asarray(active_plan.target_xyz_w, dtype=np.float64)
+                    if hasattr(ctrl, "query_policy_correction"):
+                        _corr_l = ctrl.query_policy_correction(
+                            fused_6dof=None,
+                            q_meas_arm_rad=last_q_cmd[12:],
+                            dq_meas_arm_rad=np.zeros(6, dtype=np.float64),
+                            pred_hit_xyz_loc=tgt_launch,
+                            t_rem_to_hit_s=t_rem_launch_s,
+                            ball_blind_age_s=0.0,
+                            sim_t=t_shot_start_sim,
+                        )
+                        tgt_launch = tgt_launch + np.asarray(_corr_l.get("dtarget_xyz_m", np.zeros(3)), dtype=np.float64)
                     exact_launch_plan = predictor._solve_ik_cached(
-                        np.asarray(active_plan.target_xyz_w, dtype=np.float64),
+                        tgt_launch,
                         tol_m=0.008,
                         min_period_s=0.0,
                         base_pos_w=launch_base_est,
@@ -3823,6 +3901,29 @@ def run_intercept_hardware(
                                     and pred_c.t_hit_abs_s is not None
                                 ):
                                     reaim_plan = pred_c.arm_plan
+                                    if hasattr(ctrl, "query_policy_correction"):
+                                        _corr_r = ctrl.query_policy_correction(
+                                            fused_6dof=fused_6dof,
+                                            q_meas_arm_rad=q_meas[12:],
+                                            dq_meas_arm_rad=dq_meas[12:],
+                                            pred_hit_xyz_loc=reaim_plan.target_xyz_w,
+                                            t_rem_to_hit_s=max(0.050, float(pred_c.t_hit_abs_s) - now_c),
+                                            ball_blind_age_s=0.0,
+                                            sim_t=sim_t,
+                                        )
+                                        _dtgt_r = np.asarray(_corr_r.get("dtarget_xyz_m", np.zeros(3)), dtype=np.float64)
+                                        if float(np.linalg.norm(_dtgt_r)) > 0.004:
+                                            _adj_r = predictor._solve_ik_cached(
+                                                np.asarray(reaim_plan.target_xyz_w, dtype=np.float64) + _dtgt_r,
+                                                tol_m=0.008,
+                                                min_period_s=0.0,
+                                                base_pos_w=base_pos_est,
+                                                base_pitch_deg=base_pitch_est,
+                                                base_roll_deg=base_roll_est,
+                                                base_yaw_deg=base_yaw_est,
+                                            )
+                                            if _adj_r.feasible:
+                                                reaim_plan = _adj_r
                                     active_plan = reaim_plan
                                     cur_hit_abs_t = float(pred_c.t_hit_abs_s)
                                     t_rem_reaim = max(0.055, cur_hit_abs_t - now_c)
@@ -3886,6 +3987,7 @@ def run_intercept_hardware(
                             "root_pos_w": fused_6dof["pos_loc"],
                             "root_quat_wxyz": fused_6dof["quat_loc_wxyz"],
                             "root_lin_vel_w": fused_6dof["vel_loc"],
+                            "fused_6dof": fused_6dof,
                             "ball_pos_w": b_pos_rl,
                             "ball_vel_w": b_vel_rl,
                             "ball_present": bool(b_pos_rl is not None and b_vel_rl is not None),
@@ -4454,9 +4556,9 @@ def main() -> None:
     )
     parser.add_argument(
         "--track",
-        choices=("track_b", "track_b_calib", "track_a", "track_a_numpy"),
+        choices=("track_b", "track_b_calib", "track_a", "track_a_numpy", "track_mdm_soft_replay"),
         default="track_b",
-        help="Controller track: track_b (verified Stage 0-11), track_b_calib (Route B1 + PiPER lead + low-dim calib), track_a (PyTorch Step 28/29 .pt), or track_a_numpy (zero-PyTorch 100 Hz online Sim2Real RL .npz).",
+        help="Controller track: track_b, track_b_calib, track_a (.pt), track_a_numpy (794D .npz), or track_mdm_soft_replay (Transformer-MDM + Soft-Replay + DR .npz).",
     )
     parser.add_argument("--policy-ckpt", type=Path, default=None, help="Step 28/29 .pt checkpoint path (required for --track track_a).")
     parser.add_argument(

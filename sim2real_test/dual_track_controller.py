@@ -1685,3 +1685,272 @@ class TrackANumpyDeployController:
     @property
     def last_raw_action_18(self) -> np.ndarray:
         return self._last_a_raw.copy()
+
+
+class SoftReplayMdmDeployController:
+    """Zero-PyTorch 100 Hz Soft-Replay + Transformer-MDM + Full-Gap DR Closed-Loop Smash Controller.
+
+    Wraps the real-verified `RouteB1CalibratedController` (`v2` 6-DoF pronated IK + C1 Hermite)
+    and layers the `< 0.10 ms/tick` pure-NumPy `SoftReplayMdmSmashPolicyNumpy` trained with:
+      1. Physics-informed Transformer Motion Diffusion Model (MDM) synthetic shuttle trajectories;
+      2. Annealed Soft-Replay physics-to-contact coupling (real stringbed + RK4 over-net physics);
+      3. Full 6-gap Sim2Real DR (IMU self-drift, asymmetric mocap/CAN latency, Wi-Fi stalls,
+         ceiling blind zones, Go2 jump/stance variability, and v2 calibration uncertainty).
+    """
+
+    track_name: str = "track_mdm_soft_replay"
+    accepts_foot_force_4: bool = True
+    accepts_mocap_state: bool = True
+
+    def __init__(
+        self,
+        policy_npz: Path | None = None,
+        *,
+        base_stage_name: str = "stage10a_adv_highz_smash",
+        piper_lead_s: float = 0.02,
+        piper_high_follow: bool = True,
+        rl_residual_scale: float = 1.0,
+        calib: LowDimRealCalibConfig | None = None,
+        start_from_ready_arm: bool = False,
+    ):
+        from .soft_replay_mdm_policy import (
+            DEFAULT_SOFT_REPLAY_MDM_WEIGHTS,
+            SoftReplayMdmSmashPolicyNumpy,
+            build_soft_replay_obs_38,
+        )
+
+        self._build_obs_38 = build_soft_replay_obs_38
+        self.policy_npz = Path(policy_npz or DEFAULT_SOFT_REPLAY_MDM_WEIGHTS).resolve()
+        self.policy = (
+            SoftReplayMdmSmashPolicyNumpy.from_npz(self.policy_npz)
+            if self.policy_npz.is_file()
+            else SoftReplayMdmSmashPolicyNumpy.zeros()
+        )
+        self.base_ctrl = RouteB1CalibratedController(
+            base_stage_name,
+            piper_lead_s=float(piper_lead_s),
+            piper_high_follow=bool(piper_high_follow),
+            calib=calib,
+            start_from_ready_arm=start_from_ready_arm,
+        )
+        self.stage = self.base_ctrl.stage
+        self.bms_guard = self.base_ctrl.bms_guard
+        self.t_crouch0_s = self.base_ctrl.t_crouch0_s
+        self.t_takeoff_s = self.base_ctrl.t_takeoff_s
+        self.t_rec_s = self.base_ctrl.t_rec_s
+        self._np_arm_lo = self.base_ctrl._np_arm_lo
+        self._np_arm_hi = self.base_ctrl._np_arm_hi
+        self._limits_18 = DEFAULT_QUAD_LIMITS_18X2.copy()
+        self._default_q18 = DEFAULT_QUAD_Q18_RAD.copy()
+        self.rl_residual_scale = float(np.clip(rl_residual_scale, 0.0, 1.0))
+        self._target_xyz_w: tuple[float, float, float] = DEFAULT_INTERCEPT_TARGET_XYZ
+        self._last_q_cmd: np.ndarray = self._default_q18.copy()
+        self._last_act: dict[str, Any] = {
+            "dq_arm_rad": np.zeros(6, dtype=np.float64),
+            "dtarget_xyz_m": np.zeros(3, dtype=np.float64),
+            "dt_lead_s": 0.0,
+            "raw_10": np.zeros(10, dtype=np.float64),
+        }
+        self.provenance: dict[str, Any] = {
+            **self.base_ctrl.provenance,
+            "schema": "quadsmash-soft-replay-mdm-deploy-v1",
+            "track": self.track_name,
+            "policy_npz": str(self.policy_npz),
+            "policy_npz_sha256": self.policy.sha256,
+            "rl_residual_scale": self.rl_residual_scale,
+        }
+
+    def reset(self) -> None:
+        self.base_ctrl.reset()
+        self._last_q_cmd = self._default_q18.copy()
+        self._last_act = {
+            "dq_arm_rad": np.zeros(6, dtype=np.float64),
+            "dtarget_xyz_m": np.zeros(3, dtype=np.float64),
+            "dt_lead_s": 0.0,
+            "raw_10": np.zeros(10, dtype=np.float64),
+        }
+
+    def reset_integrators(self) -> None:
+        self.base_ctrl.reset_integrators()
+
+    def sync_arm_cmd_rad(self, q_arm_6_rad: np.ndarray | list[float]) -> None:
+        self.base_ctrl.sync_arm_cmd_rad(q_arm_6_rad)
+        self._last_q_cmd[12:] = np.clip(
+            np.asarray(q_arm_6_rad, dtype=np.float64).reshape(6), self._np_arm_lo, self._np_arm_hi
+        )
+
+    def apply_arm_targets_deg(self, arm_ready_deg, arm_peak_deg, arm_smash_deg) -> None:
+        self.base_ctrl.apply_arm_targets_deg(arm_ready_deg, arm_peak_deg, arm_smash_deg)
+
+    def set_oblique_target_fast(
+        self,
+        target_xyz: tuple[float, float, float],
+        *,
+        nominal_xy: tuple[float, float] = (0.42, 0.0),
+        nominal_z: float = 1.48,
+    ) -> dict[str, float]:
+        self._target_xyz_w = tuple(float(x) for x in target_xyz)
+        return self.base_ctrl.set_oblique_target_fast(self._target_xyz_w, nominal_xy=nominal_xy, nominal_z=nominal_z)
+
+    def apply_target_3d(self, target_xyz: tuple[float, float, float], *, update_oblique: bool = True) -> dict[str, Any]:
+        self._target_xyz_w = tuple(float(x) for x in target_xyz)
+        return self.base_ctrl.apply_target_3d(target_xyz, update_oblique=update_oblique)
+
+    def apply_strike_plan_closed_loop(
+        self,
+        plan: Any,
+        *,
+        sim_t_now: float,
+        t_rem_to_hit_s: float,
+        q_meas_arm_rad: np.ndarray | list[float] | None = None,
+    ) -> dict[str, float]:
+        self._target_xyz_w = tuple(float(x) for x in plan.target_xyz_w)
+        t_rem_adj = max(0.050, float(t_rem_to_hit_s) + float(self._last_act.get("dt_lead_s", 0.0)))
+        return self.base_ctrl.apply_strike_plan_closed_loop(
+            plan,
+            sim_t_now=sim_t_now,
+            t_rem_to_hit_s=t_rem_adj,
+            q_meas_arm_rad=q_meas_arm_rad,
+        )
+
+    def query_policy_correction(
+        self,
+        *,
+        fused_6dof: dict[str, Any] | None,
+        q_meas_arm_rad: np.ndarray,
+        dq_meas_arm_rad: np.ndarray,
+        pred_hit_xyz_loc: tuple[float, float, float] | np.ndarray,
+        t_rem_to_hit_s: float,
+        ball_blind_age_s: float,
+        sim_t: float,
+    ) -> dict[str, Any]:
+        """Query the pure-NumPy Soft-Replay MDM policy (<0.10 ms) for target-lead, timing & arm residuals."""
+        if self.rl_residual_scale <= 0.0:
+            return self._last_act
+        f = fused_6dof or {}
+        pos = np.asarray(f.get("pos_loc", [0.0, 0.0, 0.285]), dtype=np.float64)
+        vel = np.asarray(f.get("vel_loc", [0.0, 0.0, 0.0]), dtype=np.float64)
+        rpy = (float(f.get("roll_deg", 0.0)), float(f.get("pitch_deg", 0.0)), float(f.get("yaw_deg", 0.0)))
+        gyr = np.asarray(f.get("gyro_corr", [0.0, 0.0, 0.0]), dtype=np.float64)
+        obs38 = self._build_obs_38(
+            fused_pos_loc=pos,
+            fused_vel_loc=vel,
+            fused_rpy_deg=rpy,
+            gyro_corr=gyr,
+            mc_age_ms=float(f.get("mc_age_ms", 40.0)),
+            mc_fresh=bool(f.get("mc_fresh", False)),
+            q_arm_meas_rad=q_meas_arm_rad,
+            dq_arm_meas_rad=dq_meas_arm_rad,
+            q_arm_cmd_prev_rad=self._last_q_cmd[12:],
+            pred_hit_xyz_loc=pred_hit_xyz_loc,
+            t_rem_to_hit_s=float(t_rem_to_hit_s),
+            ball_blind_age_s=float(ball_blind_age_s),
+            sim_t=float(sim_t),
+        )
+        self._last_act = self.policy.act_decoded(obs38, residual_scale=self.rl_residual_scale)
+        return self._last_act
+
+    def in_piper_high_follow_window(self, sim_t: float) -> bool:
+        return self.base_ctrl.in_piper_high_follow_window(sim_t)
+
+    def phase_at_time(self, sim_t: float) -> tuple[str, str]:
+        en, zh = self.base_ctrl.phase_at_time(sim_t)
+        return f"MDM_SR_{en}", f"扩散SoftReplay+{zh}"
+
+    def step_hardware_packet(
+        self,
+        tick: int,
+        sim_t: float,
+        obs_1x794: Any,
+        *,
+        prev_target_q_18: np.ndarray | None = None,
+        tau_est_12: np.ndarray | list[float] | None = None,
+        foot_force_4: np.ndarray | list[float] | None = None,
+        mocap_state: dict[str, Any] | None = None,
+        dt_s: float = CONTROL_DT_S,
+    ) -> tuple[RealRobotCommandPacket, np.ndarray]:
+        if hasattr(obs_1x794, "detach"):
+            obs_raw = obs_1x794.detach().cpu().numpy().reshape(OBSERVATION_SIZE)
+        else:
+            obs_raw = np.asarray(obs_1x794, dtype=np.float32).reshape(OBSERVATION_SIZE)
+        eff_dt = float(np.clip(dt_s, 0.002, 0.120))
+        pkt_base, q_base = self.base_ctrl.step_hardware_packet(
+            tick,
+            sim_t,
+            obs_raw,
+            prev_target_q_18=prev_target_q_18,
+            tau_est_12=tau_est_12,
+            foot_force_4=foot_force_4,
+            dt_s=eff_dt,
+        )
+        if float(sim_t) < float(self.t_crouch0_s) - 1e-4 or self.rl_residual_scale <= 0.0:
+            self._last_q_cmd = q_base.copy()
+            return pkt_base, q_base
+
+        # Update closed-loop Soft-Replay MDM policy from live fused 6-DoF mocap + IMU + PiPER state
+        q_meas_arm = self._default_q18[12:] + obs_raw[21:27].astype(np.float64)
+        dq_meas_arm = obs_raw[39:45].astype(np.float64)
+        mc = mocap_state or {}
+        fused_in = mc.get("fused_6dof")
+        if fused_in is None:
+            fused_in = {
+                "pos_loc": mc.get("root_pos_w", [0.0, 0.0, 0.285]),
+                "vel_loc": mc.get("root_lin_vel_w", [0.0, 0.0, 0.0]),
+                "roll_deg": 0.0,
+                "pitch_deg": 0.0,
+                "yaw_deg": 0.0,
+                "gyro_corr": obs_raw[3:6].astype(np.float64),
+                "mc_age_ms": 40.0,
+                "mc_fresh": bool(mc.get("root_pos_w") is not None),
+            }
+        act = self.query_policy_correction(
+            fused_6dof=fused_in,
+            q_meas_arm_rad=q_meas_arm,
+            dq_meas_arm_rad=dq_meas_arm,
+            pred_hit_xyz_loc=mc.get("goal_pos_w", self._target_xyz_w),
+            t_rem_to_hit_s=float(mc.get("goal_t_go_s", max(0.0, 1.50 - float(sim_t)))),
+            ball_blind_age_s=float(mc.get("ball_blind_age_s", 0.0)),
+            sim_t=float(sim_t),
+        )
+
+        q_target = q_base.copy()
+        t_ret0 = float(getattr(self.base_ctrl, "_cl_t_ret0", 1.59))
+        prev_arm = (
+            np.asarray(prev_target_q_18, dtype=np.float64).reshape(18)[12:]
+            if prev_target_q_18 is not None
+            else self._last_q_cmd[12:]
+        )
+        if 0.90 <= float(sim_t) < t_ret0:
+            w_in = float(np.clip((float(sim_t) - 0.90) / 0.12, 0.0, 1.0))
+            w_out = float(np.clip((t_ret0 - float(sim_t)) / 0.04, 0.0, 1.0))
+            w_sw = w_in * w_out
+            q_des_arm = np.clip(q_base[12:] + w_sw * act["dq_arm_rad"], self._np_arm_lo, self._np_arm_hi)
+        else:
+            q_des_arm = q_base[12:]
+        max_step = np.minimum(PIPER_0XAD_WHIP_MAX_RAD_S, 3.10) * eff_dt
+        q_target[12:] = np.clip(
+            prev_arm + np.clip(q_des_arm - prev_arm, -max_step, max_step),
+            self._np_arm_lo,
+            self._np_arm_hi,
+        )
+
+        self._last_q_cmd = q_target.copy()
+        phase_en, _ = self.phase_at_time(sim_t)
+        pkt = build_hardware_packet(
+            tick=tick,
+            time_s=sim_t,
+            target_q_18=q_target,
+            joint_limits_18x2=self._limits_18,
+            prev_target_q_18=prev_target_q_18,
+            phase_name=phase_en,
+            recovery_gate_active=False,
+            dt_s=eff_dt,
+            arm_max_slew_rad_s=max(
+                float(self.stage.arm_max_speed_rad_s) + 0.5,
+                float(PIPER_REAL_VEL_LIMIT_RAD_S.max()) + 0.2,
+            ),
+        )
+        pkt.go2_kp = list(pkt_base.go2_kp)
+        pkt.go2_kd = list(pkt_base.go2_kd)
+        pkt.go2_tau_ff_nm = [0.0] * 12
+        return pkt, q_target

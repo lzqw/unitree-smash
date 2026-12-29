@@ -59,6 +59,7 @@ Commands:
   stage2_jump     LIVE Stage 2: In-place Go2 jump + 6-DoF closed-loop smash (no auto-walk; place Go2 at mark)
   rung1           LIVE Stage 3 (Rung 1): Auto-position + oblique jump + 6-DoF closed-loop Hermite smash
   rung2 [scale]   LIVE Stage 4a (Rung 2): Zero-PyTorch 794D online RL jump-smash (default scale=0.50)
+  rung_mdm [s]    LIVE Stage 4m (Recommended RL): Transformer-MDM + Soft-Replay + Full-Gap DR jump-smash (default scale=1.0)
   rung3           LIVE Stage 4b (Rung 3): Stage 11A 18-DoF online stepping RL catch/clear
 
 Environment overrides (optional):
@@ -98,6 +99,11 @@ case "$cmd" in
     echo "--- Dry-Run Rung 2 (Track-A NumPy RL, scale=0.50) ---"
     .venv/bin/python -u sim2real_test/real_robot_test_runner.py --mode dry-run \
       --stage stage10a_adv_highz_smash --track track_a_numpy --rl-residual-scale 0.50 \
+      --joint-calib-json "$JOINT_CALIB_JSON" \
+      --drag-vterm "$DRAG_VTERM" --lead-time-s "$LEAD_TIME_S" --piper-lead-s "$PIPER_LEAD_S" --piper-high-follow
+    echo "--- Dry-Run Rung MDM (Transformer-MDM + Soft-Replay + Full-Gap DR, scale=1.0) ---"
+    .venv/bin/python -u sim2real_test/real_robot_test_runner.py --mode dry-run \
+      --stage stage10a_adv_highz_smash --track track_mdm_soft_replay --rl-residual-scale 1.0 \
       --joint-calib-json "$JOINT_CALIB_JSON" \
       --drag-vterm "$DRAG_VTERM" --lead-time-s "$LEAD_TIME_S" --piper-lead-s "$PIPER_LEAD_S" --piper-high-follow
     echo "--- Dry-Run Rung 3 (Stage 11A Normal Hit RL) ---"
@@ -162,6 +168,24 @@ case "$cmd" in
     RL_SCALE="${2:-0.50}"
     exec .venv/bin/python -u sim2real_test/real_robot_test_runner.py --mode intercept \
       --stage stage10a_adv_highz_smash --track track_a_numpy \
+      --rl-residual-scale "$RL_SCALE" \
+      --go2-iface enx9c69d36ff46a --piper-can can0 \
+      --joint-calib-json "$JOINT_CALIB_JSON" \
+      --ball-report-json auto \
+      --target-go2-x "$GO2_X" --target-go2-y "$GO2_Y" --target-go2-yaw-deg "$GO2_YAW" \
+      --auto-position --auto-reposition \
+      --mocap-port 15556 \
+      --drag-vterm "$DRAG_VTERM" \
+      --lead-time-s "$LEAD_TIME_S" --max-ball-age-ms 90 \
+      --piper-high-follow --piper-lead-s "$PIPER_LEAD_S" \
+      --max-shots "$MAX_SHOTS" --no-hold-after-motion \
+      --release-high-level --i-understand-hardware-risk
+    ;;
+  rung_mdm)
+    preflight_piper
+    RL_SCALE="${2:-1.0}"
+    exec .venv/bin/python -u sim2real_test/real_robot_test_runner.py --mode intercept \
+      --stage stage10a_adv_highz_smash --track track_mdm_soft_replay \
       --rl-residual-scale "$RL_SCALE" \
       --go2-iface enx9c69d36ff46a --piper-can can0 \
       --joint-calib-json "$JOINT_CALIB_JSON" \
